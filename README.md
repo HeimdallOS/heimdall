@@ -69,6 +69,7 @@ If your company runs Talos or builds a product on it, you can join as a contribu
 
 For bugs and feature requests, open an [issue](https://github.com/HeimdallOS/heimdall/issues).
 For questions and proposals, use [GitHub Discussions](https://github.com/HeimdallOS/heimdall/discussions).
+To chat with the community, join the [Telegram group](https://t.me/heimdallOS).
 
 ## Documentation
 
