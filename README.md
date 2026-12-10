@@ -1,5 +1,12 @@
 <!-- markdownlint-disable MD041 -->
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/heimdallos-logo-dark.svg">
+    <img alt="HeimdallOS" src="brand/heimdallos-logo-light.svg" width="420">
+  </picture>
+</p>
+
 # HeimdallOS
 
 HeimdallOS is a free, community-governed fork of [Talos Linux](https://github.com/siderolabs/talos), the immutable operating system for running Kubernetes.
