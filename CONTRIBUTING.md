@@ -28,8 +28,38 @@ You can write code with any tools you like, including AI assistants.
 You are responsible for what you submit: you must understand every line, have tested it, and answer review comments yourself.
 The DCO sign-off is your statement that you have the right to submit the contribution.
 
-## Development
+## Your first contribution
 
-The build runs entirely in containers.
-Run `make help` to see the available targets.
-Before you open a pull request, run `make lint` and `make unit-tests`.
+1. Read the [README](README.md) to learn what HeimdallOS is and where it is going.
+2. Pick an issue labelled `good first issue`, or ask at the weekly community meeting or in [GitHub Discussions](https://github.com/HeimdallOS/heimdall/discussions) what needs help. Comment on the issue so that others know you are working on it.
+3. Fork the repository, create a branch, and make your change.
+4. Build and test it locally (see below).
+5. Open a pull request and fill in the template. A maintainer reviews it, usually within a few days. If nobody has answered in a week, mention it at the community meeting.
+
+Small fixes, such as typos, documentation and error messages, do not need an issue first.
+For a larger change, open an issue or a discussion first, so that we can agree on the approach before you write the code.
+
+## Building and testing
+
+The build runs entirely in containers, so you need Docker with Buildx and GNU Make, and nothing else.
+
+```bash
+make help          # list the available targets
+make talosctl      # build the command-line client into _out/
+make unit-tests    # run the unit tests
+make lint          # run the linters
+hack/heimdall/check-licenses.sh origin/main HEAD   # check the sign-off and license headers
+```
+
+A full build of the system image takes a lot of CPU, memory and disk.
+You do not need it for most changes, and the CI pipeline builds the images for every pull request.
+
+## Commit messages
+
+Write the subject in the form `type(scope): description`, for example `fix(machined): retry the disk mount after a timeout`.
+Use one of these types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `perf`.
+In the body, explain why the change is needed; the diff already shows what changed.
+
+## Code of conduct
+
+Everyone who takes part in HeimdallOS follows the [code of conduct](CODE_OF_CONDUCT.md).
