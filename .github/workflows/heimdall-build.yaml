@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: build-and-test
+"on":
+  pull_request:
+    branches:
+      - main
+      - release-*
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      testpkgs:
+        description: Go packages to test
+        default: github.com/siderolabs/talos/...
+      parallelism:
+        description: Number of test packages to run in parallel
+        default: "4"
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 180
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: set up buildx
+        uses: docker/setup-buildx-action@v3
+      - name: build talosctl
+        run: make talosctl
+      - name: unit tests
+        env:
+          TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
+          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
+        run: make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
+      - name: show artifacts
+        run: ls -la _out/
