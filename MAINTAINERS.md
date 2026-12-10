@@ -10,7 +10,7 @@ Maintainers review and merge pull requests, run the community meeting, prepare r
 ## How to become a maintainer
 
 Anyone who contributes regularly can become a maintainer: code, reviews, documentation, testing, and work at the community meeting all count.
-A current maintainer nominates the candidate in a pull request that adds them to this file, and the pull request is merged if no maintainer objects within two weeks.
+A current maintainer nominates the candidate in a pull request that adds them to this file, and the maintainers vote on it as described in [GOVERNANCE.md](GOVERNANCE.md).
 
 We want maintainers from several organizations, so that no single company controls the project.
 An organization that joins HeimdallOS can nominate its engineers in the same way.
