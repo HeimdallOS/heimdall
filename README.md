@@ -61,7 +61,7 @@ We hold a community meeting every week.
 At the meeting we discuss where the project is going, review open issues and pull requests, and pick up tasks.
 Anyone can attend and speak, and you do not need to contribute code first.
 The meeting runs every Tuesday at 20:00 Almaty time (15:00 UTC) on [Google Meet](https://meet.google.com/fzo-kznk-eap).
-Subscribe to the [community calendar](https://calendar.google.com/calendar/embed?src=ee1c769bd33788220fc2f1295f3f837ca815ff6088c281b7c80b0e7b93be1d0c%40group.calendar.google.com&ctz=Asia%2FAlmaty) to see it in your own time zone, and add topics to the agenda in [GitHub Discussions](https://github.com/HeimdallOS/heimdall/discussions).
+Subscribe to the [community calendar](https://heimdallos.github.io/meeting/) to see it in your own time zone, and add topics to the agenda in [GitHub Discussions](https://github.com/HeimdallOS/heimdall/discussions).
 
 We are glad to welcome whole organizations as well as individuals.
 If your company runs Talos or builds a product on it, you can join as a contributor, send engineers to the meeting, and nominate maintainers.
