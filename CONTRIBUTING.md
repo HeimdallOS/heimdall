@@ -2,6 +2,7 @@
 
 Thank you for helping with HeimdallOS.
 Bug reports, documentation, reviews, tests and code are all welcome, and so is your time at the weekly community meeting.
+The community meeting runs every Tuesday at 20:00 Almaty time (15:00 UTC) on [Google Meet](https://meet.google.com/fzo-kznk-eap); the [community calendar](https://calendar.google.com/calendar/embed?src=ee1c769bd33788220fc2f1295f3f837ca815ff6088c281b7c80b0e7b93be1d0c%40group.calendar.google.com&ctz=Asia%2FAlmaty) shows it in your time zone.
 
 ## Developer Certificate of Origin
 
