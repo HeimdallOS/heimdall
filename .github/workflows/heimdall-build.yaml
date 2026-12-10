@@ -9,7 +9,14 @@ name: build-and-test
   push:
     branches:
       - main
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      testpkgs:
+        description: Go packages to test
+        default: github.com/siderolabs/talos/...
+      parallelism:
+        description: Number of test packages to run in parallel
+        default: "4"
 permissions:
   contents: read
 concurrency:
@@ -30,6 +37,9 @@ jobs:
       - name: build talosctl
         run: make talosctl
       - name: unit tests
-        run: make unit-tests
+        env:
+          TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
+          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
+        run: make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
       - name: show artifacts
         run: ls -la _out/
