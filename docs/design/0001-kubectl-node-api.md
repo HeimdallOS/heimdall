@@ -88,6 +88,18 @@ The plugin adds the interactive layer on top: `kubectl heimdall reset worker-3` 
 - `kubectl heimdall dashboard`: the console dashboard, reading the same API.
 - `kubectl heimdall config generate|patch|diff`: the configuration generator from `talosctl gen config`, writing a kubeconfig for the node API as well.
 
+## Retiring talosctl
+
+`cmd/talosctl` is 215 files and about 30,000 lines of Go, 202 of them under MPL-2.0. Once `kubectl` reaches parity, `talosctl` becomes a thin compatibility command under Apache-2.0, and the old code is deleted:
+
+1. Parity first. Before anything is removed, `kubectl heimdall` takes over what `talosctl` does besides managing nodes: generating configurations and secrets (`gen config`, `gen secrets`), creating local test clusters in QEMU and Docker (`cluster create`, which our end-to-end tests use), and building images.
+2. Then the alias. The new `talosctl` accepts the old commands and flags, translates each into the `kubectl heimdall` call or API request that does the same, and prints the command to use instead. The translation table is generated from the inventory, so that every old command is either translated or rejected with an explanation.
+3. Then removal. `cmd/talosctl` is deleted in the release after the alias ships, and the release notes say so.
+
+The gRPC node API and the Go client library in `pkg/machinery` stay: the Terraform provider, the Cluster API providers and Omni use them directly, not through `talosctl`.
+
+During a migration from Talos, nodes that still run Talos do not serve `node.heimdallos.dev`. Users manage those nodes with the `talosctl` that ships with Talos until every node runs HeimdallOS.
+
 ## Compatibility
 
 - The gRPC node API, apid, machined and the machine configuration do not change. `talosctl`, Terraform, Cluster API providers and Omni keep working.
