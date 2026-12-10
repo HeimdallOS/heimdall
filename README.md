@@ -38,13 +38,15 @@ The community meeting and public issues decide what comes first.
 We also want HeimdallOS to move to the Apache License 2.0, step by step.
 New files are published under Apache-2.0, and code inherited from Talos stays under MPL-2.0 until its authors agree to relicense it or the community replaces it.
 [LICENSING.md](LICENSING.md) describes how this works.
+[ROADMAP.md](ROADMAP.md) lists the planned work in order.
 
 ## Join us
 
 We hold a community meeting every week.
 At the meeting we discuss where the project is going, review open issues and pull requests, and pick up tasks.
 Anyone can attend and speak, and you do not need to contribute code first.
-The schedule, the calendar link and the agenda are on the [project website](https://heimdallos.github.io/#community).
+The meeting runs every Tuesday at 20:00 Almaty time (15:00 UTC) on [Google Meet](https://meet.google.com/fzo-kznk-eap).
+Subscribe to the [community calendar](https://calendar.google.com/calendar/embed?src=ee1c769bd33788220fc2f1295f3f837ca815ff6088c281b7c80b0e7b93be1d0c%40group.calendar.google.com&ctz=Asia%2FAlmaty) to see it in your own time zone, and add topics to the agenda in [GitHub Discussions](https://github.com/HeimdallOS/heimdall/discussions).
 
 We are glad to welcome whole organizations as well as individuals.
 If your company runs Talos or builds a product on it, you can join as a contributor, send engineers to the meeting, and nominate maintainers.
