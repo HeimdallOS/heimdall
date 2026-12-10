@@ -7,7 +7,7 @@ Tracking: roadmap item 4
 
 Every task that a user does with `talosctl` today can be done with `kubectl`: reading node state, changing the machine configuration, upgrading, rebooting, resetting, reading logs and recovering etcd.
 Nodes serve a Kubernetes-style API of their own, which works before a cluster exists and is aggregated into the cluster API once it does.
-A `kubectl heimdall` plugin covers the few tasks that are not resource operations, such as streaming logs from many nodes or opening the dashboard.
+There is no plugin and no second CLI: the API is extended through the Kubernetes API Aggregation Layer, and plain `kubectl` and every tool built on the Kubernetes API (Argo CD, Flux, k9s, Lens) work with nodes as they are.
 `talosctl` keeps working unchanged for compatibility with Talos, but nobody needs it.
 
 ## Why
@@ -48,7 +48,8 @@ Two kinds of resources:
 | `reboots`, `shutdowns` | `reboot`, `shutdown` | with mode, a time limit for a graceful stop, and status with the step the node waits for |
 | `resets` | `reset` | see "Safety" below |
 | `wipes` | `wipe disk` | wipes the named disks; the same safety rules as `resets` |
-| `bootstraps` | `bootstrap` | bootstraps etcd; refused if a cluster already exists |
+| `bootstraps` | `gen secrets`, `gen config`, `bootstrap` | on the first node: generates the cluster secrets on the node, writes its configuration, bootstraps etcd and returns the admin kubeconfig in its status; refused if a cluster already exists |
+| `jointickets` | `gen config` for further nodes, `apply-config` | a one-time ticket that a new node redeems to receive its configuration and join as a worker or a control plane |
 | `etcdmembers`, `etcdsnapshots`, `etcdrecoveries` | `etcd members`, `etcd snapshot`, `etcd remove-member`, `bootstrap --recover-from` | etcd membership, snapshots to the client or to S3, recovery |
 | `nodeservices` with subresource `log` | `services`, `service`, `logs`, `restart` | system services, their state and logs; `kubectl logs` style streaming |
 | `kernellogs` | `dmesg` | kernel messages, streamed |
@@ -62,8 +63,8 @@ The full mapping table is generated from the inventory and kept in `docs/kubectl
 
 ### Where the API runs
 
-- **On every node.** A new service, `nodeapi`, runs beside apid and serves `node.heimdallos.dev` on its own port over TLS, using the node's existing certificate authority for the Talos API. It talks to machined over the local socket and uses the same roles as the node API (`os:reader`, `os:operator`, `os:admin`). Before a cluster exists, `kubectl` talks to a node directly with a kubeconfig that the configuration generator writes next to `talosconfig`, from the same client certificate. This is how a node is installed and bootstrapped without `talosctl`.
-- **In the cluster.** Once a cluster exists, the control planes register an `APIService` for `node.heimdallos.dev`, backed by `nodeapi` on the control plane nodes. Requests name the target node with a label selector or a field (`kubectl get links -l node.heimdallos.dev/name=worker-3`, or the plugin's `--node`); a list without one fans out to every node, the way `talosctl -n` with several nodes does today, and each object carries the node name in its name (`worker-3.eth0`) and in a label. The control plane forwards to the target node over apid's existing node-to-node proxy.
+- **On every node.** A new service, `nodeapi`, runs beside apid and serves `node.heimdallos.dev` on its own port over TLS, using the node's existing certificate authority for the Talos API. It talks to machined over the local socket and uses the same roles as the node API (`os:reader`, `os:operator`, `os:admin`). Before a cluster exists, `kubectl` talks to a node directly. A node in maintenance mode accepts a one-time token, shown on its console or read from the boot media, and returns a kubeconfig for its own API; the user then creates a `Bootstrap` on the first node and `JoinTicket` redemptions on the others. Secrets are generated on the node, so nothing has to be generated on a laptop. This is how a cluster is created without `talosctl`.
+- **In the cluster.** Once a cluster exists, the control planes register an `APIService` for `node.heimdallos.dev`, backed by `nodeapi` on the control plane nodes. Requests name the target node with a label selector or a field (`kubectl get links -l node.heimdallos.dev/name=worker-3`); a list without one fans out to every node, the way `talosctl -n` with several nodes does today, and each object carries the node name in its name (`worker-3.eth0`) and in a label. The control plane forwards to the target node over apid's existing node-to-node proxy.
 - **Permissions.** Kubernetes RBAC decides who may do what: `get` on `links` is a reader, `create` on `resets` is an administrator. The aggregated server reaches nodes with a node API certificate whose role matches the verb, never more. Every action appears in the Kubernetes audit log with the user who asked for it.
 - If the Kubernetes API is down, a user falls back to talking to a node directly with the per-node kubeconfig, the same API.
 
@@ -76,24 +77,16 @@ The server enforces the rules, so that a script, a GitOps tool or another client
 - The status of a reset lists exactly what was wiped.
 - Server-side dry run (`kubectl create -f reset.yaml --dry-run=server`) returns what would be wiped and the etcd check without doing it.
 
-The plugin adds the interactive layer on top: `kubectl heimdall reset worker-3` prints the node, its role, its etcd membership, what will be wiped and what happens after, and asks the user to type the node name. Without a terminal it requires `--yes`. `talosctl reset` gets the same prompt on the client side (separate pull request).
+Nothing on the client is needed for these rules. Tools that want an interactive prompt can show the server-side dry run and ask for the node name before they create the resource.
 
-### The plugin
-
-`kubectl-heimdall` is a single binary installed with krew or from the release page. It contains no logic that the API lacks; it only makes common tasks short:
-
-- `kubectl heimdall init`: finds nodes in maintenance mode, generates the configuration, applies it, bootstraps and writes the kubeconfig (see roadmap item 6).
-- `kubectl heimdall reset|wipe|reboot|upgrade <node>`: creates the action resource with the confirmation and shows its progress.
-- `kubectl heimdall logs <service> [--node ...]`: streams logs from several nodes at once.
-- `kubectl heimdall dashboard`: the console dashboard, reading the same API.
-- `kubectl heimdall config generate|patch|diff`: the configuration generator from `talosctl gen config`, writing a kubeconfig for the node API as well.
+Logs of system services are the `log` subresource of `nodeservices`, read with `kubectl get --raw` or by any client that streams a subresource; for day-to-day work they are forwarded to the cluster's log system like any other logs. k9s and Lens show nodes, their services, disks and actions through the aggregated API, which replaces the console dashboard.
 
 ## Retiring talosctl
 
 `cmd/talosctl` is 215 files and about 30,000 lines of Go, 202 of them under MPL-2.0. Once `kubectl` reaches parity, `talosctl` becomes a thin compatibility command under Apache-2.0, and the old code is deleted:
 
-1. Parity first. Before anything is removed, `kubectl heimdall` takes over what `talosctl` does besides managing nodes: generating configurations and secrets (`gen config`, `gen secrets`), creating local test clusters in QEMU and Docker (`cluster create`, which our end-to-end tests use), and building images.
-2. Then the alias. The new `talosctl` accepts the old commands and flags, translates each into the `kubectl heimdall` call or API request that does the same, and prints the command to use instead. The translation table is generated from the inventory, so that every old command is either translated or rejected with an explanation.
+1. Parity first. Before anything is removed, the API takes over generating secrets and configurations (`Bootstrap`, `JoinTicket`), and a developer tool in `hack/` takes over creating local test clusters in QEMU and Docker (`cluster create`, which our end-to-end tests use) and building images. Users do not need that tool.
+2. Then the alias. The new `talosctl` accepts the old commands and flags, translates each into the API request that does the same, and prints the `kubectl` command to use instead. The translation table is generated from the inventory, so that every old command is either translated or rejected with an explanation.
 3. Then removal. `cmd/talosctl` is deleted in the release after the alias ships, and the release notes say so.
 
 The gRPC node API and the Go client library in `pkg/machinery` stay: the Terraform provider, the Cluster API providers and Omni use them directly, not through `talosctl`.
@@ -114,9 +107,9 @@ During a migration from Talos, nodes that still run Talos do not serve `node.hei
 ## Plan
 
 1. `nodeapi` with the generated read-only resources, direct access before the cluster exists, and the kubeconfig generator.
-2. `machineconfigs` with server-side dry run and diff; `reboots`, `upgrades`, `resets` with the safety rules.
+2. `machineconfigs` with server-side dry run and diff; `bootstraps` and `jointickets`; `reboots`, `upgrades`, `resets` with the safety rules.
 3. Aggregation into the cluster API, fan-out across nodes, RBAC mapping, audit.
-4. The remaining actions until parity reaches 100 %; the `kubectl heimdall` plugin.
+4. The remaining actions until parity reaches 100 %.
 5. Documentation written for `kubectl` first; `talosctl` documented as the compatible alternative.
 
 ## Prior art
