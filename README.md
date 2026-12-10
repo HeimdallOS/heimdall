@@ -26,6 +26,14 @@ Several things still worry us:
 An operating system that many companies depend on should not depend on the plans of one owner.
 We forked Talos to give it a home that no single company controls, and we want to develop it together with everyone who relies on it.
 
+## Who owns HeimdallOS
+
+Nobody does, and that is the point.
+Contributors keep the copyright in their own code, and the project never asks for a Contributor License Agreement, so no company or maintainer can move HeimdallOS to a closed or source-available license.
+The code stays under Apache-2.0 and MPL-2.0, with the aim of moving entirely to Apache-2.0, and every feature stays open source.
+The GitHub organization is owned by maintainers from more than one company, and no single employer controls more than a third of the votes.
+[GOVERNANCE.md](GOVERNANCE.md) sets out these rules and how decisions are made.
+
 ## What we are doing
 
 At first, HeimdallOS tracks Talos closely.
