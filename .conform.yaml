@@ -7,9 +7,7 @@ policies:
     spec:
       dco: true
       gpg:
-        required: true
-        identity:
-          gitHubOrganization: siderolabs
+        required: false
       spellcheck:
         locale: US
       maximumOfOneCommit: false
@@ -40,21 +38,3 @@ policies:
           - security
           - ci
           - ^v1.15
-  - type: license
-    spec:
-      skipPaths:
-        - .git/
-        - testdata/
-      includeSuffixes:
-        - .go
-      excludeSuffixes:
-        - .pb.go
-        - .pb.gw.go
-        - _string.go
-        - _enumer.go
-        - _string_linux.go
-        - zz_generated.deepcopy.go
-      header: |
-        // This Source Code Form is subject to the terms of the Mozilla Public
-        // License, v. 2.0. If a copy of the MPL was not distributed with this
-        // file, You can obtain one at http://mozilla.org/MPL/2.0/.

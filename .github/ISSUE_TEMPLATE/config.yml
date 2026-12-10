@@ -1,11 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Question
-    url: https://github.com/siderolabs/talos/discussions
-    about: Ask a question about Talos Linux.
-  - name: Community
-    url: https://taloscommunity.slack.com
-    about: Join the community. (Not an official support channel.) Get your invite by visiting https://inviter.co/sidero-labs-community.
-  - name: Get Enterprise Support
-    url: https://www.siderolabs.com/support/
-    about: Get commercial support from the Sidero Labs team, with SLAs for every issue.
+  - name: Question or proposal
+    url: https://github.com/HeimdallOS/heimdall/discussions
+    about: Ask a question or propose a change to HeimdallOS.
+  - name: Community meeting
+    url: https://heimdallos.github.io/#community
+    about: Join the weekly community meeting, where we discuss the roadmap, issues and tasks.
