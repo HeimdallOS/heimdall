@@ -1,60 +1,78 @@
 <!-- markdownlint-disable MD041 -->
 
-<p align="center">
-  <h1 align="center">Talos Linux</h1>
-  <p align="center">A modern OS for Kubernetes.</p>
-  <p align="center">
-    <a href="https://github.com/talos-systems/talos/releases/latest"><img alt="Release" src="https://img.shields.io/github/release/talos-systems/talos.svg?logo=github&logoColor=white"></a>
-    <a href="https://github.com/talos-systems/talos/releases/latest"><img alt="Pre-release" src="https://img.shields.io/github/release-pre/talos-systems/talos.svg?label=pre-release&logo=GitHub&logoColor=white"></a>
-    <a href="https://www.bestpractices.dev/projects/7340"><img src="https://www.bestpractices.dev/projects/7340/badge" alt="OpenSSF badge"></a>
-  </p>
-</p>
+# HeimdallOS
 
----
+HeimdallOS is a free, community-governed fork of [Talos Linux](https://github.com/siderolabs/talos), the immutable operating system for running Kubernetes.
+Our first goal is compatibility with the Talos API, so that existing machine configurations, `talosctl` and the tools built on the Talos API keep working with HeimdallOS.
+After that, we plan to develop the system in our own direction, and the people and organizations who run it will decide that direction together, in the open.
 
-**Talos** is a modern OS for running Kubernetes: secure, immutable, and minimal.
-Talos is fully open source, production-ready, and supported by the people at [Sidero Labs](https://www.SideroLabs.com/).
-All system management is done via an API - there is no shell or interactive console.
-Benefits include:
+Everyone is welcome to join: use HeimdallOS, report problems, send pull requests, come to the weekly community meeting, and become a maintainer.
 
-- **Security**: Talos reduces your attack surface: It's minimal, hardened, and immutable.
-  All API access is secured with mutual TLS (mTLS) authentication.
-- **Predictability**: Talos eliminates configuration drift, reduces unknown factors by employing immutable infrastructure ideology, and delivers atomic updates.
-- **Evolvability**: Talos simplifies your architecture, increases your agility, and always delivers current stable Kubernetes and Linux versions.
+## Why we forked Talos
+
+Talos Linux is a well-engineered system.
+It has no shell and no SSH, it is managed entirely through an API protected by mutual TLS, and it upgrades atomically with a rollback path.
+Many of us run it in production, and some of our own projects, such as the [Cozystack](https://github.com/cozystack/cozystack) platform, are built on it.
+
+In September 2026, Yardi, a privately held enterprise software company, [acquired Sidero Labs](https://www.siderolabs.com/blog/sidero-labs-joins-yardi), the company that develops Talos.
+Sidero Labs has said that Talos stays open source under MPL-2.0, and we have no reason to doubt that statement today.
+Several things still worry us:
+
+- One company controls the roadmap and governance of Talos, and outside contributors have no formal way to influence either.
+- Important parts of the ecosystem are not open source. Omni is published under the Business Source License, and the discovery service that Talos uses by default is not under an open source license either.
+- New capabilities, such as managing virtual machines and Kubernetes from one control plane, are arriving as commercial products.
+- Talos is strongly opinionated. When our users need something different from what Sidero Labs has chosen, they can only ask, and the answer depends on the plans of one vendor.
+
+An operating system that many companies depend on should not depend on the plans of one owner.
+We forked Talos to give it a home that no single company controls, and we want to develop it together with everyone who relies on it.
+
+## What we are doing
+
+At first, HeimdallOS tracks Talos closely.
+We keep the Talos API and machine configuration format compatible, so you can switch a cluster between the two systems without rewriting its configuration.
+We also replace the services that Talos needs but that are not open source, starting with the discovery service.
+
+Once the fork builds and releases on its own infrastructure, we will start our own development.
+The community meeting and public issues decide what comes first.
+
+We also want HeimdallOS to move to the Apache License 2.0, step by step.
+New files are published under Apache-2.0, and code inherited from Talos stays under MPL-2.0 until its authors agree to relicense it or the community replaces it.
+[LICENSING.md](LICENSING.md) describes how this works.
+
+## Join us
+
+We hold a community meeting every week.
+At the meeting we discuss where the project is going, review open issues and pull requests, and pick up tasks.
+Anyone can attend and speak, and you do not need to contribute code first.
+The schedule, the calendar link and the agenda are on the [project website](https://heimdallos.github.io/#community).
+
+We are glad to welcome whole organizations as well as individuals.
+If your company runs Talos or builds a product on it, you can join as a contributor, send engineers to the meeting, and nominate maintainers.
+[MAINTAINERS.md](MAINTAINERS.md) explains how to become one.
+
+For bugs and feature requests, open an [issue](https://github.com/HeimdallOS/heimdall/issues).
+For questions and proposals, use [GitHub Discussions](https://github.com/HeimdallOS/heimdall/discussions).
 
 ## Documentation
 
-For instructions on deploying and managing Talos, see the [Documentation](https://docs.siderolabs.com/talos).
-
-## Community
-
-- Support: Questions, bugs, feature requests [GitHub Discussions](https://github.com/siderolabs/talos/discussions)
-- Slack: Join our [slack channel](https://taloscommunity.slack.com/). Request access via [inviter.co](https://inviter.co/sidero-labs-community).
-- Twitter: [@SideroLabs](https://twitter.com/SideroLabs)
-
-If you're interested in this project and would like to help in engineering efforts or have general usage questions, we are happy to have you!
-We hold a monthly meeting that all audiences are welcome to attend.
-
-We would appreciate your feedback so that we can make Talos even better!
-To do so, you can take our [survey](https://docs.google.com/forms/d/1TUna5YTYGCKot68Y9YN_CLobY6z9JzLVCq1G7DoyNjA/edit).
-
-### Office Hours
-
-- When: Second Monday of every month at 16:30 UTC.
-- Where: [Google Meet](https://meet.google.com/ivb-kjfm-jfc).
-
-> Note: You can convert the meeting hours to your [local time](https://everytimezone.com/s/599e61d6).
+HeimdallOS keeps compatibility with Talos, so the [Talos documentation](https://docs.siderolabs.com/talos) still applies while we write our own.
 
 ## Contributing
 
-Contributions are welcomed and appreciated!
-See [Contributing](CONTRIBUTING.md) for our guidelines.
+Contributions are welcome.
+Every commit needs a [Developer Certificate of Origin](https://developercertificate.org/) sign-off, which you add with `git commit --signoff`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the details.
 
 ## License
 
-<a href="https://github.com/siderolabs/talos/blob/master/LICENSE">
-  <img alt="GitHub" src="https://img.shields.io/github/license/siderolabs/talos">
-</a>
+Code inherited from Talos is licensed under the [Mozilla Public License 2.0](LICENSE).
+New files are licensed under the [Apache License 2.0](LICENSES/Apache-2.0.txt).
+The SPDX header at the top of each file states which license applies to it.
 
-Some software we distribute is under the General Public License family of licenses or other licenses that require we provide you with the source code.
-If you would like a copy of the source code for this software, please contact us via email: info at SideroLabs.com.
+Some of the software that HeimdallOS images include, such as the Linux kernel, is licensed under the GNU General Public License or other licenses that require us to provide the source code.
+The source code for those components is available in the HeimdallOS repositories on GitHub.
+
+## Trademarks
+
+Talos Linux is a trademark of Sidero Labs, Inc.
+HeimdallOS is an independent project and is not affiliated with or endorsed by Sidero Labs or Yardi.

@@ -1,26 +1,12 @@
-# Pull Request
+## What does this change?
 
-<!--
-## Note to the Contributor
+## Why is it needed?
 
-We encourage contributors to go through a proposal process to discuss major changes.
-Before your PR is allowed to run through CI, the maintainers of Talos will first have to approve the PR.
--->
+## Checklist
 
-## What? (description)
-
-## Why? (reasoning)
-
-## Acceptance
-
-Please use the following checklist:
-
-- [ ] you linked an issue (if applicable)
-- [ ] you included tests (if applicable)
-- [ ] you ran conformance (`make conformance`)
-- [ ] you formatted your code (`make fmt`)
-- [ ] you linted your code (`make lint`)
-- [ ] you generated documentation (`make docs`)
-- [ ] you ran unit-tests (`make unit-tests`)
-
-> See `make help` for a description of the available targets.
+- [ ] Every commit is signed off (`git commit --signoff`).
+- [ ] New source files have the `SPDX-License-Identifier: Apache-2.0` header, and changed MPL-2.0 files keep their notice (see `LICENSING.md`).
+- [ ] If this pull request replaces an MPL-2.0 file, it links the behaviour description, and the implementer did not use the original code.
+- [ ] I linked the related issue, if there is one.
+- [ ] I added or updated tests.
+- [ ] `make lint` and `make unit-tests` pass.
