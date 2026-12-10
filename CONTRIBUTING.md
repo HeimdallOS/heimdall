@@ -52,7 +52,7 @@ hack/heimdall/check-licenses.sh origin/main HEAD   # check the sign-off and lice
 ```
 
 A full build of the system image takes a lot of CPU, memory and disk.
-You do not need it for most changes, and the CI pipeline builds the images for every pull request.
+You do not need it for most changes.
 
 ## Commit messages
 
