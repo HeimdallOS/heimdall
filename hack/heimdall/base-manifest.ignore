@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Manifest lines that `base-manifest.sh diff` leaves out, one extended
+# regular expression per line. Only lines that differ between any two builds
+# belong here, never a difference between the package bases.
+
+# The version of HeimdallOS itself and of the Go toolchain it was built with.
+^package	(heimdallos|golang)	
