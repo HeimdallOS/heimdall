@@ -13,7 +13,8 @@
 #     the processes recorded in the cluster's PID files, the qemu-system
 #     processes whose command line points into the cluster directory, the
 #     cluster bridge and the cluster directory itself;
-#   - prunes the build cache of the buildx builder down to a limit;
+#   - prunes the build cache of every running buildx builder down to a
+#     limit;
 #   - removes dangling docker volumes, such as the anonymous volumes of
 #     removed registry containers;
 #   - shrinks the systemd journal;
@@ -25,41 +26,59 @@
 # also match the shell that runs this script.
 #
 # Usage: hack/heimdall/runner-cleanup.sh [options]
+#   --state DIR          state directory of the clusters named after it
+#                        (default /root/.talos/clusters)
 #   --cluster NAME       stop and remove the QEMU cluster NAME; repeatable
 #   --all-clusters       stop every QEMU cluster on the runner, kill every
 #                        qemu-system process and remove the local registry
 #                        containers; only for a runner that runs no job
 #   --talosctl PATH      talosctl binary used to destroy the clusters first
-#   --builder NAME       buildx builder to prune (default heimdall-release)
-#   --keep-storage SIZE  build cache to keep, in GB (default 15)
+#   --keep-storage SIZE  build cache to keep per builder, in GB (default 15)
 #   --journal-size SIZE  journal size to keep (default 500M)
 #   --min-free GB        exit with status 2 if less is free on / afterwards
 #
-# The cluster state lives in /root/.talos/clusters, because the QEMU
-# provisioner runs as root; CLUSTER_STATE_DIR overrides it.
+# The QEMU provisioner runs as root, so talosctl keeps cluster state in
+# /root/.talos/clusters unless a workflow passes --state. --all-clusters also
+# looks in the state directories of the scenario runs and the security stand.
 
 set -euo pipefail
 
-STATE_DIR="${CLUSTER_STATE_DIR:-/root/.talos/clusters}"
-BUILDER="${BUILDER:-heimdall-release}"
+DEFAULT_STATE_DIR=/root/.talos/clusters
+STATE_DIR="${DEFAULT_STATE_DIR}"
 KEEP_STORAGE_GB=15
 JOURNAL_SIZE=500M
 MIN_FREE_GB=""
 TALOSCTL=""
 ALL_CLUSTERS=false
+# Cluster directories to remove: the state directory and the cluster name.
 clusters=()
 
+# Where the workflows keep cluster state; --all-clusters looks in all of them.
+KNOWN_STATE_GLOBS=(
+  "${DEFAULT_STATE_DIR}"
+  /var/lib/heimdall-scenarios/clusters
+  '/var/lib/heimdall-redteam/stand/*/clusters'
+)
+
+# Local registries the workflows start; --all-clusters removes them.
+REGISTRY_CONTAINERS=(
+  heimdall-e2e-registry
+  heimdall-release-registry
+  heimdall-scenario-registry
+  heimdall-redteam-registry
+)
+
 usage() {
-  sed -n '/^# Usage:/,/^# provisioner/p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '/^# Usage:/,/^# looks in/p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 1
 }
 
 while (( $# )); do
   case "$1" in
-    --cluster) clusters+=("${2:?--cluster needs a name}"); shift 2 ;;
+    --state) STATE_DIR="${2:?--state needs a directory}"; shift 2 ;;
+    --cluster) clusters+=("${STATE_DIR}/${2:?--cluster needs a name}"); shift 2 ;;
     --all-clusters) ALL_CLUSTERS=true; shift ;;
     --talosctl) TALOSCTL="${2:?--talosctl needs a path}"; shift 2 ;;
-    --builder) BUILDER="${2:?--builder needs a name}"; shift 2 ;;
     --keep-storage) KEEP_STORAGE_GB="${2:?--keep-storage needs a size in GB}"; shift 2 ;;
     --journal-size) JOURNAL_SIZE="${2:?--journal-size needs a size}"; shift 2 ;;
     --min-free) MIN_FREE_GB="${2:?--min-free needs a size in GB}"; shift 2 ;;
@@ -128,21 +147,23 @@ bridge_name() {
   printf 'talos%s' "$(printf '%s' "$1" | sha256sum | cut -c1-8)"
 }
 
+# Takes the cluster directory: the state directory and the cluster name.
 remove_cluster() {
-  local name="$1" dir pid pidfile cmdline
+  local dir="$1" name state pid pidfile cmdline
   local pids=()
 
-  if [[ ! "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
-    echo "runner-cleanup: ${name} is not a valid cluster name" >&2
+  name="$(basename "${dir}")"
+  state="$(dirname "${dir}")"
+
+  if [[ ! "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || "${state}" != /* ]]; then
+    echo "runner-cleanup: ${dir} is not a cluster directory; pass --state as an absolute path and a plain --cluster name" >&2
     return 1
   fi
-
-  dir="${STATE_DIR}/${name}"
 
   if [[ -n "${TALOSCTL}" && -x "${TALOSCTL}" ]] && "${SUDO[@]}" test -d "${dir}"; then
     log "destroying cluster ${name} with ${TALOSCTL}"
     "${SUDO[@]}" env HOME=/root timeout 300 "${TALOSCTL}" cluster destroy \
-      --provisioner qemu --name "${name}" --state "${STATE_DIR}" >/dev/null 2>&1 || true
+      --provisioner qemu --name "${name}" --state "${state}" >/dev/null 2>&1 || true
   fi
 
   # Whatever cluster destroy left: launchers, dhcpd, the load balancer,
@@ -185,13 +206,20 @@ remove_bridge() {
 }
 
 if [[ "${ALL_CLUSTERS}" == true ]]; then
+  state_dirs=("${STATE_DIR}")
+  for glob in "${KNOWN_STATE_GLOBS[@]}"; do
+    # The globs point into root-only directories, so root expands them.
+    mapfile -t -O "${#state_dirs[@]}" state_dirs < <("${SUDO[@]}" bash -c "shopt -s nullglob; printf '%s\\n' ${glob}" 2>/dev/null || true)
+  done
   while IFS= read -r dir; do
-    clusters+=("$(basename "${dir}")")
-  done < <("${SUDO[@]}" find "${STATE_DIR}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null || true)
+    clusters+=("${dir}")
+  done < <(printf '%s\n' "${state_dirs[@]}" | sort -u | while IFS= read -r state; do
+    "${SUDO[@]}" find "${state}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null || true
+  done)
 fi
 
-for name in ${clusters[@]+"${clusters[@]}"}; do
-  remove_cluster "${name}" || true
+for dir in ${clusters[@]+"${clusters[@]}"}; do
+  remove_cluster "${dir}" || true
 done
 
 if [[ "${ALL_CLUSTERS}" == true ]]; then
@@ -205,7 +233,13 @@ if [[ "${ALL_CLUSTERS}" == true ]]; then
     remove_bridge "${bridge}"
   done < <(ip -o link show type bridge 2>/dev/null | awk -F': ' '{print $2}' | cut -d@ -f1 | grep -E '^talos[0-9a-f]{8}$' || true)
 
-  for container in heimdall-e2e-registry heimdall-release-registry; do
+  # The scenario runs isolate their networks with nftables bridge tables.
+  for table in $("${SUDO[@]}" nft list tables bridge 2>/dev/null | awk '/heimdall_/ {print $3}' || true); do
+    log "removing nftables table bridge ${table}"
+    "${SUDO[@]}" nft delete table bridge "${table}" || true
+  done
+
+  for container in "${REGISTRY_CONTAINERS[@]}"; do
     if docker container inspect "${container}" >/dev/null 2>&1; then
       log "removing container ${container}"
       docker rm -f -v "${container}" >/dev/null || true
@@ -217,21 +251,22 @@ if [[ "${ALL_CLUSTERS}" == true ]]; then
 fi
 
 if command -v docker >/dev/null 2>&1; then
-  builder_container="buildx_buildkit_${BUILDER}0"
   keep_mb=$(( KEEP_STORAGE_GB * 1024 ))
 
-  # buildctl inside the builder container is the same version as the
-  # daemon; buildx is the fallback when the container is not running.
-  if [[ "$(docker container inspect -f '{{.State.Running}}' "${builder_container}" 2>/dev/null)" == true ]] && \
-    docker exec "${builder_container}" buildctl prune --keep-storage "${keep_mb}" >/dev/null; then
-    log "pruned the build cache of ${BUILDER} to ${KEEP_STORAGE_GB} GB"
-  elif docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
-    log "pruning the build cache of ${BUILDER} to ${KEEP_STORAGE_GB} GB with buildx"
-    docker buildx prune --builder "${BUILDER}" --force --keep-storage "${KEEP_STORAGE_GB}gb" >/dev/null || \
-      log "docker buildx prune failed for ${BUILDER}; the build cache is not pruned"
-  else
-    log "no builder ${BUILDER}; skipping the build cache"
-  fi
+  # Every workflow keeps its buildx builder between runs, so the cache of
+  # each one grows until it is pruned. buildctl inside the builder container
+  # is the same version as the daemon; buildx is the fallback.
+  while IFS= read -r container; do
+    builder="${container#buildx_buildkit_}"
+    builder="${builder%0}"
+    if docker exec "${container}" buildctl prune --keep-storage "${keep_mb}" >/dev/null; then
+      log "pruned the build cache of ${builder} to ${KEEP_STORAGE_GB} GB"
+    elif docker buildx prune --builder "${builder}" --force --keep-storage "${KEEP_STORAGE_GB}gb" >/dev/null; then
+      log "pruned the build cache of ${builder} to ${KEEP_STORAGE_GB} GB with buildx"
+    else
+      log "could not prune the build cache of ${builder}"
+    fi
+  done < <(docker ps --filter name='^buildx_buildkit_' --format '{{.Names}}' || true)
   docker system df || true
 
   log "removing dangling docker volumes"
