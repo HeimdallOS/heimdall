@@ -51,6 +51,11 @@ jobs:
       - name: remove files left by an earlier run
         run: |
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: forget registry logins left by an earlier run
+        # The release workflow logs in to ghcr.io with its job token. The build
+        # would send that expired token when it pulls public base images from
+        # ghcr.io and fail with "denied", so the job pulls anonymously.
+        run: docker logout ghcr.io
       - name: checkout
         uses: actions/checkout@v4
         with:
