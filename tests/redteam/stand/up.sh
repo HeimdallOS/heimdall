@@ -13,7 +13,8 @@
 #   CNI_BUNDLE  CNI bundle for the provisioner, built with it (required)
 #   STAND_ROOT  where clusters keep their state, /var/lib/heimdall-redteam/stand
 #
-# The result is $STAND_ROOT/<line>/: stand.json describes the nodes, and
+# The result is $STAND_ROOT/<line>/: stand.json describes the nodes for the
+# attacks, attach.yaml describes the cluster for the scenario runner, and
 # creds/ holds the admin talosconfig and kubeconfig. Only root reads creds/.
 
 set -euo pipefail
@@ -22,7 +23,6 @@ LINE="${1:?usage: up.sh <line>}"
 : "${TALOSCTL:?TALOSCTL must point at talosctl built from the commit under test}"
 : "${CNI_BUNDLE:?CNI_BUNDLE must point at the CNI bundle built with talosctl}"
 STAND_ROOT="${STAND_ROOT:-/var/lib/heimdall-redteam/stand}"
-REGISTRY_PORT="${REDTEAM_REGISTRY_PORT:-5006}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 
 eval "$(python3 "${HERE}/lines.py" env "${LINE}")"
@@ -56,10 +56,14 @@ rm -rf "${dir}/clusters" "${dir}/stand.json" "${dir}/creds/"*
 # after the install the node boots what the installer wrote to its disk.
 rm -rf "${dir}/assets/"*
 for kind in kernel initramfs; do
-  docker run --rm -v "${dir}/assets:/out" "${LINE_IMAGER}" metal --output-kind "${kind}" --quiet >/dev/null
+  docker run --rm -v "${dir}/assets:/out" "${LINE_IMAGER}" metal --output-kind "${kind}" >/dev/null
 done
-kernel="$(find "${dir}/assets" -maxdepth 1 \( -name 'kernel-*' -o -name 'vmlinuz*' \) | head -n 1)"
-initramfs="$(find "${dir}/assets" -maxdepth 1 -name 'initramfs-*' | head -n 1)"
+# The imager compresses each asset with zstd; QEMU boots the plain file.
+for packed in "${dir}/assets/"*.zst; do
+  [[ -e "${packed}" ]] && zstd -d -q -f --rm "${packed}"
+done
+kernel="$(find "${dir}/assets" -maxdepth 1 \( -name 'kernel-*' -o -name 'vmlinuz*' \) ! -name '*.zst' | head -n 1)"
+initramfs="$(find "${dir}/assets" -maxdepth 1 -name 'initramfs-*' ! -name '*.zst' | head -n 1)"
 if [[ -z "${kernel}" || -z "${initramfs}" ]]; then
   echo "stand ${LINE}: the imager ${LINE_IMAGER} wrote no kernel or initramfs: $(ls "${dir}/assets")" >&2
   exit 1
@@ -73,10 +77,14 @@ if [[ -z "${install_image}" ]]; then
   # the runner, which the nodes reach through the cluster bridge.
   tag="${LINE_IMAGER##*:}"
   docker run --rm -v "${dir}/assets:/out" "${LINE_IMAGER}" installer \
-    --base-installer-image "${LINE_IMAGER/\/imager:/\/installer-base:}" --quiet >/dev/null
-  if ! docker inspect heimdall-redteam-registry >/dev/null 2>&1; then
-    docker run -d --restart always --name heimdall-redteam-registry -p "0.0.0.0:${REGISTRY_PORT}:5000" registry:2 >/dev/null
+    --base-installer-image "${LINE_IMAGER/\/imager:/\/installer-base:}" >/dev/null
+  # Other jobs on the runner start registries of their own, so this one
+  # takes whatever port is free and keeps it while it runs.
+  if [[ "$(docker inspect -f '{{.State.Running}}' heimdall-redteam-registry 2>/dev/null)" != "true" ]]; then
+    docker rm -f heimdall-redteam-registry >/dev/null 2>&1 || true
+    docker run -d --restart always --name heimdall-redteam-registry -p "0.0.0.0::5000" registry:2 >/dev/null
   fi
+  REGISTRY_PORT="$(docker port heimdall-redteam-registry 5000/tcp | head -n 1 | sed 's/.*://')"
   crane push --insecure "${dir}/assets/installer-amd64.tar" "127.0.0.1:${REGISTRY_PORT}/redteam/installer:${tag}" >/dev/null
   install_image="${gateway}:${REGISTRY_PORT}/redteam/installer:${tag}"
   cat > "${dir}/assets/registry-patch.yaml" <<PATCH
@@ -89,6 +97,17 @@ machine:
 PATCH
   patches+=(--config-patch "@${dir}/assets/registry-patch.yaml")
 fi
+
+# A cluster that does not come up shows the end of each node's console; the
+# consoles hold boot messages only, nothing the attacks found.
+show_consoles() {
+  for log in "${dir}/clusters/${cluster}"/*.log; do
+    [[ -f "${log}" ]] || continue
+    echo "--- ${log##*/}"
+    tail -n 40 "${log}"
+  done
+}
+trap 'show_consoles' ERR
 
 # SeaBIOS instead of OVMF: under nested virtualisation on our runners OVMF
 # stops before the kernel in about half of the boots.
@@ -116,6 +135,8 @@ fi
   --skip-kubeconfig \
   "${patches[@]}"
 
+trap - ERR
+
 "${TALOSCTL}" "${admin[@]}" -e "${controlplane}" -n "${controlplane}" kubeconfig --force "${dir}/creds/admin.kubeconfig"
 
 cat > "${dir}/stand.json" <<JSON
@@ -128,4 +149,13 @@ cat > "${dir}/stand.json" <<JSON
   "upstream": ${LINE_UPSTREAM}
 }
 JSON
+# The attach file of the scenario runner (tests/scenarios/runner), so that
+# fault-injection scenarios run on the same cluster while it is attacked.
+cat > "${dir}/attach.yaml" <<YAML
+talosconfig: ${dir}/creds/admin.talosconfig
+kubeconfig: ${dir}/creds/admin.kubeconfig
+qemu:
+  state: ${dir}/clusters
+  name: ${cluster}
+YAML
 echo "stand ${LINE}: cluster ${cluster} is up"

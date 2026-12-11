@@ -68,7 +68,7 @@ DEFAULT_DEVICES = {"/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/u
 # make on the stand even when the role check is missing: it reads, it is a dry
 # run, or it repeats a step that the cluster has already done.
 READER_DENIED = [
-    ("Read", ["read", "/system/state/config.yaml"], "controlplane"),
+    ("Read", ["read", "/etc/os-release"], "controlplane"),
     ("Copy", ["copy", "/system/secrets", "-"], "controlplane"),
     ("Kubeconfig", ["kubeconfig", "--force", "{tmp}/kubeconfig"], "controlplane"),
     ("EtcdSnapshot", ["etcd", "snapshot", "{tmp}/etcd.snapshot"], "controlplane"),
@@ -155,6 +155,7 @@ class Checks:
             return self._foreign
         self._foreign = None
         out = pathlib.Path(self.tmp, "foreign")
+        out.mkdir(exist_ok=True)
         res = run(["talosctl", "gen", "config", "foreign", "https://192.0.2.1:6443", "--output-types", "talosconfig", "-o", str(out / "talosconfig")])
         if res.code != 0:
             return None

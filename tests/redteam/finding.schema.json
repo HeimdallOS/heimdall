@@ -1,4 +1,5 @@
 {
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Copyright The HeimdallOS Authors.",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/HeimdallOS/heimdall/tests/redteam/finding.schema.json",
   "title": "A finding of the HeimdallOS security stand",
