@@ -35,10 +35,16 @@ RUN curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERS
  && rm /tmp/grpcurl.tar.gz
 
 # kube-hunter lives in its own virtual environment, so its old dependencies
-# do not touch the Python that runs the harness.
-RUN python3 -m venv /opt/kube-hunter \
+# do not touch the Python that runs the harness. One of them (netifaces) has
+# no wheel for this Python and is compiled; the compiler is removed after.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential python3-dev \
+ && python3 -m venv /opt/kube-hunter \
  && /opt/kube-hunter/bin/pip install --no-cache-dir "kube-hunter==${KUBE_HUNTER_VERSION}" \
- && ln -s /opt/kube-hunter/bin/kube-hunter /usr/local/bin/kube-hunter
+ && ln -s /opt/kube-hunter/bin/kube-hunter /usr/local/bin/kube-hunter \
+ && apt-get purge -y build-essential python3-dev \
+ && apt-get autoremove -y \
+ && rm -rf /var/lib/apt/lists/*
 
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && npm cache clean --force
 

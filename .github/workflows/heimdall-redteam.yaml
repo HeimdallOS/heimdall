@@ -117,7 +117,7 @@ jobs:
       - name: build talosctl and the CNI bundle
         run: make talosctl-linux-amd64 talosctl-cni-bundle
       - name: build the attacker image
-        run: docker build -q -t "${ATTACKER_IMAGE}" tests/redteam/attacker
+        run: docker build --progress plain -t "${ATTACKER_IMAGE}" tests/redteam/attacker
       - name: boot the cluster of the release line
         run: |
           sudo env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" CNI_BUNDLE="${CNI_BUNDLE}" \
