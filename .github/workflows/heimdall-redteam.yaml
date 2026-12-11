@@ -44,6 +44,9 @@ concurrency:
   cancel-in-progress: true
 env:
   BUILDER: heimdall-release
+  # The jobs on our runners stop early if less than this is free on / after
+  # the cleanup.
+  MIN_FREE_GB: "20"
 jobs:
   lines:
     # A pull request runs the stand only when a maintainer adds the redteam
@@ -92,6 +95,23 @@ jobs:
       - name: remove files left by an earlier run
         run: |
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" "${GITHUB_WORKSPACE}/redteam-public"
+      - name: check out the runner cleanup script
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the script. A sparse checkout is small enough
+        # to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
         uses: actions/checkout@v4
         with:
@@ -169,6 +189,14 @@ jobs:
           fi
           docker image rm "${ATTACKER_IMAGE}" >/dev/null 2>&1 || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" "${GITHUB_WORKSPACE}/redteam-public"
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --state "/var/lib/heimdall-redteam/stand/${LINE}/clusters" --cluster "redteam-${LINE//./-}"
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
 
   report:
     needs: round
