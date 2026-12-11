@@ -9,7 +9,7 @@ machine:
         key: ""
     certSANs: []
     kubelet:
-        image: ghcr.io/siderolabs/kubelet:v1.28.0
+        image: ghcr.io/heimdallos/kubelet:v1.28.0
         defaultRuntimeSeccompProfileEnabled: true
         disableManifestsDirectory: true
     install:

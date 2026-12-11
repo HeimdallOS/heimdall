@@ -63,7 +63,7 @@ nodeIP: {}
 ---
 apiVersion: v1alpha1
 kind: KubeletConfig
-image: ghcr.io/siderolabs/kubelet:v1.28.0
+image: ghcr.io/heimdallos/kubelet:v1.28.0
 config: {}
 defaultRuntimeSeccompProfileEnabled: true
 ---
