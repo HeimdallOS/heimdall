@@ -1863,7 +1863,7 @@ talosctl gen config <cluster name> [<cluster endpoint>] [flags]
       --config-patch-worker stringArray          patch generated machineconfigs (applied to 'worker' type)
       --dns-domain string                        the dns domain to use for cluster (default "cluster.local")
   -h, --help[=true|false]                        help for config
-      --in-cluster-discovery[=true|false]        point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000) instead of the hosted service
+      --in-cluster-discovery[=true|false]        point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000); with false, the configuration has no discovery service endpoint (default true)
       --install-disk string                      the disk to install to (default "/dev/sda")
       --install-image string                     the image used to perform an installation (default "factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest")
       --kubernetes-version string                desired kubernetes version to run (default "1.38.0-rc.1")

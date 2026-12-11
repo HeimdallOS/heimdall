@@ -23,6 +23,8 @@ func TestInClusterDiscoveryEndpoint(t *testing.T) {
 		{clusterEndpoint: "https://cluster.example.com:6443", expected: "https://cluster.example.com:3000/"},
 		{clusterEndpoint: "https://cluster.example.com", expected: "https://cluster.example.com:3000/"},
 		{clusterEndpoint: "https://[2001:db8::10]:6443", expected: "https://[2001:db8::10]:3000/"},
+		{clusterEndpoint: "cluster.example.com", expected: "https://cluster.example.com:3000/"},
+		{clusterEndpoint: "10.5.0.50:6443", expected: "https://10.5.0.50:3000/"},
 	} {
 		t.Run(test.clusterEndpoint, func(t *testing.T) {
 			t.Parallel()

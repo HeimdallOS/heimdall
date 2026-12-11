@@ -416,7 +416,8 @@ func StopServicesEphemeral(runtime.Sequence, any) (runtime.TaskExecutionFunc, st
 		// stopping 'cri' service stops everything which depends on it (kubelet, etcd, ...)
 		//
 		// sandboxd holds the same volumes as cri, so it is stopped as well.
-		return system.Services(r).StopWithRevDepenencies(ctx, "cri", "trustd", sandboxd.ServiceID)
+		// discoveryd holds its data directory on the EPHEMERAL volume.
+		return system.Services(r).StopWithRevDepenencies(ctx, "cri", "trustd", sandboxd.ServiceID, constants.DiscoverydServiceID)
 	}, "stopServicesForUpgrade"
 }
 

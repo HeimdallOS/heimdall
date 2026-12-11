@@ -253,6 +253,9 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		&cluster.AffiliateMergeController{},
 		cluster.NewConfigController(),
 		&cluster.DiscoveryServiceController{},
+		&cluster.DiscoverydController{
+			V1Alpha1Services: system.Services(ctrl.v1alpha1Runtime),
+		},
 		&cluster.EndpointController{},
 		cluster.NewInfoController(),
 		&cluster.KubernetesPullController{},

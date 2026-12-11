@@ -478,6 +478,15 @@ var standardVolumeDefinitions = []struct {
 		Recursive:    true,
 		SELinuxLabel: selabel.CNIState(),
 	},
+	// the snapshot of the in-cluster discovery service, used on control plane nodes only
+	{
+		Path:         constants.DiscoverydDataPath,
+		Mode:         0o700,
+		UID:          constants.DiscoverydUserID,
+		GID:          constants.DiscoverydUserID,
+		Recursive:    true,
+		SELinuxLabel: selabel.DiscoverydData(),
+	},
 	{
 		Path:         "/var/lib/kubelet/seccomp",
 		Mode:         0o700,

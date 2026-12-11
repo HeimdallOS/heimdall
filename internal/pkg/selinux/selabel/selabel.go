@@ -64,6 +64,8 @@ type LabelDirectory struct {
 	Apid Label `yaml:"apid"`
 	// Trustd is the label of trustd.
 	Trustd Label `yaml:"trustd"`
+	// Discoveryd is the label of discoveryd, the in-cluster discovery service.
+	Discoveryd Label `yaml:"discoveryd"`
 	// Installer is the label of the installer.
 	Installer Label `yaml:"installer"`
 	// Etcd is the label of etcd.
@@ -169,6 +171,11 @@ type LabelDirectory struct {
 	// EtcdData is the label of the data directory of etcd.
 	EtcdData Label `yaml:"etcd_data"`
 
+	// DiscoverydRuntime is the label of the directory with the certificate and key of discoveryd.
+	DiscoverydRuntime Label `yaml:"discoveryd_runtime"`
+	// DiscoverydData is the label of the directory discoveryd saves its state to.
+	DiscoverydData Label `yaml:"discoveryd_data"`
+
 	// NullDevice is the label of /dev/null and /dev/zero.
 	NullDevice Label `yaml:"null_device"`
 	// RTCDevice is the label of the real-time clock devices.
@@ -203,6 +210,7 @@ var labels = LabelDirectory{
 	PodContainerd:          process("pod_containerd_t"),
 	Apid:                   process("apid_t"),
 	Trustd:                 process("trustd_t"),
+	Discoveryd:             process("discoveryd_t"),
 	Installer:              process("installer_t"),
 	Etcd:                   process("etcd_t"),
 	Kubelet:                process("kubelet_t"),
@@ -257,6 +265,9 @@ var labels = LabelDirectory{
 
 	EtcdPKI:  file("etcd_pki_t"),
 	EtcdData: file("etcd_data_t"),
+
+	DiscoverydRuntime: file("discoveryd_runtime_t"),
+	DiscoverydData:    file("discoveryd_data_t"),
 
 	NullDevice: file("null_device_t"),
 	RTCDevice:  file("rtc_device_t"),

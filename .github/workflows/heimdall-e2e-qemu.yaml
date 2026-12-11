@@ -7,11 +7,23 @@
 # or add the e2e-qemu label to a pull request. It also runs on main every
 # Sunday evening, so that the weekly edge release on Monday morning
 # (heimdall-edge.yaml) has a tested commit to build.
+#
+# The discovery suite (input suite=discovery, or the e2e-discovery label) runs
+# hack/test/e2e-discovery.sh instead: the end-to-end test of the in-cluster
+# discovery service on three control plane nodes and a worker with KubeSpan.
 name: e2e-qemu
 "on":
   schedule:
     - cron: "0 18 * * 0"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "qemu runs the short integration tests, discovery the in-cluster discovery test"
+        type: choice
+        options:
+          - qemu
+          - discovery
+        default: qemu
   pull_request:
     types:
       - labeled
@@ -31,13 +43,21 @@ env:
   MIN_FREE_GB: "20"
 jobs:
   e2e-qemu:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e-qemu')
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'e2e-qemu') ||
+      contains(github.event.pull_request.labels.*.name, 'e2e-discovery')
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 360
     steps:
       - name: remove files left by an earlier run
         run: |
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: forget registry logins left by an earlier run
+        # The release workflow logs in to ghcr.io with its job token. The build
+        # would send that expired token when it pulls public base images from
+        # ghcr.io and fail with "denied", so the job pulls anonymously.
+        run: docker logout ghcr.io
       - name: check out the runner cleanup script
         # From the commit of this workflow, not the commit under test: an
         # older commit may lack the script. A sparse checkout is small enough
@@ -78,6 +98,8 @@ jobs:
           missing=()
           command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
           command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          command -v jq >/dev/null || missing+=(jq)
+          command -v tcpdump >/dev/null || missing+=(tcpdump)
           [[ -e /usr/share/OVMF ]] || missing+=(ovmf)
           if (( ${#missing[@]} )); then
             sudo apt-get update
@@ -129,12 +151,15 @@ jobs:
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
-        run: hack/heimdall/e2e-qemu.sh
+          SUITE: >-
+            ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
+        run: hack/heimdall/e2e-qemu.sh "${SUITE}"
       - name: collect the cluster logs
         if: always()
         run: |
           mkdir -p logs
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
@@ -147,7 +172,9 @@ jobs:
         if: always()
         run: |
           if [[ -x _out/talosctl-linux-amd64 ]]; then
-            sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+            for name in e2e-qemu e2e-discovery; do
+              sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name "${name}" 2>/dev/null || true
+            done
           fi
           docker rm -f heimdall-e2e-registry || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz

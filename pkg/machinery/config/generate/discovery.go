@@ -8,19 +8,17 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 )
 
 // WithInClusterDiscovery points the nodes at the discovery service on the control plane
-// of the cluster instead of the hosted service at constants.DefaultDiscoveryServiceEndpoint.
+// of the cluster, which control plane nodes of HeimdallOS run as the discoveryd service.
 //
 // The endpoint is the host of the cluster endpoint on constants.DiscoveryServicePort.
-//
-// TODO(HeimdallOS/heimdall#25): make this the default once the HeimdallOS image runs the
-// discovery service on control plane nodes. Until then a cluster generated with this
-// option needs a discovery service on that address, for example the static pod from
-// HeimdallOS/discovery-service docs/talos-in-cluster.md.
+// It is the default. When disabled, the endpoint is constants.DefaultDiscoveryServiceEndpoint;
+// that is empty in HeimdallOS, so the discovery service registry is left out.
 func WithInClusterDiscovery(enabled bool) Option {
 	return func(o *Options) error {
 		o.InClusterDiscovery = enabled
@@ -33,7 +31,14 @@ func WithInClusterDiscovery(enabled bool) Option {
 // control plane of the cluster with the given cluster endpoint, for example
 // https://10.5.0.50:3000/ for the cluster endpoint https://10.5.0.50:6443.
 func InClusterDiscoveryEndpoint(controlPlaneEndpoint string) (*url.URL, error) {
-	endpointURL, err := url.Parse(controlPlaneEndpoint)
+	toParse := controlPlaneEndpoint
+
+	// an endpoint given as a bare host, such as cluster.example.com or 10.5.0.50:6443, has no scheme
+	if !strings.Contains(toParse, "://") {
+		toParse = "https://" + toParse
+	}
+
+	endpointURL, err := url.Parse(toParse)
 	if err != nil {
 		return nil, fmt.Errorf("error parsing the cluster endpoint %q: %w", controlPlaneEndpoint, err)
 	}

@@ -95,6 +95,18 @@ func ControlPlane(defaultAction nethelpers.DefaultAction, cidrs []netip.Prefix, 
 	trustdRule.PortSelector.Protocol = nethelpers.ProtocolTCP
 	trustdRule.Ingress = ingressRuleWithinCluster(cidrs, gateways)
 
+	// the in-cluster discovery service on control plane nodes
+	discoveryRule := network.NewRuleConfigV1Alpha1()
+	discoveryRule.MetaName = "discovery-service-ingress"
+	discoveryRule.PortSelector.Ports = []network.PortRange{
+		{
+			Lo: constants.DiscoveryServicePort,
+			Hi: constants.DiscoveryServicePort,
+		},
+	}
+	discoveryRule.PortSelector.Protocol = nethelpers.ProtocolTCP
+	discoveryRule.Ingress = ingressRuleWithinCluster(cidrs, gateways)
+
 	kubeAPIRule := network.NewRuleConfigV1Alpha1()
 	kubeAPIRule.MetaName = "kubernetes-api-ingress"
 	kubeAPIRule.PortSelector.Ports = []network.PortRange{
@@ -132,7 +144,7 @@ func ControlPlane(defaultAction nethelpers.DefaultAction, cidrs []netip.Prefix, 
 	vxlanRule.PortSelector.Protocol = nethelpers.ProtocolUDP
 	vxlanRule.Ingress = ingressRuleWithinCluster(cidrs, gateways)
 
-	provider, err := container.New(def, kubeletRule, apidRule, trustdRule, kubeAPIRule, etcdRule, vxlanRule)
+	provider, err := container.New(def, kubeletRule, apidRule, trustdRule, discoveryRule, kubeAPIRule, etcdRule, vxlanRule)
 	if err != nil { // should not fail
 		panic(err)
 	}
