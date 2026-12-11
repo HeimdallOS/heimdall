@@ -9,6 +9,6 @@ run sudo --preserve-env=HOME talosctl cluster create dev --name ops --controlpla
     --cni-bundle-url https://github.com/siderolabs/talos/releases/download/v1.14.8/talosctl-cni-bundle-amd64.tar.gz \
     --cpus 2 --memory 2560 --cpus-workers 2 --memory-workers 4096 --disk 8192 \
     --extra-disks 1 --extra-disks-size 2048 --disk-preallocate=false \
-    --config-patch @day2/patch-all.yaml --with-uefi=false
+    --with-uefi=false --wait-timeout 15m
 run sudo chown -R \$USER: ~/.talos ~/.kube
 run kubectl get nodes -o wide
