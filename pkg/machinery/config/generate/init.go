@@ -200,6 +200,15 @@ func (in *Input) init() ([]config.Document, error) {
 			DiscoveryEnabled: new(*in.Options.DiscoveryEnabled), //nolint:staticcheck // legacy configuration
 		}
 
+		if in.Options.InClusterDiscovery {
+			endpointURL, err := in.discoveryServiceEndpoint()
+			if err != nil {
+				return nil, err
+			}
+
+			cluster.ClusterDiscoveryConfig.DiscoveryRegistries.RegistryService.RegistryEndpoint = endpointURL.String() //nolint:staticcheck // legacy configuration
+		}
+
 		if in.Options.VersionContract.KubernetesDiscoveryBackendDisabled() {
 			cluster.ClusterDiscoveryConfig.DiscoveryRegistries.RegistryKubernetes.RegistryDisabled = new(true) //nolint:staticcheck // legacy configuration
 		}
@@ -222,11 +231,11 @@ func (in *Input) init() ([]config.Document, error) {
 
 	documents := []config.Document{v1alpha1Config}
 
-	// Without a default endpoint there is no discovery service to point at, so the
-	// registry is left out; see constants.DefaultDiscoveryServiceEndpoint.
+	// Without an endpoint there is no discovery service to point at, so the registry is
+	// left out; see constants.DefaultDiscoveryServiceEndpoint and Options.InClusterDiscovery.
 	if pointer.SafeDeref(in.Options.DiscoveryEnabled) && in.Options.VersionContract.DiscoveryServiceMultidocConfig() &&
-		constants.DefaultDiscoveryServiceEndpoint != "" {
-		endpointURL, err := url.Parse(constants.DefaultDiscoveryServiceEndpoint)
+		(in.Options.InClusterDiscovery || constants.DefaultDiscoveryServiceEndpoint != "") {
+		endpointURL, err := in.discoveryServiceEndpoint()
 		if err != nil {
 			return nil, err
 		}
