@@ -220,17 +220,19 @@ if command -v docker >/dev/null 2>&1; then
   builder_container="buildx_buildkit_${BUILDER}0"
   keep_mb=$(( KEEP_STORAGE_GB * 1024 ))
 
-  if [[ "$(docker container inspect -f '{{.State.Running}}' "${builder_container}" 2>/dev/null)" == true ]]; then
-    log "pruning the build cache of ${BUILDER} to ${KEEP_STORAGE_GB} GB"
-    docker exec "${builder_container}" buildctl prune --keep-storage "${keep_mb}" >/dev/null || \
-      log "buildctl prune failed in ${builder_container}"
+  # buildctl inside the builder container is the same version as the
+  # daemon; buildx is the fallback when the container is not running.
+  if [[ "$(docker container inspect -f '{{.State.Running}}' "${builder_container}" 2>/dev/null)" == true ]] && \
+    docker exec "${builder_container}" buildctl prune --keep-storage "${keep_mb}" >/dev/null; then
+    log "pruned the build cache of ${BUILDER} to ${KEEP_STORAGE_GB} GB"
   elif docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
     log "pruning the build cache of ${BUILDER} to ${KEEP_STORAGE_GB} GB with buildx"
     docker buildx prune --builder "${BUILDER}" --force --keep-storage "${KEEP_STORAGE_GB}gb" >/dev/null || \
-      log "docker buildx prune failed for ${BUILDER}"
+      log "docker buildx prune failed for ${BUILDER}; the build cache is not pruned"
   else
     log "no builder ${BUILDER}; skipping the build cache"
   fi
+  docker system df || true
 
   log "removing dangling docker volumes"
   docker volume prune --force >/dev/null || log "docker volume prune failed"
