@@ -54,10 +54,8 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	"github.com/siderolabs/talos/internal/app/contentlibrary"
 	"github.com/siderolabs/talos/internal/app/debug"
 	"github.com/siderolabs/talos/internal/app/diagnostics"
-	"github.com/siderolabs/talos/internal/app/hypervisord"
 	"github.com/siderolabs/talos/internal/app/images"
 	"github.com/siderolabs/talos/internal/app/internal/machinehelper"
 	"github.com/siderolabs/talos/internal/app/lifecycle"
@@ -76,12 +74,9 @@ import (
 	"github.com/siderolabs/talos/internal/pkg/containers/cri"
 	"github.com/siderolabs/talos/internal/pkg/etcd"
 	"github.com/siderolabs/talos/internal/pkg/install"
-	"github.com/siderolabs/talos/internal/pkg/libvirt"
-	"github.com/siderolabs/talos/internal/pkg/libvirt/domain"
 	"github.com/siderolabs/talos/internal/pkg/miniprocfs"
 	"github.com/siderolabs/talos/internal/pkg/partition"
 	"github.com/siderolabs/talos/internal/pkg/pcap"
-	"github.com/siderolabs/talos/internal/pkg/seriallogs"
 	"github.com/siderolabs/talos/pkg/archiver"
 	"github.com/siderolabs/talos/pkg/chunker"
 	"github.com/siderolabs/talos/pkg/chunker/stream"
@@ -102,14 +97,12 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config/generate/secrets"
 	machinetype "github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
-	"github.com/siderolabs/talos/pkg/machinery/hypervisorhelpers"
 	"github.com/siderolabs/talos/pkg/machinery/meta"
 	"github.com/siderolabs/talos/pkg/machinery/nethelpers"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
 	crires "github.com/siderolabs/talos/pkg/machinery/resources/cri"
 	etcdresource "github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 	filesres "github.com/siderolabs/talos/pkg/machinery/resources/files"
-	"github.com/siderolabs/talos/pkg/machinery/resources/hardware"
 	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 	runtimeres "github.com/siderolabs/talos/pkg/machinery/resources/runtime"
 	timeresource "github.com/siderolabs/talos/pkg/machinery/resources/time"
@@ -172,21 +165,7 @@ func (s *Server) Register(obj *grpc.Server) {
 	machine.RegisterStorageServiceServer(obj, machinestorage.NewService())
 	machine.RegisterDebugServiceServer(obj, &debug.Service{})
 
-	connector := libvirt.New().DomainConnector()
-	machine.RegisterHypervisorServiceServer(obj, hypervisord.NewService(
-		resourceState,
-		s.Logger,
-		connector.OpenConsole,
-		hypervisord.WithVNCConnector(connector.OpenVNC),
-		hypervisord.WithScreenshotConnector(connector.Screenshot),
-		hypervisord.WithDomainConnector(connector.OpenLifecycle),
-		// Raw rather than the client-facing filtered state, and only for the power operations: they
-		// write power overrides, which no client may write for itself, and read the sensitive spec
-		// on behalf of operators. Console and VNC sessions keep reading through the filter.
-		hypervisord.WithPowerState(rawResourceState),
-	))
 	machine.RegisterLifecycleServiceServer(obj, lifecycle.NewService(s.Controller.Runtime(), s.Logger, s.ConsoleLogger))
-	machine.RegisterContentLibraryServiceServer(obj, contentlibrary.NewService(rawResourceState, s.Logger))
 	cluster.RegisterClusterServiceServer(obj, s)
 	cosiv1alpha1.RegisterStateServer(obj, server.NewState(resourceState))
 	inspect.RegisterInspectServiceServer(obj, &InspectServer{server: s})
@@ -1433,14 +1412,10 @@ func (s *Server) Kubeconfig(empty *emptypb.Empty, obj machine.MachineService_Kub
 	})
 }
 
-// Logs streams service, container, or virtual machine logs in chunks.
+// Logs streams service or container logs in chunks.
 func (s *Server) Logs(req *machine.LogsRequest, l machine.MachineService_LogsServer) (err error) {
 	if err = validateLogKind(req); err != nil {
 		return err
-	}
-
-	if req.Kind == machine.LogKind_LOG_KIND_VM {
-		return s.vmLogs(req, l)
 	}
 
 	chunk, file, err := s.logsChunker(l.Context(), req)
@@ -1458,50 +1433,6 @@ func (s *Server) Logs(req *machine.LogsRequest, l machine.MachineService_LogsSer
 	}
 
 	return nil
-}
-
-func (s *Server) vmLogs(req *machine.LogsRequest, stream machine.MachineService_LogsServer) error {
-	path, err := s.vmSerialLogPath(stream.Context(), req.Id)
-	if err != nil {
-		return err
-	}
-
-	ctx, err := s.followContext(stream.Context(), req)
-	if err != nil {
-		return err
-	}
-
-	return seriallogs.Stream(ctx, path, req.TailLines, req.Follow, func(data []byte) error {
-		return stream.Send(&common.Data{
-			Bytes: data,
-		})
-	})
-}
-
-func (s *Server) vmSerialLogPath(ctx context.Context, name string) (string, error) {
-	if err := ctx.Err(); err != nil {
-		return "", status.FromContextError(err).Err()
-	}
-
-	if err := hypervisorhelpers.ValidateName(name); err != nil {
-		return "", status.Errorf(codes.InvalidArgument, "invalid virtual machine name: %v", err)
-	}
-
-	resources := s.Controller.Runtime().State().V1Alpha2().Resources()
-
-	system, err := safe.StateGetByID[*hardware.SystemInformation](ctx, resources, hardware.SystemInformationID)
-	if err != nil {
-		return "", status.Errorf(codes.FailedPrecondition, "read machine identity: %v", err)
-	}
-
-	machineUUID, err := uuid.Parse(system.TypedSpec().UUID)
-	if err != nil || machineUUID == uuid.Nil {
-		return "", status.Error(codes.FailedPrecondition, "invalid machine UUID")
-	}
-
-	// Resolve the log path independently of VM configuration or live libvirt state.
-	// Retained logs remain readable after a VM is no longer managed.
-	return filepath.Join(constants.LogMountPoint, fmt.Sprintf("vm-%s-serial0.log", domain.UUID(machineUUID, name))), nil
 }
 
 func (s *Server) logsChunker(ctx context.Context, req *machine.LogsRequest) (chunker.Chunker, io.Closer, error) {
@@ -1536,7 +1467,10 @@ func validateLogKind(req *machine.LogsRequest) error {
 	switch req.Kind {
 	case machine.LogKind_LOG_KIND_UNSPECIFIED:
 		return nil
-	case machine.LogKind_LOG_KIND_VM, machine.LogKind_LOG_KIND_SERVICE:
+	case machine.LogKind_LOG_KIND_VM:
+		return status.Error(codes.Unimplemented,
+			"virtual machine logs are not supported by HeimdallOS: the Talos hypervisor feature was removed; see https://github.com/HeimdallOS/heimdall/blob/main/ROADMAP.md")
+	case machine.LogKind_LOG_KIND_SERVICE:
 		if req.Namespace != constants.SystemContainerdNamespace {
 			return status.Errorf(codes.InvalidArgument, "log kind %s requires the system namespace", req.Kind)
 		}

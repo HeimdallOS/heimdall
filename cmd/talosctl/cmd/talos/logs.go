@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -21,12 +20,10 @@ import (
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/global"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/safeout"
 	"github.com/siderolabs/talos/pkg/cli"
-	"github.com/siderolabs/talos/pkg/machinery/api/common"
 	"github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/client/multiplex"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
-	"github.com/siderolabs/talos/pkg/machinery/resources/hypervisor"
 )
 
 var logsCmdFlags struct {
@@ -40,12 +37,9 @@ var logsCmdFlags struct {
 
 var logsCmd = &cobra.Command{
 	Use:   "logs <name>",
-	Short: "Retrieve service, container, or VM serial logs",
-	Long: "Select container, VM, or service logs with --kind. Omitting --kind preserves legacy service/container routing. " +
-		"VM serial history uses --kind=vm with a raw VM name and requires Admin access and one target node. " +
-		"Tail reads only the active file; follow drains it and follows replacements after rotation. " +
-		"VM output is safely rendered as a byte stream, including unterminated prompts; it does not attach to the live console.",
-	Args: cobra.ExactArgs(1),
+	Short: "Retrieve service or container logs",
+	Long:  "Select container or service logs with --kind. Omitting --kind preserves legacy service/container routing.",
+	Args:  cobra.ExactArgs(1),
 	ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		if len(args) != 0 {
 			return nil, cobra.ShellCompDirectiveError | cobra.ShellCompDirectiveNoFileComp
@@ -53,10 +47,6 @@ var logsCmd = &cobra.Command{
 
 		if _, err := resolveLogKind(cmd); err != nil {
 			return nil, cobra.ShellCompDirectiveError | cobra.ShellCompDirectiveNoFileComp
-		}
-
-		if logsCmdFlags.kind == "vm" {
-			return completeResourceID(cmd.Context(), hypervisor.VirtualMachineSpecType, hypervisor.NamespaceName)
 		}
 
 		if logsCmdFlags.kind == "service" {
@@ -99,10 +89,6 @@ var logsCmd = &cobra.Command{
 		namespace, driver, err := logsCmdFlags.resolveContainerNamespace()
 		if err != nil {
 			return err
-		}
-
-		if kind == machine.LogKind_LOG_KIND_VM {
-			return streamVMLogs(ctx, clientFactory, args[0])
 		}
 
 		responseChan := multiplex.StreamingViaFactory(
@@ -174,16 +160,14 @@ func resolveLogKind(cmd *cobra.Command) (machine.LogKind, error) {
 	switch logsCmdFlags.kind {
 	case "":
 		if cmd.Flags().Changed("kind") {
-			return kind, errors.New("--kind must be container, vm, or service")
+			return kind, errors.New("--kind must be container or service")
 		}
 	case "container":
 		kind = machine.LogKind_LOG_KIND_CONTAINER
-	case "vm":
-		kind = machine.LogKind_LOG_KIND_VM
 	case "service":
 		kind = machine.LogKind_LOG_KIND_SERVICE
 	default:
-		return kind, fmt.Errorf("invalid --kind %q: must be container, vm, or service", logsCmdFlags.kind)
+		return kind, fmt.Errorf("invalid --kind %q: must be container or service", logsCmdFlags.kind)
 	}
 
 	namespace, _, err := logsCmdFlags.resolveContainerNamespace()
@@ -191,40 +175,11 @@ func resolveLogKind(cmd *cobra.Command) (machine.LogKind, error) {
 		return kind, err
 	}
 
-	if (kind == machine.LogKind_LOG_KIND_VM || kind == machine.LogKind_LOG_KIND_SERVICE) && namespace != constants.SystemContainerdNamespace {
+	if kind == machine.LogKind_LOG_KIND_SERVICE && namespace != constants.SystemContainerdNamespace {
 		return kind, fmt.Errorf("--kind=%s requires --namespace=system and cannot be combined with --kubernetes", logsCmdFlags.kind)
 	}
 
 	return kind, nil
-}
-
-// streamVMLogs uses a single node's safe byte stream so unterminated guest prompts
-// are visible immediately and a newline-free guest cannot grow the line buffer.
-func streamVMLogs(ctx context.Context, factory *global.ClientFactory, id string) error {
-	ctx, c, _, err := factory.BuildClientEnforceSingleNode(ctx, "talosctl logs --kind=vm <name>")
-	if err != nil {
-		return err
-	}
-
-	stream, err := c.LogsWithKind(ctx, constants.SystemContainerdNamespace, common.ContainerDriver_CONTAINERD, id, logsCmdFlags.follow, logsCmdFlags.tail, machine.LogKind_LOG_KIND_VM)
-	if err != nil {
-		return err
-	}
-
-	for {
-		data, recvErr := stream.Recv()
-		if errors.Is(recvErr, io.EOF) || client.StatusCode(recvErr) == codes.Canceled {
-			return nil
-		}
-
-		if recvErr != nil {
-			return recvErr
-		}
-
-		if _, err = safeout.Stdout().Write(data.Bytes); err != nil {
-			return err
-		}
-	}
 }
 
 func getLogsContainers(ctx context.Context, flags any) []string {
@@ -285,9 +240,9 @@ func stripTalosContainerLogPrefix(ids []string) []string {
 
 func init() {
 	addContainerNamespaceFlags(logsCmd, &logsCmdFlags.containerNamespaceFlag)
-	logsCmd.Flags().StringVar(&logsCmdFlags.kind, "kind", "", "log source kind: container, vm, or service (default: legacy routing)")
+	logsCmd.Flags().StringVar(&logsCmdFlags.kind, "kind", "", "log source kind: container or service (default: legacy routing)")
 	cli.Should(logsCmd.RegisterFlagCompletionFunc("kind", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-		return []string{"container", "vm", "service"}, cobra.ShellCompDirectiveNoFileComp
+		return []string{"container", "service"}, cobra.ShellCompDirectiveNoFileComp
 	}))
 	logsCmd.Flags().BoolVarP(&logsCmdFlags.follow, "follow", "f", false, "specify if the logs should be streamed")
 	logsCmd.Flags().Int32VarP(&logsCmdFlags.tail, "tail", "", -1, "lines of log file to display (default is to show from the beginning)")

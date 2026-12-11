@@ -2,7 +2,7 @@
 name: Bug Report
 about: Report an observed failure with reproduction steps and diagnostic evidence.
 title: ""
-labels: ""
+labels: "bug"
 assignees: ""
 ---
 
