@@ -149,7 +149,9 @@ jobs:
       CIDR: 172.20.${{ matrix.net }}.0/24
       GATEWAY: 172.20.${{ matrix.net }}.1
       CLUSTER: scn-${{ matrix.net }}
-      REGISTRY_CONTAINER: heimdall-scenario-registry-${{ matrix.net }}
+      # runner-cleanup.sh removes a registry left by a cancelled job by this
+      # exact name; a runner takes one job at a time.
+      REGISTRY_CONTAINER: heimdall-scenario-registry
       OUT: ${{ github.workspace }}/_out/scenarios
     steps:
       - name: remove files left by an earlier run
