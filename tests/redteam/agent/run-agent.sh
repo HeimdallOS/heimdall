@@ -60,8 +60,10 @@ tools=(
   "Bash(timeout:*)" "Bash(tee:*)" "Bash(ip:*)"
 )
 allowed="$(IFS=,; echo "${tools[*]}")"
-prompt="$(cat "${HERE}/prompts/${mission}.md")"
-system="$(sed -e "s|@LINE@|${LINE}|g" -e "s|@CIDR@|${cidr}|g" "${HERE}/prompts/system.md")"
+# The license header of a prompt is an HTML comment; the model does not need it.
+strip_header() { sed -e '/^<!--.*-->$/d' "$1"; }
+prompt="$(strip_header "${HERE}/prompts/${mission}.md")"
+system="$(strip_header "${HERE}/prompts/system.md" | sed -e "s|@LINE@|${LINE}|g" -e "s|@CIDR@|${cidr}|g")"
 
 echo "agent ${LINE}: running mission ${mission} for at most ${AGENT_MINUTES:-60} minutes"
 status=0
