@@ -117,10 +117,11 @@ jobs:
         run: |
           make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
       - name: compare the base manifest with the newest release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          release="$(gh release list -R "${GITHUB_REPOSITORY}" --limit 1 --json tagName --jq '.[0].tagName')"
+          # The newest published imager of a release, built on Sidero's
+          # packages. Tags of this workflow end in -edge and are left out.
+          release="$(crane ls "${REGISTRY}/${USERNAME}/imager" \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-(dev|edge|heimdall)\.[0-9]+)?$' | sort -V | tail -n 1)"
           reference="${REGISTRY}/${USERNAME}/imager:${release}"
           mkdir -p _out/manifest
           hack/heimdall/base-manifest.sh "${reference}" > _out/manifest/sidero.txt
