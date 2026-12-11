@@ -47,18 +47,21 @@ is_ours() {
     grep -Fq 'Copyright The HeimdallOS Authors' <<<"${header}"
 }
 
+# candidate_files prints NUL-separated paths, so that no file name is mangled.
 candidate_files() {
   if [ "${1:-}" = "--all" ]; then
-    git ls-files -- '*.go'
+    git ls-files -z -- '*.go'
     return
   fi
   local base="${1:-origin/main}" head="${2:-HEAD}"
-  git diff --name-only --diff-filter=ACMR "$(git merge-base "${base}" "${head}")" "${head}" -- '*.go'
+  git diff -z --name-only --diff-filter=ACMR "$(git merge-base "${base}" "${head}")" "${head}" -- '*.go'
 }
 
 files=()
-while read -r path; do
-  is_ours "${path}" && files+=("${path}")
+while IFS= read -r -d '' path; do
+  if is_ours "${path}"; then
+    files+=("${path}")
+  fi
 done < <(candidate_files "$@")
 
 if [ "${#files[@]}" -eq 0 ]; then
@@ -79,10 +82,16 @@ for path in "${files[@]}"; do
   done < <(grep -nE "//.*${TODO_RE}" "${path}" || true)
 done
 
+declare -A seen_dirs=()
 packages=()
-while read -r dir; do
-  packages+=("./${dir}")
-done < <(printf '%s\n' "${files[@]}" | xargs -n1 dirname | sort -u)
+for path in "${files[@]}"; do
+  dir="${path%/*}"
+  [ "${dir}" = "${path}" ] && dir="."
+  if [ -z "${seen_dirs[${dir}]:-}" ]; then
+    seen_dirs["${dir}"]=1
+    packages+=("./${dir}")
+  fi
+done
 
 report="$(mktemp)"
 trap 'rm -f "${report}"' EXIT
@@ -93,6 +102,15 @@ status=0
 if [ "${status}" -ne 0 ] && [ "${status}" -ne 1 ]; then
   echo "::error::${GOLANGCI_LINT} failed with exit code ${status}" >&2
   exit "${status}"
+fi
+
+# A package that does not compile yields no findings at all, so a type error in
+# any file, ours or inherited, fails the check instead of passing it.
+typecheck="$(jq -r '.Issues[]? | select(.FromLinter == "typecheck") | "\(.Pos.Filename):\(.Pos.Line): \(.Text)"' "${report}")"
+if [ -n "${typecheck}" ]; then
+  echo "::error::the packages do not compile, so they could not be linted:" >&2
+  echo "${typecheck}" >&2
+  exit 1
 fi
 
 findings="$(jq -r '

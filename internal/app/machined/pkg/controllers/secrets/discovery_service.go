@@ -159,12 +159,17 @@ func machineCA(ctx context.Context, r controller.Reader) (*secrets.OSRootSpec, e
 	}
 
 	osRoot, err := safe.ReaderGetByID[*secrets.OSRoot](ctx, r, secrets.OSRootID)
-	if state.IsNotFoundError(err) || (err == nil && osRoot.TypedSpec().IssuingCA == nil) {
+	if state.IsNotFoundError(err) {
 		return nil, errNotIssuer
 	}
 
 	if err != nil {
 		return nil, fmt.Errorf("reading machine CA: %w", err)
+	}
+
+	// Without the CA key the node cannot sign the certificate.
+	if osRoot.TypedSpec().IssuingCA == nil {
+		return nil, errNotIssuer
 	}
 
 	return osRoot.TypedSpec(), nil
@@ -242,7 +247,7 @@ func (ctrl *DiscoveryServiceController) issue(
 	// compute it is logged and does not fail the reconcile.
 	fingerprint, err := x509.SPKIFingerprintFromDER(serverCert.Certificate.Certificate[0])
 	if err != nil {
-		logger.Debug("issued discovery service certificate", zap.NamedError("fingerprint_error", err))
+		logger.Debug("issued discovery service certificate", zap.Error(err))
 
 		return nil
 	}

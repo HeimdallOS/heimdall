@@ -161,13 +161,13 @@ func readScenarios(dir string) (patterns []pattern, scenarios int, err error) {
 func readScenarioCovers(path string) ([]string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("reading the scenario %q: %w", path, err)
+		return nil, fmt.Errorf("reading %q: %w", path, err)
 	}
 
 	var s scenario
 
 	if err := yaml.Unmarshal(raw, &s); err != nil {
-		return nil, fmt.Errorf("cannot parse the scenario %q: %w", path, err)
+		return nil, fmt.Errorf("parsing %q: %w", path, err)
 	}
 
 	return s.Covers, nil

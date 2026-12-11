@@ -103,7 +103,6 @@ linters:
         # Errors from our own module already carry context added where they
         # were created.
         - github.com/siderolabs/talos/*
-        - github.com/cosi-project/runtime/*
   exclusions:
     generated: strict
     rules:
