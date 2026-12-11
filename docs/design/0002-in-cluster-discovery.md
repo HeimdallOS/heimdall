@@ -113,6 +113,18 @@ The cost is small: with three control plane nodes, each node keeps three connect
 
 **The certificate expires** because the node clock was wrong. The controller issues a new certificate when the time status changes, and the clients reconnect when the server presents it.
 
+### KubeSpan
+
+The in-cluster service runs on nodes that are KubeSpan peers, which the hosted service never was.
+The recipe test on Talos found the consequence.
+With the default `forceRouting`, KubeSpan sends traffic to a peer through WireGuard as soon as it knows the peer, before the tunnel is up.
+When a new node registered, the control plane node holding the service learned its key and started to send the replies of the discovery service to it through the tunnel.
+The new node had not received the keys of the control plane yet, so the replies never arrived, the node never received the keys, and it stayed outside the mesh.
+Setting `allowDownPeerBypass: true` in `KubeSpanConfig`, which sends traffic directly until the tunnel is up, fixed it.
+
+HeimdallOS keeps the stricter default for other traffic and exempts only the discovery traffic: machined adds an nftables rule, before the KubeSpan marking rules, that leaves TCP traffic to and from port 3000 on the node addresses of control plane nodes outside KubeSpan.
+The records in this traffic are encrypted end to end and the connection is protected by TLS, so it does not need the tunnel.
+
 ### Bootstrap
 
 During bootstrap the first control plane node runs `discoveryd` as soon as its network is up, before etcd and Kubernetes.
@@ -140,12 +152,12 @@ When the ingress firewall of HeimdallOS is enabled, `gen config` adds a rule tha
 
 - Unit tests: the certificate controller (names, CA, removal when a node stops being a control plane node), the trust pool of the discovery client, and the endpoint written by `gen config` for IP, DNS and IPv6 cluster endpoints and for both version contracts.
 - Integration tests in discovery-service: the real `discovery-client` library against the server, including restart from a snapshot and the cluster ID restriction.
-- End-to-end test in QEMU: three control plane nodes and one worker with no route to `discovery.talos.dev`. The test checks that `talosctl get members` lists all four nodes and that KubeSpan peers are up, stops one control plane node and checks that the member list stays complete, then restarts `discoveryd` and checks that it recovers.
+- End-to-end test in QEMU: three control plane nodes and one worker with KubeSpan and the default `forceRouting`, and with no route to `discovery.talos.dev`. The test checks that `talosctl get members` lists all four nodes and that all KubeSpan peers are up, stops one control plane node and checks that the member list stays complete, then restarts `discoveryd` and checks that it recovers.
 
 ## Plan
 
 1. Done in the first pull request: this design, the certificate controller and resource, trust of the machine CA in the discovery client, and `gen config --in-cluster-discovery`.
-2. HeimdallOS/heimdall#25: export the server package and the cluster ID restriction in discovery-service; the `discoveryd` service and the files it reads; one client per control plane instance; the QEMU end-to-end test; then the switch of the `gen config` default. These parts need an image build to verify.
+2. HeimdallOS/heimdall#25: export the server package and the cluster ID restriction in discovery-service; the `discoveryd` service and the files it reads; one client per control plane instance; the KubeSpan exemption for discovery traffic; the QEMU end-to-end test; then the switch of the `gen config` default. These parts need an image build to verify.
 
 ## Prior art
 
