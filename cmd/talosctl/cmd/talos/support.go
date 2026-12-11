@@ -21,7 +21,6 @@ import (
 	"github.com/gosuri/uiprogress"
 	"github.com/siderolabs/go-talos-support/support"
 	"github.com/siderolabs/go-talos-support/support/bundle"
-	"github.com/siderolabs/go-talos-support/support/bundle/encryption"
 	"github.com/siderolabs/go-talos-support/support/collectors"
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
@@ -29,6 +28,7 @@ import (
 	k8s "k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
+	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/bundlecrypt"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/global"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/safeout"
 	"github.com/siderolabs/talos/pkg/kubeconfig"
@@ -43,6 +43,7 @@ var supportCmdFlags struct {
 	output                        string
 	numWorkers                    int
 	verbose                       bool
+	encryptTo                     []string
 	noEncryption                  bool
 	encryptionRecipients          []string
 	encryptionNoDefaultRecipients bool
@@ -71,11 +72,17 @@ var supportCmd = &cobra.Command{
 
 	- Kubernetes nodes and kube-system pods manifests.
 
-By default, the generated bundle is encrypted using age encryption to the list of recipients
-set by the members of the 'siderolabs' GitHub organization. The encrypted bundle by default will
-only be decryptable by the Sidero Labs team, but you can also specify additional recipients using the
---encryption-recipients flag, or disable encryption completely using the --no-encryption flag.
-Default encryption recipients can be removed by setting --encryption-no-default-recipients flag.
+The bundle is written unencrypted to the local file named by --output. It can hold
+host names, IP addresses, image names and other details of your infrastructure, so
+review it before you share it.
+
+To encrypt the bundle with age (https://age-encryption.org), pass --encrypt-to with
+the public key of each person who should read it: an age key (age1...), an SSH key
+(ssh-ed25519 or ssh-rsa), or a file with one such key per line, such as the keys of
+a GitHub user downloaded from https://github.com/<user>.keys. Only the holders of the
+matching private keys can decrypt the bundle:
+
+	age --decrypt -i ~/.ssh/id_ed25519 -o support.zip support.zip.age
 `,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -88,28 +95,14 @@ Default encryption recipients can be removed by setting --encryption-no-default-
 
 		defer clientFactory.Close() //nolint:errcheck
 
-		if supportCmdFlags.noEncryption && (len(supportCmdFlags.encryptionRecipients) > 0 || supportCmdFlags.encryptionNoDefaultRecipients) {
-			return errors.New("--encryption-recipients and --encryption-no-default-recipients cannot be used with --no-encryption")
+		recipients, err := supportRecipients()
+		if err != nil {
+			return err
 		}
 
-		var encryptionOpts []encryption.Option
+		announceSupportEncryption(recipients)
 
-		if !supportCmdFlags.noEncryption {
-			opts, recipients, err := buildEncryptionOptions()
-			if err != nil {
-				return err
-			}
-
-			encryptionOpts = opts
-
-			fmt.Fprintln(safeout.Stderr(), "Encrypting support bundle to the following recipients:")
-
-			for _, r := range recipients {
-				fmt.Fprintf(safeout.Stderr(), "  - %s\n", r)
-			}
-		}
-
-		f, err := openArchive(ctx, clientFactory)
+		f, err := openArchive(ctx, clientFactory, len(recipients) > 0)
 		if err != nil {
 			return err
 		}
@@ -121,8 +114,8 @@ Default encryption recipients can be removed by setting --encryption-no-default-
 			encWriter     io.WriteCloser
 		)
 
-		if !supportCmdFlags.noEncryption {
-			encWriter, err = encryption.Encrypt(f, encryptionOpts...)
+		if len(recipients) > 0 {
+			encWriter, err = bundlecrypt.Encrypt(f, recipients)
 			if err != nil {
 				return err
 			}
@@ -275,43 +268,7 @@ func getClusterInfo(ctx context.Context, clientFactory *global.ClientFactory) (*
 	)
 }
 
-// buildEncryptionOptions builds the age encryption options based on the command
-// flags and returns the list of recipients (for display) the bundle is encrypted to.
-func buildEncryptionOptions() ([]encryption.Option, []string, error) {
-	var (
-		opts       []encryption.Option
-		recipients []string
-	)
-
-	if supportCmdFlags.encryptionNoDefaultRecipients {
-		if len(supportCmdFlags.encryptionRecipients) == 0 {
-			return nil, nil, errors.New("no recipients to encrypt to: --encryption-no-default-recipients is set but no --encryption-recipients provided")
-		}
-
-		opts = append(opts, encryption.WithRecipients(supportCmdFlags.encryptionRecipients...))
-		recipients = append(recipients, supportCmdFlags.encryptionRecipients...)
-
-		return opts, recipients, nil
-	}
-
-	defaults, err := encryption.DefaultRecipients()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	for _, r := range defaults {
-		recipients = append(recipients, r.String())
-	}
-
-	if len(supportCmdFlags.encryptionRecipients) > 0 {
-		opts = append(opts, encryption.WithAdditionalRecipients(supportCmdFlags.encryptionRecipients...))
-		recipients = append(recipients, supportCmdFlags.encryptionRecipients...)
-	}
-
-	return opts, recipients, nil
-}
-
-func openArchive(ctx context.Context, clientFactory *global.ClientFactory) (*os.File, error) {
+func openArchive(ctx context.Context, clientFactory *global.ClientFactory, encrypted bool) (*os.File, error) {
 	if supportCmdFlags.output == "" {
 		supportCmdFlags.output = "support"
 
@@ -321,7 +278,7 @@ func openArchive(ctx context.Context, clientFactory *global.ClientFactory) (*os.
 
 		supportCmdFlags.output += ".zip"
 
-		if !supportCmdFlags.noEncryption {
+		if encrypted {
 			supportCmdFlags.output += ".age"
 		}
 	}
@@ -469,17 +426,6 @@ func init() {
 	supportCmd.Flags().StringVarP(&supportCmdFlags.output, "output", "O", "", "output file to write support archive to")
 	supportCmd.Flags().IntVarP(&supportCmdFlags.numWorkers, "num-workers", "w", 1, "number of workers per node")
 	supportCmd.Flags().BoolVarP(&supportCmdFlags.verbose, "verbose", "v", false, "verbose output")
-	supportCmd.Flags().BoolVar(
-		&supportCmdFlags.noEncryption, "no-encryption", false,
-		"do not encrypt the support bundle (output is written as-is)",
-	)
-	supportCmd.Flags().StringArrayVar(
-		&supportCmdFlags.encryptionRecipients, "encryption-recipients", nil,
-		"additional age recipients (SSH or age public keys) to encrypt the support bundle to (can be specified multiple times)",
-	)
-	supportCmd.Flags().BoolVar(
-		&supportCmdFlags.encryptionNoDefaultRecipients, "encryption-no-default-recipients", false,
-		"do not encrypt to the default recipients, only to the ones provided via --encryption-recipients",
-	)
+	addSupportEncryptionFlags(supportCmd.Flags())
 	supportCmdFlags.InsecureFlags.AddFlags(supportCmd)
 }

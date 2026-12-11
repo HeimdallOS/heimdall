@@ -13,7 +13,7 @@ counts:
   kernel_arg: 34
   resource: 228
   talosctl_command: 129
-  talosctl_flag: 915
+  talosctl_flag: 916
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -13512,12 +13512,13 @@ categories:
         - --use-cri
     - id: talosctl.support
       name: talosctl support
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: Dump debug information about the cluster
       flags:
         - --cert-fingerprint
         - --cluster
         - --context
+        - --encrypt-to
         - --encryption-no-default-recipients
         - --encryption-recipients
         - --endpoints
@@ -18109,79 +18110,86 @@ categories:
       hidden: true
     - id: talosctl.support.--cert-fingerprint
       name: talosctl support --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.support.--cluster
       name: talosctl support --cluster
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.support.--context
       name: talosctl support --context
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: context to be used in command
       type: string
+    - id: talosctl.support.--encrypt-to
+      name: talosctl support --encrypt-to
+      source: cmd/talosctl/cmd/talos/support.go:88
+      doc: encrypt the bundle with age to this public key (age1..., ssh-ed25519 or
+        ssh-rsa) or to every key in this file; repeat the flag for more recipients
+      type: stringArray
     - id: talosctl.support.--encryption-no-default-recipients
       name: talosctl support --encryption-no-default-recipients
-      source: cmd/talosctl/cmd/talos/support.go:81
-      doc: do not encrypt to the default recipients, only to the ones provided via
-        --encryption-recipients
+      source: cmd/talosctl/cmd/talos/support.go:88
+      doc: do not encrypt to the default recipients
       type: bool
+      hidden: true
     - id: talosctl.support.--encryption-recipients
       name: talosctl support --encryption-recipients
-      source: cmd/talosctl/cmd/talos/support.go:81
-      doc: additional age recipients (SSH or age public keys) to encrypt the support
-        bundle to (can be specified multiple times)
+      source: cmd/talosctl/cmd/talos/support.go:88
+      doc: public keys to encrypt the bundle to
       type: stringArray
+      hidden: true
     - id: talosctl.support.--endpoints
       name: talosctl support --endpoints
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.support.--insecure
       name: talosctl support --insecure
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.support.--no-encryption
       name: talosctl support --no-encryption
-      source: cmd/talosctl/cmd/talos/support.go:81
-      doc: do not encrypt the support bundle (output is written as-is)
+      source: cmd/talosctl/cmd/talos/support.go:88
+      doc: do not encrypt the bundle
       type: bool
+      hidden: true
     - id: talosctl.support.--nodes
       name: talosctl support --nodes
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.support.--num-workers
       name: talosctl support --num-workers
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: number of workers per node
       type: int
     - id: talosctl.support.--output
       name: talosctl support --output
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: output file to write support archive to
       type: string
     - id: talosctl.support.--siderov1-keys-dir
       name: talosctl support --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.support.--talosconfig
       name: talosctl support --talosconfig
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.support.--verbose
       name: talosctl support --verbose
-      source: cmd/talosctl/cmd/talos/support.go:81
+      source: cmd/talosctl/cmd/talos/support.go:88
       doc: verbose output
       type: bool
     - id: talosctl.time.--check
