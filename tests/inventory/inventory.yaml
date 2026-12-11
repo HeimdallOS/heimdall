@@ -9246,7 +9246,7 @@ categories:
       goType: k8s.NodeAnnotationSpecController
     - id: controller.k8s.NodeApplyController
       name: k8s.NodeApplyController
-      source: internal/app/machined/pkg/controllers/k8s/node_apply.go:36
+      source: internal/app/machined/pkg/controllers/k8s/node_apply.go:32
       doc: NodeApplyController watches k8s.NodeLabelSpecs, k8s.NodeTaintSpecs and
         applies them to the k8s Node object.
       area: k8s
