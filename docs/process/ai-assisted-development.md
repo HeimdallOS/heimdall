@@ -8,7 +8,7 @@ Everything that drives the process is public and licensed under Apache-2.0: the 
 
 We modelled the process on the one used by [Kairos](https://github.com/kairos-io), another immutable Linux distribution for Kubernetes, which develops largely with agents too.
 This page describes how HeimdallOS applies it.
-The mechanics of the bot, QA verdicts, edge releases and votes are in [docs/development-process.md](https://github.com/HeimdallOS/heimdall/pull/39), which is added together with those workflows.
+The mechanics of the bot, QA verdicts, edge releases and votes are in [docs/development-process.md](../development-process.md).
 
 ## Agents follow written conventions and shared skills
 
@@ -39,7 +39,6 @@ Every pull request runs these workflows on GitHub-hosted runners or on our own r
 | `pr-title` | The title is a Conventional Commit subject, from which the release notes are built |
 | `e2e-qemu` | Builds the images, boots a QEMU cluster and runs the integration tests; it runs when a pull request has the `e2e-qemu` label and every Sunday on main |
 
-The `pr-title` check and the Sunday run of `e2e-qemu` arrive with the development process change in #39.
 A change to boot, installation or upgrade needs the QEMU run, because a unit test cannot show that a node boots.
 The test levels, the fault library and the schedule of longer runs are described in the [test strategy](../testing/strategy.md).
 
