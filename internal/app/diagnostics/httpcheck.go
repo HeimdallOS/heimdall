@@ -336,26 +336,28 @@ func handshake(ctx context.Context, conn net.Conn, target httpTarget, req *diagn
 
 	cfg := &tls.Config{
 		ServerName: serverName,
-		// The chain is verified in VerifyConnection, so that its details reach the
-		// client even when it does not verify.
-		InsecureSkipVerify: true, //nolint:gosec
+		RootCAs:    roots,
+		// Without insecure_skip_verify, crypto/tls verifies the chain itself; when
+		// it fails, the handshake error carries the certificates for the report.
+		// With it, VerifyConnection still verifies the chain, to report the result.
+		InsecureSkipVerify: req.GetInsecureSkipVerify(), //nolint:gosec // the client asked for it explicitly
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			info.Certificates = describeCertificates(cs.PeerCertificates)
 
-			verifyErr := verifyChain(cs.PeerCertificates, serverName, roots)
-			if verifyErr == nil {
+			if !req.GetInsecureSkipVerify() {
+				// crypto/tls has verified the chain before calling this function.
 				info.Verified = true
 
 				return nil
 			}
 
-			info.VerifyError = verifyErr.Error()
-
-			if req.GetInsecureSkipVerify() {
-				return nil
+			if verifyErr := verifyChain(cs.PeerCertificates, serverName, roots); verifyErr != nil {
+				info.VerifyError = verifyErr.Error()
+			} else {
+				info.Verified = true
 			}
 
-			return fmt.Errorf("the certificate of %s does not verify: %w", serverName, verifyErr)
+			return nil
 		},
 	}
 
@@ -366,6 +368,13 @@ func handshake(ctx context.Context, conn net.Conn, target httpTarget, req *diagn
 	tlsConn := tls.Client(conn, cfg)
 
 	if err := tlsConn.HandshakeContext(ctx); err != nil {
+		if verifyErr, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
+			info.Certificates = describeCertificates(verifyErr.UnverifiedCertificates)
+			info.VerifyError = verifyErr.Err.Error()
+
+			return nil, info, fmt.Errorf("the certificate of %s does not verify: %w", serverName, verifyErr.Err)
+		}
+
 		return nil, info, err
 	}
 
