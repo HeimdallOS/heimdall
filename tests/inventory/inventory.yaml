@@ -13,7 +13,7 @@ counts:
   kernel_arg: 34
   resource: 243
   talosctl_command: 140
-  talosctl_flag: 924
+  talosctl_flag: 929
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -4774,7 +4774,7 @@ categories:
       name: installer.image
       source: pkg/machinery/config/types/runtime/unattended_install.go:81
       doc: Allows for supplying the image used to perform the installation. Image
-        reference for each Talos release can be found on [GitHub releases page](https://github.com/siderolabs/talos/releases).
+        reference for each Talos release can be found on [GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).
       type: string
     - id: config.UnattendedInstallConfig.provisioning
       name: provisioning
@@ -7483,7 +7483,7 @@ categories:
       name: machine.install.image
       source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:640
       doc: Allows for supplying the image used to perform the installation. Image
-        reference for each Talos release can be found on [GitHub releases page](https://github.com/siderolabs/talos/releases).
+        reference for each Talos release can be found on [GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).
       type: string
       deprecated: true
       undocumented: true
@@ -14207,13 +14207,15 @@ categories:
         - --state-dir
     - id: talosctl.reset
       name: talosctl reset
-      source: cmd/talosctl/cmd/talos/reset.go:88
-      doc: Reset a node
+      source: cmd/talosctl/cmd/talos/reset.go:91
+      doc: 'Reset a node: wipe its disks and remove it from the cluster'
       flags:
         - --cluster
         - --context
         - --debug
+        - --dry-run
         - --endpoints
+        - --force-quorum-loss
         - --graceful
         - --nodes
         - --reboot
@@ -14224,6 +14226,7 @@ categories:
         - --user-disks-to-wipe
         - --wait
         - --wipe-mode
+        - --yes
     - id: talosctl.restart
       name: talosctl restart
       source: cmd/talosctl/cmd/talos/restart.go:35
@@ -14484,18 +14487,20 @@ categories:
       hidden: true
     - id: talosctl.wipe
       name: talosctl wipe
-      source: cmd/talosctl/cmd/talos/wipe.go:26
+      source: cmd/talosctl/cmd/talos/wipe.go:27
       doc: Wipe block device or volumes
       flags:
         - --cluster
         - --context
+        - --dry-run
         - --endpoints
         - --nodes
         - --siderov1-keys-dir
         - --talosconfig
+        - --yes
     - id: talosctl.wipe.disk
       name: talosctl wipe disk
-      source: cmd/talosctl/cmd/talos/wipe.go:48
+      source: cmd/talosctl/cmd/talos/wipe.go:49
       doc: Wipe a block device (disk or partition) which is not used as a volume
       flags:
         - --cert-fingerprint
@@ -14506,28 +14511,28 @@ categories:
         - --skip-volume-check
     - id: talosctl.wipe.lv
       name: talosctl wipe lv
-      source: cmd/talosctl/cmd/talos/wipe.go:122
+      source: cmd/talosctl/cmd/talos/wipe.go:133
       doc: Remove an LVM logical volume
       flags:
         - --cert-fingerprint
         - --insecure
     - id: talosctl.wipe.md
       name: talosctl wipe md
-      source: cmd/talosctl/cmd/talos/wipe.go:256
+      source: cmd/talosctl/cmd/talos/wipe.go:295
       doc: Destroy an MD (software RAID) array
       flags:
         - --cert-fingerprint
         - --insecure
     - id: talosctl.wipe.pv
       name: talosctl wipe pv
-      source: cmd/talosctl/cmd/talos/wipe.go:213
+      source: cmd/talosctl/cmd/talos/wipe.go:243
       doc: Remove an LVM physical volume label
       flags:
         - --cert-fingerprint
         - --insecure
     - id: talosctl.wipe.vg
       name: talosctl wipe vg
-      source: cmd/talosctl/cmd/talos/wipe.go:170
+      source: cmd/talosctl/cmd/talos/wipe.go:190
       doc: Remove an LVM volume group (cascades to its LVs)
       flags:
         - --cert-fingerprint
@@ -18506,81 +18511,98 @@ categories:
       type: string
     - id: talosctl.reset.--cluster
       name: talosctl reset --cluster
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.reset.--context
       name: talosctl reset --context
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: context to be used in command
       type: string
     - id: talosctl.reset.--debug
       name: talosctl reset --debug
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: debug operation from kernel logs. --wait is set to true when this flag
         is set
       type: bool
+    - id: talosctl.reset.--dry-run
+      name: talosctl reset --dry-run
+      source: cmd/talosctl/cmd/talos/reset.go:91
+      doc: print the summary and exit without resetting anything
+      type: bool
     - id: talosctl.reset.--endpoints
       name: talosctl reset --endpoints
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: override default endpoints in Talos configuration
       type: stringSlice
+    - id: talosctl.reset.--force-quorum-loss
+      name: talosctl reset --force-quorum-loss
+      source: cmd/talosctl/cmd/talos/reset.go:91
+      doc: reset even if etcd is left without quorum, or every etcd member of a cluster
+        with other nodes is reset
+      type: bool
     - id: talosctl.reset.--graceful
       name: talosctl reset --graceful
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: if true, attempt to cordon/drain node and leave etcd (if applicable)
       type: bool
     - id: talosctl.reset.--nodes
       name: talosctl reset --nodes
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.reset.--reboot
       name: talosctl reset --reboot
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: if true, reboot the node after resetting instead of shutting down
       type: bool
     - id: talosctl.reset.--siderov1-keys-dir
       name: talosctl reset --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.reset.--system-labels-to-wipe
       name: talosctl reset --system-labels-to-wipe
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: if set, just wipe selected system disk partitions by label but keep other
         partitions intact
       type: stringSlice
     - id: talosctl.reset.--talosconfig
       name: talosctl reset --talosconfig
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.reset.--timeout
       name: talosctl reset --timeout
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: time to wait for the operation is complete if --debug or --wait is set
       type: duration
     - id: talosctl.reset.--user-disks-to-wipe
       name: talosctl reset --user-disks-to-wipe
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: if set, wipes defined devices in the list
       type: stringSlice
     - id: talosctl.reset.--wait
       name: talosctl reset --wait
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: wait for the operation to complete, tracking its progress. always set to
         true when --debug is set
       type: bool
     - id: talosctl.reset.--wipe-mode
       name: talosctl reset --wipe-mode
-      source: cmd/talosctl/cmd/talos/reset.go:88
+      source: cmd/talosctl/cmd/talos/reset.go:91
       doc: disk reset mode
       type: all, system-disk, user-disks
+    - id: talosctl.reset.--yes
+      name: talosctl reset --yes
+      source: cmd/talosctl/cmd/talos/reset.go:91
+      doc: reset the nodes without asking for confirmation; required when standard
+        input is not a terminal
+      type: bool
     - id: talosctl.restart.--cluster
       name: talosctl restart --cluster
       source: cmd/talosctl/cmd/talos/restart.go:35
@@ -19520,113 +19542,124 @@ categories:
       type: virtiofs
     - id: talosctl.wipe.--cluster
       name: talosctl wipe --cluster
-      source: cmd/talosctl/cmd/talos/wipe.go:26
+      source: cmd/talosctl/cmd/talos/wipe.go:27
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.wipe.--context
       name: talosctl wipe --context
-      source: cmd/talosctl/cmd/talos/wipe.go:26
+      source: cmd/talosctl/cmd/talos/wipe.go:27
       doc: context to be used in command
       type: string
+    - id: talosctl.wipe.--dry-run
+      name: talosctl wipe --dry-run
+      source: cmd/talosctl/cmd/talos/wipe.go:27
+      doc: print the summary and exit without wiping anything
+      type: bool
     - id: talosctl.wipe.--endpoints
       name: talosctl wipe --endpoints
-      source: cmd/talosctl/cmd/talos/wipe.go:26
+      source: cmd/talosctl/cmd/talos/wipe.go:27
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.wipe.--nodes
       name: talosctl wipe --nodes
-      source: cmd/talosctl/cmd/talos/wipe.go:26
+      source: cmd/talosctl/cmd/talos/wipe.go:27
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.wipe.--siderov1-keys-dir
       name: talosctl wipe --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/wipe.go:26
+      source: cmd/talosctl/cmd/talos/wipe.go:27
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.wipe.--talosconfig
       name: talosctl wipe --talosconfig
-      source: cmd/talosctl/cmd/talos/wipe.go:26
+      source: cmd/talosctl/cmd/talos/wipe.go:27
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
+    - id: talosctl.wipe.--yes
+      name: talosctl wipe --yes
+      source: cmd/talosctl/cmd/talos/wipe.go:27
+      doc: wipe without asking for confirmation; required when standard input is not
+        a terminal
+      type: bool
     - id: talosctl.wipe.disk.--cert-fingerprint
       name: talosctl wipe disk --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:48
+      source: cmd/talosctl/cmd/talos/wipe.go:49
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.disk.--drop-partition
       name: talosctl wipe disk --drop-partition
-      source: cmd/talosctl/cmd/talos/wipe.go:48
+      source: cmd/talosctl/cmd/talos/wipe.go:49
       doc: drop partition after wipe (if applicable)
       type: bool
     - id: talosctl.wipe.disk.--insecure
       name: talosctl wipe disk --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:48
+      source: cmd/talosctl/cmd/talos/wipe.go:49
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.wipe.disk.--method
       name: talosctl wipe disk --method
-      source: cmd/talosctl/cmd/talos/wipe.go:48
+      source: cmd/talosctl/cmd/talos/wipe.go:49
       doc: wipe method to use [FAST ZEROES]
       type: string
     - id: talosctl.wipe.disk.--skip-secondary-check
       name: talosctl wipe disk --skip-secondary-check
-      source: cmd/talosctl/cmd/talos/wipe.go:48
+      source: cmd/talosctl/cmd/talos/wipe.go:49
       doc: skip secondary disk check (e.g. underlying disk for RAID or LVM), use with
         caution
       type: bool
       hidden: true
     - id: talosctl.wipe.disk.--skip-volume-check
       name: talosctl wipe disk --skip-volume-check
-      source: cmd/talosctl/cmd/talos/wipe.go:48
+      source: cmd/talosctl/cmd/talos/wipe.go:49
       doc: skip volume check
       type: bool
       hidden: true
     - id: talosctl.wipe.lv.--cert-fingerprint
       name: talosctl wipe lv --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:122
+      source: cmd/talosctl/cmd/talos/wipe.go:133
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.lv.--insecure
       name: talosctl wipe lv --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:122
+      source: cmd/talosctl/cmd/talos/wipe.go:133
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.wipe.md.--cert-fingerprint
       name: talosctl wipe md --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:256
+      source: cmd/talosctl/cmd/talos/wipe.go:295
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.md.--insecure
       name: talosctl wipe md --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:256
+      source: cmd/talosctl/cmd/talos/wipe.go:295
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.wipe.pv.--cert-fingerprint
       name: talosctl wipe pv --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:213
+      source: cmd/talosctl/cmd/talos/wipe.go:243
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.pv.--insecure
       name: talosctl wipe pv --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:213
+      source: cmd/talosctl/cmd/talos/wipe.go:243
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.wipe.vg.--cert-fingerprint
       name: talosctl wipe vg --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:170
+      source: cmd/talosctl/cmd/talos/wipe.go:190
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.vg.--insecure
       name: talosctl wipe vg --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:170
+      source: cmd/talosctl/cmd/talos/wipe.go:190
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
