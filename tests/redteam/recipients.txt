@@ -1,0 +1,4 @@
+# Public keys that may decrypt the private results of the security stand.
+# One age public key (age1...) or SSH public key (ssh-ed25519 ..., ssh-rsa ...)
+# per line; only maintainers who handle security reports belong here.
+# Decrypt an archive with: age --decrypt -i ~/.ssh/id_ed25519 results.tar.age | tar -xz

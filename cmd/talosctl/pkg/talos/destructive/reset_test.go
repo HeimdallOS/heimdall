@@ -6,6 +6,7 @@ package destructive_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -184,10 +185,10 @@ func TestRenderNonGracefulUserDisks(t *testing.T) {
 // fiveMembers is threeNodeCluster with two more etcd members which are not targeted.
 func fiveMembers() map[string]*fakeNode {
 	fakes := threeNodeCluster()
-	members := append(fakes["10.5.0.2"].members,
-		destructive.EtcdMember{ID: "d4", Hostname: "cp-4"},
-		destructive.EtcdMember{ID: "e5", Hostname: "cp-5"},
-	)
+	members := slices.Concat(fakes["10.5.0.2"].members, []destructive.EtcdMember{
+		{ID: "d4", Hostname: "cp-4"},
+		{ID: "e5", Hostname: "cp-5"},
+	})
 
 	for _, f := range fakes {
 		f.members = members
@@ -289,7 +290,7 @@ func TestQuorum(t *testing.T) {
 			name: "learners do not count",
 			fakes: func() map[string]*fakeNode {
 				fakes := threeNodeCluster()
-				members := append(fakes["10.5.0.2"].members, destructive.EtcdMember{ID: "d4", Hostname: "cp-4", Learner: true})
+				members := slices.Concat(fakes["10.5.0.2"].members, []destructive.EtcdMember{{ID: "d4", Hostname: "cp-4", Learner: true}})
 
 				for _, f := range fakes {
 					f.members = members

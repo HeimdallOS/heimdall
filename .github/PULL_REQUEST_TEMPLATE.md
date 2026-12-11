@@ -32,3 +32,4 @@ What should a tester try, and on what kind of cluster?
 - [ ] The title is a Conventional Commit subject, such as `fix(network): ...`.
 - [ ] I added or updated tests.
 - [ ] `make lint` and `make unit-tests` pass.
+- [ ] Go code only: `hack/heimdall/lint-heimdall.sh` passes, and a maintainer, or an agent in the maintainer role, reviewed the change against `docs/process/code-style.md`.

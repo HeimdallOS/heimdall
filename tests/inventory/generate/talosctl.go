@@ -5,8 +5,6 @@ package main
 
 import (
 	"go/ast"
-	"os"
-	"path/filepath"
 	"reflect"
 	"runtime"
 	"sort"
@@ -110,42 +108,41 @@ func commandSource(ix *sourceIndex, c *cobra.Command, uses map[string][]string) 
 func indexCobraUses(ix *sourceIndex) (map[string][]string, error) {
 	uses := map[string][]string{}
 
-	err := filepath.WalkDir(filepath.Join(ix.root, talosctlDir), func(path string, d os.DirEntry, err error) error {
-		if err != nil || !d.IsDir() {
-			return err
-		}
-
-		rel, err := filepath.Rel(ix.root, path)
-		if err != nil {
-			return err
-		}
-
-		for _, f := range ix.dir(filepath.ToSlash(rel)).files {
+	err := ix.walkPackageDirs(talosctlDir, func(_ string, dir *dirIndex) {
+		for _, f := range dir.files {
 			ast.Inspect(f, func(n ast.Node) bool {
-				kv, ok := n.(*ast.KeyValueExpr)
-				if !ok {
-					return true
-				}
-
-				if key, ok := kv.Key.(*ast.Ident); !ok || key.Name != "Use" {
-					return true
-				}
-
-				value, ok := stringValue(kv.Value)
-				if !ok {
-					return true
-				}
-
-				if fields := strings.Fields(value); len(fields) > 0 {
-					uses[fields[0]] = append(uses[fields[0]], ix.location(ix.fset.Position(kv.Pos())))
+				if word, ok := cobraUseWord(n); ok {
+					uses[word] = append(uses[word], ix.location(ix.fset.Position(n.Pos())))
 				}
 
 				return true
 			})
 		}
-
-		return nil
 	})
 
 	return uses, err
+}
+
+// cobraUseWord returns the command name of a Use: "name [flags]" field.
+func cobraUseWord(n ast.Node) (string, bool) {
+	kv, ok := n.(*ast.KeyValueExpr)
+	if !ok {
+		return "", false
+	}
+
+	if key, ok := kv.Key.(*ast.Ident); !ok || key.Name != "Use" {
+		return "", false
+	}
+
+	value, ok := stringValue(kv.Value)
+	if !ok {
+		return "", false
+	}
+
+	fields := strings.Fields(value)
+	if len(fields) == 0 {
+		return "", false
+	}
+
+	return fields[0], true
 }

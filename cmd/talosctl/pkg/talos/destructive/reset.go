@@ -103,51 +103,84 @@ func NewResetPlan(opts ResetOptions, nodes []NodeFacts) ResetPlan {
 	}
 }
 
-//nolint:gocyclo
 func assessEtcd(nodes []NodeFacts) EtcdImpact {
-	var impact EtcdImpact
+	members, known := firstEtcdMemberList(nodes)
 
-	var members []EtcdMember
+	impact := EtcdImpact{Known: known}
+	impact.Members, impact.Targeted = targetedVoters(members, nodes)
+	impact.Unchecked = uncheckedNodes(nodes, known)
+	impact.WholeCluster = resetsWholeCluster(nodes)
 
+	return impact
+}
+
+// firstEtcdMemberList returns the etcd member list of the first node that reported
+// one. Every member reports the same list, so one is enough.
+func firstEtcdMemberList(nodes []NodeFacts) ([]EtcdMember, bool) {
 	for _, n := range nodes {
 		if n.EtcdMembers != nil {
-			members = n.EtcdMembers
-			impact.Known = true
-
-			break
+			return n.EtcdMembers, true
 		}
 	}
+
+	return nil, false
+}
+
+// targetedVoters counts the voting members and returns the hostnames of those that
+// the reset removes. Learners do not vote, so they do not count towards quorum.
+func targetedVoters(members []EtcdMember, nodes []NodeFacts) (int, []string) {
+	var (
+		voters   int
+		targeted []string
+	)
 
 	for _, m := range members {
 		if m.Learner {
 			continue
 		}
 
-		impact.Members++
+		voters++
 
-		for _, n := range nodes {
-			matched := n.EtcdMemberID != "" && n.EtcdMemberID == m.ID
-			// fall back to the hostname, which is the etcd member name, when the local member ID is unknown
-			matched = matched || (n.EtcdMemberID == "" && n.mayBeEtcdMember() && n.Hostname != "" && n.Hostname == m.Hostname)
-
-			if matched {
-				impact.Targeted = append(impact.Targeted, m.Hostname)
-
-				break
-			}
+		if slices.ContainsFunc(nodes, func(n NodeFacts) bool { return n.isEtcdMember(m) }) {
+			targeted = append(targeted, m.Hostname)
 		}
 	}
+
+	return voters, targeted
+}
+
+// isEtcdMember reports whether the node is the etcd member m. When the node could not
+// report its local member ID, the hostname is compared instead, because etcd names a
+// member after the hostname of its node.
+func (n NodeFacts) isEtcdMember(m EtcdMember) bool {
+	if n.EtcdMemberID != "" {
+		return n.EtcdMemberID == m.ID
+	}
+
+	return n.mayBeEtcdMember() && n.Hostname != "" && n.Hostname == m.Hostname
+}
+
+// uncheckedNodes lists the nodes that may be etcd members but could not be matched
+// with the member list.
+func uncheckedNodes(nodes []NodeFacts, membersKnown bool) []string {
+	var unchecked []string
 
 	for _, n := range nodes {
 		if !n.mayBeEtcdMember() {
 			continue
 		}
 
-		if !impact.Known || (n.EtcdMemberID == "" && n.Hostname == "") {
-			impact.Unchecked = append(impact.Unchecked, n.name())
+		if !membersKnown || (n.EtcdMemberID == "" && n.Hostname == "") {
+			unchecked = append(unchecked, n.name())
 		}
 	}
 
+	return unchecked
+}
+
+// resetsWholeCluster reports whether discovery shows that every member of the cluster
+// is among the reset nodes. Without discovery data it reports false.
+func resetsWholeCluster(nodes []NodeFacts) bool {
 	var discovered []string
 
 	for _, n := range nodes {
@@ -158,19 +191,17 @@ func assessEtcd(nodes []NodeFacts) EtcdImpact {
 		}
 	}
 
-	if len(discovered) > 0 {
-		impact.WholeCluster = true
+	if len(discovered) == 0 {
+		return false
+	}
 
-		for _, hostname := range discovered {
-			if !slices.ContainsFunc(nodes, func(n NodeFacts) bool { return n.Hostname == hostname }) {
-				impact.WholeCluster = false
-
-				break
-			}
+	for _, hostname := range discovered {
+		if !slices.ContainsFunc(nodes, func(n NodeFacts) bool { return n.Hostname == hostname }) {
+			return false
 		}
 	}
 
-	return impact
+	return true
 }
 
 // Refusal returns why the reset is unsafe, or nil when it is not.
@@ -346,29 +377,21 @@ func (p ResetPlan) wipesLabel(label string) bool {
 	return len(p.Options.SystemLabelsToWipe) == 0 || slices.Contains(p.Options.SystemLabelsToWipe, label)
 }
 
+// Wipes says what the reset wipes on the node, and what that data is.
+func (p ResetPlan) Wipes(n NodeFacts) string {
+	what, meaning := p.describeWipe(n)
+	if meaning == "" {
+		return what
+	}
+
+	return fmt.Sprintf("%s (%s)", what, meaning)
+}
+
 func (p ResetPlan) describeWipe(n NodeFacts) (string, string) {
 	var what, meaning []string
 
 	if p.wipesSystemDisk() {
-		if len(p.Options.SystemLabelsToWipe) == 0 {
-			disk := "the whole system disk"
-			if n.SystemDisk != "" {
-				disk += " " + n.SystemDisk
-			}
-
-			what = append(what, disk)
-			meaning = append(meaning, "every partition: boot files, machine configuration and all data")
-		} else {
-			what = append(what, strings.Join(p.Options.SystemLabelsToWipe, ", "))
-
-			for _, label := range p.Options.SystemLabelsToWipe {
-				if m, ok := systemLabelMeaning[label]; ok {
-					meaning = append(meaning, m)
-				} else {
-					meaning = append(meaning, "all data in "+label)
-				}
-			}
-		}
+		what, meaning = p.describeSystemDiskWipe(n)
 	}
 
 	if len(p.Options.UserDisksToWipe) > 0 && p.Options.Mode != machineapi.ResetRequest_SYSTEM_DISK {
@@ -381,6 +404,30 @@ func (p ResetPlan) describeWipe(n NodeFacts) (string, string) {
 	}
 
 	return strings.Join(what, "; "), strings.Join(meaning, "; ")
+}
+
+// describeSystemDiskWipe says which parts of the system disk the reset wipes and what
+// they hold: the whole disk, or only the partitions named with --system-labels-to-wipe.
+func (p ResetPlan) describeSystemDiskWipe(n NodeFacts) (what, meaning []string) {
+	if len(p.Options.SystemLabelsToWipe) == 0 {
+		disk := "the whole system disk"
+		if n.SystemDisk != "" {
+			disk += " " + n.SystemDisk
+		}
+
+		return []string{disk}, []string{"every partition: boot files, machine configuration and all data"}
+	}
+
+	for _, label := range p.Options.SystemLabelsToWipe {
+		m, ok := systemLabelMeaning[label]
+		if !ok {
+			m = "all data in " + label
+		}
+
+		meaning = append(meaning, m)
+	}
+
+	return []string{strings.Join(p.Options.SystemLabelsToWipe, ", ")}, meaning
 }
 
 func (p ResetPlan) describeAfter() string {

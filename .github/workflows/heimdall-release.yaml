@@ -192,6 +192,10 @@ jobs:
       - name: push the images to ghcr.io
         id: push
         env:
+          # The login lives in a directory of this job only. A login in the
+          # runner's own docker config would outlive a cancelled job and make
+          # later builds send this expired token for public images.
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
           GH_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -206,6 +210,7 @@ jobs:
           cat _out/images.txt
       - name: sign the images and attach the SBOM
         env:
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
           COSIGN_YES: "true"
         run: |
           while read -r image; do
@@ -258,6 +263,8 @@ jobs:
           fi
           docker rm -f heimdall-release-registry || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz release-files
+          rm -rf "${RUNNER_TEMP}/registry-auth"
+          # Earlier runs logged in to the runner's own docker config.
           crane auth logout ghcr.io 2>/dev/null || true
       - name: free disk space on the runner
         if: always()

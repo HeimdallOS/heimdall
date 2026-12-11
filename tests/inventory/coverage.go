@@ -137,27 +137,40 @@ func readScenarios(dir string) (patterns []pattern, scenarios int, err error) {
 			return nil
 		}
 
-		raw, err := os.ReadFile(path)
+		covers, err := readScenarioCovers(path)
 		if err != nil {
 			return err
 		}
 
-		var s scenario
-
-		if err := yaml.Unmarshal(raw, &s); err != nil {
-			return fmt.Errorf("cannot parse the scenario %q: %w", path, err)
-		}
-
 		scenarios++
 
-		for _, text := range s.Covers {
+		for _, text := range covers {
 			patterns = append(patterns, pattern{text: text, file: filepath.ToSlash(path), re: compilePattern(text)})
 		}
 
 		return nil
 	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("reading the scenarios in %q: %w", dir, err)
+	}
 
-	return patterns, scenarios, err
+	return patterns, scenarios, nil
+}
+
+// readScenarioCovers returns the covers: entries of one scenario file.
+func readScenarioCovers(path string) ([]string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading %q: %w", path, err)
+	}
+
+	var s scenario
+
+	if err := yaml.Unmarshal(raw, &s); err != nil {
+		return nil, fmt.Errorf("parsing %q: %w", path, err)
+	}
+
+	return s.Covers, nil
 }
 
 // compilePattern turns a covers: entry into a regular expression that matches
@@ -274,7 +287,9 @@ func writeMarkdown(w io.Writer, r Report) error {
 		fmt.Fprintf(&b, "\n</details>\n")
 	}
 
-	_, err := io.WriteString(w, b.String())
+	if _, err := io.WriteString(w, b.String()); err != nil {
+		return fmt.Errorf("writing the coverage report: %w", err)
+	}
 
-	return err
+	return nil
 }

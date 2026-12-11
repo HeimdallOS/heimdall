@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -136,6 +137,46 @@ func (ix *sourceIndex) dir(rel string) *dirIndex {
 	return d
 }
 
+// walkPackageDirs calls fn for every package directory under the repository-relative
+// directory base, skipping testdata.
+func (ix *sourceIndex) walkPackageDirs(base string, fn func(rel string, dir *dirIndex)) error {
+	err := filepath.WalkDir(filepath.Join(ix.root, base), func(path string, d os.DirEntry, err error) error {
+		if err != nil || !d.IsDir() {
+			return err
+		}
+
+		if d.Name() == "testdata" {
+			return filepath.SkipDir
+		}
+
+		rel, err := filepath.Rel(ix.root, path)
+		if err != nil {
+			return fmt.Errorf("resolving %q: %w", path, err)
+		}
+
+		rel = filepath.ToSlash(rel)
+		fn(rel, ix.dir(rel))
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("walking %s: %w", base, err)
+	}
+
+	return nil
+}
+
+// constValue returns the string value of a package-level constant of the directory.
+func (d *dirIndex) constValue(name string) (string, bool) {
+	for _, c := range d.consts {
+		if c.name == name {
+			return c.value, true
+		}
+	}
+
+	return "", false
+}
+
 func (ix *sourceIndex) indexFile(d *dirIndex, f *ast.File) {
 	for _, n := range f.Decls {
 		switch n := n.(type) {
@@ -165,56 +206,67 @@ func (ix *sourceIndex) indexGenDecl(d *dirIndex, n *ast.GenDecl) {
 	for _, spec := range n.Specs {
 		switch spec := spec.(type) {
 		case *ast.TypeSpec:
-			doc := spec.Doc
-			if doc == nil {
-				doc = n.Doc
-			}
-
-			setOnce(d.types, spec.Name.Name, decl{pos: ix.fset.Position(spec.Pos()), doc: doc.Text(), node: spec})
-
-			st, ok := spec.Type.(*ast.StructType)
-			if !ok {
-				continue
-			}
-
-			for _, field := range st.Fields.List {
-				fdoc := field.Doc.Text()
-				if fdoc == "" {
-					fdoc = field.Comment.Text()
-				}
-
-				for _, name := range fieldNames(field) {
-					setOnce(d.fields, spec.Name.Name+"."+name, decl{pos: ix.fset.Position(field.Pos()), doc: fdoc, node: field})
-				}
-			}
+			ix.indexTypeSpec(d, n, spec)
 		case *ast.ValueSpec:
-			if n.Tok != token.CONST {
-				continue
-			}
-
-			doc := spec.Doc
-			if doc == nil {
-				doc = n.Doc
-			}
-
-			for i, name := range spec.Names {
-				if i >= len(spec.Values) {
-					continue
-				}
-
-				value, ok := stringValue(spec.Values[i])
-				if !ok {
-					continue
-				}
-
-				d.consts = append(d.consts, constDecl{
-					decl:  decl{pos: ix.fset.Position(name.Pos()), doc: doc.Text(), node: spec},
-					name:  name.Name,
-					value: value,
-				})
+			if n.Tok == token.CONST {
+				ix.indexConstSpec(d, n, spec)
 			}
 		}
 	}
+}
+
+// indexTypeSpec records a type and, for a struct, each of its fields.
+func (ix *sourceIndex) indexTypeSpec(d *dirIndex, n *ast.GenDecl, spec *ast.TypeSpec) {
+	setOnce(d.types, spec.Name.Name, decl{pos: ix.fset.Position(spec.Pos()), doc: specDoc(spec.Doc, n), node: spec})
+
+	st, ok := spec.Type.(*ast.StructType)
+	if !ok {
+		return
+	}
+
+	for _, field := range st.Fields.List {
+		fdoc := field.Doc.Text()
+		if fdoc == "" {
+			fdoc = field.Comment.Text()
+		}
+
+		for _, name := range fieldNames(field) {
+			setOnce(d.fields, spec.Name.Name+"."+name, decl{pos: ix.fset.Position(field.Pos()), doc: fdoc, node: field})
+		}
+	}
+}
+
+// indexConstSpec records the constants of a spec that have a string value.
+func (ix *sourceIndex) indexConstSpec(d *dirIndex, n *ast.GenDecl, spec *ast.ValueSpec) {
+	doc := specDoc(spec.Doc, n)
+
+	for i, name := range spec.Names {
+		if i >= len(spec.Values) {
+			continue
+		}
+
+		value, ok := stringValue(spec.Values[i])
+		if !ok {
+			continue
+		}
+
+		d.consts = append(d.consts, constDecl{
+			decl:  decl{pos: ix.fset.Position(name.Pos()), doc: doc, node: spec},
+			name:  name.Name,
+			value: value,
+		})
+	}
+}
+
+// specDoc returns the doc comment of a spec or, when the spec has none, the comment of
+// the declaration that holds it: a lone "type Foo struct" carries its comment on the
+// declaration, not on the spec.
+func specDoc(doc *ast.CommentGroup, n *ast.GenDecl) string {
+	if doc == nil {
+		doc = n.Doc
+	}
+
+	return doc.Text()
 }
 
 // fieldNames returns the names a struct field is known by; an embedded field is

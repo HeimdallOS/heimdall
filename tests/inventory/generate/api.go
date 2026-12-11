@@ -5,6 +5,7 @@ package main
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -43,7 +44,7 @@ func collectAPI(root string) (services, methods []Item, err error) {
 
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
-			return err
+			return fmt.Errorf("resolving %q: %w", path, err)
 		}
 
 		s, m, err := parseProto(path, filepath.ToSlash(rel))
@@ -52,39 +53,28 @@ func collectAPI(root string) (services, methods []Item, err error) {
 
 		return err
 	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("walking %s: %w", apiDir, err)
+	}
 
-	return services, methods, err
+	return services, methods, nil
 }
 
 // parseProto extracts services and methods from one .proto file with their leading comments.
 func parseProto(path, rel string) (services, methods []Item, err error) {
-	f, err := os.Open(path)
+	lines, err := readLines(path)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	defer f.Close() //nolint:errcheck
-
 	var (
-		lines   []string
 		pkg     string
 		service string
 		comment []string
 	)
 
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
-	}
-
-	if err := scanner.Err(); err != nil {
-		return nil, nil, err
-	}
-
 	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-
-		if text, ok := strings.CutPrefix(trimmed, "//"); ok {
+		if text, ok := strings.CutPrefix(strings.TrimSpace(line), "//"); ok {
 			comment = append(comment, strings.TrimSpace(text))
 
 			continue
@@ -94,15 +84,10 @@ func parseProto(path, rel string) (services, methods []Item, err error) {
 		doc := strings.Join(comment, "\n")
 		comment = nil
 
-		if m := protoPackageRe.FindStringSubmatch(line); m != nil {
-			pkg = m[1]
-
-			continue
-		}
-
-		if m := protoServiceRe.FindStringSubmatch(line); m != nil {
-			service = m[1]
-
+		if name, ok := submatch(protoPackageRe, line); ok {
+			pkg = name
+		} else if name, ok := submatch(protoServiceRe, line); ok {
+			service = name
 			services = append(services, Item{
 				ID:         "api." + pkg + "." + service,
 				Name:       pkg + "." + service,
@@ -110,53 +95,95 @@ func parseProto(path, rel string) (services, methods []Item, err error) {
 				Doc:        summary(doc),
 				Deprecated: isDeprecated(doc),
 			})
-
-			continue
+		} else if name, ok := submatch(protoRPCNameRe, line); ok {
+			signature, body := rpcDeclaration(lines, i)
+			methods = append(methods, Item{
+				ID:         "api." + pkg + "." + service + "." + name,
+				Name:       service + "." + name,
+				Source:     source,
+				Doc:        summary(doc),
+				Streaming:  streamingDirections(signature),
+				Deprecated: isDeprecated(doc) || strings.Contains(body, "deprecated = true"),
+			})
 		}
-
-		m := protoRPCNameRe.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-
-		// A method signature may span several lines, and a method body may hold options.
-		signature := line
-		for j := i + 1; j < len(lines) && j <= i+4 && !protoRPCRe.MatchString(signature); j++ {
-			signature += " " + strings.TrimSpace(lines[j])
-		}
-
-		body := signature
-		if strings.Contains(signature, "{") && !strings.Contains(signature, "}") {
-			for j := i + 1; j < len(lines) && j <= i+10; j++ {
-				body += " " + strings.TrimSpace(lines[j])
-
-				if strings.TrimSpace(lines[j]) == "}" {
-					break
-				}
-			}
-		}
-
-		var streaming []string
-
-		if sm := protoRPCRe.FindStringSubmatch(signature); sm != nil {
-			if sm[2] != "" {
-				streaming = append(streaming, "client")
-			}
-
-			if sm[3] != "" {
-				streaming = append(streaming, "server")
-			}
-		}
-
-		methods = append(methods, Item{
-			ID:         "api." + pkg + "." + service + "." + m[1],
-			Name:       service + "." + m[1],
-			Source:     source,
-			Doc:        summary(doc),
-			Streaming:  strings.Join(streaming, ","),
-			Deprecated: isDeprecated(doc) || strings.Contains(body, "deprecated = true"),
-		})
 	}
 
 	return services, methods, nil
+}
+
+func readLines(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("opening %s: %w", path, err)
+	}
+
+	defer f.Close() //nolint:errcheck // read-only file, nothing to flush
+
+	var lines []string
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		lines = append(lines, scanner.Text())
+	}
+
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("reading %s: %w", path, err)
+	}
+
+	return lines, nil
+}
+
+// submatch returns the first group of re in line.
+func submatch(re *regexp.Regexp, line string) (string, bool) {
+	m := re.FindStringSubmatch(line)
+	if m == nil {
+		return "", false
+	}
+
+	return m[1], true
+}
+
+// rpcDeclaration returns the signature of the rpc that starts at lines[i] and the
+// signature with the body of options that may follow it. Either may span several lines.
+func rpcDeclaration(lines []string, i int) (signature, body string) {
+	signature = lines[i]
+	for j := i + 1; j < len(lines) && j <= i+4 && !protoRPCRe.MatchString(signature); j++ {
+		signature += " " + strings.TrimSpace(lines[j])
+	}
+
+	body = signature
+	if !strings.Contains(signature, "{") || strings.Contains(signature, "}") {
+		return signature, body
+	}
+
+	for j := i + 1; j < len(lines) && j <= i+10; j++ {
+		body += " " + strings.TrimSpace(lines[j])
+
+		if strings.TrimSpace(lines[j]) == "}" {
+			break
+		}
+	}
+
+	return signature, body
+}
+
+// streamingDirections returns "client", "server" or "client,server" for a streaming
+// rpc signature, and an empty string for a unary one.
+func streamingDirections(signature string) string {
+	sm := protoRPCRe.FindStringSubmatch(signature)
+	if sm == nil {
+		return ""
+	}
+
+	var streaming []string
+
+	if sm[2] != "" {
+		streaming = append(streaming, "client")
+	}
+
+	if sm[3] != "" {
+		streaming = append(streaming, "server")
+	}
+
+	return strings.Join(streaming, ",")
 }

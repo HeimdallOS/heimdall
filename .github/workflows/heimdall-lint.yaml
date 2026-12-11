@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Lints the Go files that a pull request adds or changes and that HeimdallOS
+# wrote under Apache-2.0, with the stricter rules of .golangci-heimdall.yml.
+# Code inherited from Talos is not checked here. The rules are explained in
+# docs/process/code-style.md.
+name: heimdall-lint
+"on":
+  pull_request:
+    branches:
+      - main
+      - release-*
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  code-style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: set up Go
+        uses: actions/setup-go@v5
+        with:
+          # The release the images are built with; golangci-lint must be built
+          # with a Go release at least as new as the code it checks.
+          go-version: "1.27.5"
+      - name: build golangci-lint
+        # The same way "make lint" builds it: the builder comes from tools/go.mod,
+        # and "golangci-lint custom" builds the version pinned in .custom-gcl.yml
+        # with our plugins. A plain "go install" of that version links an older
+        # golang.org/x/tools that cannot read the export data of Go 1.27.
+        run: |
+          go build -o "${RUNNER_TEMP}/golangci-lint-builder" github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+          "${RUNNER_TEMP}/golangci-lint-builder" custom
+          echo "GOLANGCI_LINT=${GITHUB_WORKSPACE}/custom-gcl" >> "${GITHUB_ENV}"
+      - name: lint HeimdallOS Go files changed by the pull request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: hack/heimdall/lint-heimdall.sh "${BASE_SHA}" "${HEAD_SHA}"
