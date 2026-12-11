@@ -389,6 +389,16 @@ generate: ## Generates code from protobuf service definitions and machinery conf
 docs: ## Generates the documentation for machine config, and talosctl.
 	@$(MAKE) local-$@ DEST=./ PLATFORM=linux/amd64
 
+INVENTORY_FORMAT ?= markdown
+
+.PHONY: inventory
+inventory: ## Regenerates the feature inventory in tests/inventory/inventory.yaml from the source tree.
+	CGO_ENABLED=0 go run ./tests/inventory/generate -root . -output tests/inventory/inventory.yaml
+
+.PHONY: inventory-coverage
+inventory-coverage: ## Reports which inventory elements the scenarios in tests/scenarios cover (INVENTORY_FORMAT=markdown|json).
+	@go run ./tests/inventory -inventory tests/inventory/inventory.yaml -scenarios tests/scenarios -format $(INVENTORY_FORMAT)
+
 # Local Artifacts
 
 .PHONY: kernel
