@@ -106,7 +106,6 @@ jobs:
           docker run --rm --network host -v "$HOME/day2:/w:ro" -v "$HOME/out:/out" \
             mcr.microsoft.com/playwright/python:v1.52.0-noble \
             bash -c 'pip install -q playwright==1.52.0 && python /w/shots.py /out' || true
-          rec 11-reset
       - name: collect logs
         if: always()
         env:

@@ -5,8 +5,10 @@ cd ~/day2
 run cat metrics-cp.yaml
 for ip in 10.5.0.2 10.5.0.3 10.5.0.4; do
   run talosctl -n $ip patch machineconfig --patch @metrics-cp.yaml
-  run sleep 30 '&&' talosctl -n 10.5.0.2 health --wait-timeout 10m '>/dev/null' '&&' echo healthy
+  run 'sleep 30; talosctl -n 10.5.0.2 health --wait-timeout 10m 2>&1 | tail -n 1'
 done
+run talosctl -n 10.5.0.2 upgrade-k8s --to 1.37.1
+run kubectl -n kube-system rollout status daemonset/kube-proxy --timeout=5m
 run "talosctl -n 10.5.0.2 get machineconfig v1alpha1 -o jsonpath='{.spec}' | grep -A3 -E '^kind: (KubeControllerManagerConfig|KubeSchedulerConfig|EtcdMemberConfig|KubeProxyConfig)'"
 run kubectl create namespace monitoring
 run kubectl label namespace monitoring pod-security.kubernetes.io/enforce=privileged
