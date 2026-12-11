@@ -491,21 +491,6 @@ func (container *Container) ContainerConfigs() []config.ContainerConfig {
 	return findMatchingDocs[config.ContainerConfig](container.documents)
 }
 
-// ContentLibraryConfigs implements config.Config interface.
-func (container *Container) ContentLibraryConfigs() []config.ContentLibraryConfig {
-	return findMatchingDocs[config.ContentLibraryConfig](container.documents)
-}
-
-// VirtualMachineConfigs implements config.Config interface.
-func (container *Container) VirtualMachineConfigs() []config.VirtualMachineConfig {
-	return findMatchingDocs[config.VirtualMachineConfig](container.documents)
-}
-
-// VirtualMachineProfiles implements config.Config interface.
-func (container *Container) VirtualMachineProfileConfigs() []config.VirtualMachineProfileConfig {
-	return findMatchingDocs[config.VirtualMachineProfileConfig](container.documents)
-}
-
 // UserVolumeConfigs implements config.Config interface.
 func (container *Container) UserVolumeConfigs() []config.UserVolumeConfig {
 	return findMatchingDocs[config.UserVolumeConfig](container.documents)
@@ -534,11 +519,6 @@ func (container *Container) ExistingVolumeConfigs() []config.ExistingVolumeConfi
 // SwapVolumeConfigs implements config.Config interface.
 func (container *Container) SwapVolumeConfigs() []config.SwapVolumeConfig {
 	return findMatchingDocs[config.SwapVolumeConfig](container.documents)
-}
-
-// StoragePoolConfigs implements config.Config interface.
-func (container *Container) StoragePoolConfigs() []config.StoragePoolConfig {
-	return findMatchingDocs[config.StoragePoolConfig](container.documents)
 }
 
 // LVMVolumeGroupConfigs implements config.Config interface.
