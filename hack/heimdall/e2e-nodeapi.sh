@@ -147,13 +147,6 @@ refused "no" kubectl auth can-i create "resets.${GROUP}" --as="${READER}"
 refused "is forbidden" kubectl create -f "${WORK}/reset-confirmed.yaml" --dry-run=server --as="${READER}"
 refused "is forbidden" kubectl create -f "${WORK}/reset-confirmed.yaml" --as="${READER}"
 
-# TEMPORARY: record the session for the documentation.
-if [[ -n "${NODEAPI_RECORD_DIR:-}" ]] && command -v asciinema >/dev/null; then
-  mkdir -p "${NODEAPI_RECORD_DIR}"
-  KUBECTL="${KUBECTL}" asciinema rec --overwrite -q --cols 132 --rows 42 \
-    -c "hack/heimdall/nodeapi-demo.sh ${WORKER} ${CONTROLPLANE} ${WORK}" "${NODEAPI_RECORD_DIR}/nodeapi.cast" || true
-fi
-
 # A reboot through the API: the worker comes back with a new boot ID.
 BOOT_ID="$(kubectl get node "${WORKER}" -o jsonpath='{.status.nodeInfo.bootID}')"
 cat > "${WORK}/reboot.yaml" <<EOF
