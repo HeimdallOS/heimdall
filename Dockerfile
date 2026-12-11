@@ -1359,7 +1359,7 @@ ARG GO_LDFLAGS
 ARG GOAMD64
 RUN --mount=type=cache,target=/.cache,id=talos/.cache GOOS=linux GOARCH=amd64 GOAMD64=${GOAMD64} go test -v -c ${GO_BUILDFLAGS} \
     -ldflags "${GO_LDFLAGS}" \
-    -tags integration,integration_api,integration_cli,integration_k8s \
+    -tags integration,integration_api,integration_cli,integration_k8s,integration_shutdown \
     ./internal/integration
 
 FROM scratch AS integration-test-linux-amd64
