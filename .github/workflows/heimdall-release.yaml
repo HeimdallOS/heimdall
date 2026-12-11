@@ -180,12 +180,12 @@ jobs:
           COSIGN_YES: "true"
         run: |
           while read -r image; do
-            cosign sign "${image}"
+            hack/heimdall/retry.sh cosign sign "${image}" < /dev/null
           done < _out/images.txt
 
           installer="$(grep "/installer:" _out/images.txt)"
           for sbom in _out/heimdall-amd64.spdx.json; do
-            cosign attest --type spdxjson --predicate "${sbom}" "${installer}"
+            hack/heimdall/retry.sh cosign attest --type spdxjson --predicate "${sbom}" "${installer}"
           done
       - name: checksums and file signatures
         env:
@@ -196,7 +196,7 @@ jobs:
           sha256sum "${files[@]}" > sha256sum.txt
           sha512sum "${files[@]}" > sha512sum.txt
           for file in "${files[@]}" sha256sum.txt sha512sum.txt; do
-            cosign sign-blob --bundle "${file}.bundle" "${file}" > /dev/null
+            ../hack/heimdall/retry.sh cosign sign-blob --bundle "${file}.bundle" "${file}" > /dev/null
           done
           mkdir -p ../release-files
           cp "${files[@]}" sha256sum.txt sha512sum.txt ./*.bundle ../release-files/
