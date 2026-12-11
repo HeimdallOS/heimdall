@@ -43,7 +43,7 @@ Every task that a user does with `talosctl` today becomes possible with `kubectl
 Each node serves a Kubernetes-style API, `node.heimdallos.dev`, which works before a cluster exists and is registered through the Kubernetes API Aggregation Layer once it does.
 Node state, such as network links, disks and services, becomes Kubernetes resources, and operations such as upgrades, reboots and resets become resources that Kubernetes RBAC grants and the Kubernetes audit log records.
 A reset or a disk wipe is refused unless it names the node it is sent to, and the server refuses a reset that would leave etcd without quorum.
-`talosctl` keeps working for compatibility with Talos. The design is in [docs/design/0001-kubectl-node-api.md](docs/design/0001-kubectl-node-api.md).
+HeimdallOS does not ship its own `talosctl`; the one published by Sidero Labs keeps working because the API stays compatible. The design is in [docs/design/0001-kubectl-node-api.md](docs/design/0001-kubectl-node-api.md).
 
 ## 5. Safer changes and backups
 
