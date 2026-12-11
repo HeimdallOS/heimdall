@@ -369,6 +369,11 @@ func StartAllServices(runtime.Sequence, any) (runtime.TaskExecutionFunc, string)
 
 		svcs.LoadAndStart(serviceList...)
 
+		// nodeapi is loaded by machined, which holds the controller it needs
+		if err = svcs.Start(services.NodeAPIServiceID); err != nil {
+			return fmt.Errorf("failed to start %s: %w", services.NodeAPIServiceID, err)
+		}
+
 		all := make([]conditions.Condition, 0, len(svcs.List()))
 
 		logger.Printf("waiting for %d services", len(svcs.List()))

@@ -350,9 +350,10 @@ func runEntrypoint(ctx context.Context, c *v1alpha1runtime.Controller) (returnEr
 		}
 	})
 
-	// Load machined service.
+	// Load machined service, and nodeapi, which runs inside machined and is started with the other services.
 	system.Services(c.Runtime()).Load(
 		&services.Machined{Controller: c},
+		&services.NodeAPI{Controller: c},
 	)
 
 	initializeCanceled := false
