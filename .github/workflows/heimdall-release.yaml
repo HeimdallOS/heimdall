@@ -100,7 +100,8 @@ jobs:
           sudo chmod 666 /dev/kvm
       - name: start the local registry
         run: |
-          docker rm -f heimdall-release-registry 2>/dev/null || true
+          # A cancelled e2e-qemu run can leave its registry on the same port.
+          docker rm -f heimdall-release-registry heimdall-e2e-registry 2>/dev/null || true
           docker run -d --name heimdall-release-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
       - name: set up the builder
         # The builder is kept between runs, so its build cache survives and
