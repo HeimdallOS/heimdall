@@ -8,7 +8,8 @@
 # integration tests. When the tests pass on a scheduled run, the images are
 # published with an -edge tag, for example
 # ghcr.io/heimdallos/installer:v1.15.0-heimdall-base.20261212-edge.
-# See docs/design/0004-own-package-base.md.
+# A pull request runs it when it carries the own-base label; such runs
+# never publish. See docs/design/0004-own-package-base.md.
 name: own-base
 "on":
   schedule:
@@ -23,11 +24,15 @@ name: own-base
         description: Publish the images with an -edge tag when the tests pass
         type: boolean
         default: false
+  pull_request:
+    types:
+      - labeled
+      - synchronize
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 env:
   LOCAL_REGISTRY: 127.0.0.1:5005
   CLUSTER_REGISTRY: 172.20.1.1:5005
@@ -41,6 +46,7 @@ env:
   MIN_FREE_GB: "20"
 jobs:
   own-base:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'own-base')
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 360
     permissions:
