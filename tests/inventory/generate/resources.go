@@ -4,8 +4,6 @@
 package main
 
 import (
-	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -77,33 +75,16 @@ func collectResources(ix *sourceIndex) ([]Item, error) {
 func indexResourceTypeConsts(ix *sourceIndex) (map[string]resourceConst, error) {
 	consts := map[string]resourceConst{}
 
-	err := filepath.WalkDir(filepath.Join(ix.root, resourcesDir), func(path string, d os.DirEntry, err error) error {
-		if err != nil || !d.IsDir() {
-			return err
-		}
-
-		if d.Name() == "testdata" {
-			return filepath.SkipDir
-		}
-
-		rel, err := filepath.Rel(ix.root, path)
-		if err != nil {
-			return fmt.Errorf("cannot resolve %q: %w", path, err)
-		}
-
-		dir := filepath.ToSlash(rel)
-
-		for _, c := range ix.dir(dir).consts {
+	err := ix.walkPackageDirs(resourcesDir, func(rel string, dir *dirIndex) {
+		for _, c := range dir.consts {
 			if !strings.HasSuffix(c.name, "Type") {
 				continue
 			}
 
 			if _, ok := consts[c.value]; !ok {
-				consts[c.value] = resourceConst{constDecl: c, dir: dir}
+				consts[c.value] = resourceConst{constDecl: c, dir: rel}
 			}
 		}
-
-		return nil
 	})
 
 	return consts, err
