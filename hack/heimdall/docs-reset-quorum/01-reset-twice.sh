@@ -2,17 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright The HeimdallOS Authors.
 #
-# Resets one control plane node without --graceful, then shows that its etcd
-# member stays registered and that resetting a second control plane node the
-# same way is refused.
+# Pauses the virtual machine of one control plane node, as if it had lost
+# power, and shows that resetting a second control plane node is refused
+# because the paused node's etcd member no longer answers.
 source ~/rq/demo.sh
 cd ~
-run talosctl -n 10.7.0.2 etcd members
-run ~/rq/confirm.exp rq-controlplane-1 talosctl -n 10.7.0.2 reset --graceful=false
-run sleep 60
+run talosctl -n 10.7.0.3 etcd members
+run "sudo pkill -STOP -f 'qemu-system.*rq-controlplane-1'"
+run sleep 20
 run talosctl -n 10.7.0.3 etcd members
 run talosctl -n 10.7.0.3 reset --graceful=false --dry-run
-run ~/rq/confirm.exp no talosctl -n 10.7.0.3 reset --graceful=false
-run 'talosctl -n 10.7.0.3 etcd remove-member $(talosctl -n 10.7.0.3 etcd members | awk "/rq-controlplane-1/ {print \$2}")'
-run talosctl -n 10.7.0.3 etcd members
 run talosctl -n 10.7.0.3 reset --dry-run
+run ~/rq/confirm.exp no talosctl -n 10.7.0.3 reset --graceful=false
+run talosctl -n 10.7.0.4 reset --dry-run
