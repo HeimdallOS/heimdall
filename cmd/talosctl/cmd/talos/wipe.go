@@ -64,12 +64,18 @@ func cmdWipe(ctx context.Context, args []string) error {
 		return fmt.Errorf("invalid wipe method %q", wipeDiskCmdFlags.wipeMethod)
 	}
 
+	devices, err := lookUpWipeTargets(ctx, clientFactory, args)
+	if err != nil {
+		return err
+	}
+
 	if proceed, err := confirmWipe(clientFactory, destructive.WipePlan{
 		Kind:        "block device",
 		KindPlural:  "block devices",
 		Targets:     args,
 		Detail:      "wipe method " + wipeDiskCmdFlags.wipeMethod,
 		Consequence: "All data on the listed devices is lost.",
+		Devices:     devices,
 	}); err != nil || !proceed {
 		return err
 	}
