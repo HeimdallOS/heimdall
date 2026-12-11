@@ -32,6 +32,7 @@ jobs:
           sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"
           sudo mkdir -p /home/demo
           sudo chown "$(id -u):$(id -g)" /home/demo
+          df -h /
       - name: checkout
         uses: actions/checkout@v4
         with:
@@ -93,6 +94,7 @@ jobs:
           probe_reset() { : > ~/probe.log; }
 
           rec 00-cluster
+          df -h /
           kubectl get nodes || exit 1
           rec 01-workload
           setsid nohup bash ~/day2/probe.sh ~/probe.log >/dev/null 2>&1 &
