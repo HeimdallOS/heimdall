@@ -21,7 +21,7 @@ with sync_playwright() as p:
         if not hits:
             print("no dashboard for", query)
             continue
-        pg.goto("http://localhost:3000" + hits[0]["url"] + "?from=now-30m&to=now&kiosk")
+        pg.goto("http://localhost:3000" + hits[0]["url"] + "?from=now-10m&to=now&kiosk")
         pg.wait_for_timeout(12000)
         pg.screenshot(path=f"{out}/{name}.png")
         print("saved", name, hits[0]["title"])
