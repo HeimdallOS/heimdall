@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/cosi-project/runtime/pkg/safe"
@@ -36,10 +38,16 @@ type FactsClient interface {
 	LocalEtcdMemberID(ctx context.Context) (string, error)
 	EtcdMembers(ctx context.Context) ([]EtcdMember, error)
 	ClusterMembers(ctx context.Context) ([]string, error)
+	// EtcdMemberHealth returns an error when the node of the etcd member does
+	// not answer or its etcd member reports errors.
+	EtcdMemberHealth(ctx context.Context, member EtcdMember) error
 }
 
 // FactsTimeout bounds how long talosctl waits for the facts of one node.
 const FactsTimeout = 15 * time.Second
+
+// MemberProbeTimeout bounds the health check of one etcd member.
+const MemberProbeTimeout = 4 * time.Second
 
 // CollectNodeFacts reads the facts of one node, recording what could not be read.
 //
@@ -109,7 +117,30 @@ func CollectNodeFacts(ctx context.Context, node string, c FactsClient) NodeFacts
 		}
 	}
 
+	probeEtcdMembers(ctx, c, &facts)
+
 	return facts
+}
+
+// probeEtcdMembers checks every other voting member of the list: a member whose
+// node is gone stays registered in etcd, but it no longer counts for quorum.
+func probeEtcdMembers(ctx context.Context, c FactsClient, facts *NodeFacts) {
+	for i := range facts.EtcdMembers {
+		m := &facts.EtcdMembers[i]
+
+		if m.Learner || (facts.EtcdMemberID != "" && m.ID == facts.EtcdMemberID) {
+			continue
+		}
+
+		probeCtx, cancel := context.WithTimeout(ctx, MemberProbeTimeout)
+		err := c.EtcdMemberHealth(probeCtx, *m)
+
+		cancel()
+
+		if err != nil {
+			m.Down = safeout.Cell(err.Error())
+		}
+	}
 }
 
 // APIFactsClient reads node facts through the node API.
@@ -192,11 +223,44 @@ func (a APIFactsClient) EtcdMembers(ctx context.Context) ([]EtcdMember, error) {
 		members = append(members, EtcdMember{
 			ID:       etcd.FormatMemberID(m.GetId()),
 			Hostname: m.GetHostname(),
+			Addr:     memberAddr(m.GetClientUrls()),
 			Learner:  m.GetIsLearner(),
 		})
 	}
 
 	return members, nil
+}
+
+// memberAddr returns the host of the first etcd client URL, which is the address of the member's node.
+func memberAddr(clientURLs []string) string {
+	for _, raw := range clientURLs {
+		if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+			return u.Hostname()
+		}
+	}
+
+	return ""
+}
+
+// EtcdMemberHealth implements FactsClient: it asks the member's node, through
+// the node API proxy, for the status of its etcd member.
+func (a APIFactsClient) EtcdMemberHealth(ctx context.Context, member EtcdMember) error {
+	if member.Addr == "" {
+		return errors.New("the member has no client URL")
+	}
+
+	resp, err := a.Client.EtcdStatus(client.WithNode(ctx, member.Addr))
+	if err != nil {
+		return err
+	}
+
+	for _, msg := range resp.GetMessages() {
+		if errs := msg.GetMemberStatus().GetErrors(); len(errs) > 0 {
+			return errors.New(strings.Join(errs, "; "))
+		}
+	}
+
+	return nil
 }
 
 // ClusterMembers implements FactsClient.

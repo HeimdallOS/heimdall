@@ -3132,8 +3132,10 @@ the summary and exit without resetting anything.
 
 talosctl refuses a reset that would leave etcd without quorum, for example
 resetting two of three control plane nodes at once, or the only control plane
-node of a cluster which has other nodes. Pass --force-quorum-loss to reset
-anyway.
+node of a cluster which has other nodes. An etcd member whose node does not
+answer counts as lost: after a reset with --graceful=false the member of the
+reset node stays registered, so resetting a second control plane node of three
+is refused. Pass --force-quorum-loss to reset anyway.
 
 ```
 talosctl reset [flags]
