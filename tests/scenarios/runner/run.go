@@ -460,6 +460,12 @@ func (r *Run) prepareCluster(ctx context.Context, v *Verdict) error {
 		r.cl = cl
 		r.setEnv()
 
+		want := topologies[r.sc.Topology]
+		if cps, ws := len(cl.ControlPlanes()), len(cl.Workers()); cps < want.ControlPlanes || ws < want.Workers {
+			return blockedError{fmt.Errorf("scenario %s needs %d control plane nodes and %d workers (%s), and the attached cluster has %d and %d",
+				r.sc.ID, want.ControlPlanes, want.Workers, r.sc.Topology, cps, ws)}
+		}
+
 		if err := r.lock(ctx); err != nil {
 			return blockedError{err}
 		}

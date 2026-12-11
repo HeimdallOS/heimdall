@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -185,5 +186,36 @@ func TestMergeWritesSchemaFields(t *testing.T) {
 
 	if runs := rep["runs"].([]any); len(runs) != 1 || runs[0] != "https://github.com/HeimdallOS/heimdall/actions/runs/1" {
 		t.Errorf("runs: %v", runs)
+	}
+}
+
+// TestAttachStandFile reads the stand.json that the security stand writes.
+func TestAttachStandFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "creds"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	kubeconfig := `apiVersion: v1
+kind: Config
+clusters: [{name: c, cluster: {server: "https://10.15.0.2:6443"}}]
+users: [{name: u, user: {token: x}}]
+contexts: [{name: c, context: {cluster: c, user: u}}]
+current-context: c
+`
+	if err := os.WriteFile(filepath.Join(dir, "creds", "admin.kubeconfig"), []byte(kubeconfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	stand := filepath.Join(dir, "stand.json")
+	if err := os.WriteFile(stand, []byte(`{"line": "v1.15", "cluster": "redteam-v1-15", "controlplanes": ["10.15.0.2"], "workers": ["10.15.0.3"], "cidr": "10.15.0.0/24"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := Attach(t.Context(), stand)
+	// There is no QEMU state in the temporary directory, so attaching must
+	// fail on reading it, after the stand file was understood.
+	if err == nil || !strings.Contains(err.Error(), `cluster "redteam-v1-15"`) {
+		t.Fatalf("got %v, want an error about the missing state of redteam-v1-15", err)
 	}
 }

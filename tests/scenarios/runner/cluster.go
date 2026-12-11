@@ -314,19 +314,33 @@ func Attach(ctx context.Context, path string) (*Cluster, error) {
 		return nil, fmt.Errorf("cannot parse the attach file %s: %w", path, err)
 	}
 
-	c := &Cluster{Talosconfig: af.Talosconfig, Kubeconfig: af.Kubeconfig, Nodes: af.Nodes}
+	// The security stand describes its clusters in stand.json, with the
+	// credentials in creds/ and the QEMU state in clusters/ next to it.
+	var stand struct {
+		Cluster       string   `yaml:"cluster"`
+		ControlPlanes []string `yaml:"controlplanes"`
+		Workers       []string `yaml:"workers"`
+	}
 
-	if af.QEMU != nil {
-		c.Name, c.StateDir = af.QEMU.Name, af.QEMU.State
+	if yaml.Unmarshal(raw, &stand) == nil && stand.Cluster != "" && len(stand.ControlPlanes) > 0 {
+		dir := filepath.Dir(path)
+		af.Talosconfig = filepath.Join(dir, "creds", "admin.talosconfig")
+		af.Kubeconfig = filepath.Join(dir, "creds", "admin.kubeconfig")
+		af.QEMU = &struct {
+			State string `yaml:"state"`
+			Name  string `yaml:"name"`
+		}{State: filepath.Join(dir, "clusters"), Name: stand.Cluster}
 
-		if err := c.loadQEMUState(ctx); err != nil {
-			return nil, err
+		for _, ip := range stand.ControlPlanes {
+			af.Nodes = append(af.Nodes, &Node{IP: ip, Role: "controlplane"})
+		}
+
+		for _, ip := range stand.Workers {
+			af.Nodes = append(af.Nodes, &Node{IP: ip, Role: "worker"})
 		}
 	}
 
-	if len(c.Nodes) == 0 {
-		return nil, fmt.Errorf("the attach file %s lists no nodes and names no QEMU state to read them from", path)
-	}
+	c := &Cluster{Talosconfig: af.Talosconfig, Kubeconfig: af.Kubeconfig, Nodes: af.Nodes}
 
 	counts := map[string]int{}
 
@@ -340,6 +354,18 @@ func Attach(ctx context.Context, path string) (*Cluster, error) {
 			counts[prefix]++
 			n.Alias = fmt.Sprintf("%s-%d", prefix, counts[prefix])
 		}
+	}
+
+	if af.QEMU != nil {
+		c.Name, c.StateDir = af.QEMU.Name, af.QEMU.State
+
+		if err := c.loadQEMUState(ctx); err != nil {
+			return nil, err
+		}
+	}
+
+	if len(c.Nodes) == 0 {
+		return nil, fmt.Errorf("the attach file %s lists no nodes and names no QEMU state to read them from", path)
 	}
 
 	if c.Talosconfig == "" || c.Kubeconfig == "" {

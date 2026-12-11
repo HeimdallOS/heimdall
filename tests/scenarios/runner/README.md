@@ -112,6 +112,8 @@ nodes:                     # optional when qemu is given
   - {ip: 10.5.0.5, role: worker}
 ```
 
+The `stand.json` that `tests/redteam/stand/up.sh` writes works as an attach file as it is: the runner takes the credentials from `creds/` and the QEMU state from `clusters/` next to it. A scenario whose topology needs more nodes than the attached cluster has is reported as not run.
+
 `runner run -attach stand.yaml -scenario ...` runs one scenario, and `runner loop -attach stand.yaml -scenarios tests/scenarios -pause 10m` picks attachable scenarios at random until it is stopped. Each run works in a namespace of its own and takes the Lease `default/heimdall-scenario-lock`, so two scenario runs never inject faults into the stand at once. The red team does not take the Lease. Instead, the runner records what other actors do during a run: reboots of nodes no step touched, machine configuration changes no step made, and warning events outside its namespace. They appear as `concurrent_activity` in `details.json`, next to each invariant, and in the notes of the verdict, so that a reader can tell a failure of the product from interference.
 
 ## Verdicts and coverage
