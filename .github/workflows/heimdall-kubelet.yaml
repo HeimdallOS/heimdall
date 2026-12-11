@@ -4,7 +4,7 @@
 # Builds the kubelet image that HeimdallOS nodes run by default,
 # ghcr.io/heimdallos/kubelet, from the kubelet binaries the Kubernetes project
 # signs and publishes. Each version gets two tags: vX.Y.Z (slim) and
-# vX.Y.Z-fat, for amd64 and arm64, signed with cosign keyless signing.
+# vX.Y.Z-fat (vX.Y.Z-slim is another tag of the slim image), for amd64 and arm64, signed with cosign keyless signing.
 #
 # Nodes used to pull ghcr.io/siderolabs/kubelet by default. HeimdallOS builds
 # its own image so that a node does not depend on Sidero's registry unless
@@ -130,6 +130,11 @@ jobs:
               echo "${IMAGE}:${tag}@$(crane digest "${IMAGE}:${tag}")" >> "${RUNNER_TEMP}/images.txt"
             fi
           done
+          # talosctl upgrade-k8s keeps a -slim suffix it finds in a configuration,
+          # so the slim image answers to that tag too.
+          if [[ "${PUSH}" == "true" ]]; then
+            crane tag "${IMAGE}:${VERSION}" "${VERSION}-slim"
+          fi
           cat "${RUNNER_TEMP}/images.txt"
       - name: sign the images
         if: github.event_name != 'pull_request'
