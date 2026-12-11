@@ -69,6 +69,20 @@ Every rewritten file stops receiving fixes from Talos automatically, so we start
 
 Core components such as `machined` and its controllers come last, after the project has its own release process and tests.
 
+## Testing, CI and AI tooling
+
+Everything that HeimdallOS writes to build, test and develop the system is public and licensed under Apache-2.0, the same as new code.
+That covers the test harnesses, our workflows (`.github/workflows/heimdall-*.yaml`), the scenarios in `tests/scenarios`, the security stand in `tests/redteam` with the prompts its attacker agent receives, the procedures for agents in [HeimdallOS/skills](https://github.com/HeimdallOS/skills), and the agent conventions in [HeimdallOS/.github](https://github.com/HeimdallOS/.github) from which `AGENTS.md` is generated.
+Anyone can read how a release was tested and run the same tests on their own hardware.
+
+The only thing we keep private is the detail of a vulnerability that is still open.
+It stays in a private security advisory until the release with the fix is out, as [SECURITY.md](SECURITY.md) describes.
+
+The license check covers these files too.
+A new workflow, a YAML or JSON file under `tests/scenarios` or `tests/redteam`, and a prompt under `tests/redteam/prompts` must carry the Apache-2.0 SPDX header in its first 15 lines.
+Markdown takes it as an HTML comment, `<!-- SPDX-License-Identifier: Apache-2.0 -->`.
+JSON has no comments, so a JSON file puts the header into a `"$comment"` key, which JSON Schema reserves for comments, or into a file next to it named `<file>.license`.
+
 ## Dependencies
 
 Go libraries under MPL-2.0, such as `github.com/cosi-project/runtime` and libraries under `github.com/siderolabs/`, can stay as dependencies while we use them without modification.
