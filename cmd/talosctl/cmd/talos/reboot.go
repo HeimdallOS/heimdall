@@ -122,7 +122,7 @@ func rebootInternal(
 		clientFactory,
 		action.MachineReadyEventFn,
 		rebootGetActorID(opts...),
-		action.WithPostCheck(action.BootIDChangedPostCheckFn),
+		action.WithPostCheck(action.RebootedAndReadyPostCheckFn),
 		action.WithDebug(debug),
 		action.WithTimeout(timeout),
 		action.WithReporter(rep),

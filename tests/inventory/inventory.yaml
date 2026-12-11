@@ -13,7 +13,7 @@ counts:
   kernel_arg: 34
   resource: 228
   talosctl_command: 129
-  talosctl_flag: 915
+  talosctl_flag: 922
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -13406,15 +13406,22 @@ categories:
         - --use-cri
     - id: talosctl.rollback
       name: talosctl rollback
-      source: cmd/talosctl/cmd/talos/rollback.go:23
+      source: cmd/talosctl/cmd/talos/rollback.go:17
       doc: Rollback a node to the previous installation
       flags:
         - --cluster
         - --context
+        - --debug
+        - --drain
+        - --drain-timeout
         - --endpoints
+        - --k8s-endpoint
         - --nodes
+        - --progress
         - --siderov1-keys-dir
         - --talosconfig
+        - --timeout
+        - --wait
     - id: talosctl.rotate-ca
       name: talosctl rotate-ca
       source: cmd/talosctl/cmd/talos/rotate-ca.go:65
@@ -17744,38 +17751,77 @@ categories:
       hidden: true
     - id: talosctl.rollback.--cluster
       name: talosctl rollback --cluster
-      source: cmd/talosctl/cmd/talos/rollback.go:23
+      source: cmd/talosctl/cmd/talos/rollback.go:17
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.rollback.--context
       name: talosctl rollback --context
-      source: cmd/talosctl/cmd/talos/rollback.go:23
+      source: cmd/talosctl/cmd/talos/rollback.go:17
       doc: context to be used in command
       type: string
+    - id: talosctl.rollback.--debug
+      name: talosctl rollback --debug
+      source: cmd/talosctl/cmd/talos/rollback.go:17
+      doc: debug operation from kernel logs. --wait is set to true when this flag
+        is set
+      type: bool
+    - id: talosctl.rollback.--drain
+      name: talosctl rollback --drain
+      source: cmd/talosctl/cmd/talos/rollback.go:17
+      doc: drain the Kubernetes node before rebooting (cordon + evict pods); implies
+        --wait
+      type: bool
+    - id: talosctl.rollback.--drain-timeout
+      name: talosctl rollback --drain-timeout
+      source: cmd/talosctl/cmd/talos/rollback.go:17
+      doc: timeout for draining the Kubernetes node
+      type: duration
     - id: talosctl.rollback.--endpoints
       name: talosctl rollback --endpoints
-      source: cmd/talosctl/cmd/talos/rollback.go:23
+      source: cmd/talosctl/cmd/talos/rollback.go:17
       doc: override default endpoints in Talos configuration
       type: stringSlice
+    - id: talosctl.rollback.--k8s-endpoint
+      name: talosctl rollback --k8s-endpoint
+      source: cmd/talosctl/cmd/talos/rollback.go:17
+      doc: use endpoint instead of kubeconfig default when draining the Kubernetes
+        node
+      type: string
     - id: talosctl.rollback.--nodes
       name: talosctl rollback --nodes
-      source: cmd/talosctl/cmd/talos/rollback.go:23
+      source: cmd/talosctl/cmd/talos/rollback.go:17
       doc: target the specified nodes
       type: stringSlice
+    - id: talosctl.rollback.--progress
+      name: talosctl rollback --progress
+      source: cmd/talosctl/cmd/talos/rollback.go:17
+      doc: 'output mode for rollback progress. Values: [auto plain]'
+      type: string
     - id: talosctl.rollback.--siderov1-keys-dir
       name: talosctl rollback --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/rollback.go:23
+      source: cmd/talosctl/cmd/talos/rollback.go:17
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.rollback.--talosconfig
       name: talosctl rollback --talosconfig
-      source: cmd/talosctl/cmd/talos/rollback.go:23
+      source: cmd/talosctl/cmd/talos/rollback.go:17
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
+    - id: talosctl.rollback.--timeout
+      name: talosctl rollback --timeout
+      source: cmd/talosctl/cmd/talos/rollback.go:17
+      doc: time to wait for the operation is complete if --debug or --wait is set
+      type: duration
+    - id: talosctl.rollback.--wait
+      name: talosctl rollback --wait
+      source: cmd/talosctl/cmd/talos/rollback.go:17
+      doc: wait for the operation to complete, tracking its progress. always set to
+        true when --debug is set
+      type: bool
     - id: talosctl.rotate-ca.--cluster
       name: talosctl rotate-ca --cluster
       source: cmd/talosctl/cmd/talos/rotate-ca.go:65

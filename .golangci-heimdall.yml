@@ -99,6 +99,10 @@ linters:
         - status.Errorf(
         - (*google.golang.org/grpc/internal/status.Status).Err()
         - (context.Context).Err()
+        # These mark an error as one to retry and keep its message, and the
+        # retry loop that receives it is always the next caller up.
+        - retry.ExpectedError(
+        - retry.ExpectedErrorf(
       ignore-package-globs:
         # Errors from our own module already carry context added where they
         # were created.

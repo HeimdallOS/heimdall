@@ -373,7 +373,7 @@ func (s *Server) Reboot(ctx context.Context, in *machine.RebootRequest) (reply *
 }
 
 // Rollback implements the machine.MachineServer interface.
-func (s *Server) Rollback(ctx context.Context, in *machine.RollbackRequest) (*machine.RollbackResponse, error) {
+func (s *Server) Rollback(ctx context.Context, _ *machine.RollbackRequest) (*machine.RollbackResponse, error) {
 	log.Printf("rollback via API received")
 
 	if err := s.checkSupported(runtime.Rollback); err != nil {
@@ -401,7 +401,10 @@ func (s *Server) Rollback(ctx context.Context, in *machine.RollbackRequest) (*ma
 	}
 
 	go func() {
-		if err := s.Controller.Run(context.Background(), runtime.SequenceReboot, in, runtime.WithTakeover()); err != nil {
+		// the reboot sequence reads its options from a RebootRequest; the default
+		// one reboots the way a rollback always did, and the sequence no longer
+		// logs that the request is missing
+		if err := s.Controller.Run(context.Background(), runtime.SequenceReboot, &machine.RebootRequest{}, runtime.WithTakeover()); err != nil {
 			if !runtime.IsRebootError(err) {
 				log.Println("reboot failed:", err)
 			}
