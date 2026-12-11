@@ -146,8 +146,6 @@ func (s *Service) servers(ctx context.Context, server string) ([]dnsServer, erro
 //
 // For every record type it asks the servers in the order the node does and
 // stops at the first answer the node would use, unless all_servers is set.
-//
-//nolint:gocyclo,cyclop // a flat sequence of checks reads better than helpers split apart
 func (s *Service) Resolve(req *diagnostics.ResolveRequest, srv diagnostics.Diagnostics_ResolveServer) error {
 	ctx := srv.Context()
 
@@ -162,27 +160,45 @@ func (s *Service) Resolve(req *diagnostics.ResolveRequest, srv diagnostics.Diagn
 	}
 
 	for _, qtype := range p.types {
-		answered := false
+		if resolveErr := resolveType(ctx, srv, servers, p, qtype, req.GetAllServers()); resolveErr != nil {
+			return resolveErr
+		}
+	}
 
-		for _, server := range servers {
-			if answered && !req.GetAllServers() {
-				break
-			}
+	return nil
+}
 
-			if err = ctx.Err(); err != nil {
-				return status.FromContextError(err).Err()
-			}
+// resolveType asks the servers in turn for one record type and sends every
+// response to the client. It marks the first usable answer, the one the node
+// would use, and stops there unless allServers is set.
+func resolveType(
+	ctx context.Context,
+	srv diagnostics.Diagnostics_ResolveServer,
+	servers []dnsServer,
+	p resolveParams,
+	qtype uint16,
+	allServers bool,
+) error {
+	answered := false
 
-			resp := queryServer(ctx, server, p.name, qtype, p.timeout)
+	for _, server := range servers {
+		if answered && !allServers {
+			return nil
+		}
 
-			if !answered && usableAnswer(resp.GetRcode()) {
-				resp.Answered = true
-				answered = true
-			}
+		if err := ctx.Err(); err != nil {
+			return status.FromContextError(err).Err()
+		}
 
-			if err = srv.Send(resp); err != nil {
-				return sendError(err)
-			}
+		resp := queryServer(ctx, server, p.name, qtype, p.timeout)
+
+		if !answered && usableAnswer(resp.GetRcode()) {
+			resp.Answered = true
+			answered = true
+		}
+
+		if err := srv.Send(resp); err != nil {
+			return sendError(err)
 		}
 	}
 

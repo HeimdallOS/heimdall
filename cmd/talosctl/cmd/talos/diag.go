@@ -86,8 +86,8 @@ func receiveAll[T any](stream diagStream[T], handle func(*T) error) error {
 			return explainDiagError(err)
 		}
 
-		if err = handle(msg); err != nil {
-			return err
+		if handleErr := handle(msg); handleErr != nil {
+			return handleErr
 		}
 	}
 }

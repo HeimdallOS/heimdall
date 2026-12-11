@@ -39,12 +39,12 @@ type DiagnosticsSuite struct {
 	peer string
 }
 
-// SuiteName ...
+// SuiteName returns the name the integration test runner lists the suite under.
 func (suite *DiagnosticsSuite) SuiteName() string {
 	return "api.DiagnosticsSuite"
 }
 
-// SetupTest ...
+// SetupTest picks the node that runs the checks and a peer node to check against.
 func (suite *DiagnosticsSuite) SetupTest() {
 	suite.ctx, suite.ctxCancel = context.WithTimeout(context.Background(), 2*time.Minute)
 
@@ -63,7 +63,7 @@ func (suite *DiagnosticsSuite) SetupTest() {
 	suite.T().Logf("running diagnostics on node %s against %s", suite.node, suite.peer)
 }
 
-// TearDownTest ...
+// TearDownTest cancels the context of the test.
 func (suite *DiagnosticsSuite) TearDownTest() {
 	if suite.ctxCancel != nil {
 		suite.ctxCancel()

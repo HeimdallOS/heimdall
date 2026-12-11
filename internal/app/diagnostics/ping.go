@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/net/icmp"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
@@ -70,8 +72,6 @@ func parsePingRequest(req *diagnostics.PingRequest) (pingParams, error) {
 //
 // It sends one echo request at a time and waits for its reply, or for the
 // timeout, before the next request is due.
-//
-//nolint:gocyclo,cyclop // a flat sequence of checks reads better than helpers split apart
 func (s *Service) Ping(req *diagnostics.PingRequest, srv diagnostics.Diagnostics_PingServer) error {
 	ctx := srv.Context()
 
@@ -85,9 +85,7 @@ func (s *Service) Ping(req *diagnostics.PingRequest, srv diagnostics.Diagnostics
 		return err
 	}
 
-	v6 := dst.Is6()
-
-	conn, err := listenICMP(ctx, v6, req.GetInterface(), p.source)
+	conn, err := openPingSocket(ctx, dst.Is6(), req.GetInterface(), p)
 	if err != nil {
 		return err
 	}
@@ -98,12 +96,6 @@ func (s *Service) Ping(req *diagnostics.PingRequest, srv diagnostics.Diagnostics
 	stop := context.AfterFunc(ctx, func() { conn.Close() }) //nolint:errcheck
 	defer stop()
 
-	if p.ttl > 0 {
-		if err = conn.setTTL(p.ttl); err != nil {
-			return socketError("setting the TTL", req.GetInterface(), p.source, err)
-		}
-	}
-
 	if err = srv.Send(&diagnostics.PingResponse{Event: &diagnostics.PingResponse_Start{Start: &diagnostics.PingStart{
 		Target:  req.GetTarget(),
 		Address: dst.String(),
@@ -112,6 +104,46 @@ func (s *Service) Ping(req *diagnostics.PingRequest, srv diagnostics.Diagnostics
 		return sendError(err)
 	}
 
+	stats, err := sendEchoRequests(ctx, srv, conn, dst, p)
+	if err != nil {
+		return err
+	}
+
+	return sendError(srv.Send(&diagnostics.PingResponse{Event: &diagnostics.PingResponse_Summary{Summary: stats.summary()}}))
+}
+
+// openPingSocket opens the raw ICMP socket of a ping and sets the TTL the request asks for.
+func openPingSocket(ctx context.Context, v6 bool, iface string, p pingParams) (*icmpConn, error) {
+	conn, err := listenICMP(ctx, v6, iface, p.source)
+	if err != nil {
+		return nil, err
+	}
+
+	if p.ttl == 0 {
+		return conn, nil
+	}
+
+	if err = conn.setTTL(p.ttl); err != nil {
+		conn.Close() //nolint:errcheck
+
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	return conn, nil
+}
+
+// sendEchoRequests sends the echo requests of a ping one by one, streams every
+// reply to the client and returns the round-trip statistics. It stops early
+// when the client goes away.
+func sendEchoRequests(
+	ctx context.Context,
+	srv diagnostics.Diagnostics_PingServer,
+	conn *icmpConn,
+	dst netip.Addr,
+	p pingParams,
+) (rttStats, error) {
+	var stats rttStats
+
 	id := rand.IntN(math.MaxUint16) + 1
 	payload := make([]byte, p.size)
 
@@ -119,12 +151,10 @@ func (s *Service) Ping(req *diagnostics.PingRequest, srv diagnostics.Diagnostics
 		payload[i] = byte(i)
 	}
 
-	var stats rttStats
-
 	for seq := 1; seq <= p.count; seq++ {
 		sentAt := time.Now()
 
-		reply := pingOnce(conn, v6, dst, id, seq, payload, p.timeout)
+		reply := pingOnce(conn, dst, id, seq, payload, p.timeout)
 
 		stats.sent++
 
@@ -132,84 +162,87 @@ func (s *Service) Ping(req *diagnostics.PingRequest, srv diagnostics.Diagnostics
 			stats.add(reply.GetRtt().AsDuration())
 		}
 
-		if err = srv.Send(&diagnostics.PingResponse{Event: &diagnostics.PingResponse_Reply{Reply: reply}}); err != nil {
-			return sendError(err)
+		if err := srv.Send(&diagnostics.PingResponse{Event: &diagnostics.PingResponse_Reply{Reply: reply}}); err != nil {
+			return stats, sendError(err)
 		}
 
-		if seq == p.count {
-			break
-		}
-
-		if !sleepContext(ctx, time.Until(sentAt.Add(p.interval))) {
+		if seq == p.count || !sleepContext(ctx, time.Until(sentAt.Add(p.interval))) {
 			break
 		}
 	}
 
-	return sendError(srv.Send(&diagnostics.PingResponse{Event: &diagnostics.PingResponse_Summary{Summary: stats.summary()}}))
+	return stats, nil
 }
 
 // pingOnce sends one echo request and waits for its reply or for an ICMP error about it.
-//
-//nolint:gocyclo,cyclop // a flat sequence of checks reads better than helpers split apart
-func pingOnce(conn *icmpConn, v6 bool, dst netip.Addr, id, seq int, payload []byte, timeout time.Duration) *diagnostics.PingReply {
+func pingOnce(conn *icmpConn, dst netip.Addr, id, seq int, payload []byte, timeout time.Duration) *diagnostics.PingReply {
 	reply := &diagnostics.PingReply{Sequence: uint32(seq)}
 
 	sentAt := time.Now()
 
 	if err := conn.send(&icmp.Message{
-		Type: echoRequestType(v6),
+		Type: echoRequestType(dst.Is6()),
 		Body: &icmp.Echo{ID: id, Seq: seq, Data: payload},
 	}, dst); err != nil {
-		reply.Error = "sending: " + err.Error()
+		reply.Error = err.Error()
 
 		return reply
 	}
 
-	deadline := sentAt.Add(timeout)
+	pkt, err := awaitEcho(conn, id, seq, sentAt.Add(timeout))
 
+	switch {
+	case isTimeout(err):
+		reply.Timeout = true
+	case err != nil:
+		reply.Error = err.Error()
+	case isEchoReply(pkt.msg):
+		reply.From = pkt.from.String()
+		reply.Rtt = durationpb.New(pkt.received.Sub(sentAt))
+		reply.Ttl = uint32(pkt.ttl)
+		reply.Bytes = uint32(pkt.size)
+	default:
+		reply.From = pkt.from.String()
+		reply.Rtt = durationpb.New(pkt.received.Sub(sentAt))
+		reply.Error = describeICMP(pkt.msg)
+	}
+
+	return reply
+}
+
+// awaitEcho reads ICMP messages until the answer to the echo request id/seq
+// arrives, or until deadline. The raw socket receives every ICMP message of
+// the node, so messages about other requests are skipped.
+func awaitEcho(conn *icmpConn, id, seq int, deadline time.Time) (icmpPacket, error) {
 	for {
 		pkt, err := conn.read(deadline)
 		if err != nil {
-			if isTimeout(err) {
-				reply.Timeout = true
-			} else {
-				reply.Error = "receiving: " + err.Error()
-			}
-
-			return reply
+			return icmpPacket{}, err
 		}
 
-		if pkt.msg == nil {
-			continue
-		}
-
-		if isEchoReply(pkt.msg) {
-			echo, ok := pkt.msg.Body.(*icmp.Echo)
-			if !ok || echo.ID != id || echo.Seq != seq {
-				continue
-			}
-
-			reply.From = pkt.from.String()
-			reply.Rtt = durationpb.New(pkt.received.Sub(sentAt))
-			reply.Ttl = uint32(pkt.ttl)
-			reply.Bytes = uint32(pkt.size)
-
-			return reply
-		}
-
-		inner, ok := quotedPacket(pkt.msg)
-		if !ok {
-			continue
-		}
-
-		if qid, qseq, ok := inner.quotedEcho(); ok && qid == id && qseq == seq {
-			reply.From = pkt.from.String()
-			reply.Rtt = durationpb.New(pkt.received.Sub(sentAt))
-			reply.Error = describeICMP(pkt.msg)
-
-			return reply
+		if pkt.msg != nil && answersEcho(pkt.msg, id, seq) {
+			return pkt, nil
 		}
 	}
+}
+
+// answersEcho reports whether msg is the echo reply to the request id/seq, or
+// an ICMP error message that quotes that request.
+func answersEcho(msg *icmp.Message, id, seq int) bool {
+	if isEchoReply(msg) {
+		echo, ok := msg.Body.(*icmp.Echo)
+
+		return ok && echo.ID == id && echo.Seq == seq
+	}
+
+	inner, ok := quotedPacket(msg)
+	if !ok {
+		return false
+	}
+
+	qid, qseq, ok := inner.quotedEcho()
+
+	return ok && qid == id && qseq == seq
 }
 
 // rttStats accumulates round-trip times.

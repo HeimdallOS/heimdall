@@ -88,16 +88,28 @@ func listenICMP(ctx context.Context, v6 bool, iface string, source netip.Addr) (
 
 // Close closes the socket.
 func (c *icmpConn) Close() error {
-	return c.conn.Close()
+	if err := c.conn.Close(); err != nil {
+		return fmt.Errorf("closing the ICMP socket: %w", err)
+	}
+
+	return nil
 }
 
 // setTTL sets the TTL (IPv4) or hop limit (IPv6) of the packets sent from now on.
 func (c *icmpConn) setTTL(ttl int) error {
+	var err error
+
 	if c.p6 != nil {
-		return c.p6.SetHopLimit(ttl)
+		err = c.p6.SetHopLimit(ttl)
+	} else {
+		err = c.p4.SetTTL(ttl)
 	}
 
-	return c.p4.SetTTL(ttl)
+	if err != nil {
+		return fmt.Errorf("setting the TTL to %d: %w", ttl, err)
+	}
+
+	return nil
 }
 
 // send sends an ICMP message to dst.
@@ -105,19 +117,21 @@ func (c *icmpConn) send(msg *icmp.Message, dst netip.Addr) error {
 	// The kernel fills in the ICMPv6 checksum of raw sockets, so no pseudo header is needed.
 	b, err := msg.Marshal(nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("encoding the ICMP message: %w", err)
 	}
 
-	_, err = c.conn.WriteTo(b, &net.IPAddr{IP: dst.AsSlice(), Zone: dst.Zone()})
+	if _, err = c.conn.WriteTo(b, &net.IPAddr{IP: dst.AsSlice(), Zone: dst.Zone()}); err != nil {
+		return fmt.Errorf("sending to %s: %w", dst, err)
+	}
 
-	return err
+	return nil
 }
 
 // read reads the next ICMP message, waiting until deadline. It returns an
 // error wrapping os.ErrDeadlineExceeded when nothing arrived in time.
 func (c *icmpConn) read(deadline time.Time) (icmpPacket, error) {
 	if err := c.conn.SetReadDeadline(deadline); err != nil {
-		return icmpPacket{}, err
+		return icmpPacket{}, fmt.Errorf("setting the read deadline: %w", err)
 	}
 
 	var (
@@ -158,7 +172,7 @@ func (c *icmpConn) read(deadline time.Time) (icmpPacket, error) {
 	}
 
 	if err != nil {
-		return icmpPacket{}, err
+		return icmpPacket{}, fmt.Errorf("receiving an ICMP message: %w", err)
 	}
 
 	received := time.Now()

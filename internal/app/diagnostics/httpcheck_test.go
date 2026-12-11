@@ -209,14 +209,14 @@ func TestParseHTTPTarget(t *testing.T) {
 
 	target, err := parseHTTPTarget("https://registry.example/v2/")
 	require.NoError(t, err)
-	assert.Equal(t, "443", target.port)
+	assert.Equal(t, uint16(443), target.port)
 	assert.True(t, target.useTLS)
 	assert.True(t, target.isHTTP)
 
 	target, err = parseHTTPTarget("http://[2001:db8::1]:8080/healthz")
 	require.NoError(t, err)
 	assert.Equal(t, "2001:db8::1", target.host)
-	assert.Equal(t, "8080", target.port)
+	assert.Equal(t, uint16(8080), target.port)
 
 	for _, raw := range []string{"", "ftp://host/", "tcp://host", "tls://host", "https:///path", "http://host:99999/"} {
 		_, err = parseHTTPTarget(raw)

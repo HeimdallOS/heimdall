@@ -4,6 +4,7 @@
 package diagnostics
 
 import (
+	"fmt"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -23,9 +24,13 @@ func bindToDevice(iface string) func(network, address string, c syscall.RawConn)
 		if err := c.Control(func(fd uintptr) {
 			sockErr = unix.SetsockoptString(int(fd), unix.SOL_SOCKET, unix.SO_BINDTODEVICE, iface)
 		}); err != nil {
-			return err
+			return fmt.Errorf("reaching the socket to bind it to %q: %w", iface, err)
 		}
 
-		return sockErr
+		if sockErr != nil {
+			return fmt.Errorf("binding to %q: %w", iface, sockErr)
+		}
+
+		return nil
 	}
 }
