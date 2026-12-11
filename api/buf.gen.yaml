@@ -24,6 +24,7 @@ inputs:
     paths:
       - cluster/
       - common/
+      - heimdall/
       - inspect/
       - machine/
       - resource/

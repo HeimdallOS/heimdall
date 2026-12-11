@@ -33,6 +33,33 @@ description: Talos gRPC API reference.
   
     - [ClusterService](#cluster.ClusterService)
   
+- [heimdall/diagnostics/diagnostics.proto](#heimdall/diagnostics/diagnostics.proto)
+    - [Certificate](#heimdall.diagnostics.Certificate)
+    - [HTTPCheckRequest](#heimdall.diagnostics.HTTPCheckRequest)
+    - [HTTPCheckResponse](#heimdall.diagnostics.HTTPCheckResponse)
+    - [HTTPCheckResult](#heimdall.diagnostics.HTTPCheckResult)
+    - [HTTPCheckStep](#heimdall.diagnostics.HTTPCheckStep)
+    - [PingReply](#heimdall.diagnostics.PingReply)
+    - [PingRequest](#heimdall.diagnostics.PingRequest)
+    - [PingResponse](#heimdall.diagnostics.PingResponse)
+    - [PingStart](#heimdall.diagnostics.PingStart)
+    - [PingSummary](#heimdall.diagnostics.PingSummary)
+    - [ResolveRecord](#heimdall.diagnostics.ResolveRecord)
+    - [ResolveRequest](#heimdall.diagnostics.ResolveRequest)
+    - [ResolveResponse](#heimdall.diagnostics.ResolveResponse)
+    - [TLSInfo](#heimdall.diagnostics.TLSInfo)
+    - [TracerouteHop](#heimdall.diagnostics.TracerouteHop)
+    - [TracerouteProbe](#heimdall.diagnostics.TracerouteProbe)
+    - [TracerouteRequest](#heimdall.diagnostics.TracerouteRequest)
+    - [TracerouteResponse](#heimdall.diagnostics.TracerouteResponse)
+    - [TracerouteStart](#heimdall.diagnostics.TracerouteStart)
+  
+    - [AddressFamily](#heimdall.diagnostics.AddressFamily)
+    - [HTTPCheckPhase](#heimdall.diagnostics.HTTPCheckPhase)
+    - [TracerouteProtocol](#heimdall.diagnostics.TracerouteProtocol)
+  
+    - [Diagnostics](#heimdall.diagnostics.Diagnostics)
+  
 - [inspect/inspect.proto](#inspect/inspect.proto)
     - [ControllerDependencyEdge](#inspect.ControllerDependencyEdge)
     - [ControllerRuntimeDependenciesResponse](#inspect.ControllerRuntimeDependenciesResponse)
@@ -1238,6 +1265,449 @@ The cluster service definition.
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | HealthCheck | [HealthCheckRequest](#cluster.HealthCheckRequest) | [HealthCheckProgress](#cluster.HealthCheckProgress) stream |  |
+
+ <!-- end services -->
+
+
+
+<a name="heimdall/diagnostics/diagnostics.proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## heimdall/diagnostics/diagnostics.proto
+
+
+
+<a name="heimdall.diagnostics.Certificate"></a>
+
+### Certificate
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| subject | [string](#string) |  |  |
+| issuer | [string](#string) |  |  |
+| not_before | [google.protobuf.Timestamp](#google.protobuf.Timestamp) |  |  |
+| not_after | [google.protobuf.Timestamp](#google.protobuf.Timestamp) |  |  |
+| dns_names | [string](#string) | repeated |  |
+| ip_addresses | [string](#string) | repeated |  |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckRequest"></a>
+
+### HTTPCheckRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| url | [string](#string) |  | Endpoint to check: http://, https://, tcp://host:port (TCP connect only) or tls://host:port (TCP connect and TLS handshake). |
+| timeout | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time for the whole check. Zero means 10 seconds; the maximum is 60 seconds. |
+| insecure_skip_verify | [bool](#bool) |  | Complete the TLS handshake even if the certificate does not verify. The verification result is reported either way. |
+| server_name | [string](#string) |  | Server name for TLS (SNI) and certificate verification, if it differs from the host in the URL. |
+| source | [string](#string) |  | Connect from this source address. It must belong to the node. |
+| family | [AddressFamily](#heimdall.diagnostics.AddressFamily) |  | IP version to use when the host is a name. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckResponse"></a>
+
+### HTTPCheckResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| step | [HTTPCheckStep](#heimdall.diagnostics.HTTPCheckStep) |  | Sent when a step finishes or fails. |
+| result | [HTTPCheckResult](#heimdall.diagnostics.HTTPCheckResult) |  | Sent once, at the end. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckResult"></a>
+
+### HTTPCheckResult
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| success | [bool](#bool) |  | Every step succeeded. An HTTP error status, such as 503, still counts as success, because the server answered; check status_code. |
+| error | [string](#string) |  | Why the check failed. |
+| total | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| status_code | [uint32](#uint32) |  |  |
+| status | [string](#string) |  | Status line, such as "200 OK". |
+| protocol | [string](#string) |  | Protocol of the response, such as "HTTP/1.1". |
+| body_bytes | [int64](#int64) |  | Bytes of the response body that were read. The body is discarded after 1 MiB. |
+| location | [string](#string) |  | Location header of a redirect. Redirects are not followed. |
+| remote_address | [string](#string) |  | Address the check connected to. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckStep"></a>
+
+### HTTPCheckStep
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| phase | [HTTPCheckPhase](#heimdall.diagnostics.HTTPCheckPhase) |  |  |
+| duration | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| detail | [string](#string) |  | What the step produced: the addresses of DNS, the remote address of CONNECT. |
+| error | [string](#string) |  | Why the step failed. The check stops after a failed step. |
+| tls | [TLSInfo](#heimdall.diagnostics.TLSInfo) |  | Set for the TLS step. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingReply"></a>
+
+### PingReply
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| sequence | [uint32](#uint32) |  | Sequence number of the echo request, starting from 1. |
+| from | [string](#string) |  | Address the reply or the ICMP error came from. Empty on timeout. |
+| rtt | [google.protobuf.Duration](#google.protobuf.Duration) |  | Round-trip time of the reply. |
+| ttl | [uint32](#uint32) |  | TTL (IPv4) or hop limit (IPv6) of the reply. |
+| bytes | [uint32](#uint32) |  | Size of the ICMP reply in bytes. |
+| timeout | [bool](#bool) |  | No reply arrived within the timeout. |
+| error | [string](#string) |  | ICMP error received instead of a reply, such as "destination host unreachable". |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingRequest"></a>
+
+### PingRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| target | [string](#string) |  | Host name or IP address to ping. |
+| count | [uint32](#uint32) |  | Number of echo requests to send. Zero means 4; the maximum is 1000. |
+| interval | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time between two echo requests. Zero means one second; the minimum is 200 ms. |
+| timeout | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time to wait for each reply. Zero means one second; the maximum is 10 seconds. |
+| size | [uint32](#uint32) |  | Payload size in bytes. Zero means 56; the maximum is 65000. |
+| interface | [string](#string) |  | Send from this network interface (SO_BINDTODEVICE). |
+| source | [string](#string) |  | Send from this source address. It must belong to the node. |
+| family | [AddressFamily](#heimdall.diagnostics.AddressFamily) |  | IP version to use when the target is a host name. |
+| ttl | [uint32](#uint32) |  | TTL (IPv4) or hop limit (IPv6) of the echo requests. Zero means the system default. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingResponse"></a>
+
+### PingResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| start | [PingStart](#heimdall.diagnostics.PingStart) |  | Sent once, before the first echo request. |
+| reply | [PingReply](#heimdall.diagnostics.PingReply) |  | Sent for every echo request: a reply, an ICMP error or a timeout. |
+| summary | [PingSummary](#heimdall.diagnostics.PingSummary) |  | Sent once, after the last echo request. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingStart"></a>
+
+### PingStart
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| target | [string](#string) |  | Target as given in the request. |
+| address | [string](#string) |  | Address the echo requests are sent to. |
+| size | [uint32](#uint32) |  | Payload size in bytes. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingSummary"></a>
+
+### PingSummary
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| sent | [uint32](#uint32) |  |  |
+| received | [uint32](#uint32) |  |  |
+| rtt_min | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| rtt_avg | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| rtt_max | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| rtt_stddev | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.ResolveRecord"></a>
+
+### ResolveRecord
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| name | [string](#string) |  |  |
+| type | [string](#string) |  |  |
+| ttl | [uint32](#uint32) |  |  |
+| value | [string](#string) |  | Record data in zone file format, such as "192.0.2.10" or "10 mail.example.com.". |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.ResolveRequest"></a>
+
+### ResolveRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| name | [string](#string) |  | Name to look up. It is queried as an absolute name; search domains are not applied. |
+| types | [string](#string) | repeated | Record types to query, such as A, AAAA, CNAME, MX, NS, PTR, SRV or TXT. Empty means A and AAAA. For PTR, name may be an IP address. |
+| server | [string](#string) |  | Query only this server (an IP address, optionally with a port) instead of the resolvers configured on the node. |
+| all_servers | [bool](#bool) |  | Query every resolver, not only until the first one answers. |
+| timeout | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time to wait for each server. Zero means two seconds; the maximum is 10 seconds. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.ResolveResponse"></a>
+
+### ResolveResponse
+ResolveResponse is the answer of one server to one query.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| server | [string](#string) |  | Server that was asked, as address:port. |
+| type | [string](#string) |  | Record type that was queried. |
+| rtt | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| rcode | [string](#string) |  | DNS response code, such as NOERROR, NXDOMAIN or SERVFAIL. Empty when no response arrived. |
+| records | [ResolveRecord](#heimdall.diagnostics.ResolveRecord) | repeated |  |
+| error | [string](#string) |  | Why the server gave no response, such as a timeout. |
+| answered | [bool](#bool) |  | The node would have used this answer: it is the first answer, in the order of the configured resolvers, which is not SERVFAIL or REFUSED. |
+| tcp | [bool](#bool) |  | The response arrived over TCP, because the UDP response was truncated. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TLSInfo"></a>
+
+### TLSInfo
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| version | [string](#string) |  | Protocol version, such as "TLS 1.3". |
+| cipher_suite | [string](#string) |  |  |
+| alpn | [string](#string) |  | Protocol chosen by ALPN. |
+| certificates | [Certificate](#heimdall.diagnostics.Certificate) | repeated | Certificates the server sent, the leaf first. |
+| verified | [bool](#bool) |  | The chain verified against the root certificates of the node. |
+| verify_error | [string](#string) |  | Why the verification failed. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteHop"></a>
+
+### TracerouteHop
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| ttl | [uint32](#uint32) |  | TTL of the probes of this hop, starting from 1. |
+| probes | [TracerouteProbe](#heimdall.diagnostics.TracerouteProbe) | repeated |  |
+| reached | [bool](#bool) |  | A probe of this hop reached the target; this is the last hop. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteProbe"></a>
+
+### TracerouteProbe
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| from | [string](#string) |  | Address the answer came from. Empty on timeout. |
+| rtt | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| timeout | [bool](#bool) |  | No answer arrived within the timeout. |
+| icmp | [string](#string) |  | ICMP message that answered the probe, such as "time exceeded" or "port unreachable". |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteRequest"></a>
+
+### TracerouteRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| target | [string](#string) |  | Host name or IP address to trace the route to. |
+| protocol | [TracerouteProtocol](#heimdall.diagnostics.TracerouteProtocol) |  |  |
+| max_hops | [uint32](#uint32) |  | Largest TTL to try. Zero means 30; the maximum is 64. |
+| probes | [uint32](#uint32) |  | Probes sent for every TTL. Zero means 3; the maximum is 10. |
+| timeout | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time to wait for the answer to a probe. Zero means one second; the maximum is 10 seconds. |
+| port | [uint32](#uint32) |  | First destination port of UDP probes; every probe uses the next port. Zero means 33434. |
+| interface | [string](#string) |  | Send from this network interface (SO_BINDTODEVICE). |
+| source | [string](#string) |  | Send from this source address. It must belong to the node. |
+| family | [AddressFamily](#heimdall.diagnostics.AddressFamily) |  | IP version to use when the target is a host name. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteResponse"></a>
+
+### TracerouteResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| start | [TracerouteStart](#heimdall.diagnostics.TracerouteStart) |  | Sent once, before the first probe. |
+| hop | [TracerouteHop](#heimdall.diagnostics.TracerouteHop) |  | Sent after all probes of one TTL are answered or timed out. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteStart"></a>
+
+### TracerouteStart
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| target | [string](#string) |  |  |
+| address | [string](#string) |  | Address the probes are sent to. |
+| max_hops | [uint32](#uint32) |  |  |
+| protocol | [TracerouteProtocol](#heimdall.diagnostics.TracerouteProtocol) |  |  |
+
+
+
+
+
+ <!-- end messages -->
+
+
+<a name="heimdall.diagnostics.AddressFamily"></a>
+
+### AddressFamily
+AddressFamily selects the IP version used when the target is a host name.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| ADDRESS_FAMILY_ANY | 0 | Use the first address the name resolves to. |
+| ADDRESS_FAMILY_IPV4 | 1 |  |
+| ADDRESS_FAMILY_IPV6 | 2 |  |
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckPhase"></a>
+
+### HTTPCheckPhase
+HTTPCheckPhase is one step of an HTTP check.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| HTTP_CHECK_PHASE_UNSPECIFIED | 0 |  |
+| HTTP_CHECK_PHASE_DNS | 1 |  |
+| HTTP_CHECK_PHASE_CONNECT | 2 |  |
+| HTTP_CHECK_PHASE_TLS | 3 |  |
+| HTTP_CHECK_PHASE_FIRST_BYTE | 4 | From sending the request to the first byte of the response. |
+| HTTP_CHECK_PHASE_BODY | 5 | Reading the response body. |
+
+
+
+<a name="heimdall.diagnostics.TracerouteProtocol"></a>
+
+### TracerouteProtocol
+TracerouteProtocol selects the probes traceroute sends.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| TRACEROUTE_PROTOCOL_UDP | 0 | UDP datagrams to high ports, as the classic traceroute sends. |
+| TRACEROUTE_PROTOCOL_ICMP | 1 | ICMP echo requests, which pass firewalls that drop UDP. |
+
+
+ <!-- end enums -->
+
+ <!-- end HasExtensions -->
+
+
+<a name="heimdall.diagnostics.Diagnostics"></a>
+
+### Diagnostics
+Diagnostics checks the network from the node itself: it sends ICMP echo
+requests, traces the route to a host, resolves names through the resolvers
+the node uses, and checks TCP, TLS and HTTP endpoints. Every method streams
+its results as they arrive, so a slow or failing check shows its progress.
+
+The service is served by the node the request is addressed to; it does not
+fan out to several nodes.
+
+| Method Name | Request Type | Response Type | Description |
+| ----------- | ------------ | ------------- | ------------|
+| Ping | [PingRequest](#heimdall.diagnostics.PingRequest) | [PingResponse](#heimdall.diagnostics.PingResponse) stream | Ping sends ICMP echo requests to a host and streams every reply. |
+| Traceroute | [TracerouteRequest](#heimdall.diagnostics.TracerouteRequest) | [TracerouteResponse](#heimdall.diagnostics.TracerouteResponse) stream | Traceroute sends probes with growing TTL and streams every hop. |
+| Resolve | [ResolveRequest](#heimdall.diagnostics.ResolveRequest) | [ResolveResponse](#heimdall.diagnostics.ResolveResponse) stream | Resolve looks a name up through the DNS servers the node uses and streams the answer of every server it asked. |
+| HTTPCheck | [HTTPCheckRequest](#heimdall.diagnostics.HTTPCheckRequest) | [HTTPCheckResponse](#heimdall.diagnostics.HTTPCheckResponse) stream | HTTPCheck connects to an endpoint and streams the timing of every step: name lookup, TCP connect, TLS handshake and HTTP request. |
 
  <!-- end services -->
 
