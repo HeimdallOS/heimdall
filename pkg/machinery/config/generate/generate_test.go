@@ -389,9 +389,11 @@ func TestGenerateDiscoveryServiceConfig(t *testing.T) {
 			expectEndpoint string
 		}{
 			{
+				// HeimdallOS has no default discovery service endpoint, so enabling discovery
+				// emits a DiscoveryServiceConfig document only when the default is set.
 				name:           "1.14 discovery enabled by default",
 				genOptions:     []generate.Option{generate.WithVersionContract(config.TalosVersion1_14)},
-				expectMultidoc: true,
+				expectMultidoc: constants.DefaultDiscoveryServiceEndpoint != "",
 				expectEndpoint: constants.DefaultDiscoveryServiceEndpoint,
 			},
 			{
@@ -405,6 +407,18 @@ func TestGenerateDiscoveryServiceConfig(t *testing.T) {
 				genOptions:     []generate.Option{generate.WithVersionContract(config.TalosVersion1_14), generate.WithClusterDiscovery(false)},
 				expectLegacy:   false,
 				expectEndpoint: "",
+			},
+			{
+				name:           "1.14 in-cluster discovery points at the cluster endpoint",
+				genOptions:     []generate.Option{generate.WithVersionContract(config.TalosVersion1_14), generate.WithInClusterDiscovery(true)},
+				expectMultidoc: true,
+				expectEndpoint: "https://10.0.1.5:3000/",
+			},
+			{
+				name:           "1.13 in-cluster discovery uses legacy block",
+				genOptions:     []generate.Option{generate.WithVersionContract(config.TalosVersion1_13), generate.WithInClusterDiscovery(true)},
+				expectLegacy:   true,
+				expectEndpoint: "https://10.0.1.5:3000/",
 			},
 			{
 				name:         "1.13 discovery disabled uses legacy block",

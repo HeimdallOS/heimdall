@@ -25,7 +25,7 @@ func (suite *ReadSuite) SuiteName() string {
 // TestSuccess runs command with success.
 func (suite *ReadSuite) TestSuccess() {
 	suite.RunCLI([]string{"read", "--nodes", suite.RandomDiscoveredNodeInternalIP(), "/etc/os-release"},
-		base.StdoutShouldMatch(regexp.MustCompile(`ID=talos`)))
+		base.StdoutShouldMatch(regexp.MustCompile(`(?m)^ID_LIKE=talos$`)))
 }
 
 // TestMultiNodeFail verifies that command fails with multiple nodes.

@@ -34,6 +34,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/kubespan"
 	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 	"github.com/siderolabs/talos/pkg/machinery/resources/runtime"
+	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
@@ -55,6 +56,7 @@ type discoveryServiceClientSpec struct {
 	clusterID     string
 	affiliateID   string
 	encryptionKey []byte
+	machineCAs    []byte // PEM bundle of the machine CAs, trusted in addition to the system roots
 }
 
 // Equal reports whether two specs describe the same client.
@@ -63,7 +65,8 @@ func (spec discoveryServiceClientSpec) Equal(other discoveryServiceClientSpec) b
 		spec.insecure == other.insecure &&
 		spec.clusterID == other.clusterID &&
 		spec.affiliateID == other.affiliateID &&
-		bytes.Equal(spec.encryptionKey, other.encryptionKey)
+		bytes.Equal(spec.encryptionKey, other.encryptionKey) &&
+		bytes.Equal(spec.machineCAs, other.machineCAs)
 }
 
 // discoveryServiceClient describes the state of a single running discovery client,
@@ -165,6 +168,12 @@ func (ctrl *DiscoveryServiceController) Inputs() []controller.Input {
 			ID:        optional.Some(runtime.MachineResetSignalID),
 			Kind:      controller.InputWeak,
 		},
+		{
+			Namespace: secrets.NamespaceName,
+			Type:      secrets.OSRootType,
+			ID:        optional.Some(secrets.OSRootID),
+			Kind:      controller.InputWeak,
+		},
 	}
 }
 
@@ -264,6 +273,19 @@ func (ctrl *DiscoveryServiceController) reconcileClients(ctx context.Context, r 
 		}
 	}
 
+	// the machine CAs are trusted for discovery, so that the in-cluster discovery service,
+	// whose certificate is issued from the machine CA, is verified without extra configuration.
+	var machineCAs []byte
+
+	osRoot, err := safe.ReaderGetByID[*secrets.OSRoot](ctx, r, secrets.OSRootID)
+	if err != nil {
+		if !state.IsNotFoundError(err) {
+			return fmt.Errorf("error getting machine CA: %w", err)
+		}
+	} else {
+		machineCAs = machineCAsPEM(osRoot.TypedSpec().AcceptedCAs)
+	}
+
 	// figure out which clients should run, keyed by endpoint name.
 	shouldRun := make(map[string]discoveryServiceClientSpec, len(clusterCfgSpec.ServiceEndpoints))
 
@@ -274,6 +296,7 @@ func (ctrl *DiscoveryServiceController) reconcileClients(ctx context.Context, r 
 			clusterID:     clusterCfgSpec.ServiceClusterID,
 			affiliateID:   localAffiliateID,
 			encryptionKey: clusterCfgSpec.ServiceEncryptionKey,
+			machineCAs:    machineCAs,
 		}
 	}
 
@@ -318,7 +341,7 @@ func (ctrl *DiscoveryServiceController) startClient(ctx context.Context, logger 
 
 	tlsConfigFunc := func() *tls.Config {
 		return &tls.Config{
-			RootCAs: httpdefaults.RootCAs(),
+			RootCAs: discoveryRootCAs(httpdefaults.RootCAs(), spec.machineCAs),
 		}
 	}
 

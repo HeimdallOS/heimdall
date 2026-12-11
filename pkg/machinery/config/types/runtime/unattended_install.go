@@ -71,19 +71,19 @@ type InstallerSpec struct {
 	//   description: |
 	//     Allows for supplying the image used to perform the installation.
 	//     Image reference for each Talos release can be found on
-	//     [GitHub releases page](https://github.com/siderolabs/talos/releases).
+	//     [GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).
 	//
 	//     If not set, it will run installer based on the current Talos version
 	//     and current schematic (this requires booting asset built by Image
 	//     Factory).
 	//   examples:
-	//     - value: '"factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest"'
+	//     - value: '"ghcr.io/heimdallos/installer:latest"'
 	Image string `yaml:"image,omitempty"`
 }
 
 func exampleInstallerSpec() InstallerSpec {
 	return InstallerSpec{
-		Image: "factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest",
+		Image: "ghcr.io/heimdallos/installer:latest",
 	}
 }
 

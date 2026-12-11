@@ -9,11 +9,11 @@ counts:
   api_service: 15
   config_document: 108
   config_field: 1355
-  controller: 282
+  controller: 283
   kernel_arg: 34
-  resource: 243
+  resource: 244
   talosctl_command: 140
-  talosctl_flag: 929
+  talosctl_flag: 931
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -4786,7 +4786,7 @@ categories:
       name: installer.image
       source: pkg/machinery/config/types/runtime/unattended_install.go:81
       doc: Allows for supplying the image used to perform the installation. Image
-        reference for each Talos release can be found on [GitHub releases page](https://github.com/siderolabs/talos/releases).
+        reference for each Talos release can be found on [GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).
       type: string
     - id: config.UnattendedInstallConfig.provisioning
       name: provisioning
@@ -7495,7 +7495,7 @@ categories:
       name: machine.install.image
       source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:640
       doc: Allows for supplying the image used to perform the installation. Image
-        reference for each Talos release can be found on [GitHub releases page](https://github.com/siderolabs/talos/releases).
+        reference for each Talos release can be found on [GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).
       type: string
       deprecated: true
       undocumented: true
@@ -9273,7 +9273,7 @@ categories:
       goType: cluster.ConfigController
     - id: controller.cluster.DiscoveryServiceController
       name: cluster.DiscoveryServiceController
-      source: internal/app/machined/pkg/controllers/cluster/discovery_service.go:43
+      source: internal/app/machined/pkg/controllers/cluster/discovery_service.go:44
       doc: DiscoveryServiceController pushes Affiliate resources to the discovery
         service registry.
       area: cluster
@@ -10738,6 +10738,13 @@ categories:
         certificate.
       area: secrets
       goType: secrets.APIController
+    - id: controller.secrets.DiscoveryServiceController
+      name: secrets.DiscoveryServiceController
+      source: internal/app/machined/pkg/controllers/secrets/discovery_service.go:34
+      doc: DiscoveryServiceController issues the certificate of the discovery service
+        that runs on control plane nodes.
+      area: secrets
+      goType: secrets.DiscoveryServiceController
     - id: controller.secrets.EncryptionSaltController
       name: secrets.EncryptionSaltController
       source: internal/app/machined/pkg/controllers/secrets/encryption_salt.go:29
@@ -11599,6 +11606,13 @@ categories:
       doc: DiscoveryRefreshStatus resource holds a status of refresh.
       goType: block.DiscoveryRefreshStatus
       namespace: runtime
+    - id: resource.DiscoveryServiceCertificates.secrets.talos.dev
+      name: DiscoveryServiceCertificates.secrets.talos.dev
+      source: pkg/machinery/resources/secrets/discovery_service.go:25
+      doc: DiscoveryService holds the certificate and key that the discovery service
+        on a control plane node presents to the nodes of its cluster.
+      goType: secrets.DiscoveryService
+      namespace: secrets
     - id: resource.Disks.block.talos.dev
       name: Disks.block.talos.dev
       source: pkg/machinery/resources/block/disk.go:21
@@ -13597,7 +13611,7 @@ categories:
         - --force
     - id: talosctl.gen.config
       name: talosctl gen config
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: Generates a set of configuration files for Talos cluster
       flags:
         - --additional-sans
@@ -13605,6 +13619,7 @@ categories:
         - --config-patch-control-plane
         - --config-patch-worker
         - --dns-domain
+        - --in-cluster-discovery
         - --install-disk
         - --install-image
         - --kubernetes-version
@@ -14004,7 +14019,7 @@ categories:
         - mc
     - id: talosctl.machineconfig.gen
       name: talosctl machineconfig gen
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: Generates a set of configuration files for Talos cluster
       flags:
         - --additional-sans
@@ -14013,6 +14028,7 @@ categories:
         - --config-patch-worker
         - --dns-domain
         - --force
+        - --in-cluster-discovery
         - --install-disk
         - --install-image
         - --kubernetes-version
@@ -16952,126 +16968,132 @@ categories:
       type: bool
     - id: talosctl.gen.config.--additional-sans
       name: talosctl gen config --additional-sans
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: additional Subject-Alt-Names for the APIServer certificate
       type: stringSlice
     - id: talosctl.gen.config.--config-patch
       name: talosctl gen config --config-patch
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: patch generated machineconfigs (applied to all node types), use @file to
         read a patch from file
       type: stringArray
     - id: talosctl.gen.config.--config-patch-control-plane
       name: talosctl gen config --config-patch-control-plane
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: patch generated machineconfigs (applied to 'init' and 'controlplane' types)
       type: stringArray
     - id: talosctl.gen.config.--config-patch-worker
       name: talosctl gen config --config-patch-worker
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: patch generated machineconfigs (applied to 'worker' type)
       type: stringArray
     - id: talosctl.gen.config.--dns-domain
       name: talosctl gen config --dns-domain
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the dns domain to use for cluster
       type: string
+    - id: talosctl.gen.config.--in-cluster-discovery
+      name: talosctl gen config --in-cluster-discovery
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
+      doc: point cluster discovery at the discovery service on the control plane (the
+        cluster endpoint host, port 3000) instead of the hosted service
+      type: bool
     - id: talosctl.gen.config.--install-disk
       name: talosctl gen config --install-disk
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the disk to install to
       type: string
     - id: talosctl.gen.config.--install-image
       name: talosctl gen config --install-image
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the image used to perform an installation
       type: string
     - id: talosctl.gen.config.--kubernetes-version
       name: talosctl gen config --kubernetes-version
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: desired kubernetes version to run
       type: string
     - id: talosctl.gen.config.--output
       name: talosctl gen config --output
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: destination to output generated files. when multiple output types are specified,
         it must be a directory. for a single output type, it must either be a file
         path, or "-" for stdout
       type: string
     - id: talosctl.gen.config.--output-dir
       name: talosctl gen config --output-dir
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: destination to output generated files
       type: string
       hidden: true
     - id: talosctl.gen.config.--output-types
       name: talosctl gen config --output-types
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: 'types of outputs to be generated. valid types are: ["controlplane" "worker"
         "talosconfig"]'
       type: stringSlice
     - id: talosctl.gen.config.--registry-mirror
       name: talosctl gen config --registry-mirror
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: 'list of registry mirrors to use in format: <registry host>=<mirror URL>'
       type: stringSlice
     - id: talosctl.gen.config.--skip-k8s-etcd
       name: talosctl gen config --skip-k8s-etcd
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: skip generating etcd & Kubernetes configuration (experimental)
       type: bool
       hidden: true
     - id: talosctl.gen.config.--talos-version
       name: talosctl gen config --talos-version
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the desired Talos version to generate config for (backwards compatibility,
         e.g. v0.8)
       type: string
     - id: talosctl.gen.config.--version
       name: talosctl gen config --version
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the desired machine config version to generate
       type: string
     - id: talosctl.gen.config.--with-cluster-discovery
       name: talosctl gen config --with-cluster-discovery
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: enable cluster discovery feature
       type: bool
     - id: talosctl.gen.config.--with-docs
       name: talosctl gen config --with-docs
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: renders all machine configs adding the documentation for each field
       type: bool
     - id: talosctl.gen.config.--with-etcd
       name: talosctl gen config --with-etcd
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: generate etcd configuration; follows --with-kubernetes unless set
       type: bool
     - id: talosctl.gen.config.--with-examples
       name: talosctl gen config --with-examples
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: renders all machine configs with the commented examples
       type: bool
     - id: talosctl.gen.config.--with-kubernetes
       name: talosctl gen config --with-kubernetes
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: generate Kubernetes configuration; disable to run Talos without Kubernetes
         (e.g. for containers or virtual machines only)
       type: bool
     - id: talosctl.gen.config.--with-kubespan
       name: talosctl gen config --with-kubespan
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: enable KubeSpan feature
       type: bool
     - id: talosctl.gen.config.--with-pqc
       name: talosctl gen config --with-pqc
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: generate post-quantum (ML-DSA) certificate authorities for the PKIs which
         support it (currently Talos API only)
       type: bool
     - id: talosctl.gen.config.--with-secrets
       name: talosctl gen config --with-secrets
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: use a secrets file generated using 'gen secrets'
       type: string
     - id: talosctl.gen.secrets.--from-controlplane-config
@@ -17858,131 +17880,137 @@ categories:
       hidden: true
     - id: talosctl.machineconfig.gen.--additional-sans
       name: talosctl machineconfig gen --additional-sans
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: additional Subject-Alt-Names for the APIServer certificate
       type: stringSlice
     - id: talosctl.machineconfig.gen.--config-patch
       name: talosctl machineconfig gen --config-patch
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: patch generated machineconfigs (applied to all node types), use @file to
         read a patch from file
       type: stringArray
     - id: talosctl.machineconfig.gen.--config-patch-control-plane
       name: talosctl machineconfig gen --config-patch-control-plane
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: patch generated machineconfigs (applied to 'init' and 'controlplane' types)
       type: stringArray
     - id: talosctl.machineconfig.gen.--config-patch-worker
       name: talosctl machineconfig gen --config-patch-worker
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: patch generated machineconfigs (applied to 'worker' type)
       type: stringArray
     - id: talosctl.machineconfig.gen.--dns-domain
       name: talosctl machineconfig gen --dns-domain
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the dns domain to use for cluster
       type: string
     - id: talosctl.machineconfig.gen.--force
       name: talosctl machineconfig gen --force
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: will overwrite existing files
+      type: bool
+    - id: talosctl.machineconfig.gen.--in-cluster-discovery
+      name: talosctl machineconfig gen --in-cluster-discovery
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
+      doc: point cluster discovery at the discovery service on the control plane (the
+        cluster endpoint host, port 3000) instead of the hosted service
       type: bool
     - id: talosctl.machineconfig.gen.--install-disk
       name: talosctl machineconfig gen --install-disk
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the disk to install to
       type: string
     - id: talosctl.machineconfig.gen.--install-image
       name: talosctl machineconfig gen --install-image
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the image used to perform an installation
       type: string
     - id: talosctl.machineconfig.gen.--kubernetes-version
       name: talosctl machineconfig gen --kubernetes-version
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: desired kubernetes version to run
       type: string
     - id: talosctl.machineconfig.gen.--output
       name: talosctl machineconfig gen --output
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: destination to output generated files. when multiple output types are specified,
         it must be a directory. for a single output type, it must either be a file
         path, or "-" for stdout
       type: string
     - id: talosctl.machineconfig.gen.--output-dir
       name: talosctl machineconfig gen --output-dir
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: destination to output generated files
       type: string
       hidden: true
     - id: talosctl.machineconfig.gen.--output-types
       name: talosctl machineconfig gen --output-types
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: 'types of outputs to be generated. valid types are: ["controlplane" "worker"
         "talosconfig"]'
       type: stringSlice
     - id: talosctl.machineconfig.gen.--registry-mirror
       name: talosctl machineconfig gen --registry-mirror
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: 'list of registry mirrors to use in format: <registry host>=<mirror URL>'
       type: stringSlice
     - id: talosctl.machineconfig.gen.--skip-k8s-etcd
       name: talosctl machineconfig gen --skip-k8s-etcd
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: skip generating etcd & Kubernetes configuration (experimental)
       type: bool
       hidden: true
     - id: talosctl.machineconfig.gen.--talos-version
       name: talosctl machineconfig gen --talos-version
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the desired Talos version to generate config for (backwards compatibility,
         e.g. v0.8)
       type: string
     - id: talosctl.machineconfig.gen.--version
       name: talosctl machineconfig gen --version
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: the desired machine config version to generate
       type: string
     - id: talosctl.machineconfig.gen.--with-cluster-discovery
       name: talosctl machineconfig gen --with-cluster-discovery
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: enable cluster discovery feature
       type: bool
     - id: talosctl.machineconfig.gen.--with-docs
       name: talosctl machineconfig gen --with-docs
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: renders all machine configs adding the documentation for each field
       type: bool
     - id: talosctl.machineconfig.gen.--with-etcd
       name: talosctl machineconfig gen --with-etcd
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: generate etcd configuration; follows --with-kubernetes unless set
       type: bool
     - id: talosctl.machineconfig.gen.--with-examples
       name: talosctl machineconfig gen --with-examples
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: renders all machine configs with the commented examples
       type: bool
     - id: talosctl.machineconfig.gen.--with-kubernetes
       name: talosctl machineconfig gen --with-kubernetes
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: generate Kubernetes configuration; disable to run Talos without Kubernetes
         (e.g. for containers or virtual machines only)
       type: bool
     - id: talosctl.machineconfig.gen.--with-kubespan
       name: talosctl machineconfig gen --with-kubespan
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: enable KubeSpan feature
       type: bool
     - id: talosctl.machineconfig.gen.--with-pqc
       name: talosctl machineconfig gen --with-pqc
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: generate post-quantum (ML-DSA) certificate authorities for the PKIs which
         support it (currently Talos API only)
       type: bool
     - id: talosctl.machineconfig.gen.--with-secrets
       name: talosctl machineconfig gen --with-secrets
-      source: cmd/talosctl/cmd/mgmt/gen/config.go:99
+      source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: use a secrets file generated using 'gen secrets'
       type: string
     - id: talosctl.machineconfig.patch.--output
