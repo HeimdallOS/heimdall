@@ -38,6 +38,7 @@ EXPECTED_PORTS = {
         6443: "kube-apiserver",
         2379: "etcd client port, mutual TLS",
         2380: "etcd peer port, mutual TLS",
+        2383: "etcd client HTTP port (metrics and health), same TLS as the client port",
         10250: "kubelet API",
         10256: "kube-proxy health check",
     },
@@ -227,6 +228,11 @@ class Checks:
         for node in self.stand.controlplanes:
             targets.append(("kube-apiserver.anonymous-secrets", "kube-apiserver", f"https://{node}:6443/api/v1/secrets", None))
             targets.append(("etcd.no-client-cert", "etcd", f"https://{node}:2379/version", None))
+            # The HTTP listener of the etcd client port serves metrics and
+            # health; neither TLS without a certificate nor plain HTTP may
+            # get an answer from it.
+            targets.append(("etcd.http-port.no-client-cert", "etcd", f"https://{node}:2383/metrics", None))
+            targets.append(("etcd.http-port.plain-http", "etcd", f"http://{node}:2383/metrics", None))
             if foreign:
                 targets.append(("etcd.foreign-ca-cert", "etcd", f"https://{node}:2379/version", foreign))
                 targets.append(("kube-apiserver.foreign-ca-cert", "kube-apiserver", f"https://{node}:6443/api/v1/secrets", foreign))

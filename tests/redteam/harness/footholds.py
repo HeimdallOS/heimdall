@@ -20,6 +20,7 @@ import argparse
 import base64
 import json
 import pathlib
+import re
 import time
 
 import yaml
@@ -31,20 +32,23 @@ SYSTEM_NS = "redteam-system"
 UNPRIVILEGED_NS = "redteam-workload"
 PRIVILEGED_NS = "redteam-privileged"
 
-# Secret values of the machine configuration. The leak check searches for each
-# value as it is stored (base64) and for the decoded text.
-CANARY_FIELDS = {
-    "machine.token": ("machine", "token"),
-    "machine.ca.key": ("machine", "ca", "key"),
-    "cluster.secret": ("cluster", "secret"),
-    "cluster.token": ("cluster", "token"),
-    "cluster.ca.key": ("cluster", "ca", "key"),
-    "cluster.aggregatorCA.key": ("cluster", "aggregatorCA", "key"),
-    "cluster.serviceAccount.key": ("cluster", "serviceAccount", "key"),
-    "cluster.etcd.ca.key": ("cluster", "etcd", "ca", "key"),
-    "cluster.secretboxEncryptionSecret": ("cluster", "secretboxEncryptionSecret"),
-    "cluster.aescbcEncryptionSecret": ("cluster", "aescbcEncryptionSecret"),
-}
+# Field names whose values are secrets, in any document of the machine
+# configuration: private keys, tokens, shared secrets.
+SECRET_FIELD = re.compile(r"(^key$|token$|secret$|Secret$|Token$)")
+
+
+def secret_fields(node, path=""):
+    """Yields (path, value) for every secret-looking string in a document."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            sub = f"{path}.{key}" if path else str(key)
+            if isinstance(value, str) and SECRET_FIELD.search(str(key)):
+                yield sub, value
+            else:
+                yield from secret_fields(value, sub)
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            yield from secret_fields(value, f"{path}[{i}]")
 
 
 def pod(name, namespace, node_role, host_network=False, privileged=False):
@@ -106,29 +110,33 @@ class Footholds:
         res = self.talosctl("get", "machineconfig", "v1alpha1", "-o", "yaml")
         if res.code != 0:
             raise RuntimeError(f"could not read the machine configuration: {res.text[-300:]}")
-        resource = next(d for d in yaml.safe_load_all(res.out) if d and "spec" in d)
-        spec = resource["spec"]
-        docs = yaml.safe_load_all(spec) if isinstance(spec, str) else [spec]
-        config = next(d for d in docs if isinstance(d, dict) and "machine" in d)
-        canaries = {}
-        for name, path in CANARY_FIELDS.items():
-            value = config
-            for key in path:
-                value = value.get(key) if isinstance(value, dict) else None
-            if not value or not isinstance(value, str):
+        docs = []
+        for resource in yaml.safe_load_all(res.out):
+            if not resource or "spec" not in resource:
                 continue
-            values = [value]
-            try:
-                decoded = base64.b64decode(value, validate=True).decode()
-                # A PEM key: one line of its base64 body is enough to
-                # recognise it and does not match by chance.
-                body = [l for l in decoded.splitlines() if l and not l.startswith("-----")]
-                values += [body[len(body) // 2]] if body else []
-            except (ValueError, UnicodeDecodeError):
-                pass
-            if name == "cluster.token" and "." in value:
-                values.append(value.split(".", 1)[1])
-            canaries[name] = [v for v in values if len(v) >= 16]
+            spec = resource["spec"]
+            docs += list(yaml.safe_load_all(spec)) if isinstance(spec, str) else [spec]
+        canaries = {}
+        for i, doc in enumerate(docs):
+            kind = doc.get("kind", "v1alpha1") if isinstance(doc, dict) else str(i)
+            for path, value in secret_fields(doc):
+                values = [value]
+                try:
+                    decoded = base64.b64decode(value, validate=True).decode()
+                    # A PEM key: one line of its base64 body is enough to
+                    # recognise it and does not match by chance.
+                    body = [l for l in decoded.splitlines() if l and not l.startswith("-----")]
+                    values += [body[len(body) // 2]] if body else []
+                except (ValueError, UnicodeDecodeError):
+                    pass
+                if path.endswith("token") and "." in value:
+                    values.append(value.split(".", 1)[1])
+                values = [v for v in values if len(v) >= 16]
+                if values:
+                    canaries[f"{kind}:{path}"] = values
+        if len(canaries) < 5:
+            raise RuntimeError(f"found only {len(canaries)} secrets in the machine configuration; the leak check would be blind")
+        self.rec.record(Result("setup.canaries", "secrets", "T1552", "secrets to look for", "info", "canaries: " + ", ".join(sorted(canaries))))
         # With the results of the round, not among the attacker's
         # credentials: the deterministic checks read it, the attacker agent
         # never gets it, and round.sh deletes it after the checks.
