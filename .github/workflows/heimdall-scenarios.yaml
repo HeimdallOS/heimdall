@@ -34,6 +34,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
+  # The jobs on our runners stop early if less than this is free on / after
+  # the cleanup.
+  MIN_FREE_GB: "20"
   VERSION_LATEST: ${{ inputs.version_latest || 'v1.15.0-dev.8' }}
   VERSION_PREVIOUS: ${{ inputs.version_previous || 'v1.15.0-dev.7' }}
   IMAGE_REPOSITORY: ghcr.io/heimdallos
@@ -74,6 +77,23 @@ jobs:
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 60
     steps:
+      - name: check out the runner cleanup script
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the script. A sparse checkout is small enough
+        # to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
         uses: actions/checkout@v4
         with:
@@ -108,6 +128,14 @@ jobs:
             _out/talosctl-cni-bundle-amd64.tar.gz
             _out/scenario-runner
           retention-days: 3
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh"
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
   scenario:
     needs: [plan, build]
     if: needs.plan.outputs.matrix != '{"include":[]}'
@@ -126,6 +154,23 @@ jobs:
     steps:
       - name: remove files left by an earlier run
         run: sudo rm -rf "${GITHUB_WORKSPACE}/_out"
+      - name: check out the runner cleanup script
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the script. A sparse checkout is small enough
+        # to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
         uses: actions/checkout@v4
         with:
@@ -238,6 +283,14 @@ jobs:
           done
           docker rm -f "${REGISTRY_CONTAINER}" || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out"
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --state /var/lib/heimdall-scenarios/clusters --cluster "${CLUSTER}"
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
   report:
     needs: [plan, scenario]
     if: always() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '{"include":[]}'
