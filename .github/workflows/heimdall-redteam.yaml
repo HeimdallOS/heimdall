@@ -35,8 +35,12 @@ name: redteam
       - synchronize
 permissions:
   contents: read
+# A label other than redteam, which bots add to pull requests, gets a group
+# of its own, so it does not cancel a round that is running.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
+    (github.event.action == 'labeled' && github.event.label.name != 'redteam') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 env:
   BUILDER: heimdall-release
@@ -47,6 +51,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       (contains(github.event.pull_request.labels.*.name, 'redteam') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'redteam') &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     outputs:
