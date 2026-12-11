@@ -69,6 +69,24 @@ jobs:
         run: |
           docker rm -f heimdall-e2e-registry heimdall-release-registry 2>/dev/null || true
           docker run -d --name heimdall-e2e-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: use a docker configuration without registry logins
+        # The build pulls public images and pushes only to the local
+        # registry, so it needs no credentials. A login that another job
+        # left on the runner outlives its token, and ghcr.io then refuses
+        # every pull that carries it ("failed to fetch oauth token: denied").
+        # The job keeps the builders and CLI plugins and drops the logins.
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
       - name: set up the builder
         run: |
           cat > "${RUNNER_TEMP}/buildkitd.toml" <<EOF
