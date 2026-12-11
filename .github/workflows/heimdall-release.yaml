@@ -255,8 +255,13 @@ jobs:
             flags+=(--draft)
           fi
 
-          if [[ "${VERSION}" =~ -(alpha|beta|rc|dev) ]]; then
+          # A version with a pre-release part, such as v1.15.0-heimdall.1, is
+          # published as a prerelease: it is built from a Talos release that is
+          # itself not final. A plain vX.Y.Z becomes the latest release.
+          if [[ "${VERSION}" == *-* ]]; then
             flags+=(--prerelease)
+          else
+            flags+=(--latest)
           fi
 
           gh release create "${VERSION}" "${flags[@]}" release-files/*

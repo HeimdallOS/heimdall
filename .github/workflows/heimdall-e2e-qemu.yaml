@@ -50,6 +50,17 @@ jobs:
         run: |
           hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: install QEMU if the runner lacks it
+        run: |
+          missing=()
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          [[ -e /usr/share/OVMF ]] || missing+=(ovmf)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
       - name: start the local registry
         run: |
           docker rm -f heimdall-e2e-registry heimdall-release-registry 2>/dev/null || true
