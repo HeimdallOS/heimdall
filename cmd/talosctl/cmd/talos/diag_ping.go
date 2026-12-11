@@ -19,13 +19,13 @@ import (
 var diagPingFlags struct {
 	diagFamilyFlags
 
-	count     uint32
-	interval  time.Duration
-	timeout   time.Duration
-	size      uint32
-	iface     string
-	source    string
-	ttl       uint32
+	count    uint32
+	interval time.Duration
+	timeout  time.Duration
+	size     uint32
+	iface    string
+	source   string
+	ttl      uint32
 }
 
 var diagPingCmd = &cobra.Command{
