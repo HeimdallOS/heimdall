@@ -23,7 +23,6 @@ LINE="${1:?usage: up.sh <line>}"
 : "${TALOSCTL:?TALOSCTL must point at talosctl built from the commit under test}"
 : "${CNI_BUNDLE:?CNI_BUNDLE must point at the CNI bundle built with talosctl}"
 STAND_ROOT="${STAND_ROOT:-/var/lib/heimdall-redteam/stand}"
-REGISTRY_PORT="${REDTEAM_REGISTRY_PORT:-5006}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 
 eval "$(python3 "${HERE}/lines.py" env "${LINE}")"
@@ -79,9 +78,13 @@ if [[ -z "${install_image}" ]]; then
   tag="${LINE_IMAGER##*:}"
   docker run --rm -v "${dir}/assets:/out" "${LINE_IMAGER}" installer \
     --base-installer-image "${LINE_IMAGER/\/imager:/\/installer-base:}" >/dev/null
-  if ! docker inspect heimdall-redteam-registry >/dev/null 2>&1; then
-    docker run -d --restart always --name heimdall-redteam-registry -p "0.0.0.0:${REGISTRY_PORT}:5000" registry:2 >/dev/null
+  # Other jobs on the runner start registries of their own, so this one
+  # takes whatever port is free and keeps it while it runs.
+  if [[ "$(docker inspect -f '{{.State.Running}}' heimdall-redteam-registry 2>/dev/null)" != "true" ]]; then
+    docker rm -f heimdall-redteam-registry >/dev/null 2>&1 || true
+    docker run -d --restart always --name heimdall-redteam-registry -p "0.0.0.0::5000" registry:2 >/dev/null
   fi
+  REGISTRY_PORT="$(docker port heimdall-redteam-registry 5000/tcp | head -n 1 | sed 's/.*://')"
   crane push --insecure "${dir}/assets/installer-amd64.tar" "127.0.0.1:${REGISTRY_PORT}/redteam/installer:${tag}" >/dev/null
   install_image="${gateway}:${REGISTRY_PORT}/redteam/installer:${tag}"
   cat > "${dir}/assets/registry-patch.yaml" <<PATCH
