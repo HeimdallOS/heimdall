@@ -87,7 +87,17 @@ We start with the components where we diverge from Talos anyway: the discovery s
 Then come the node services, the network and storage controllers, and finally the core of `machined`.
 By the end of this work, every file in the repository should be under Apache-2.0, and MPL-2.0 should remain only in unmodified third-party dependencies.
 
-## 9. Application to the CNCF Sandbox
+## 9. Virtual machines as an optional extension
+
+Talos 1.15 added a hypervisor that runs virtual machines on the node through libvirt and QEMU and is configured with the `VirtualMachineConfig`, `VirtualMachineProfileConfig`, `ContentLibraryConfig` and `StoragePoolConfig` documents.
+HeimdallOS does not include it: the feature was less than a month old when we forked, its tests were not stable, and it would put libvirt and QEMU on every node, including the many that never run a virtual machine.
+Our first release is compatible with Talos v1.14, which never had this feature, so removing it breaks no supported configuration.
+
+A machine configuration that contains one of these documents is rejected with an error that names the document, so that a node never starts without virtual machines its operator declared.
+We plan to bring virtualization back later as an optional system extension, installed only on the nodes that need it.
+The `CPUPartitionConfig` and `WorkloadResourceConfig` documents keep their `virtualMachines` sections, so that such an extension can run its guests in a cgroup that Talos already bounds.
+
+## 10. Application to the CNCF Sandbox
 
 When the project has its own releases, maintainers from more than one organization, and most of its code under Apache-2.0, we will apply for the CNCF Sandbox.
 The foundation has accepted MPL-2.0 projects before, for example OpenTofu in 2025, so the application does not have to wait for the last file to be relicensed.
