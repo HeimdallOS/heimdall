@@ -4,9 +4,13 @@
 # Builds HeimdallOS images into a registry on the runner, boots a QEMU
 # cluster from them and runs the short integration tests. A run takes more
 # than an hour, so it starts on demand: run the workflow by hand on a branch,
-# or add the e2e-qemu label to a pull request.
+# or add the e2e-qemu label to a pull request. It also runs on main every
+# Sunday evening, so that the weekly edge release on Monday morning
+# (heimdall-edge.yaml) has a tested commit to build.
 name: e2e-qemu
 "on":
+  schedule:
+    - cron: "0 18 * * 0"
   workflow_dispatch: {}
   pull_request:
     types:
@@ -23,15 +27,34 @@ env:
   USERNAME: heimdallos
   PLATFORM: linux/amd64
   BUILDER: heimdall-release
+  # The job stops early if less than this is free on / after the cleanup.
+  MIN_FREE_GB: "20"
 jobs:
   e2e-qemu:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e-qemu')
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e-qemu')
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 360
     steps:
       - name: remove files left by an earlier run
         run: |
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: check out the runner cleanup script
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the script. A sparse checkout is small enough
+        # to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
         uses: actions/checkout@v4
         with:
@@ -128,3 +151,11 @@ jobs:
           fi
           docker rm -f heimdall-e2e-registry || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --cluster e2e-qemu
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi

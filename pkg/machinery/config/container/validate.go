@@ -524,16 +524,6 @@ func (container *Container) validateContainer(mode validation.RuntimeMode) ([]st
 		errs = multierror.Append(errs, err)
 	}
 
-	// A volume backs a single content library, and must not be read-only. A per-document Validate()
-	// cannot see the other documents, so this is a container-level check.
-	if err := validateContentLibraryBackingVolumes(container); err != nil {
-		errs = multierror.Append(errs, err)
-	}
-
-	if err := container.validateStoragePools(); err != nil {
-		errs = multierror.Append(errs, err)
-	}
-
 	// Talos owns the container and VM roots even without workload limits; kubelet must not write their memory.max.
 	if err := container.validateWorkloadResourceKubelet(mode); err != nil {
 		errs = multierror.Append(errs, err)
@@ -541,18 +531,6 @@ func (container *Container) validateContainer(mode validation.RuntimeMode) ([]st
 
 	if err := container.validateCPUPartitionKubelet(mode); err != nil {
 		errs = multierror.Append(errs, err)
-	}
-
-	// Pools remain runtime dependencies. Libraries are only provisioning sources:
-	// copy controllers report missing sources or adopt existing copies without them.
-	if err := validateVirtualMachinePoolReferences(container); err != nil {
-		errs = multierror.Append(errs, err)
-	}
-
-	if !mode.InContainer() {
-		if err := validateVirtualMachineCPUSlices(container); err != nil {
-			errs = multierror.Append(errs, err)
-		}
 	}
 
 	// KubeSpan requires a cluster identity, provided either by the deprecated .cluster.id/.cluster.secret
