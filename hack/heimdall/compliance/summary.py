@@ -101,7 +101,8 @@ def kube_bench(directory):
 
     scored = totals["total_pass"] + totals["total_fail"]
     score = round(100 * totals["total_pass"] / scored, 1) if scored else None
-    notes = ("Skipped counts the warnings: checks that kube-bench cannot decide automatically and leaves "
+    notes = (f"{score}% of the checks that kube-bench decided passed. " if score is not None else "")
+    notes += ("Skipped counts the warnings: checks that kube-bench cannot decide automatically and leaves "
              "for a person to review. The benchmark was written for clusters set up with kubeadm, so "
              "checks that look for files in kubeadm locations fail where HeimdallOS keeps the setting "
              "elsewhere. " + "; ".join(nodes) + ".")

@@ -9,7 +9,8 @@
 #
 # The installer image is copied into a plain HTTP registry on the runner, so
 # the nodes pull it without credentials even while the packages on ghcr.io
-# are private. The kernel and initramfs come from the same image.
+# are private. The installer of a BIOS build carries only a UKI, so the
+# kernel and initramfs to boot come from the imager image of the same version.
 #
 # Usage:
 #   hack/heimdall/compliance/cluster.sh create
@@ -17,6 +18,7 @@
 #
 # Settings, from the environment:
 #   INSTALLER_IMAGE  image to test, for example ghcr.io/heimdallos/installer:v1.15.0-dev.8
+#   IMAGER_IMAGE     imager of the same version; derived from INSTALLER_IMAGE by default
 #   TALOSCTL         talosctl binary to drive the cluster with
 #   CNI_BUNDLE       directory with talosctl-cni-bundle-<arch>.tar.gz
 #   STATE_DIR        where the talosconfig, kubeconfig and cluster.json go
@@ -47,12 +49,12 @@ size_cluster() {
   cpus="$(nproc)"
   memory_mb="$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)"
 
-  # Three control planes with 4 CPUs and 4 GiB each and two workers with
-  # 6 CPUs and 8 GiB each need 24 CPUs and 28 GiB, plus room for the runner.
-  if (( cpus >= 28 && memory_mb >= 34816 )); then
-    CONTROLPLANES=3 WORKERS=2 CONTROLPLANE_MEMORY=4096 WORKER_MEMORY=8192 WORKER_CPUS=6
+  # Three control planes with 2 CPUs and 3 GiB each and two workers with
+  # 6 CPUs and 7 GiB each need 18 CPUs and 23 GiB, plus 4 GiB for the runner.
+  if (( cpus >= 20 && memory_mb >= 27648 )); then
+    CONTROLPLANES=3 CONTROLPLANE_CPUS=2 CONTROLPLANE_MEMORY=3072 WORKERS=2 WORKER_CPUS=6 WORKER_MEMORY=7168
   else
-    CONTROLPLANES=1 WORKERS=2 CONTROLPLANE_MEMORY=4096 WORKER_MEMORY=6144 WORKER_CPUS=4
+    CONTROLPLANES=1 CONTROLPLANE_CPUS=2 CONTROLPLANE_MEMORY=3072 WORKERS=2 WORKER_CPUS=4 WORKER_MEMORY=6144
   fi
 
   echo "runner has ${cpus} CPUs and ${memory_mb} MiB available:" \
@@ -61,6 +63,7 @@ size_cluster() {
 
 prepare_images() {
   local tag="${INSTALLER_IMAGE##*:}" extract="${STATE_DIR}/boot"
+  local imager="${IMAGER_IMAGE:-${INSTALLER_IMAGE/\/installer:/\/imager:}}"
 
   docker rm -f "${REGISTRY_CONTAINER}" >/dev/null 2>&1 || true
   docker run -d --name "${REGISTRY_CONTAINER}" -p "0.0.0.0:${REGISTRY_PORT}:5000" registry:2 >/dev/null
@@ -69,7 +72,7 @@ prepare_images() {
   CLUSTER_INSTALLER="${BRIDGE_ADDRESS}:${REGISTRY_PORT}/heimdallos/installer:${tag}"
 
   mkdir -p "${extract}"
-  crane export --platform linux/amd64 "${INSTALLER_IMAGE}" - \
+  crane export --platform linux/amd64 "${imager}" - \
     | tar -xf - -C "${extract}" usr/install/amd64/vmlinuz usr/install/amd64/initramfs.xz
   VMLINUZ="${extract}/usr/install/amd64/vmlinuz"
   INITRAMFS="${extract}/usr/install/amd64/initramfs.xz"
@@ -103,7 +106,7 @@ create() {
     --talosconfig "${STATE_DIR}/talosconfig" \
     --controlplanes "${CONTROLPLANES}" \
     --workers "${WORKERS}" \
-    --cpus 4 \
+    --cpus "${CONTROLPLANE_CPUS}" \
     --cpus-workers "${WORKER_CPUS}" \
     --memory "${CONTROLPLANE_MEMORY}" \
     --memory-workers "${WORKER_MEMORY}" \
