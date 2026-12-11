@@ -17,7 +17,6 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 	"github.com/siderolabs/talos/pkg/machinery/resources/files"
 	"github.com/siderolabs/talos/pkg/machinery/resources/hardware"
-	"github.com/siderolabs/talos/pkg/machinery/resources/hypervisor"
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 	"github.com/siderolabs/talos/pkg/machinery/resources/kubeaccess"
 	"github.com/siderolabs/talos/pkg/machinery/resources/kubespan"
@@ -57,7 +56,6 @@ func Namespaces() []NamespaceDefinition {
 		{network.ConfigNamespaceName, "Networking configuration resources."},
 		{cri.NamespaceName, "CRI Seccomp resources."},
 		{containers.NamespaceName, "Talos-managed container resources."},
-		{hypervisor.NamespaceName, "Talos hypervisor resources."},
 		{secrets.NamespaceName, "Resources with secret material."},
 		{security.NamespaceName, "Security resources."},
 		{perf.NamespaceName, "Stats resources."},
@@ -98,18 +96,6 @@ func All() []meta.ResourceWithRD {
 		&containers.ContainerRunStatus{},
 		&containers.ContainerStatus{},
 		&containers.ContainerHealthStatus{},
-		&hypervisor.ContentLibraryStatus{},
-		&hypervisor.CloudInitSpec{},
-		&hypervisor.CloudInitStatus{},
-		&hypervisor.VirtualMachineSpec{},
-		&hypervisor.VirtualMachineProfileSpec{},
-		&hypervisor.VirtualMachineDiskStatus{},
-		&hypervisor.VirtualMachineDomainSpec{},
-		&hypervisor.VirtualMachineDomainStatus{},
-		&hypervisor.VirtualMachineStatus{},
-		&hypervisor.VirtualMachinePowerOverride{},
-		&hypervisor.VirtualMachineLifecycle{},
-		&hypervisor.VirtualMachineCPUPlacement{},
 		&block.FSScrubSchedule{},
 		&block.FSScrubStatus{},
 		&cluster.Affiliate{},
@@ -290,10 +276,6 @@ func All() []meta.ResourceWithRD {
 		&siderolink.ProvisionStatus{},
 		&siderolink.Status{},
 		&siderolink.Tunnel{},
-		&storage.StoragePoolSpec{},
-		&storage.StoragePoolStatus{},
-		&storage.StoragePoolVolumeSpec{},
-		&storage.StoragePoolVolumeStatus{},
 		&storage.LVMRefreshRequest{},
 		&storage.LVMPhysicalVolumeSpec{},
 		&storage.LVMLogicalVolumeSpec{},
