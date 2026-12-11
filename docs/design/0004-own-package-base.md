@@ -115,9 +115,10 @@ Every library a package links against is one of our packages: e2fsprogs builds a
 To start, every package pins the upstream version that Sidero's v1.15.0 packages report in their SPDX documents, so the first comparison shows differences of layout and build options, not of versions.
 After that, versions move on our schedule.
 
-The `build` workflow of HeimdallOS/pkgs builds amd64 and arm64 on GitHub-hosted runners, one package at a time in dependency order, and writes the build time of each package to the job summary. It then assembles the packages as the root filesystem does and checks, in a chroot, that every program finds its libraries and that the programs machined runs start. Finally it compares the file list of each package with Sidero's image of the same name.
+The `build` workflow of HeimdallOS/pkgs runs on our self-hosted runners and builds amd64 packages one at a time in dependency order, and writes the build time of each package to the job summary. It then assembles the packages as the root filesystem does and checks, in a chroot, that every program finds its libraries and that the programs machined runs start. Finally it compares the file list of each package with Sidero's image of the same name.
 Pushes to `main` publish `ghcr.io/heimdallos/pkgs/<name>:<commit>` and `:edge`; a tag `vX.Y.Z` publishes `:vX.Y.Z`, which is what `HEIMDALL_PKGS` pins.
-The packages build on GitHub-hosted runners because a package build needs no KVM and the repository is public, which keeps our self-hosted runners free for the QEMU tests and releases that do need them.
+Each job creates a BuildKit builder of its own and removes it at the end, so the runner's disk keeps no build cache; the cache of every package lives in the GitHub Actions cache, and an unchanged package costs a cache lookup.
+Our runners are amd64 machines, so arm64 packages wait for an arm64 runner. Until then `BASE=heimdall` builds amd64 images only, which is also what the QEMU tests boot.
 
 ### Phases
 
@@ -164,7 +165,7 @@ Installing Alpine's packages with apko would be the fastest way to a musl usersp
 ## Quality attributes
 
 - **Compatibility.** Every difference in the base manifest between the two bases is either removed or explained in HeimdallOS/pkgs (as the libarchive and lzma case is). Checked weekly by the `own-base` workflow.
-- **Build time.** A change to one package rebuilds that package and the ones built against it, not the whole set. The job summary of the `build` workflow lists the time of every package; the full set builds in under two hours per architecture on a GitHub-hosted runner.
+- **Build time.** A change to one package rebuilds that package and the ones built against it, not the whole set. The job summary of the `build` workflow lists the time of every package; the full set builds in under two hours on one runner.
 - **Supply chain.** Every source archive is pinned by SHA-256, the Alpine image by digest and Go by the checksum go.dev publishes. A mismatch stops the build; `fetch.sh` is the only download path in a recipe.
 - **Time to fix.** A version bump of one package reaches an edge image in the next weekly run, and in a manual run of `own-base` the same day.
 
@@ -178,7 +179,7 @@ Extensions without kernel modules work on both bases in every phase. Module exte
 ## Security
 
 The recipes download sources from upstream release servers and verify each archive against a pinned SHA-256 before unpacking it.
-Packages build on GitHub-hosted runners, which start clean for every job; pull requests build and test but do not publish, and only pushes to `main` and tags in HeimdallOS/pkgs push images, with the workflow's own token.
+Packages build on our self-hosted runners in a builder created for the job and removed after it; pull requests build and test but do not publish, and only pushes to `main` and tags in HeimdallOS/pkgs push images, with the workflow's own token.
 The SPDX document of every package names its upstream version, license, download location and, where one exists, its CPE, so vulnerability scanners that read the image SBOM find our packages as they find Sidero's.
 Signing the package images with cosign, as the release workflow signs the installer, follows when the packages leave edge.
 
@@ -190,7 +191,7 @@ The signals are the job summaries: per-package build times and file comparisons 
 
 ## Test plan
 
-- **Each package:** builds for amd64 and arm64 in the `build` workflow of HeimdallOS/pkgs. Pass: the package builds and its file list is in the comparison table.
+- **Each package:** builds for amd64 in the `build` workflow of HeimdallOS/pkgs. Pass: the package builds and its file list is in the comparison table.
 - **The assembled set:** `make smoke` in HeimdallOS/pkgs. Pass: every dynamically linked file resolves all its libraries in a chroot of our packages, and mke2fs, e2fsck, mkfs.xfs, xfs_repair, mkfs.fat, cryptsetup, veritysetup, mdadm, iptables, nft, udevadm, modprobe, apparmor_parser, containerd, runc and igzip start.
 - **The root filesystem:** the base manifest diff in the `own-base` workflow. Pass for phase 1: no line differs without an entry that explains it.
 - **A cluster:** the short integration tests on a QEMU cluster of one control plane and one worker, booted from the installer on our base, in the same workflow. Pass: the tests succeed.
@@ -210,8 +211,8 @@ The signals are the job summaries: per-package build times and file comparisons 
 - **Plain Dockerfiles with BuildKit for packages.** Confirmation: every recipe is `packages/<name>/Dockerfile`, built by `docker buildx bake` in the `build` workflow.
 - **Alpine as the bootstrap toolchain, our musl as the C library.** Confirmation: the smoke test runs every program in a chroot that contains only our packages.
 - **Versions follow Sidero's until the default flips.** Confirmation: the package section of the manifest diff.
-- **Packages build on GitHub-hosted runners; the self-hosted KVM runners boot images.** Confirmation: `runs-on` of `HeimdallOS/pkgs/.github/workflows/build.yaml` and `heimdall-own-base.yaml`.
+- **Packages build on the self-hosted runners, in a builder that lives only for the job.** Confirmation: `runs-on` and the `setup-buildx-action` step of `HeimdallOS/pkgs/.github/workflows/build.yaml`.
 
 ## Open questions
 
-- An arm64 image on our base is built but not booted, because we have no arm64 runner with KVM. Owner: the maintainers; revisit before the side-by-side stage.
+- arm64 packages and images on our base need an arm64 runner; building them under emulation on the amd64 runners would take many hours per run. Owner: the maintainers; decide before the side-by-side stage.

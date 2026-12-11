@@ -36,7 +36,8 @@ PKGS ?= v1.15.0
 #             firmware, boot loaders and the tools of the imager still come
 #             from PKGS_PREFIX, because extensions with kernel modules are
 #             built against Sidero's kernel; see
-#             docs/design/0004-own-package-base.md.
+#             docs/design/0004-own-package-base.md. HeimdallOS/pkgs
+#             publishes amd64 packages only for now.
 # The machined code and the tests are the same for both bases.
 BASE ?= sidero
 HEIMDALL_PKGS_PREFIX ?= ghcr.io/heimdallos/pkgs
