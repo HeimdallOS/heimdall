@@ -171,6 +171,7 @@ func (suite *VolumeConfigSuite) TestReconcileDefaults() {
 		constants.CRIContainerdVolumeID,
 		constants.KubeletDataVolumeID,
 		"/var/lib/cni",
+		constants.DiscoverydDataPath,
 		constants.SeccompProfilesDirectory,
 		constants.KubernetesAuditLogDir,
 		"/var/run/lock",

@@ -31,6 +31,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/proto"
 	"github.com/siderolabs/talos/pkg/machinery/resources/cluster"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
+	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 	"github.com/siderolabs/talos/pkg/machinery/resources/kubespan"
 	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 	"github.com/siderolabs/talos/pkg/machinery/resources/runtime"
@@ -42,7 +43,15 @@ const defaultDiscoveryTTL = 30 * time.Minute
 
 // DiscoveryServiceController pushes Affiliate resources to the discovery service registry.
 type DiscoveryServiceController struct {
+	// ListEtcdPeers reads the etcd member list on control plane nodes; nil reads it from the
+	// local etcd member. Tests replace it.
+	ListEtcdPeers EtcdPeerLister
+
 	localAffiliateID resource.ID
+
+	// etcdPeers finds the control plane nodes from the etcd member list when the in-cluster
+	// discovery service is used.
+	etcdPeers *etcdPeerWatcher
 
 	// clients holds one running discovery client per configured endpoint, keyed by endpoint name.
 	clients map[string]*discoveryServiceClient
@@ -174,6 +183,27 @@ func (ctrl *DiscoveryServiceController) Inputs() []controller.Input {
 			ID:        optional.Some(secrets.OSRootID),
 			Kind:      controller.InputWeak,
 		},
+		// the cluster endpoint tells whether the in-cluster discovery service is used
+		{
+			Namespace: config.NamespaceName,
+			Type:      config.MachineConfigType,
+			ID:        optional.Some(config.ActiveID),
+			Kind:      controller.InputWeak,
+		},
+		// the local affiliate is pushed to the discovery service; the affiliates of control plane
+		// nodes name the instances of the in-cluster discovery service
+		{
+			Namespace: cluster.NamespaceName,
+			Type:      cluster.AffiliateType,
+			Kind:      controller.InputWeak,
+		},
+		// on control plane nodes, the etcd client settings let the controller read the etcd members
+		{
+			Namespace: etcd.ClientSpecNamespaceName,
+			Type:      etcd.ClientSpecType,
+			ID:        optional.Some(etcd.ClientSpecID),
+			Kind:      controller.InputWeak,
+		},
 	}
 }
 
@@ -197,7 +227,28 @@ func (ctrl *DiscoveryServiceController) Run(ctx context.Context, r controller.Ru
 	// buffered (size 1) because clients perform non-blocking sends.
 	notifyCh := make(chan struct{}, 1)
 
+	// the etcd member list changed: the set of in-cluster instances might have changed
+	instancesCh := make(chan struct{}, 1)
+
 	ctrl.clients = map[string]*discoveryServiceClient{}
+
+	lister := ctrl.ListEtcdPeers
+	if lister == nil {
+		lister = listEtcdPeers
+	}
+
+	ctrl.etcdPeers = newEtcdPeerWatcher(lister, instancesCh)
+
+	watcherCtx, watcherCancel := context.WithCancel(ctx)
+
+	var watcherWg sync.WaitGroup
+
+	watcherWg.Go(func() { ctrl.etcdPeers.Run(watcherCtx, logger) })
+
+	defer func() {
+		watcherCancel()
+		watcherWg.Wait()
+	}()
 
 	defer func() {
 		for _, sc := range ctrl.clients {
@@ -210,6 +261,10 @@ func (ctrl *DiscoveryServiceController) Run(ctx context.Context, r controller.Ru
 		case <-ctx.Done():
 			return nil
 		case <-r.EventCh():
+			if err := ctrl.reconcileClients(ctx, r, logger, notifyCh); err != nil {
+				return err
+			}
+		case <-instancesCh:
 			if err := ctrl.reconcileClients(ctx, r, logger, notifyCh); err != nil {
 				return err
 			}
@@ -241,6 +296,7 @@ func (ctrl *DiscoveryServiceController) reconcileClients(ctx context.Context, r 
 
 	if len(clusterCfgSpec.ServiceEndpoints) == 0 {
 		// discovery is disabled: stop all clients and let the output reconcile clean up affiliates.
+		ctrl.etcdPeers.SetSpec(nil)
 		ctrl.stopAllClients(logger)
 
 		return ctrl.reconcileOutputs(ctx, r, logger)
@@ -257,21 +313,7 @@ func (ctrl *DiscoveryServiceController) reconcileClients(ctx context.Context, r 
 
 	localAffiliateID := identity.TypedSpec().NodeID
 
-	if ctrl.localAffiliateID != localAffiliateID {
-		ctrl.localAffiliateID = localAffiliateID
-
-		if err = r.UpdateInputs(append(
-			ctrl.Inputs(),
-			controller.Input{
-				Namespace: cluster.NamespaceName,
-				Type:      cluster.AffiliateType,
-				ID:        optional.Some(ctrl.localAffiliateID),
-				Kind:      controller.InputWeak,
-			},
-		)); err != nil {
-			return err
-		}
-	}
+	ctrl.localAffiliateID = localAffiliateID
 
 	// the machine CAs are trusted for discovery, so that the in-cluster discovery service,
 	// whose certificate is issued from the machine CA, is verified without extra configuration.
@@ -298,6 +340,10 @@ func (ctrl *DiscoveryServiceController) reconcileClients(ctx context.Context, r 
 			encryptionKey: clusterCfgSpec.ServiceEncryptionKey,
 			machineCAs:    machineCAs,
 		}
+	}
+
+	if err = ctrl.addInClusterInstances(ctx, r, shouldRun); err != nil {
+		return err
 	}
 
 	// stop running clients which shouldn't run or whose spec changed. Changing the shared connection
@@ -330,6 +376,75 @@ func (ctrl *DiscoveryServiceController) reconcileClients(ctx context.Context, r 
 
 	// now reconcile outputs as the set of clients might have changed.
 	return ctrl.reconcileOutputs(ctx, r, logger)
+}
+
+// addInClusterInstances adds a client for the discovery service of every control plane node
+// when the in-cluster discovery service is one of the configured endpoints.
+//
+// Every instance of the in-cluster discovery service keeps its own state, so a node registers
+// with all of them: then the loss of one control plane node does not hide any member of the
+// cluster from the others.
+func (ctrl *DiscoveryServiceController) addInClusterInstances(ctx context.Context, r controller.Reader, shouldRun map[string]discoveryServiceClientSpec) error {
+	machineConfig, err := safe.ReaderGetByID[*config.MachineConfig](ctx, r, config.ActiveID)
+	if err != nil && !state.IsNotFoundError(err) {
+		return fmt.Errorf("error getting machine config: %w", err)
+	}
+
+	var seed string
+
+	if machineConfig != nil {
+		seed = inClusterEndpoint(machineConfig.Config())
+	}
+
+	var seedSpec discoveryServiceClientSpec
+
+	inCluster := false
+
+	for _, desired := range shouldRun {
+		if seed != "" && desired.endpoint == seed {
+			seedSpec = desired
+			inCluster = true
+
+			break
+		}
+	}
+
+	if !inCluster {
+		ctrl.etcdPeers.SetSpec(nil)
+
+		return nil
+	}
+
+	etcdClientSpec, err := safe.ReaderGetByID[*etcd.ClientSpec](ctx, r, etcd.ClientSpecID)
+	if err != nil && !state.IsNotFoundError(err) {
+		return fmt.Errorf("error getting etcd client spec: %w", err)
+	}
+
+	if etcdClientSpec != nil {
+		ctrl.etcdPeers.SetSpec(etcdClientSpec.TypedSpec())
+	} else {
+		ctrl.etcdPeers.SetSpec(nil)
+	}
+
+	affiliates, err := safe.ReaderListAll[*cluster.Affiliate](ctx, r)
+	if err != nil {
+		return fmt.Errorf("error listing affiliates: %w", err)
+	}
+
+	affiliateSpecs := make([]*cluster.AffiliateSpec, 0, affiliates.Len())
+
+	for affiliate := range affiliates.All() {
+		affiliateSpecs = append(affiliateSpecs, affiliate.TypedSpec())
+	}
+
+	for name, endpoint := range controlPlaneInstances(affiliateSpecs, ctrl.etcdPeers.Peers(), seed) {
+		instance := seedSpec
+		instance.endpoint = endpoint
+
+		shouldRun[name] = instance
+	}
+
+	return nil
 }
 
 // startClient builds and starts a discovery client for the given spec.

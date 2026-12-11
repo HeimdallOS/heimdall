@@ -624,7 +624,9 @@ func (m *Maker[T]) initClusterRequest() {
 			CIDRs:             m.Cidrs,
 			GatewayAddrs:      m.GatewayIPs,
 			MTU:               m.Ops.NetworkMTU,
-			LoadBalancerPorts: []int{m.Ops.ControlPlanePort},
+			// The first port is the Kubernetes API; the in-cluster discovery service answers on the
+			// cluster endpoint too, so the load balancer forwards its port to the control plane nodes.
+			LoadBalancerPorts: []int{m.Ops.ControlPlanePort, constants.DiscoveryServicePort},
 		},
 	}
 }

@@ -10,10 +10,12 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"io"
+	"log/slog"
 	"net/netip"
 	"testing"
 	"time"
 
+	"github.com/HeimdallOS/discovery-service/pkg/service"
 	"github.com/cosi-project/runtime/pkg/resource/rtestutils"
 	"github.com/siderolabs/discovery-api/api/v1alpha1/client/pb"
 	"github.com/siderolabs/discovery-client/pkg/client"
@@ -36,12 +38,43 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/runtime"
 )
 
-// testDiscoveryServiceEndpoint is a public discovery service the tests register against. HeimdallOS
-// has no default endpoint (constants.DefaultDiscoveryServiceEndpoint is empty), so the tests name one.
-//
-// TODO: switch to a HeimdallOS discovery service once one is deployed, see
-// https://github.com/HeimdallOS/heimdall/issues/19.
-const testDiscoveryServiceEndpoint = "https://discovery.talos.dev/"
+// testDiscoveryServiceEndpoint is the discovery service the tests register against: the
+// HeimdallOS discovery service, run in the test process by TestDiscoveryServiceSuite.
+var testDiscoveryServiceEndpoint string
+
+// startTestDiscoveryService runs the HeimdallOS discovery service on a random local port
+// until the test ends and returns its URL.
+func startTestDiscoveryService(t *testing.T) string {
+	t.Helper()
+
+	cfg := service.DefaultConfig()
+	cfg.ListenAddr = "127.0.0.1:0"
+	cfg.HTTPAddr = ""
+
+	ctx, cancel := context.WithCancel(context.Background())
+	readyCh := make(chan service.Addrs, 1)
+	errCh := make(chan error, 1)
+
+	go func() {
+		errCh <- service.Run(ctx, cfg, slog.New(slog.DiscardHandler), func(addrs service.Addrs) { readyCh <- addrs })
+	}()
+
+	t.Cleanup(func() {
+		cancel()
+		<-errCh
+	})
+
+	select {
+	case addrs := <-readyCh:
+		return "http://" + addrs.GRPC.String() + "/"
+	case err := <-errCh:
+		t.Fatalf("the test discovery service failed to start: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the test discovery service did not start")
+	}
+
+	return ""
+}
 
 type DiscoveryServiceSuite struct {
 	ctest.DefaultSuite
@@ -112,6 +145,7 @@ func (suite *DiscoveryServiceSuite) TestReconcile() {
 		ClusterID:   clusterConf.TypedSpec().ServiceClusterID,
 		AffiliateID: "7x1SuC8Ege5BGXdAfTEff5iQnlWZLfv9h1LGMxA2pYkC",
 		TTL:         5 * time.Minute,
+		Insecure:    isInsecure,
 	})
 	suite.Require().NoError(err)
 
@@ -383,11 +417,10 @@ func (suite *DiscoveryServiceSuite) TestDisable() {
 // TestEndpointChange verifies that changing a configured endpoint's value gracefully recreates the
 // client against the new endpoint.
 //
-// There is no in-process discovery service to point a second endpoint at, and a registration only
-// disappears from the real service after its TTL (30m), so this drives the observable direction:
-// the endpoint starts unreachable (controller can't register anywhere), then flips to the real
-// service, and we assert the affiliate shows up — which only happens if the recreated client
-// connected to the new endpoint.
+// A registration only disappears from the service after its TTL (30m), so this drives the
+// observable direction: the endpoint starts unreachable (controller can't register anywhere), then
+// flips to the test service, and we assert the affiliate shows up, which only happens if the
+// recreated client connected to the new endpoint.
 func (suite *DiscoveryServiceSuite) TestEndpointChange() {
 	normalizedEndpoint, isInsecure, err := clustertypes.NormalizeEndpoint(testDiscoveryServiceEndpoint)
 	suite.Require().NoError(err)
@@ -492,6 +525,8 @@ func (suite *DiscoveryServiceSuite) TestEndpointChange() {
 
 func TestDiscoveryServiceSuite(t *testing.T) {
 	t.Parallel()
+
+	testDiscoveryServiceEndpoint = startTestDiscoveryService(t)
 
 	suite.Run(t, &DiscoveryServiceSuite{
 		Timeout: 30 * time.Second,

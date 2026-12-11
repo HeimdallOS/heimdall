@@ -117,6 +117,7 @@ func (suite *SELinuxSuite) TestFileMountLabels() {
 		// Directories
 		"/var/lib/containerd":           selabel.ContainerdState(),
 		"/var/lib/cni":                  selabel.CNIState(),
+		constants.DiscoverydDataPath:    selabel.DiscoverydData(),
 		"/var/lib/kubelet":              selabel.KubeletState(),
 		"/var/lib/kubelet/seccomp":      selabel.SeccompProfile(),
 		constants.LogMountPoint:         selabel.VarLog(),
@@ -340,6 +341,11 @@ func (suite *SELinuxSuite) TestProcessLabels() {
 					suite.Require().Contains(
 						suite.getLabel(nodeCtx, p.Pid),
 						selabel.Trustd(),
+					)
+				case "discoveryd":
+					suite.Require().Contains(
+						suite.getLabel(nodeCtx, p.Pid),
+						selabel.Discoveryd(),
 					)
 				}
 			}
