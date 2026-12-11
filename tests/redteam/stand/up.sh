@@ -58,7 +58,10 @@ rm -rf "${dir}/assets/"*
 for kind in kernel initramfs; do
   docker run --rm -v "${dir}/assets:/out" "${LINE_IMAGER}" metal --output-kind "${kind}" >/dev/null
 done
-# The imager also writes a .zst copy of each asset; QEMU boots the plain one.
+# The imager compresses each asset with zstd; QEMU boots the plain file.
+for packed in "${dir}/assets/"*.zst; do
+  [[ -e "${packed}" ]] && zstd -d -q -f --rm "${packed}"
+done
 kernel="$(find "${dir}/assets" -maxdepth 1 \( -name 'kernel-*' -o -name 'vmlinuz*' \) ! -name '*.zst' | head -n 1)"
 initramfs="$(find "${dir}/assets" -maxdepth 1 -name 'initramfs-*' ! -name '*.zst' | head -n 1)"
 if [[ -z "${kernel}" || -z "${initramfs}" ]]; then

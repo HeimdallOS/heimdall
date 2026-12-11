@@ -102,6 +102,7 @@ jobs:
           command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
           command -v qemu-img >/dev/null || missing+=(qemu-utils)
           command -v age >/dev/null || missing+=(age)
+          command -v zstd >/dev/null || missing+=(zstd)
           if (( ${#missing[@]} )); then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends "${missing[@]}"
