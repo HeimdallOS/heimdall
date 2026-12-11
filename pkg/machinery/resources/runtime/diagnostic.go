@@ -31,7 +31,7 @@ type DiagnosticSpec struct {
 
 // DocumentationURL returns the URL to the documentation for the warning.
 func (spec *DiagnosticSpec) DocumentationURL(id string) string {
-	return "https://talos.dev/diagnostic/" + id
+	return "https://heimdallos.github.io/docs/diagnostic/" + id
 }
 
 // NewDiagnostic initializes a Diagnostic resource.

@@ -42,7 +42,9 @@ is_source() {
 
 header_at() {
   # header_at <rev> <path>
-  git show "$1:$2" 2>/dev/null | head -n "${HEADER_LINES}"
+  # head exits after the header, so git show of a long file ends with SIGPIPE; with pipefail
+  # that status would make every header check fail, hence the "|| true".
+  { git show "$1:$2" 2>/dev/null || true; } | head -n "${HEADER_LINES}"
 }
 
 has_mpl() { header_at "$1" "$2" | grep -Eq "${MPL_RE}"; }

@@ -668,6 +668,7 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		secrets.NewRootOSController(),
 		&secrets.TrustedRootsController{},
 		&secrets.TrustdController{},
+		&secrets.DiscoveryServiceController{},
 		&security.ImageVerificationConfigController{},
 		&security.TUFTrustedRootController{},
 		&siderolink.ConfigController{
