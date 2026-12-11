@@ -99,8 +99,6 @@ jobs:
           rec 01-workload
           setsid nohup bash ~/day2/probe.sh ~/probe.log >/dev/null 2>&1 &
           sleep 30
-          probe_reset; rec 03-rollback; cp ~/probe.log ~/out/probe-03.log
-          probe_reset; rec 07-troubleshoot; cp ~/probe.log ~/out/probe-07.log
           rec 08-monitoring
           (setsid nohup kubectl -n monitoring port-forward svc/kps-kube-prometheus-stack-prometheus 9090:9090 >/dev/null 2>&1 &)
           (setsid nohup kubectl -n monitoring port-forward svc/kps-grafana 3000:80 >/dev/null 2>&1 &)
@@ -108,9 +106,6 @@ jobs:
           docker run --rm --network host -v "$HOME/day2:/w:ro" -v "$HOME/out:/out" \
             mcr.microsoft.com/playwright/python:v1.52.0-noble \
             bash -c 'pip install -q playwright==1.52.0 && python /w/shots.py /out' || true
-          rec 05-etcd-backup
-          probe_reset; rec 06-etcd-disaster; cp ~/probe.log ~/out/probe-06.log
-          probe_reset; rec 10-replace-cp; cp ~/probe.log ~/out/probe-10.log
           rec 11-reset
       - name: collect logs
         if: always()

@@ -15,5 +15,5 @@ extraArgs:
 ---
 apiVersion: v1alpha1
 kind: KubeProxyConfig
-extraArgs:
-  metrics-bind-address: 0.0.0.0:10249
+config:
+  metricsBindAddress: 0.0.0.0:10249
