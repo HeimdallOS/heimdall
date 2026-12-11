@@ -7,8 +7,8 @@ version: 1
 counts:
   api_method: 77
   api_service: 13
-  config_document: 103
-  config_field: 1267
+  config_document: 104
+  config_field: 1268
   controller: 270
   kernel_arg: 34
   resource: 228
@@ -937,6 +937,13 @@ categories:
         hardening options will be added to this document over time.
       apiVersion: v1alpha1
       goType: runtime.SecurityProfileConfigV1Alpha1
+    - id: config.ShutdownConfig
+      name: ShutdownConfig
+      source: pkg/machinery/config/types/runtime/shutdown_config.go:70
+      doc: ShutdownConfig limits how long the node takes to stop before a reboot,
+        a shutdown or an upgrade.
+      apiVersion: v1alpha1
+      goType: runtime.ShutdownConfigV1Alpha1
     - id: config.SideroLinkConfig
       name: SideroLinkConfig
       source: pkg/machinery/config/types/siderolink/siderolink.go:54
@@ -4366,6 +4373,11 @@ categories:
       source: pkg/machinery/config/types/runtime/security_profile_config.go:81
       doc: Enable workload isolation (run the container plane inside the sandbox namespace).
       type: bool
+    - id: config.ShutdownConfig.timeout
+      name: timeout
+      source: pkg/machinery/config/types/runtime/shutdown_config.go:80
+      doc: The longest time the node spends stopping before it reboots or powers off.
+      type: integer
     - id: config.SideroLinkConfig.apiUrl
       name: apiUrl
       source: pkg/machinery/config/types/siderolink/siderolink.go:65
