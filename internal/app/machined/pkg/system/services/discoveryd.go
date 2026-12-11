@@ -31,7 +31,10 @@ import (
 	timeresource "github.com/siderolabs/talos/pkg/machinery/resources/time"
 )
 
-var _ system.HealthcheckedService = (*Discoveryd)(nil)
+var (
+	_ system.HealthcheckedService  = (*Discoveryd)(nil)
+	_ system.APIRestartableService = (*Discoveryd)(nil)
+)
 
 // Discoveryd runs the in-cluster discovery service on a control plane node.
 //
@@ -144,4 +147,11 @@ func (d *Discoveryd) HealthFunc(runtime.Runtime) health.Check {
 // HealthSettings implements the HealthcheckedService interface.
 func (d *Discoveryd) HealthSettings(runtime.Runtime) *health.Settings {
 	return &health.DefaultSettings
+}
+
+// APIRestartAllowed implements APIRestartableService.
+//
+// A restart keeps the state, because discoveryd restores it from its snapshot.
+func (d *Discoveryd) APIRestartAllowed(runtime.Runtime) bool {
+	return true
 }
