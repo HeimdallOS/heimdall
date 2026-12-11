@@ -63,13 +63,24 @@ function log {
   echo "==> $*" >&2
 }
 
-# show runs talosctl with the arguments and writes the command and its output to the transcript.
+# cast_event appends one output event with the text to the asciicast recording.
+function cast_event {
+  local now
+  now=$(date +%s.%N)
+
+  jq -cn --argjson t "$(awk -v now="${now}" -v start="${CAST_START}" 'BEGIN { printf "%.3f", now - start }')" --arg text "$1" '[$t, "o", $text]' >> "${CAST}"
+}
+
+# show runs talosctl with the arguments and writes the command and its output to the transcript
+# and, with their real timing, to an asciicast recording.
 function show {
-  {
-    echo "\$ talosctl $*"
-    "${TALOSCTL}" "$@" 2>&1
-    echo
-  } | tee -a "${TRANSCRIPT}"
+  local output
+
+  cast_event "\$ talosctl $*"$'\r\n'
+  output=$("${TALOSCTL}" "$@" 2>&1)
+  cast_event "${output//$'\n'/$'\r\n'}"$'\r\n\r\n'
+
+  printf '$ talosctl %s\n%s\n\n' "$*" "${output}" | tee -a "${TRANSCRIPT}"
 }
 
 # block_hosted_service rejects traffic from the cluster to the hosted discovery service, so a node
@@ -307,6 +318,9 @@ for tool in jq tcpdump iptables getent; do
 done
 
 : > "${TRANSCRIPT}"
+CAST="${TMP}/discovery.cast"
+CAST_START=$(date +%s.%N)
+echo '{"version": 2, "width": 120, "height": 36, "env": {"SHELL": "/bin/bash", "TERM": "xterm-256color"}}' > "${CAST}"
 
 block_hosted_service
 start_dns_capture

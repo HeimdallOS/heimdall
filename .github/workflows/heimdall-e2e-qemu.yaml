@@ -135,7 +135,7 @@ jobs:
         run: |
           mkdir -p logs
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
-          sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
