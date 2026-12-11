@@ -18,7 +18,7 @@ concurrency:
 jobs:
   record:
     runs-on: [self-hosted, heimdall, kvm]
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       RQ_HOME: /home/rq
     steps:
@@ -60,7 +60,7 @@ jobs:
       - name: build talosctl
         run: |
           if docker buildx inspect heimdall-release >/dev/null 2>&1; then docker buildx use heimdall-release; fi
-          make talosctl-linux-amd64
+          make talosctl-linux-amd64 TAG=v1.15.0-dev.8 ABBREV_TAG=v1.15.0-dev.8
           sudo install -m 0755 _out/talosctl-linux-amd64 /usr/local/bin/talosctl
           talosctl version --client
       - name: record

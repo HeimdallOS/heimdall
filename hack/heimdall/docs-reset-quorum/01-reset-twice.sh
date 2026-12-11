@@ -9,10 +9,10 @@ source ~/rq/demo.sh
 cd ~
 run talosctl -n 10.7.0.2 etcd members
 run ~/rq/confirm.exp rq-controlplane-1 talosctl -n 10.7.0.2 reset --graceful=false
-run sleep 30
+run sleep 60
 run talosctl -n 10.7.0.3 etcd members
 run talosctl -n 10.7.0.3 reset --graceful=false --dry-run
-run talosctl -n 10.7.0.3 reset --graceful=false
+run ~/rq/confirm.exp no talosctl -n 10.7.0.3 reset --graceful=false
 run 'talosctl -n 10.7.0.3 etcd remove-member $(talosctl -n 10.7.0.3 etcd members | awk "/rq-controlplane-1/ {print \$2}")'
 run talosctl -n 10.7.0.3 etcd members
 run talosctl -n 10.7.0.3 reset --dry-run
