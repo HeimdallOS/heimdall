@@ -6,10 +6,10 @@
 
 [[IgnoredVulns]]
 id = "GO-2026-6905"
-ignoreUntil = 2027-03-31
+effectiveUntil = 2027-03-31
 reason = "github.com/blakesmith/ar is an indirect dependency of build tools in tools/ and tools/sbom-builder; it is not built into any image, and no fixed version exists."
 
 [[IgnoredVulns]]
 id = "GO-2026-7043"
-ignoreUntil = 2027-03-31
+effectiveUntil = 2027-03-31
 reason = "github.com/blakesmith/ar is an indirect dependency of build tools in tools/ and tools/sbom-builder; it is not built into any image, and no fixed version exists."

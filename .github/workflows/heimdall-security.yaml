@@ -46,11 +46,14 @@ jobs:
         with:
           persist-credentials: false
       - name: scan dependencies
+        # Reachability of Go code is checked by the govulncheck job; the call
+        # analysis built into osv-scanner fails on modules without packages,
+        # such as tools/go.mod, and turns the whole scan into an error.
         run: |
           curl -fsSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
           chmod +x osv-scanner
-          ./osv-scanner scan source --config osv-scanner.toml --recursive --format sarif --output osv.sarif . || true
-          ./osv-scanner scan source --config osv-scanner.toml --recursive .
+          ./osv-scanner scan source --config osv-scanner.toml --no-call-analysis=go --recursive --format sarif --output osv.sarif . || true
+          ./osv-scanner scan source --config osv-scanner.toml --no-call-analysis=go --recursive .
       - name: upload results
         if: always() && github.event_name != 'pull_request'
         uses: github/codeql-action/upload-sarif@v3
