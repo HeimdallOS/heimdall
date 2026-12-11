@@ -231,7 +231,10 @@ func (in *Input) init() ([]config.Document, error) {
 
 	documents := []config.Document{v1alpha1Config}
 
-	if pointer.SafeDeref(in.Options.DiscoveryEnabled) && in.Options.VersionContract.DiscoveryServiceMultidocConfig() {
+	// Without an endpoint there is no discovery service to point at, so the registry is
+	// left out; see constants.DefaultDiscoveryServiceEndpoint and Options.InClusterDiscovery.
+	if pointer.SafeDeref(in.Options.DiscoveryEnabled) && in.Options.VersionContract.DiscoveryServiceMultidocConfig() &&
+		(in.Options.InClusterDiscovery || constants.DefaultDiscoveryServiceEndpoint != "") {
 		endpointURL, err := in.discoveryServiceEndpoint()
 		if err != nil {
 			return nil, err

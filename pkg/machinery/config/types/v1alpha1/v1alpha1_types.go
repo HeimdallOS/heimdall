@@ -634,9 +634,9 @@ type InstallConfig struct {
 	//   description: |
 	//     Allows for supplying the image used to perform the installation.
 	//     Image reference for each Talos release can be found on
-	//     [GitHub releases page](https://github.com/siderolabs/talos/releases).
+	//     [GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).
 	//   examples:
-	//     - value: '"factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest"'
+	//     - value: '"ghcr.io/heimdallos/installer:latest"'
 	InstallImage string `yaml:"image,omitempty"`
 	// docgen:nodoc
 	//

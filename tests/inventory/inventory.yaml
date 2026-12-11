@@ -4774,7 +4774,7 @@ categories:
       name: installer.image
       source: pkg/machinery/config/types/runtime/unattended_install.go:81
       doc: Allows for supplying the image used to perform the installation. Image
-        reference for each Talos release can be found on [GitHub releases page](https://github.com/siderolabs/talos/releases).
+        reference for each Talos release can be found on [GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).
       type: string
     - id: config.UnattendedInstallConfig.provisioning
       name: provisioning
@@ -7483,7 +7483,7 @@ categories:
       name: machine.install.image
       source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:640
       doc: Allows for supplying the image used to perform the installation. Image
-        reference for each Talos release can be found on [GitHub releases page](https://github.com/siderolabs/talos/releases).
+        reference for each Talos release can be found on [GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).
       type: string
       deprecated: true
       undocumented: true

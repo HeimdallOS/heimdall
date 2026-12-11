@@ -17,11 +17,6 @@ cluster:
     token: inn7ol.u4ehnti8qyls9ymo
 ---
 apiVersion: v1alpha1
-kind: DiscoveryServiceConfig
-name: default
-endpoint: https://discovery.talos.dev/
----
-apiVersion: v1alpha1
 kind: DiscoveryIdentityConfig
 clusterID: 0raF93qnkMvF-FZNuvyGozXNdLiT2FOWSlyBaW4PR-w=
 clusterSecret: pofHbABZq7VXuObsdLdy/bHmz6hlMHZ3p8+6WKrv1ic=

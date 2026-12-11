@@ -389,9 +389,11 @@ func TestGenerateDiscoveryServiceConfig(t *testing.T) {
 			expectEndpoint string
 		}{
 			{
+				// HeimdallOS has no default discovery service endpoint, so enabling discovery
+				// emits a DiscoveryServiceConfig document only when the default is set.
 				name:           "1.14 discovery enabled by default",
 				genOptions:     []generate.Option{generate.WithVersionContract(config.TalosVersion1_14)},
-				expectMultidoc: true,
+				expectMultidoc: constants.DefaultDiscoveryServiceEndpoint != "",
 				expectEndpoint: constants.DefaultDiscoveryServiceEndpoint,
 			},
 			{
