@@ -29,6 +29,8 @@ type fakeNode struct {
 	members        []destructive.EtcdMember
 	membersErr     error
 	cluster        []string
+	// down holds the IDs of etcd members whose node does not answer.
+	down map[string]bool
 
 	etcdCalls int
 }
@@ -64,6 +66,29 @@ func (f *fakeNode) EtcdMembers(context.Context) ([]destructive.EtcdMember, error
 }
 
 func (f *fakeNode) ClusterMembers(context.Context) ([]string, error) { return f.cluster, nil }
+
+func (f *fakeNode) EtcdMemberHealth(_ context.Context, m destructive.EtcdMember) error {
+	if f.down[m.ID] {
+		return errUnavailable
+	}
+
+	return nil
+}
+
+// markDown makes the node of the etcd member with the ID unreachable for every fake.
+func markDown(fakes map[string]*fakeNode, id string) {
+	for addr, f := range fakes {
+		if f.memberID == id {
+			fakes[addr].unreachable = true
+		}
+
+		if f.down == nil {
+			f.down = map[string]bool{}
+		}
+
+		f.down[id] = true
+	}
+}
 
 // threeNodeCluster returns fakes for a cluster of three control plane nodes and one worker.
 func threeNodeCluster() map[string]*fakeNode {
@@ -380,4 +405,32 @@ func TestNodeTextIsEscaped(t *testing.T) {
 
 	assert.NotContains(t, out, "\x1b")
 	assert.NotContains(t, out, "\x07")
+}
+
+// TestResetRefusedWhenAnotherMemberIsDown checks that the quorum check counts
+// an etcd member whose node does not answer as lost. Without that, resetting
+// cp-1 and then cp-2 with --graceful=false is allowed twice, although cp-1
+// stays registered after its reset and etcd is left with one working member
+// of three (found by verification/tla/reset-quorum-guard, NoUnforcedQuorumLoss).
+func TestResetRefusedWhenAnotherMemberIsDown(t *testing.T) {
+	t.Parallel()
+
+	opts := defaultOptions()
+	opts.Graceful = false
+
+	fakes := threeNodeCluster()
+
+	first := destructive.NewResetPlan(opts, collect(t, fakes, "10.5.0.2"))
+	require.NoError(t, first.Refusal(), "the first reset keeps 2 of 3 members")
+
+	// cp-1 is wiped, its member stays registered
+	markDown(fakes, "a1")
+
+	second := destructive.NewResetPlan(opts, collect(t, fakes, "10.5.0.3"))
+	require.ErrorContains(t, second.Refusal(), "etcd would keep 1 of 3 members (cp-1 already does not answer)")
+	assert.Contains(t, second.Render(), "Warning: after this, etcd will have 1 of 3 members (cp-1 already does not answer) and loses quorum.")
+
+	// with --graceful the leave of cp-2 would be refused by etcd as well
+	opts.Graceful = true
+	require.Error(t, destructive.NewResetPlan(opts, collect(t, fakes, "10.5.0.3")).Refusal())
 }

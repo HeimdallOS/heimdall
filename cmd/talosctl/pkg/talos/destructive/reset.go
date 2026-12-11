@@ -28,7 +28,12 @@ type ResetOptions struct {
 type EtcdMember struct {
 	ID       string
 	Hostname string
-	Learner  bool
+	// Addr is the address of the member's node, taken from its client URLs.
+	Addr    string
+	Learner bool
+	// Down says why the member counts as lost, empty when its node answered
+	// the health check or the member was not checked.
+	Down string
 }
 
 // NodeFacts is what talosctl learned about one node before resetting it.
@@ -75,14 +80,17 @@ type EtcdImpact struct {
 	Members int
 	// Targeted lists the hostnames of voting members which are reset.
 	Targeted []string
+	// Down lists the voting members which are not reset, but whose node does not
+	// answer; they stay registered and do not count for quorum.
+	Down []string
 	// Unchecked lists the targeted nodes whose etcd membership could not be checked.
 	Unchecked []string
 	// WholeCluster is true when discovery shows that every node of the cluster is reset.
 	WholeCluster bool
 }
 
-// Remaining is the number of voting members left after the reset.
-func (e EtcdImpact) Remaining() int { return e.Members - len(e.Targeted) }
+// Remaining is the number of working voting members left after the reset.
+func (e EtcdImpact) Remaining() int { return e.Members - len(e.Targeted) - len(e.Down) }
 
 // Quorum is the number of voting members etcd needs before the reset.
 func (e EtcdImpact) Quorum() int { return e.Members/2 + 1 }
@@ -118,25 +126,7 @@ func assessEtcd(nodes []NodeFacts) EtcdImpact {
 		}
 	}
 
-	for _, m := range members {
-		if m.Learner {
-			continue
-		}
-
-		impact.Members++
-
-		for _, n := range nodes {
-			matched := n.EtcdMemberID != "" && n.EtcdMemberID == m.ID
-			// fall back to the hostname, which is the etcd member name, when the local member ID is unknown
-			matched = matched || (n.EtcdMemberID == "" && n.mayBeEtcdMember() && n.Hostname != "" && n.Hostname == m.Hostname)
-
-			if matched {
-				impact.Targeted = append(impact.Targeted, m.Hostname)
-
-				break
-			}
-		}
-	}
+	impact.countMembers(members, nodes)
 
 	for _, n := range nodes {
 		if !n.mayBeEtcdMember() {
@@ -173,6 +163,56 @@ func assessEtcd(nodes []NodeFacts) EtcdImpact {
 	return impact
 }
 
+func memberName(m EtcdMember) string {
+	if m.Hostname != "" {
+		return m.Hostname
+	}
+
+	return m.ID
+}
+
+// downNote names the members which do not answer, for the messages about quorum.
+func (e EtcdImpact) downNote() string {
+	if len(e.Down) == 0 {
+		return ""
+	}
+
+	return fmt.Sprintf(" (%s already %s not answer)", strings.Join(e.Down, ", "), verbForm(len(e.Down), "does", "do"))
+}
+
+func verbForm(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+
+	return many
+}
+
+// countMembers counts the voting members and sorts out which of them are reset
+// and which are already lost.
+func (e *EtcdImpact) countMembers(members []EtcdMember, nodes []NodeFacts) {
+	for _, m := range members {
+		if m.Learner {
+			continue
+		}
+
+		e.Members++
+
+		targeted := slices.ContainsFunc(nodes, func(n NodeFacts) bool {
+			matched := n.EtcdMemberID != "" && n.EtcdMemberID == m.ID
+			// fall back to the hostname, which is the etcd member name, when the local member ID is unknown
+			return matched || (n.EtcdMemberID == "" && n.mayBeEtcdMember() && n.Hostname != "" && n.Hostname == m.Hostname)
+		})
+
+		switch {
+		case targeted:
+			e.Targeted = append(e.Targeted, m.Hostname)
+		case m.Down != "":
+			e.Down = append(e.Down, memberName(m))
+		}
+	}
+}
+
 // Refusal returns why the reset is unsafe, or nil when it is not.
 func (p ResetPlan) Refusal() error {
 	e := p.Etcd
@@ -186,14 +226,14 @@ func (p ResetPlan) Refusal() error {
 	switch {
 	case remaining == 0 && e.WholeCluster:
 		return nil
-	case remaining == 0:
+	case len(e.Targeted) == e.Members:
 		return fmt.Errorf("refusing to reset: the reset removes every etcd member (%s), "+
 			"which destroys the cluster data while other nodes may still belong to the cluster",
 			strings.Join(e.Targeted, ", "))
 	case remaining < e.Quorum():
-		return fmt.Errorf("refusing to reset: etcd would keep %d of %d members, "+
+		return fmt.Errorf("refusing to reset: etcd would keep %d of %d members%s, "+
 			"but it needs %d to keep quorum, so the cluster would stop accepting changes",
-			remaining, e.Members, e.Quorum())
+			remaining, e.Members, e.downNote(), e.Quorum())
 	}
 
 	return nil
@@ -419,14 +459,15 @@ func (p ResetPlan) warnings() []string {
 		switch {
 		case remaining == 0 && e.WholeCluster:
 			lines = append(lines, "Warning: this resets every node of the cluster. The cluster and its etcd data are destroyed.")
-		case remaining == 0:
+		case len(e.Targeted) == e.Members:
 			lines = append(lines, "Warning: after this, no etcd member is left. The cluster loses all its data.")
 		case remaining < e.Quorum():
-			lines = append(lines, fmt.Sprintf("Warning: after this, etcd will have %d of %d members and loses quorum.", remaining, e.Members))
+			lines = append(lines, fmt.Sprintf("Warning: after this, etcd will have %d of %d members%s and loses quorum.", remaining, e.Members, e.downNote()))
 		case remaining == e.Quorum():
-			lines = append(lines, fmt.Sprintf("Warning: after this, etcd will have %d of %d members. Losing one more member loses quorum.", remaining, e.Members))
+			lines = append(lines, fmt.Sprintf("Warning: after this, etcd will have %d of %d members%s. Losing one more member loses quorum.",
+				remaining, e.Members, e.downNote()))
 		default:
-			lines = append(lines, fmt.Sprintf("After this, etcd will have %d of %d members.", remaining, e.Members))
+			lines = append(lines, fmt.Sprintf("After this, etcd will have %d of %d members%s.", remaining, e.Members, e.downNote()))
 		}
 	}
 
