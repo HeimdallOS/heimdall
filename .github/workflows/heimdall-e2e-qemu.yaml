@@ -128,6 +128,13 @@ jobs:
         run: |
           make installer-base imager PUSH=true
           make installer
+      - name: free the build cache before booting the cluster
+        # The cluster preallocates about 30 GB of disks, which does not fit
+        # next to the full build cache on a runner with an 80 GB disk. The
+        # images are already in the local registry.
+        run: |
+          docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
+          df -h /
       - name: boot a QEMU cluster and run the short integration tests
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
@@ -147,12 +154,16 @@ jobs:
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
+          # After the integration tests, manage the cluster with kubectl
+          # through the node.heimdallos.dev API.
+          WITH_TEST: hack/heimdall/e2e-nodeapi.sh
         run: hack/heimdall/e2e-qemu.sh
       - name: collect the cluster logs
         if: always()
         run: |
           mkdir -p logs
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()

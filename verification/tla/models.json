@@ -1,0 +1,44 @@
+{
+  "repository": "HeimdallOS/heimdall",
+  "models": [
+    {
+      "target": "reset-quorum-guard",
+      "spec": "reset-quorum-guard/ResetQuorumGuard.tla",
+      "config": "reset-quorum-guard/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "reset-quorum-guard",
+      "spec": "reset-quorum-guard/ResetQuorumGuard.tla",
+      "config": "reset-quorum-guard/MC_five_nodes.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "reset-quorum-guard",
+      "spec": "reset-quorum-guard/ResetQuorumGuard.tla",
+      "config": "reset-quorum-guard/MC_concurrent_graceful.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "reset-quorum-guard",
+      "spec": "reset-quorum-guard/ResetQuorumGuard.tla",
+      "config": "reset-quorum-guard/MC_hunt_registered_dead_member.cfg",
+      "expect": "violation",
+      "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "reset-quorum-guard",
+      "spec": "reset-quorum-guard/ResetQuorumGuard.tla",
+      "config": "reset-quorum-guard/MC_hunt_concurrent_nongraceful.cfg",
+      "expect": "violation",
+      "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "reset-quorum-guard",
+      "spec": "reset-quorum-guard/ResetQuorumGuard.tla",
+      "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
+      "expect": "violation",
+      "invariant": "NoUnforcedQuorumLoss"
+    }
+  ]
+}
