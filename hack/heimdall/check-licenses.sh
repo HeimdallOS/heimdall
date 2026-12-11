@@ -42,7 +42,9 @@ is_source() {
 
 header_at() {
   # header_at <rev> <path>
-  git show "$1:$2" 2>/dev/null | head -n "${HEADER_LINES}"
+  # head exits after HEADER_LINES lines, so git show of a large file is killed by SIGPIPE;
+  # with pipefail that status would make a file with the right header look like it has none.
+  { git show "$1:$2" 2>/dev/null || true; } | head -n "${HEADER_LINES}"
 }
 
 has_mpl() { header_at "$1" "$2" | grep -Eq "${MPL_RE}"; }
