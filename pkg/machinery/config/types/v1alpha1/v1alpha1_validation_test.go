@@ -1258,6 +1258,11 @@ func TestValidate(t *testing.T) {
 					},
 					ClusterDiscoveryConfig: &v1alpha1.ClusterDiscoveryConfig{
 						DiscoveryEnabled: new(true),
+						DiscoveryRegistries: v1alpha1.DiscoveryRegistriesConfig{
+							RegistryService: v1alpha1.RegistryServiceConfig{ //nolint:staticcheck // legacy configuration
+								RegistryEndpoint: "https://discovery.example.com/", //nolint:staticcheck // legacy configuration
+							},
+						},
 					},
 				},
 			},

@@ -1118,8 +1118,15 @@ const (
 	// NodeIdentityFilename is the filename to cache node identity across reboots.
 	NodeIdentityFilename = "node-identity.yaml"
 
-	// DefaultDiscoveryServiceEndpoint is the default endpoint for Talos discovery service.
-	DefaultDiscoveryServiceEndpoint = "https://discovery.talos.dev/"
+	// DefaultDiscoveryServiceEndpoint is the default endpoint for the discovery service.
+	//
+	// HeimdallOS does not send cluster membership to a hosted discovery service by default, so the
+	// default is empty: the discovery service registry stays off unless the machine configuration
+	// sets an endpoint.
+	//
+	// TODO: point new clusters at a discovery service on their own control plane once
+	// https://github.com/HeimdallOS/heimdall/issues/19 lands.
+	DefaultDiscoveryServiceEndpoint = ""
 
 	// KubeSpanIdentityFilename is the filename to cache KubeSpan identity across reboots.
 	KubeSpanIdentityFilename = "kubespan-identity.yaml"

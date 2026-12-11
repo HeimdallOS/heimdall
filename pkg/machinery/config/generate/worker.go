@@ -158,7 +158,10 @@ func (in *Input) worker() ([]config.Document, error) {
 
 	documents := []config.Document{v1alpha1Config}
 
-	if pointer.SafeDeref(in.Options.DiscoveryEnabled) && in.Options.VersionContract.DiscoveryServiceMultidocConfig() {
+	// Without a default endpoint there is no discovery service to point at, so the
+	// registry is left out; see constants.DefaultDiscoveryServiceEndpoint.
+	if pointer.SafeDeref(in.Options.DiscoveryEnabled) && in.Options.VersionContract.DiscoveryServiceMultidocConfig() &&
+		constants.DefaultDiscoveryServiceEndpoint != "" {
 		endpointURL, err := url.Parse(constants.DefaultDiscoveryServiceEndpoint)
 		if err != nil {
 			return nil, err
