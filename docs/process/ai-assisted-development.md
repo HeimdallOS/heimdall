@@ -26,6 +26,14 @@ An agent opens a pull request like any contributor, and the [AI policy](../../AI
 A bot account works under a named maintainer or contributor, who answers for what it submits.
 Every merge into main is a maintainer's decision, made on the change itself, its checks and its QA verdicts, and the maintainer who merges answers for it.
 A larger change starts with a design document in `docs/design/`, and the maintainers agree on it before the code is written.
+What a reviewer checks, which evidence a pull request carries, and how an agent reviewer and a maintainer share the work are described in [code-review.md](code-review.md); the research behind those rules is in [code-review-evidence.md](code-review-evidence.md).
+
+### Go code gets a maintainer review for readability
+
+Code that works but is hard to follow is the most common weakness of code written by agents, so readability has its own step.
+Every pull request that adds or changes Go code is reviewed against the [Go code style](code-style.md) before it is merged, by a maintainer or by an agent working in the maintainer role of [agent-proof](https://github.com/tym83/agent-proof), whose findings a maintainer reads.
+The review looks at what a linter cannot judge: whether names say what things do, whether each function has one job, whether comments explain why, whether errors carry context, and whether the tests describe behaviour.
+The author ticks the code style box in the pull request template after the review, and a reviewer blocks on readability as they block on bugs.
 
 ## CI checks what reviewers would otherwise have to remember
 
@@ -34,6 +42,7 @@ Every pull request runs these workflows on GitHub-hosted runners or on our own r
 | Workflow | What it checks |
 |---|---|
 | `dco-and-licenses` | Every commit is signed off by its author, new files carry the Apache-2.0 header, and files inherited from Talos keep their MPL-2.0 notice |
+| `heimdall-lint` | The Go files we wrote follow the [code style](code-style.md): function size and complexity, error wrapping, documented exports, no panics in services, no TODO without an issue |
 | `inventory` | The feature inventory matches the code, and the coverage report shows which features no scenario exercises |
 | `security` | Known vulnerabilities in the code and its dependencies, reported to the Security tab |
 | `pr-title` | The title is a Conventional Commit subject, from which the release notes are built |
