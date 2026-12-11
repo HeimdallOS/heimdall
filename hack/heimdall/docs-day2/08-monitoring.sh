@@ -4,8 +4,7 @@ source ~/day2/demo.sh
 cd ~/day2
 run cat metrics-cp.yaml
 run talosctl -n 10.5.0.2,10.5.0.3,10.5.0.4 patch machineconfig --patch @metrics-cp.yaml
-run cat metrics-all.yaml
-run talosctl -n 10.5.0.2,10.5.0.3,10.5.0.4,10.5.0.5 patch machineconfig --patch @metrics-all.yaml
+run "talosctl -n 10.5.0.2 get machineconfig v1alpha1 -o jsonpath='{.spec}' | grep -A3 -E '^kind: (KubeControllerManagerConfig|KubeSchedulerConfig|EtcdMemberConfig|KubeProxyConfig)'"
 run kubectl create namespace monitoring
 run kubectl label namespace monitoring pod-security.kubernetes.io/enforce=privileged
 run cat kps-values.yaml
