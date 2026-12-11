@@ -29,6 +29,36 @@ TOOLS_PREFIX ?= ghcr.io/siderolabs/tools
 TOOLS ?= v1.15.0
 PKGS_PREFIX ?= ghcr.io/siderolabs
 PKGS ?= v1.15.0
+
+# BASE selects the packages the root filesystem is built from.
+#   sidero    the packages Sidero Labs publishes at PKGS_PREFIX (the default).
+#   heimdall  our own userspace packages from HeimdallOS/pkgs. The kernel,
+#             firmware, boot loaders and the tools of the imager still come
+#             from PKGS_PREFIX, because extensions with kernel modules are
+#             built against Sidero's kernel; see
+#             docs/design/0004-own-package-base.md. HeimdallOS/pkgs
+#             publishes amd64 packages only for now.
+# The machined code and the tests are the same for both bases.
+BASE ?= sidero
+HEIMDALL_PKGS_PREFIX ?= ghcr.io/heimdallos/pkgs
+HEIMDALL_PKGS ?= v0.1.0
+# Each entry is <variable suffix>:<image name in HeimdallOS/pkgs>.
+HEIMDALL_BASE_PACKAGES := \
+	APPARMOR:apparmor CA_CERTIFICATES:ca-certificates CNI:cni CONTAINERD:containerd \
+	CRYPTSETUP:cryptsetup DOSFSTOOLS:dosfstools E2FSPROGS:e2fsprogs FHS:fhs \
+	FLANNEL_CNI:flannel-cni IGZIP:igzip IPTABLES:iptables KMOD:kmod LIBAIO:libaio \
+	LIBARCHIVE:libarchive LIBATTR:libattr LIBCAP:libcap LIBINIH:libinih \
+	LIBJANSSON:libjansson LIBJSON_C:libjson-c LIBMNL:libmnl LIBNFTNL:libnftnl \
+	LIBPOPT:libpopt LIBSELINUX:libselinux LIBSEPOL:libsepol LIBUCONTEXT:libucontext \
+	LIBURCU:liburcu LVM2:lvm2 MDADM:mdadm MUSL:musl NFTABLES:nftables OPENSSL:openssl \
+	PCRE2:pcre2 RUNC:runc SYSTEMD_UDEVD:systemd-udevd UTIL_LINUX:util-linux \
+	XFSPROGS:xfsprogs ZLIB:zlib ZSTD:zstd
+ifeq ($(BASE),heimdall)
+$(foreach pkg,$(HEIMDALL_BASE_PACKAGES),$(eval PKG_$(word 1,$(subst :, ,$(pkg))) ?= $(HEIMDALL_PKGS_PREFIX)/$(word 2,$(subst :, ,$(pkg))):$(HEIMDALL_PKGS)))
+else ifneq ($(BASE),sidero)
+$(error BASE must be sidero or heimdall, not "$(BASE)")
+endif
+
 GENERATE_VEX_PREFIX ?= ghcr.io/siderolabs/generate-vex
 GENERATE_VEX ?= latest
 
