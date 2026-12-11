@@ -8,10 +8,15 @@ package cli
 
 import (
 	"archive/zip"
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+
+	"filippo.io/age"
 
 	"github.com/siderolabs/talos/internal/integration/base"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
@@ -101,8 +106,8 @@ func (suite *SupportSuite) collectBundle() (string, map[string]struct{}) {
 	node := suite.RandomDiscoveredNodeInternalIP(machine.TypeControlPlane)
 
 	suite.RunCLI(
-		[]string{"support", "--nodes", node, "-w", "5", "-O", output, "--no-encryption"},
-		base.StderrNotEmpty(),
+		[]string{"support", "--nodes", node, "-w", "5", "-O", output},
+		base.StderrShouldMatch(regexp.MustCompile(`the support bundle is not encrypted`)),
 	)
 
 	archive, err := zip.OpenReader(output)
@@ -123,27 +128,34 @@ func (suite *SupportSuite) collectBundle() (string, map[string]struct{}) {
 	return node, files
 }
 
-// TestSupportWithEncryption does successful support run with encryption.
-//
-// Support bundle contents are not verified as they are encrypted.
+// TestSupportWithEncryption encrypts the bundle to a key passed with --encrypt-to
+// and checks that the holder of the matching private key can open it.
 func (suite *SupportSuite) TestSupportWithEncryption() {
-	tempDir := suite.T().TempDir()
+	identity, err := age.GenerateX25519Identity()
+	suite.Require().NoError(err)
 
-	output := filepath.Join(tempDir, "support.zip.age")
+	output := filepath.Join(suite.T().TempDir(), "support.zip.age")
 
 	node := suite.RandomDiscoveredNodeInternalIP(machine.TypeControlPlane)
 
 	suite.RunCLI(
-		[]string{"support", "--nodes", node, "-w", "5", "-O", output},
-		base.StderrNotEmpty(),
+		[]string{"support", "--nodes", node, "-w", "5", "-O", output, "--encrypt-to", identity.Recipient().String()},
+		base.StderrShouldMatch(regexp.MustCompile(`Encrypting the support bundle to:\n  - age key from command line`)),
 	)
 
-	suite.Require().FileExists(output)
-
-	st, err := os.Stat(output)
+	encrypted, err := os.Open(output)
 	suite.Require().NoError(err)
 
-	suite.Require().Greater(st.Size(), int64(1024))
+	defer encrypted.Close() //nolint:errcheck
+
+	decrypted, err := age.Decrypt(encrypted, identity)
+	suite.Require().NoError(err)
+
+	plain, err := io.ReadAll(decrypted)
+	suite.Require().NoError(err)
+
+	_, err = zip.NewReader(bytes.NewReader(plain), int64(len(plain)))
+	suite.Require().NoError(err, "the decrypted bundle is not a zip archive")
 }
 
 func init() {
