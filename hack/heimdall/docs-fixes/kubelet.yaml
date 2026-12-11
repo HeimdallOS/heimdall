@@ -1,0 +1,12 @@
+apiVersion: v1alpha1
+kind: KubeletConfig
+extraArgs:
+  max-pods: "150"
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  topology.kubernetes.io/zone: lab-a
+  node.example.com/storage: ssd
+taints:
+  dedicated: storage:NoSchedule

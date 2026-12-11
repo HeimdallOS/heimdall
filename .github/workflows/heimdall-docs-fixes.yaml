@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Records the documentation of six talosctl and node fixes (HeimdallOS/heimdall
+# #59, #60, #61, #69, #70, #79) on QEMU clusters. The first cluster runs the
+# published v1.15.0-heimdall.1 and is upgraded to a build of this branch; the
+# second one is created from that build. The recordings are uploaded as an
+# artifact. This workflow lives only on a temporary branch.
+name: docs-fixes
+"on":
+  push:
+    branches:
+      - docs/fix-recordings
+permissions:
+  contents: read
+concurrency:
+  group: docs-fixes
+  cancel-in-progress: true
+env:
+  LOCAL_REGISTRY: 127.0.0.1:5005
+  USERNAME: heimdallos
+  PLATFORM: linux/amd64
+  BUILDER: heimdall-release
+jobs:
+  record:
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 360
+    steps:
+      - name: remove what an earlier run left
+        run: |
+          if [[ -x /usr/local/bin/talosctl ]]; then
+            for c in ops cfg; do sudo env HOME=/home/demo talosctl cluster destroy --name "$c" 2>/dev/null || true; done
+          fi
+          sudo pkill -9 -f 'qemu-system.*(ops|cfg)-' || true
+          sudo pkill -9 -f 'qemu-launch' || true
+          sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"
+          sudo mkdir -p /home/demo
+          sudo chown "$(id -u):$(id -g)" /home/demo
+          df -h /
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: version
+        run: |
+          {
+            echo "TAG=v1.15.0-docs.${GITHUB_RUN_NUMBER}"
+            echo "ABBREV_TAG=v1.15.0-docs.${GITHUB_RUN_NUMBER}"
+            echo "FIX_TAG=v1.15.0-docs.${GITHUB_RUN_NUMBER}"
+            echo "SHA=$(git rev-parse --short=8 HEAD)"
+          } >> "${GITHUB_ENV}"
+      - name: tools
+        env:
+          HOME: /home/demo
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+          missing=()
+          for p in expect jq unzip bsdextrautils qemu-system-x86 qemu-utils openssh-client; do
+            dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
+          done
+          if (( ${#missing[@]} )); then
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+          mkdir -p ~/bin ~/out ~/img/base ~/img/fix
+          gh release download v1.15.0-heimdall.1 -R HeimdallOS/heimdall -D ~/img/base -p vmlinuz-amd64 -p initramfs-amd64.xz
+          curl -fsSLo ~/bin/asciinema https://github.com/asciinema/asciinema/releases/download/v3.2.1/asciinema-x86_64-unknown-linux-gnu
+          curl -fsSLo ~/bin/kubectl https://dl.k8s.io/release/v1.37.4/bin/linux/amd64/kubectl
+          curl -fsSL https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz | tar xz -C /tmp
+          mv /tmp/age/age /tmp/age/age-keygen ~/bin/
+          chmod +x ~/bin/*
+          cp -r hack/heimdall/docs-fixes ~/fixes
+          chmod +x ~/fixes/*.sh ~/fixes/*.exp
+          ~/bin/asciinema --version; ~/bin/age --version
+      - name: start the local registry
+        run: |
+          docker rm -f heimdall-docs-registry heimdall-e2e-registry 2>/dev/null || true
+          docker run -d --name heimdall-docs-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: use a docker configuration without registry logins
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
+      - name: set up the builder
+        run: |
+          cat > "${RUNNER_TEMP}/buildkitd.toml" <<EOF
+          [registry."${LOCAL_REGISTRY}"]
+            http = true
+            insecure = true
+          EOF
+          if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
+            docker buildx create --name "${BUILDER}" --driver docker-container \
+              --driver-opt network=host --buildkitd-config "${RUNNER_TEMP}/buildkitd.toml"
+          fi
+          docker buildx use "${BUILDER}"
+          docker buildx inspect --bootstrap
+      - name: build the kernel, initramfs and talosctl
+        run: |
+          make kernel initramfs talosctl-linux-amd64
+          sudo install -m 0755 _out/talosctl-linux-amd64 /usr/local/bin/talosctl
+          cp _out/vmlinuz-amd64 _out/initramfs-amd64.xz /home/demo/img/fix/
+          talosctl version --client
+      - name: build the installer
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: |
+          make installer-base imager PUSH=true
+          make installer
+          crane ls "${LOCAL_REGISTRY}/heimdallos/installer" --insecure
+          docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
+          df -h /
+      - name: record on the cluster that is upgraded
+        env:
+          HOME: /home/demo
+        run: |
+          export PATH=$HOME/bin:$PATH
+          rec() {
+            echo "::group::$1"
+            asciinema rec --headless --window-size 110x32 -i 3 -f asciicast-v2 --overwrite \
+              -c "bash $HOME/fixes/$1.sh" "$HOME/out/$1.cast" || true
+            sed -e 's/\\u001b\[[0-9;]*m//g' "$HOME/out/$1.cast" | tail -n 8 || true
+            echo "::endgroup::"
+          }
+          rec 00-ops
+          kubectl get nodes || exit 1
+          rec 10-support
+          rec 11-patch
+          rec 12-wipe
+          rec 13-upgrade
+          rec 14-rotate
+          sudo env HOME=/home/demo talosctl cluster destroy --name ops
+      - name: record on the cluster built from this branch
+        env:
+          HOME: /home/demo
+        run: |
+          export PATH=$HOME/bin:$PATH
+          rec() {
+            echo "::group::$1"
+            asciinema rec --headless --window-size 110x32 -i 3 -f asciicast-v2 --overwrite \
+              -c "bash $HOME/fixes/$1.sh" "$HOME/out/$1.cast" || true
+            sed -e 's/\\u001b\[[0-9;]*m//g' "$HOME/out/$1.cast" | tail -n 8 || true
+            echo "::endgroup::"
+          }
+          rec 20-cfg
+          kubectl get nodes || exit 1
+          rec 21-kubelet
+          rec 22-taints
+      - name: check that no recording holds a private key
+        if: always()
+        env:
+          HOME: /home/demo
+        run: |
+          if grep -lE 'PRIVATE KEY|AGE-SECRET-KEY' ~/out/*.cast; then
+            echo "a recording holds private key material; it is not uploaded" >&2
+            rm -f ~/out/*.cast
+            exit 1
+          fi
+      - name: collect logs
+        if: always()
+        env:
+          HOME: /home/demo
+        run: |
+          mkdir -p ~/out/state
+          sudo sh -c 'cp /home/demo/.talos/clusters/*/*.log /home/demo/out/state/ 2>/dev/null' || true
+          sudo chown -R "$(id -u)" ~/out
+          ls -la ~/out
+      - name: upload the recordings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fix-recordings
+          path: /home/demo/out
+          retention-days: 7
+      - name: clean up
+        if: always()
+        run: |
+          for c in ops cfg; do sudo env HOME=/home/demo talosctl cluster destroy --name "$c" 2>/dev/null || true; done
+          sudo pkill -9 -f 'qemu-system.*(ops|cfg)-' || true
+          sudo pkill -9 -f 'qemu-launch' || true
+          docker rm -f heimdall-docs-registry || true
+          sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"

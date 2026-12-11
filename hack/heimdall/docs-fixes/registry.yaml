@@ -1,0 +1,8 @@
+# Lets the nodes pull the installer built by this run from the plain-HTTP
+# registry on the runner, which the nodes reach at the address of the host.
+machine:
+  registries:
+    mirrors:
+      10.5.0.1:5005:
+        endpoints:
+          - http://10.5.0.1:5005
