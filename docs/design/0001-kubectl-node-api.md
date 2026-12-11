@@ -83,11 +83,10 @@ Logs of system services are the `log` subresource of `nodeservices`, read with `
 
 ## Retiring talosctl
 
-`cmd/talosctl` is 215 files and about 30,000 lines of Go, 202 of them under MPL-2.0. Once `kubectl` reaches parity, `talosctl` becomes a thin compatibility command under Apache-2.0, and the old code is deleted:
+`cmd/talosctl` is 215 files and about 30,000 lines of Go, 202 of them under MPL-2.0. HeimdallOS does not ship its own `talosctl`: the name is a Sidero Labs trademark, and a command under another name would not keep anyone's habits. Users who prefer `talosctl` keep the one published by Sidero Labs, which works with HeimdallOS nodes because the gRPC API stays compatible. Our own tool is `kubectl`.
 
 1. Parity first. Before anything is removed, the API takes over generating secrets and configurations (`Bootstrap`, `JoinTicket`), and a developer tool in `hack/` takes over creating local test clusters in QEMU and Docker (`cluster create`, which our end-to-end tests use) and building images. Users do not need that tool.
-2. Then the alias. The new `talosctl` accepts the old commands and flags, translates each into the API request that does the same, and prints the `kubectl` command to use instead. The translation table is generated from the inventory, so that every old command is either translated or rejected with an explanation.
-3. Then removal. `cmd/talosctl` is deleted in the release after the alias ships, and the release notes say so.
+2. Then removal. `cmd/talosctl` is deleted, and the release notes say so. Compatibility of the gRPC API is tested with the upstream `talosctl` on every release.
 
 The gRPC node API and the Go client library in `pkg/machinery` stay: the Terraform provider, the Cluster API providers and Omni use them directly, not through `talosctl`.
 
