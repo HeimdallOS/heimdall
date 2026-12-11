@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: lifecycle/reboot-hung-mount
+title: A reboot finishes within the shutdown timeout while an NFS server is unreachable
+covers:
+  - ShutdownConfig document (timeout)
+  - shutdown deadline of the reboot sequence
+  - unmount fallbacks of pod volumes (force, lazy detach)
+  - task event messages shown by talosctl reboot --wait
+level: e2e
+topology:
+  provisioner: qemu
+  controlplanes: 1
+  workers: 1
+setup:
+  - Apply a ShutdownConfig document with timeout 3m to the worker.
+  - Start an NFS server pod on the control plane node (image from HEIMDALL_TEST_NFS_SERVER_IMAGE).
+  - From a privileged pod on the worker, mount the NFS export at /var/hung-nfs in the host mount namespace.
+  - Write a marker file to the volume.
+steps:
+  - Watch the task events of the worker.
+  - Reboot the worker through the API.
+  - Wait for the boot ID of the worker to change.
+faults:
+  - Drop all traffic from the worker to the NFS server with an nftables rule in the host network namespace.
+  - Keep a process writing to the volume with fsync, so that it holds the mount and leaves dirty data.
+invariants:
+  - The node never waits for the volume longer than the shutdown timeout.
+  - The control plane node and its etcd member are not affected.
+success:
+  - The worker boots again within the shutdown timeout plus five minutes.
+  - A task event names the step stuck on the volume, either an unmountPodMounts fallback for /var/hung-nfs or the shutdownDeadline report with the running task.
+evidence:
+  - Test log with the reboot time and the reported stuck step.
+  - Console log of the worker with the shutdown deadline messages.
+  - asciinema recording of talosctl reboot --wait on the worker.
+duration: 15m
+test: internal/integration/api/reboot_hung_mount.go (build tags integration_api,integration_shutdown)
