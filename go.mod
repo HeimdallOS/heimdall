@@ -55,9 +55,7 @@ require (
 	github.com/cosi-project/runtime v1.17.1
 	github.com/cyberphone/json-canonicalization v0.0.0-20261011152517-32a48195b9b2
 	github.com/detailyang/go-fallocate v0.0.0-20180908115635-432fa640bd2e
-	github.com/digitalocean/go-libvirt v0.0.0-20261013170128-efbbdf578ac8
 	github.com/digitorus/pkcs7 v0.0.0-20261207145846-7cfcfa4eef35
-	github.com/diskfs/go-diskfs v1.9.5
 	github.com/distribution/reference v0.6.0
 	github.com/docker/cli v29.10.1+incompatible
 	github.com/dustin/go-humanize v1.1.0
@@ -93,7 +91,6 @@ require (
 	github.com/jxskiss/base62 v1.1.0
 	github.com/klauspost/compress v1.20.5
 	github.com/klauspost/cpuid/v2 v2.4.2
-	github.com/lestrrat-go/helium v0.12.0
 	github.com/linode/go-metadata v0.3.1
 	github.com/marmos91/dittofs v0.36.0
 	github.com/martinlindhe/base36 v1.1.1
@@ -203,7 +200,6 @@ require (
 	k8s.io/pod-security-admission v0.38.0-rc.1
 	k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
 	kernel.org/pub/linux/libs/security/libcap/cap v1.2.78
-	libvirt.org/go/libvirtxml v1.12010.0
 	sigs.k8s.io/hydrophone v0.8.0
 	sigs.k8s.io/yaml v1.6.0
 )
@@ -225,7 +221,6 @@ require (
 	github.com/ProtonMail/gopenpgp/v3 v3.5.2 // indirect
 	github.com/adrg/xdg v0.5.3 // indirect
 	github.com/aead/cmac v0.0.0-20160719120800-7af84192f0b1 // indirect
-	github.com/anchore/go-lzo v0.1.1 // indirect
 	github.com/ansel1/merry v1.8.1 // indirect
 	github.com/ansel1/merry/v2 v2.2.2 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
@@ -268,14 +263,11 @@ require (
 	github.com/dgraph-io/ristretto/v2 v2.2.0 // indirect
 	github.com/dgryski/go-farm v0.0.0-20240924180020-3414d57e47da // indirect
 	github.com/digitorus/timestamp v0.0.0-20250524132541-c45532741eea // indirect
-	github.com/djherbis/times v1.6.0 // indirect
-	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/docker/docker-credential-helpers v0.9.8 // indirect
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/eapache/channels v1.1.0 // indirect
 	github.com/eapache/queue v1.1.0 // indirect
-	github.com/elliotwutingfeng/asciiset v1.0.0 // indirect
 	github.com/emicklei/dot v1.11.0 // indirect
 	github.com/evanphx/json-patch v5.9.11+incompatible // indirect
 	github.com/evanphx/json-patch/v5 v5.9.11 // indirect
