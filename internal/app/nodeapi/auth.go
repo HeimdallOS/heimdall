@@ -34,12 +34,15 @@ type caller struct {
 	Roles role.Set
 }
 
-func (c *caller) String() string {
-	if c.User == "" {
-		return "node API client with roles " + strings.Join(c.Roles.Strings(), ",")
+// callerName names a caller in the log: the Kubernetes user, or the node API roles of a client
+// that connected to the node directly. It takes the two fields, not the caller, so that the
+// groups and extra attributes read from request headers never reach the log.
+func callerName(user string, roles role.Set) string {
+	if user == "" {
+		return "node API client with roles " + strings.Join(roles.Strings(), ",")
 	}
 
-	return c.User
+	return user
 }
 
 // authenticateNode identifies a client which connected with a certificate of the machine CA.

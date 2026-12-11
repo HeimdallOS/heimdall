@@ -167,7 +167,7 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 	if req.verb == verbCreate {
 		s.logger.Info("action requested",
 			zap.String("resource", req.kind.Plural),
-			zap.String("user", c.String()),
+			zap.String("user", callerName(c.User, c.Roles)),
 			zap.String("forwarded_by", r.Header.Get(headerForwardedFor)),
 		)
 	}
@@ -509,7 +509,7 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 	}
 
 	if err != nil {
-		s.logger.Info("action refused", zap.String("resource", req.kind.Plural), zap.String("user", c.String()), zap.Error(err))
+		s.logger.Info("action refused", zap.String("resource", req.kind.Plural), zap.String("user", callerName(c.User, c.Roles)), zap.Error(err))
 		s.writeError(w, err)
 
 		return
@@ -518,7 +518,7 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 	s.logger.Info("action accepted",
 		zap.String("resource", req.kind.Plural),
 		zap.String("name", nameOf(obj)),
-		zap.String("user", c.String()),
+		zap.String("user", callerName(c.User, c.Roles)),
 		zap.Bool("dry_run", dryRun),
 	)
 
@@ -631,9 +631,6 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 	// A followed log ends only when the client goes away, so the reader is closed then.
 	context.AfterFunc(ctx, func() { reader.Close() }) //nolint:errcheck
 
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-
 	streamCopy(w, reader)
 }
 
@@ -689,9 +686,14 @@ func parseTailLines(value string) (int, error) {
 	return tailLines, nil
 }
 
-// streamCopy copies a stream to the client, flushing after every read so that a followed log
-// arrives line by line.
+// streamCopy copies a log to the client as plain text, flushing after every read so that a
+// followed log arrives line by line. A log holds whatever services print, so the browser is told
+// not to guess another content type.
 func streamCopy(w http.ResponseWriter, r io.Reader) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+
 	flusher, _ := w.(http.Flusher) //nolint:errcheck
 
 	buf := make([]byte, 32*1024)
