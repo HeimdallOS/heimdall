@@ -1,6 +1,6 @@
 REGISTRY ?= ghcr.io
 FACTORY ?= factory.talos.dev
-USERNAME ?= siderolabs
+USERNAME ?= heimdallos
 SHA ?= $(shell git describe --match=none --always --abbrev=8 --dirty)
 TAG ?= $(shell git describe --tag --always --dirty --match v[0-9]\*)
 ABBREV_TAG ?= $(shell git describe --tag --always --match v[0-9]\* --abbrev=0 )
@@ -14,7 +14,7 @@ IMAGE_TAG_OUT ?= $(TAG)$(TAG_SUFFIX_OUT)
 IMAGE_NAME_SUFFIX ?=
 BRANCH ?= $(shell git rev-parse --abbrev-ref HEAD)
 REGISTRY_AND_USERNAME := $(IMAGE_REGISTRY)/$(USERNAME)
-NAME = Talos
+NAME = HeimdallOS
 
 CLOUD_IMAGES_EXTRA_ARGS ?= ""
 ZSTD_COMPRESSION_LEVEL ?= 18

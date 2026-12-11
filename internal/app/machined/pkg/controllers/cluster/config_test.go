@@ -36,6 +36,11 @@ func (suite *ConfigSuite) TestReconcileConfig() {
 			ClusterSecret: "kCQsKr4B28VUl7qw1sVkTDNF9fFH++ViIuKsss+C6kc=", //nolint:staticcheck // testing deprecated field
 			ClusterDiscoveryConfig: &v1alpha1.ClusterDiscoveryConfig{ //nolint:staticcheck // legacy configuration
 				DiscoveryEnabled: new(true), //nolint:staticcheck // legacy configuration
+				DiscoveryRegistries: v1alpha1.DiscoveryRegistriesConfig{ //nolint:staticcheck // legacy configuration
+					RegistryService: v1alpha1.RegistryServiceConfig{ //nolint:staticcheck // legacy configuration
+						RegistryEndpoint: "https://discovery.example.com/", //nolint:staticcheck // legacy configuration
+					},
+				},
 			},
 		},
 	}))
@@ -47,7 +52,7 @@ func (suite *ConfigSuite) TestReconcileConfig() {
 			spec := res.TypedSpec()
 
 			asrt.True(spec.RegistryKubernetesEnabled)
-			asrt.Equal([]cluster.ServiceEndpoint{{Name: "legacy", Endpoint: "discovery.talos.dev:443", Insecure: false}}, spec.ServiceEndpoints)
+			asrt.Equal([]cluster.ServiceEndpoint{{Name: "legacy", Endpoint: "discovery.example.com:443", Insecure: false}}, spec.ServiceEndpoints)
 			asrt.Equal("cluster1", spec.ServiceClusterID)
 			asrt.Equal(
 				[]byte("\x90\x24\x2c\x2a\xbe\x01\xdb\xc5\x54\x97\xba\xb0\xd6\xc5\x64\x4c\x33\x45\xf5\xf1\x47\xfb\xe5\x62\x22\xe2\xac\xb2\xcf\x82\xea\x47"),
@@ -58,6 +63,33 @@ func (suite *ConfigSuite) TestReconcileConfig() {
 	suite.Require().NoError(suite.State().Destroy(suite.Ctx(), cfg.Metadata()))
 
 	rtestutils.AssertNoResource[*cluster.Config](suite.Ctx(), suite.T(), suite.State(), cluster.ConfigID)
+}
+
+// TestReconcileConfigNoServiceEndpoint verifies that a legacy configuration which enables the
+// discovery service registry without an endpoint leaves the registry off: HeimdallOS has no default
+// discovery service, so nothing is contacted.
+func (suite *ConfigSuite) TestReconcileConfigNoServiceEndpoint() {
+	cfg := config.NewMachineConfig(container.NewV1Alpha1(&v1alpha1.Config{
+		ConfigVersion: "v1alpha1",
+		ClusterConfig: &v1alpha1.ClusterConfig{
+			ClusterID:     "cluster1",                                     //nolint:staticcheck // testing deprecated field
+			ClusterSecret: "kCQsKr4B28VUl7qw1sVkTDNF9fFH++ViIuKsss+C6kc=", //nolint:staticcheck // testing deprecated field
+			ClusterDiscoveryConfig: &v1alpha1.ClusterDiscoveryConfig{ //nolint:staticcheck // legacy configuration
+				DiscoveryEnabled: new(true), //nolint:staticcheck // legacy configuration
+			},
+		},
+	}))
+
+	suite.Require().NoError(suite.State().Create(suite.Ctx(), cfg))
+
+	rtestutils.AssertResources(suite.Ctx(), suite.T(), suite.State(), []resource.ID{cluster.ConfigID},
+		func(res *cluster.Config, asrt *assert.Assertions) {
+			spec := res.TypedSpec()
+
+			asrt.True(spec.RegistryKubernetesEnabled)
+			asrt.False(spec.RegistryServiceEnabled) //nolint:staticcheck // legacy config
+			asrt.Empty(spec.ServiceEndpoints)
+		})
 }
 
 func (suite *ConfigSuite) TestReconcileConfigCustom() {
@@ -181,6 +213,11 @@ func (suite *ConfigSuite) TestLegacyFieldsWithDiscoveryService() {
 			ClusterSecret: "kCQsKr4B28VUl7qw1sVkTDNF9fFH++ViIuKsss+C6kc=", //nolint:staticcheck // testing deprecated field
 			ClusterDiscoveryConfig: &v1alpha1.ClusterDiscoveryConfig{ //nolint:staticcheck // legacy config
 				DiscoveryEnabled: new(true), //nolint:staticcheck // legacy config
+				DiscoveryRegistries: v1alpha1.DiscoveryRegistriesConfig{ //nolint:staticcheck // legacy config
+					RegistryService: v1alpha1.RegistryServiceConfig{ //nolint:staticcheck // legacy config
+						RegistryEndpoint: "https://discovery.example.com/", //nolint:staticcheck // legacy config
+					},
+				},
 			},
 		},
 	}))
@@ -257,7 +294,7 @@ func (suite *ConfigSuite) TestLegacyFieldsInsecureEndpoint() {
 // cluster identity (ServiceClusterID/ServiceEncryptionKey) as the legacy .cluster.id/.cluster.secret fields
 // asserted in TestReconcileConfig.
 func (suite *ConfigSuite) TestReconcileMultidocIdentity() {
-	endpointURL, err := url.Parse("https://discovery.talos.dev/")
+	endpointURL, err := url.Parse("https://discovery.example.com/")
 	suite.Require().NoError(err)
 
 	cfg := config.NewMachineConfig(must(container.New(
@@ -275,7 +312,7 @@ func (suite *ConfigSuite) TestReconcileMultidocIdentity() {
 		func(res *cluster.Config, asrt *assert.Assertions) {
 			spec := res.TypedSpec()
 
-			asrt.Equal([]cluster.ServiceEndpoint{{Name: "default", Endpoint: "discovery.talos.dev:443", Insecure: false}}, spec.ServiceEndpoints)
+			asrt.Equal([]cluster.ServiceEndpoint{{Name: "default", Endpoint: "discovery.example.com:443", Insecure: false}}, spec.ServiceEndpoints)
 			asrt.Equal("cluster1", spec.ServiceClusterID)
 			asrt.Equal(
 				[]byte("\x90\x24\x2c\x2a\xbe\x01\xdb\xc5\x54\x97\xba\xb0\xd6\xc5\x64\x4c\x33\x45\xf5\xf1\x47\xfb\xe5\x62\x22\xe2\xac\xb2\xcf\x82\xea\x47"),
