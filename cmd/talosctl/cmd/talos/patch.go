@@ -86,13 +86,6 @@ func patchFn(patches []configpatcher.Patch) func(context.Context, *client.Client
 			return err
 		}
 
-		resp, err := c.ApplyConfiguration(ctx, &machine.ApplyConfigurationRequest{
-			Data:           patched,
-			Mode:           patchCmdFlags.Mode.Mode,
-			DryRun:         patchCmdFlags.dryRun,
-			TryModeTimeout: durationpb.New(patchCmdFlags.configTryTimeout),
-		})
-
 		if bytes.Equal(
 			bytes.TrimSpace(yamlstrip.Comments(patched)),
 			bytes.TrimSpace(yamlstrip.Comments(body)),
@@ -100,6 +93,17 @@ func patchFn(patches []configpatcher.Patch) func(context.Context, *client.Client
 			fmt.Fprintln(safeout.Stderr(), "Apply was skipped: no changes detected.")
 
 			return nil
+		}
+
+		resp, err := c.ApplyConfiguration(ctx, &machine.ApplyConfigurationRequest{
+			Data:           patched,
+			Mode:           patchCmdFlags.Mode.Mode,
+			DryRun:         patchCmdFlags.dryRun,
+			TryModeTimeout: durationpb.New(patchCmdFlags.configTryTimeout),
+		})
+		if err != nil {
+			// report success only for a configuration the node accepted
+			return helpers.ApplyConfigError(node, err)
 		}
 
 		fmt.Fprintf(
@@ -111,7 +115,7 @@ func patchFn(patches []configpatcher.Patch) func(context.Context, *client.Client
 
 		helpers.PrintApplyResults(resp)
 
-		return err
+		return nil
 	}
 }
 

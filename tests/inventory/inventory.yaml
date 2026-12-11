@@ -13276,7 +13276,7 @@ categories:
       hidden: true
     - id: talosctl.patch
       name: talosctl patch
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: Patch machine configuration of a Talos node with a local patch.
       flags:
         - --cluster
@@ -17312,67 +17312,67 @@ categories:
       type: int
     - id: talosctl.patch.--cluster
       name: talosctl patch --cluster
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.patch.--context
       name: talosctl patch --context
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: context to be used in command
       type: string
     - id: talosctl.patch.--dry-run
       name: talosctl patch --dry-run
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: print the change summary and patch preview without applying the changes
       type: bool
     - id: talosctl.patch.--endpoints
       name: talosctl patch --endpoints
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.patch.--mode
       name: talosctl patch --mode
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: apply config mode
       type: auto, no-reboot, staged, try
     - id: talosctl.patch.--namespace
       name: talosctl patch --namespace
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: resource namespace (default is to use default namespace per resource)
       type: string
     - id: talosctl.patch.--nodes
       name: talosctl patch --nodes
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.patch.--patch
       name: talosctl patch --patch
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: the patch to be applied to the resource file, use @file to read a patch
         from file.
       type: stringArray
     - id: talosctl.patch.--patch-file
       name: talosctl patch --patch-file
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: a file containing a patch to be applied to the resource.
       type: string
     - id: talosctl.patch.--siderov1-keys-dir
       name: talosctl patch --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.patch.--talosconfig
       name: talosctl patch --talosconfig
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.patch.--timeout
       name: talosctl patch --timeout
-      source: cmd/talosctl/cmd/talos/patch.go:123
+      source: cmd/talosctl/cmd/talos/patch.go:127
       doc: the config will be rolled back after specified timeout (if try mode is
         selected)
       type: duration
