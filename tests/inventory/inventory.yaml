@@ -9,7 +9,7 @@ counts:
   api_service: 13
   config_document: 103
   config_field: 1267
-  controller: 270
+  controller: 271
   kernel_arg: 34
   resource: 228
   talosctl_command: 129
@@ -8700,11 +8700,18 @@ categories:
       goType: cluster.ConfigController
     - id: controller.cluster.DiscoveryServiceController
       name: cluster.DiscoveryServiceController
-      source: internal/app/machined/pkg/controllers/cluster/discovery_service.go:44
+      source: internal/app/machined/pkg/controllers/cluster/discovery_service.go:45
       doc: DiscoveryServiceController pushes Affiliate resources to the discovery
         service registry.
       area: cluster
       goType: cluster.DiscoveryServiceController
+    - id: controller.cluster.DiscoverydController
+      name: cluster.DiscoverydController
+      source: internal/app/machined/pkg/controllers/cluster/discoveryd.go:46
+      doc: DiscoverydController runs the in-cluster discovery service (discoveryd)
+        on control plane nodes.
+      area: cluster
+      goType: cluster.DiscoverydController
     - id: controller.cluster.EndpointController
       name: cluster.EndpointController
       source: internal/app/machined/pkg/controllers/cluster/endpoint.go:23
@@ -9369,7 +9376,7 @@ categories:
       goType: kubespan.IdentityController
     - id: controller.kubespan.ManagerController
       name: kubespan.ManagerController
-      source: internal/app/machined/pkg/controllers/kubespan/manager.go:73
+      source: internal/app/machined/pkg/controllers/kubespan/manager.go:105
       doc: ManagerController sets up Wireguard networking based on KubeSpan configuration,
         watches and updates peer statuses.
       area: kubespan
@@ -16131,7 +16138,8 @@ categories:
       name: talosctl gen config --in-cluster-discovery
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: point cluster discovery at the discovery service on the control plane (the
-        cluster endpoint host, port 3000) instead of the hosted service
+        cluster endpoint host, port 3000); with false, the configuration has no discovery
+        service endpoint
       type: bool
     - id: talosctl.gen.config.--install-disk
       name: talosctl gen config --install-disk
@@ -16960,7 +16968,8 @@ categories:
       name: talosctl machineconfig gen --in-cluster-discovery
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: point cluster discovery at the discovery service on the control plane (the
-        cluster endpoint host, port 3000) instead of the hosted service
+        cluster endpoint host, port 3000); with false, the configuration has no discovery
+        service endpoint
       type: bool
     - id: talosctl.machineconfig.gen.--install-disk
       name: talosctl machineconfig gen --install-disk
