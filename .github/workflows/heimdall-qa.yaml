@@ -6,7 +6,10 @@
 # the informational "QA verdicts" check. See docs/development-process.md.
 #
 # The workflow reads comments and runs the script from the default branch;
-# it never checks out the code of a pull request.
+# it never checks out the code of a pull request. It does not run on new
+# commits: the organization does not allow pull_request_target, and a
+# verdict belongs to the commit that was tested, so a new commit waits for
+# a new verdict.
 name: qa-verdicts
 "on":
   issue_comment:
@@ -14,11 +17,6 @@ name: qa-verdicts
       - created
       - edited
       - deleted
-  pull_request_target:
-    types:
-      - opened
-      - reopened
-      - synchronize
   pull_request:
     paths:
       - hack/heimdall/qa/**
@@ -40,12 +38,10 @@ jobs:
       - name: unit tests
         run: python3 -m unittest discover -v hack/heimdall/qa
   collect:
-    # Run on comments that may add or remove a verdict, and on every new head
-    # commit of a pull request, which needs the check again.
+    # Run on comments that may add or remove a verdict.
     if: >-
-      github.event_name == 'pull_request_target' ||
-      (github.event_name == 'issue_comment' &&
-       (contains(github.event.comment.body, 'QA Result') || github.event.action == 'deleted'))
+      github.event_name == 'issue_comment' &&
+      (contains(github.event.comment.body, 'QA Result') || github.event.action == 'deleted')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,5 +57,5 @@ jobs:
       - name: collect the verdicts
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          NUMBER: ${{ github.event.issue.number }}
         run: python3 hack/heimdall/qa/qa_verdicts.py "${NUMBER}"
