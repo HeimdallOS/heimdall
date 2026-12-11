@@ -5,15 +5,15 @@
 # Regenerate with "make inventory". The format is described in tests/inventory/README.md.
 version: 1
 counts:
-  api_method: 86
-  api_service: 15
-  config_document: 108
-  config_field: 1355
-  controller: 283
+  api_method: 77
+  api_service: 13
+  config_document: 104
+  config_field: 1268
+  controller: 270
   kernel_arg: 34
-  resource: 244
-  talosctl_command: 140
-  talosctl_flag: 931
+  resource: 228
+  talosctl_command: 129
+  talosctl_flag: 915
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -23,68 +23,10 @@ categories:
     - id: api.inspect.InspectService.ControllerRuntimeDependencies
       name: InspectService.ControllerRuntimeDependencies
       source: api/inspect/inspect.proto:15
-    - id: api.machine.ContentLibraryService.Delete
-      name: ContentLibraryService.Delete
-      source: api/machine/contentlibrary.proto:21
-      doc: Delete removes an alias or explicitly deletes a SHA256 object. Object deletion
-        refuses existing aliases unless force is set.
-    - id: api.machine.ContentLibraryService.List
-      name: ContentLibraryService.List
-      source: api/machine/contentlibrary.proto:16
-      doc: One SHA256 object and the names currently attached to it.
-      streaming: server
-    - id: api.machine.ContentLibraryService.Upload
-      name: ContentLibraryService.Upload
-      source: api/machine/contentlibrary.proto:18
-      doc: Upload a file to a content library.
-      streaming: client
     - id: api.machine.DebugService.ContainerRun
       name: DebugService.ContainerRun
       source: api/machine/debug.proto:13
       doc: ContainerRun runs a debug container, attaches to it, and streams I/O.
-      streaming: client,server
-    - id: api.machine.HypervisorService.ConsoleStream
-      name: HypervisorService.ConsoleStream
-      source: api/machine/hypervisor.proto:17
-      doc: 'ConsoleStream attaches exclusively to one managed VM''s live serial console.
-        The first request must be an attach with a nonempty name; subsequent requests
-        must contain stdin_data, at most 64 KiB per frame. Bytes pass through unchanged.
-        Client input EOF (half-close), cancellation, or guest EOF detaches the session.
-        Only live output is sent: there is no replay, persistent log, or resize support.'
-      streaming: client,server
-    - id: api.machine.HypervisorService.Reboot
-      name: HypervisorService.Reboot
-      source: api/machine/hypervisor.proto:32
-      doc: Reboot restarts a running virtual machine, leaving the machine configuration
-        alone.
-    - id: api.machine.HypervisorService.Screenshot
-      name: HypervisorService.Screenshot
-      source: api/machine/hypervisor.proto:37
-      doc: Screenshot captures the current display of a running virtual machine. The
-        image is PNG, streamed in chunks. It is at the guest's native resolution,
-        unless the request bounds its size, in which case it is scaled down to fit,
-        keeping its aspect ratio. An error after the first chunk aborts the stream,
-        and the received data must be discarded.
-      streaming: server
-    - id: api.machine.HypervisorService.Start
-      name: HypervisorService.Start
-      source: api/machine/hypervisor.proto:27
-      doc: Start temporarily overrides a virtual machine's power state to running
-        for the current host boot. The machine configuration is unchanged; a host
-        reboot drops the override.
-    - id: api.machine.HypervisorService.Stop
-      name: HypervisorService.Stop
-      source: api/machine/hypervisor.proto:30
-      doc: Stop temporarily overrides a virtual machine's power state to stopped for
-        the current host boot. The machine configuration is unchanged; a host reboot
-        drops the override.
-    - id: api.machine.HypervisorService.VNCStream
-      name: HypervisorService.VNCStream
-      source: api/machine/hypervisor.proto:23
-      doc: VNCStream attaches exclusively to one managed VM's live VNC endpoint. The
-        first request must attach a nonempty name; subsequent requests contain opaque
-        data, at most 64 KiB per frame. RFB negotiation is end-to-end. Input EOF,
-        cancellation, or guest EOF detaches; serial attachment is separate.
       streaming: client,server
     - id: api.machine.ImageService.Import
       name: ImageService.Import
@@ -394,19 +336,11 @@ categories:
       name: inspect.InspectService
       source: api/inspect/inspect.proto:14
       doc: The inspect service definition.
-    - id: api.machine.ContentLibraryService
-      name: machine.ContentLibraryService
-      source: api/machine/contentlibrary.proto:14
-      doc: The ContentLibraryService manages the contents of content libraries.
     - id: api.machine.DebugService
       name: machine.DebugService
       source: api/machine/debug.proto:11
       doc: DebugService provides debugging and inspection capabilities for a Talos
         node.
-    - id: api.machine.HypervisorService
-      name: machine.HypervisorService
-      source: api/machine/hypervisor.proto:11
-      doc: HypervisorService exposes virtual machine APIs.
     - id: api.machine.ImageService
       name: machine.ImageService
       source: api/machine/image.proto:14
@@ -479,7 +413,7 @@ categories:
       goType: network.BridgeConfigV1Alpha1
     - id: config.CPUPartitionConfig
       name: CPUPartitionConfig
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:94
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:96
       doc: CPUPartitionConfig declares the host CPUs each fixed Talos workload root
         may run on.
       apiVersion: v1alpha1
@@ -510,13 +444,6 @@ categories:
         Kubernetes.
       apiVersion: v1alpha1
       goType: container.ContainerConfigV1Alpha1
-    - id: config.ContentLibraryConfig
-      name: ContentLibraryConfig
-      source: pkg/machinery/config/types/hypervisor/content_library_config.go:63
-      doc: 'ContentLibraryConfig declares a content library: a store for virtual machine
-        images kept on a volume.'
-      apiVersion: v1alpha1
-      goType: hypervisor.ContentLibraryConfigV1Alpha1
     - id: config.DHCPv4Config
       name: DHCPv4Config
       source: pkg/machinery/config/types/network/dhcp4.go:51
@@ -1041,18 +968,6 @@ categories:
       doc: StaticHostConfigV1Alpha1 is a config document to set /etc/hosts entries.
       apiVersion: v1alpha1
       goType: network.StaticHostConfigV1Alpha1
-    - id: config.StoragePoolConfig
-      name: StoragePoolConfig
-      source: pkg/machinery/config/types/storage/storage_pool_config.go:52
-      doc: Defines a named storage pool backed by a UserVolumeConfig, ExistingVolumeConfig,
-        or ExternalVolumeConfig. The backing volume must be writable and filesystem-backed.
-        Only one pool may reference a backing volume. The pool directory is named
-        after the pool beneath the volume mount target. Removing the configuration
-        stops and undefines the pool, but never deletes its files or backing volume.
-        Requires the libvirtd system extension. Changing the backing volume changes
-        the pool target; it does not migrate existing disk images.
-      apiVersion: v1alpha1
-      goType: storage.StoragePoolConfigV1Alpha1
     - id: config.SwapVolumeConfig
       name: SwapVolumeConfig
       source: pkg/machinery/config/types/block/swap_volume_config.go:59
@@ -1144,21 +1059,6 @@ categories:
         pair.
       apiVersion: v1alpha1
       goType: network.VethConfigV1Alpha1
-    - id: config.VirtualMachineConfig
-      name: VirtualMachineConfig
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:65
-      doc: VirtualMachineConfig declares a virtual machine run by Talos.
-      apiVersion: v1alpha1
-      goType: hypervisor.VirtualMachineConfigV1Alpha1
-    - id: config.VirtualMachineProfileConfig
-      name: VirtualMachineProfileConfig
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:54
-      doc: Profiles bundle the guest machine type, CPU model and platform timers.
-        Use a versioned machine type and a CPU baseline tested on every host for migration.
-        Aliases drift as QEMU changes. A named CPU model is not a migration guarantee
-        across arbitrary hosts.
-      apiVersion: v1alpha1
-      goType: hypervisor.VirtualMachineProfileConfigV1Alpha1
     - id: config.VolumeConfig
       name: VolumeConfig
       source: pkg/machinery/config/types/block/volume_config.go:69
@@ -1745,84 +1645,84 @@ categories:
       type: bool
     - id: config.CPUPartitionConfig.init
       name: init
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:99
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:101
       doc: Host CPUs for machined and the early boot services.
       type: object
     - id: config.CPUPartitionConfig.init.cpus
       name: init.cpus
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:126
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:128
       doc: Host CPUs as a Linux CPU list, e.g. `0-1` or `0,2-3`.
       type: string
     - id: config.CPUPartitionConfig.kubepods
       name: kubepods
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:108
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:110
       doc: Host CPUs for Kubernetes pods.
       type: object
     - id: config.CPUPartitionConfig.kubepods.cpus
       name: kubepods.cpus
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:126
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:128
       doc: Host CPUs as a Linux CPU list, e.g. `0-1` or `0,2-3`.
       type: string
     - id: config.CPUPartitionConfig.podruntime
       name: podruntime
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:105
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:107
       doc: Host CPUs for the Kubernetes runtime components (containerd, the kubelet,
         etcd).
       type: object
     - id: config.CPUPartitionConfig.podruntime.cpus
       name: podruntime.cpus
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:126
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:128
       doc: Host CPUs as a Linux CPU list, e.g. `0-1` or `0,2-3`.
       type: string
     - id: config.CPUPartitionConfig.system
       name: system
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:102
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:104
       doc: Host CPUs for Talos system services (apid, trustd, udevd, ...).
       type: object
     - id: config.CPUPartitionConfig.system.cpus
       name: system.cpus
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:126
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:128
       doc: Host CPUs as a Linux CPU list, e.g. `0-1` or `0,2-3`.
       type: string
     - id: config.CPUPartitionConfig.taloscontainers
       name: taloscontainers
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:111
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:113
       doc: Host CPUs for containers declared via `ContainerConfig`.
       type: object
     - id: config.CPUPartitionConfig.taloscontainers.cpus
       name: taloscontainers.cpus
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:126
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:128
       doc: Host CPUs as a Linux CPU list, e.g. `0-1` or `0,2-3`.
       type: string
     - id: config.CPUPartitionConfig.virtualMachines
       name: virtualMachines
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:114
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:116
       doc: Host CPUs for virtual machines, optionally divided into named slices.
       type: object
     - id: config.CPUPartitionConfig.virtualMachines.cpus
       name: virtualMachines.cpus
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:136
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:138
       doc: Host CPUs of the virtual machine root, as a Linux CPU list.
       type: string
     - id: config.CPUPartitionConfig.virtualMachines.slices
       name: virtualMachines.slices
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:141
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:143
       doc: Named, pairwise disjoint subsets of `cpus`.
       type: list
     - id: config.CPUPartitionConfig.virtualMachines.slices[].cpus
       name: virtualMachines.slices[].cpus
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:157
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:159
       doc: Host CPUs of the slice, as a Linux CPU list within the virtual machine
         root.
       type: string
     - id: config.CPUPartitionConfig.virtualMachines.slices[].exclusive
       name: virtualMachines.slices[].exclusive
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:160
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:162
       doc: Keep the slice's CPUs out of every other root.
       type: bool
     - id: config.CPUPartitionConfig.virtualMachines.slices[].name
       name: virtualMachines.slices[].name
-      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:151
+      source: pkg/machinery/config/types/runtime/cpu_partition_config.go:153
       doc: 'Unique slice name: 1 to 63 ASCII letters, digits and hyphens. `shared`
         and `cgroup` are reserved.'
       type: string
@@ -2293,21 +2193,6 @@ categories:
       name: workingDir
       source: pkg/machinery/config/types/container/container_config.go:99
       doc: Overrides the image's WORKDIR.
-      type: string
-    - id: config.ContentLibraryConfig.backing
-      name: backing
-      source: pkg/machinery/config/types/hypervisor/content_library_config.go:74
-      doc: Volume backing the content library.
-      type: object
-    - id: config.ContentLibraryConfig.backing.volume
-      name: backing.volume
-      source: pkg/machinery/config/types/hypervisor/content_library_config.go:92
-      doc: Name of the volume storing the library's contents.
-      type: string
-    - id: config.ContentLibraryConfig.name
-      name: name
-      source: pkg/machinery/config/types/hypervisor/content_library_config.go:71
-      doc: Name of the content library.
       type: string
     - id: config.DHCPv4Config.clientIdentifier
       name: clientIdentifier
@@ -4524,24 +4409,6 @@ categories:
       source: pkg/machinery/config/types/network/static_host.go:55
       doc: IP address (IPv4 or IPv6) to map the hostnames to.
       type: string
-    - id: config.StoragePoolConfig.name
-      name: name
-      source: pkg/machinery/config/types/storage/storage_pool_config.go:57
-      doc: 'Pool name: 1-63 ASCII letters, digits, hyphens or underscores, starting
-        with a letter or digit.'
-      type: string
-    - id: config.StoragePoolConfig.volume
-      name: volume
-      source: pkg/machinery/config/types/storage/storage_pool_config.go:60
-      doc: Reference to the writable filesystem volume backing this pool.
-      type: object
-    - id: config.StoragePoolConfig.volume.name
-      name: volume.name
-      source: pkg/machinery/config/types/storage/storage_pool_config.go:69
-      doc: Name of the UserVolumeConfig, ExistingVolumeConfig, or ExternalVolumeConfig
-        document. This is the literal document name, not the runtime volume ID. For
-        example, a UserVolumeConfig named `u-images` is referenced as `u-images`.
-      type: string
     - id: config.SwapVolumeConfig.encryption
       name: encryption
       source: pkg/machinery/config/types/block/swap_volume_config.go:73
@@ -5513,434 +5380,6 @@ categories:
       source: pkg/machinery/config/types/network/link.go:93
       doc: Bring the link up or down.
       type: bool
-    - id: config.VirtualMachineConfig.console
-      name: console
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:113
-      doc: Consoles attached to the virtual machine.
-      type: object
-    - id: config.VirtualMachineConfig.console.serial
-      name: console.serial
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_console.go:26
-      doc: Serial console settings.
-      type: object
-    - id: config.VirtualMachineConfig.console.serial.enabled
-      name: console.serial.enabled
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_console.go:38
-      doc: Attach a serial console.
-      type: bool
-    - id: config.VirtualMachineConfig.console.vnc
-      name: console.vnc
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_console.go:29
-      doc: VNC console settings.
-      type: object
-    - id: config.VirtualMachineConfig.console.vnc.enabled
-      name: console.vnc.enabled
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_console.go:47
-      doc: Attach a VNC console.
-      type: bool
-    - id: config.VirtualMachineConfig.cpu
-      name: cpu
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:90
-      doc: Processor settings for the virtual machine.
-      type: object
-    - id: config.VirtualMachineConfig.cpu.count
-      name: cpu.count
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:170
-      doc: Number of virtual CPUs presented to the guest.
-      type: integer
-    - id: config.VirtualMachineConfig.cpu.limit
-      name: cpu.limit
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:184
-      doc: Host CPU ceiling in millicores for the whole virtual machine, vCPUs and
-        emulator threads together, mapped onto the domain's global CFS quota.
-      type: string
-    - id: config.VirtualMachineConfig.cpu.slice
-      name: cpu.slice
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:201
-      doc: Name of the `CPUPartitionConfig` slice of the virtual machine root this
-        virtual machine runs in.
-      type: string
-    - id: config.VirtualMachineConfig.cpu.topology
-      name: cpu.topology
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:191
-      doc: Optional guest CPU geometry and host CPU pinning.
-      type: object
-    - id: config.VirtualMachineConfig.cpu.topology.cores
-      name: cpu.topology.cores
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:37
-      doc: Number of guest cores per socket, not host CPU IDs.
-      type: integer
-    - id: config.VirtualMachineConfig.cpu.topology.pinning
-      name: cpu.topology.pinning
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:44
-      doc: Host CPUs the guest's threads are pinned to; independent of guest geometry
-        and `cpu.limit`. Optional; omitting it leaves the virtual machine schedulable
-        on any host CPU.
-      type: object
-    - id: config.VirtualMachineConfig.cpu.topology.pinning.emulator
-      name: cpu.topology.pinning.emulator
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:131
-      doc: Host CPUs the emulator threads (everything of the virtual machine that
-        is not a vCPU) are pinned to, as a Linux CPU list, e.g. `0-1,4`.
-      type: string
-    - id: config.VirtualMachineConfig.cpu.topology.pinning.vcpus
-      name: cpu.topology.pinning.vcpus
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:123
-      doc: Per-vCPU pins.
-      type: list
-    - id: config.VirtualMachineConfig.cpu.topology.pinning.vcpus[].cpus
-      name: cpu.topology.pinning.vcpus[].cpus
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:147
-      doc: Host CPUs the vCPU is pinned to, as a Linux CPU list, e.g. `8` or `9-10`.
-      type: string
-    - id: config.VirtualMachineConfig.cpu.topology.pinning.vcpus[].vcpu
-      name: cpu.topology.pinning.vcpus[].vcpu
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:141
-      doc: Guest vCPU index, starting at 0 and below `cpu.count`.
-      type: integer
-    - id: config.VirtualMachineConfig.cpu.topology.sockets
-      name: cpu.topology.sockets
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:34
-      doc: Number of guest sockets. If any geometry dimension is set, all three must
-        be positive and sockets * cores * threads must equal `cpu.count`.
-      type: integer
-    - id: config.VirtualMachineConfig.cpu.topology.threads
-      name: cpu.topology.threads
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:40
-      doc: Number of guest threads per core, not host CPU IDs.
-      type: integer
-    - id: config.VirtualMachineConfig.disks
-      name: disks
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:108
-      doc: Disks attached to the virtual machine.
-      type: list
-    - id: config.VirtualMachineConfig.disks[].bootOrder
-      name: disks[].bootOrder
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:161
-      doc: Position of this disk in the guest's boot order, lowest first.
-      type: integer
-    - id: config.VirtualMachineConfig.disks[].bus
-      name: disks[].bus
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:142
-      doc: Controller the disk is attached to.
-      type: integer
-    - id: config.VirtualMachineConfig.disks[].format
-      name: disks[].format
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:128
-      doc: On-disk format of a writable volume.
-      type: integer
-    - id: config.VirtualMachineConfig.disks[].name
-      name: disks[].name
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:96
-      doc: Name of the disk, unique within the virtual machine.
-      type: string
-    - id: config.VirtualMachineConfig.disks[].pool
-      name: disks[].pool
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:107
-      doc: Name of the `StoragePoolConfig` document this disk's volume lives in.
-      type: string
-    - id: config.VirtualMachineConfig.disks[].provision
-      name: disks[].provision
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:167
-      doc: Where the volume's contents come from.
-      type: object
-    - id: config.VirtualMachineConfig.disks[].provision.blank
-      name: disks[].provision.blank
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:178
-      doc: Create an empty volume, or an empty drive on a `cdrom`.
-      type: object
-    - id: config.VirtualMachineConfig.disks[].provision.fromImage
-      name: disks[].provision.fromImage
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:199
-      doc: Initialize an independent volume from a content library image.
-      type: object
-    - id: config.VirtualMachineConfig.disks[].provision.fromImage.digest
-      name: disks[].provision.fromImage.digest
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:228
-      doc: Integrity check of the library file, verified before media is copied.
-      type: string
-    - id: config.VirtualMachineConfig.disks[].provision.fromImage.file
-      name: disks[].provision.fromImage.file
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:219
-      doc: Name of the file within that library.
-      type: string
-    - id: config.VirtualMachineConfig.disks[].provision.fromImage.library
-      name: disks[].provision.fromImage.library
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:213
-      doc: Name of the `ContentLibraryConfig` document holding the image.
-      type: string
-    - id: config.VirtualMachineConfig.disks[].size
-      name: disks[].size
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:116
-      doc: Size of the volume.
-      type: scalar
-    - id: config.VirtualMachineConfig.disks[].type
-      name: disks[].type
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_disk.go:152
-      doc: Kind of device the disk is presented as.
-      type: integer
-    - id: config.VirtualMachineConfig.firmware
-      name: firmware
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:98
-      doc: Firmware the virtual machine boots.
-      type: object
-    - id: config.VirtualMachineConfig.firmware.secureBoot
-      name: firmware.secureBoot
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_firmware.go:44
-      doc: Secure boot settings.
-      type: object
-    - id: config.VirtualMachineConfig.firmware.secureBoot.enabled
-      name: firmware.secureBoot.enabled
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_firmware.go:57
-      doc: Boot the guest with secure boot.
-      type: bool
-    - id: config.VirtualMachineConfig.firmware.type
-      name: firmware.type
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_firmware.go:39
-      doc: Firmware the guest boots.
-      type: integer
-    - id: config.VirtualMachineConfig.guest
-      name: guest
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:123
-      doc: Settings which apply inside the guest.
-      type: object
-    - id: config.VirtualMachineConfig.guest.agent
-      name: guest.agent
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_guest.go:38
-      doc: qemu-guest-agent settings.
-      type: object
-    - id: config.VirtualMachineConfig.guest.agent.enabled
-      name: guest.agent.enabled
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_guest.go:51
-      doc: Attach the qemu-guest-agent virtio-serial channel to the domain.
-      type: bool
-    - id: config.VirtualMachineConfig.guest.cloudInit
-      name: guest.cloudInit
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_guest.go:32
-      doc: Seed handed to the guest on first boot.
-      type: object
-    - id: config.VirtualMachineConfig.guest.cloudInit.metaData
-      name: guest.cloudInit.metaData
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_guest.go:76
-      doc: Contents of the seed's `meta-data` file, carrying the guest's identity.
-      type: string
-    - id: config.VirtualMachineConfig.guest.cloudInit.networkConfig
-      name: guest.cloudInit.networkConfig
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_guest.go:94
-      doc: Contents of the seed's `network-config` file, carrying the guest's network
-        settings.
-      type: string
-    - id: config.VirtualMachineConfig.guest.cloudInit.pool
-      name: guest.cloudInit.pool
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_guest.go:65
-      doc: Storage pool holding the generated NoCloud seed.
-      type: string
-    - id: config.VirtualMachineConfig.guest.cloudInit.userData
-      name: guest.cloudInit.userData
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_guest.go:86
-      doc: Contents of the seed's `user-data` file, carrying what the operator wants
-        done.
-      type: string
-    - id: config.VirtualMachineConfig.memory
-      name: memory
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:94
-      doc: Memory settings for the virtual machine.
-      type: object
-    - id: config.VirtualMachineConfig.memory.ballooning
-      name: memory.ballooning
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:221
-      doc: Memory ballooning settings.
-      type: object
-    - id: config.VirtualMachineConfig.memory.ballooning.enabled
-      name: memory.ballooning.enabled
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:238
-      doc: Attach a virtio-balloon device, letting the host reclaim memory the guest
-        is not using.
-      type: bool
-    - id: config.VirtualMachineConfig.memory.numa
-      name: memory.numa
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:226
-      doc: Host NUMA nodes the guest memory is placed on.
-      type: object
-    - id: config.VirtualMachineConfig.memory.numa.mode
-      name: memory.numa.mode
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:163
-      doc: How guest memory is bound to the nodes.
-      type: integer
-    - id: config.VirtualMachineConfig.memory.numa.nodes
-      name: memory.numa.nodes
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_placement.go:171
-      doc: Host NUMA nodes the guest memory is placed on, as a Linux node list, e.g.
-        `1` or `0-1`.
-      type: string
-    - id: config.VirtualMachineConfig.memory.size
-      name: memory.size
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:216
-      doc: Memory allocated to the guest at boot.
-      type: scalar
-    - id: config.VirtualMachineConfig.name
-      name: name
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:74
-      doc: Name of the virtual machine.
-      type: string
-    - id: config.VirtualMachineConfig.networking
-      name: networking
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:118
-      doc: Networking settings for the virtual machine.
-      type: object
-    - id: config.VirtualMachineConfig.networking.interfaces
-      name: networking.interfaces
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_networking.go:40
-      doc: Network interfaces presented to the guest.
-      type: list
-    - id: config.VirtualMachineConfig.networking.interfaces[].attachment
-      name: networking.interfaces[].attachment
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_networking.go:111
-      doc: How the interface is attached to the host link.
-      type: integer
-    - id: config.VirtualMachineConfig.networking.interfaces[].hardwareAddr
-      name: networking.interfaces[].hardwareAddr
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_networking.go:78
-      doc: Hardware (MAC) address presented to the guest.
-      type: bytes
-    - id: config.VirtualMachineConfig.networking.interfaces[].link
-      name: networking.interfaces[].link
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_networking.go:63
-      doc: Kernel name (or alias) of the host link the interface is attached to.
-      type: string
-    - id: config.VirtualMachineConfig.networking.interfaces[].name
-      name: networking.interfaces[].name
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_networking.go:54
-      doc: Name of the interface, unique within the virtual machine.
-      type: string
-    - id: config.VirtualMachineConfig.networking.interfaces[].trustGuestRxFilters
-      name: networking.interfaces[].trustGuestRxFilters
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_networking.go:93
-      doc: Apply the guest's receive filter updates to the host-side macvtap device.
-        Without them the macvtap passes only broadcast and the guest's own unicast,
-        so IPv6 neighbor discovery, router advertisements and DHCPv6 never reach the
-        guest.
-      type: bool
-    - id: config.VirtualMachineConfig.powerState
-      name: powerState
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:86
-      doc: Power state the virtual machine is driven towards.
-      type: integer
-    - id: config.VirtualMachineConfig.profile
-      name: profile
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:78
-      doc: Guest hardware profile name. Omission selects builtin `host`. Profile edits
-        affect the next guest boot; custom names require a VirtualMachineProfileConfig.
-      type: string
-    - id: config.VirtualMachineConfig.video
-      name: video
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:127
-      doc: Video device presented to the guest, with or without a VNC console. Optional;
-        omitting it uses `vga` on amd64 and `virtio` on arm64, with libvirt's default
-        VRAM.
-      type: object
-    - id: config.VirtualMachineConfig.video.enabled
-      name: video.enabled
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:137
-      doc: Attach a video device.
-      type: bool
-    - id: config.VirtualMachineConfig.video.model
-      name: video.model
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:146
-      doc: 'Video model: `vga` (default), `virtio`, `bochs`, or `cirrus`. On arm64
-        the device is always `virtio`, as the UEFI firmware draws only to it; this
-        setting is ignored there.'
-      type: string
-    - id: config.VirtualMachineConfig.video.vramMiB
-      name: video.vramMiB
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_config.go:153
-      doc: 'Video RAM in MiB for `vga` and `bochs`. Zero leaves libvirt''s default.
-        Nonzero values must be powers of two: 1–512 MiB for `vga`, 4–256 MiB for `bochs`.
-        Must be zero for `virtio` and `cirrus`, for which libvirt ignores this setting.
-        Ignored on arm64, where the device is always `virtio`. This does not set the
-        guest''s resolution or enable 3D acceleration.'
-      type: integer
-    - id: config.VirtualMachineProfileConfig.cpu
-      name: cpu
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:64
-      doc: Guest CPU model and feature policy.
-      type: object
-    - id: config.VirtualMachineProfileConfig.cpu.fallback
-      name: cpu.fallback
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:147
-      doc: allow or forbid (default forbid) for custom model fallback.
-      type: string
-    - id: config.VirtualMachineProfileConfig.cpu.features
-      name: cpu.features
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:149
-      doc: Explicit feature policies for a custom model.
-      type: list
-    - id: config.VirtualMachineProfileConfig.cpu.features[].name
-      name: cpu.features[].name
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:156
-      doc: CPU feature name.
-      type: string
-    - id: config.VirtualMachineProfileConfig.cpu.features[].policy
-      name: cpu.features[].policy
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:165
-      doc: require, disable, optional, force or forbid.
-      type: integer
-    - id: config.VirtualMachineProfileConfig.cpu.mode
-      name: cpu.mode
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:143
-      doc: host-model, host-passthrough or custom.
-      type: integer
-    - id: config.VirtualMachineProfileConfig.cpu.model
-      name: cpu.model
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:145
-      doc: Named CPU model; required only for custom.
-      type: string
-    - id: config.VirtualMachineProfileConfig.machine
-      name: machine
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:61
-      doc: q35 or i440fx machine family on amd64, virt on arm64, preferably a versioned
-        type.
-      type: string
-    - id: config.VirtualMachineProfileConfig.name
-      name: name
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:58
-      doc: Profile name. Builtin names and the compat- prefix are reserved.
-      type: string
-    - id: config.VirtualMachineProfileConfig.timers
-      name: timers
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:70
-      doc: Platform timers presented to the guest.
-      type: object
-    - id: config.VirtualMachineProfileConfig.timers.hpet
-      name: timers.hpet
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:79
-      doc: Emulated HPET settings.
-      type: object
-    - id: config.VirtualMachineProfileConfig.timers.hpet.enabled
-      name: timers.hpet.enabled
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:132
-      doc: Present an emulated HPET to the guest.
-      type: bool
-    - id: config.VirtualMachineProfileConfig.timers.pit
-      name: timers.pit
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:89
-      doc: Emulated PIT settings.
-      type: object
-    - id: config.VirtualMachineProfileConfig.timers.pit.tickPolicy
-      name: timers.pit.tickPolicy
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:119
-      doc: How the in-kernel PIT delivers ticks the guest missed while it was descheduled.
-      type: integer
-    - id: config.VirtualMachineProfileConfig.timers.rtc
-      name: timers.rtc
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:84
-      doc: Emulated RTC settings.
-      type: object
-    - id: config.VirtualMachineProfileConfig.timers.rtc.tickPolicy
-      name: timers.rtc.tickPolicy
-      source: pkg/machinery/config/types/hypervisor/virtual_machine_profile_config.go:105
-      doc: How the RTC delivers ticks the guest missed while it was descheduled.
-      type: integer
     - id: config.VolumeConfig.encryption
       name: encryption
       source: pkg/machinery/config/types/block/volume_config.go:85
@@ -9626,77 +9065,6 @@ categories:
       doc: SystemInfoController populates CPU information of the underlying hardware.
       area: hardware
       goType: hardware.SystemInfoController
-    - id: controller.hypervisor.CloudInitISOController
-      name: hypervisor.CloudInitISOController
-      source: internal/app/machined/pkg/controllers/hypervisor/cloud_init_iso.go:36
-      doc: CloudInitISOController builds immutable NoCloud seeds directly in storage
-        pools.
-      area: hypervisor
-      goType: hypervisor.CloudInitISOController
-    - id: controller.hypervisor.CloudInitSpecController
-      name: hypervisor.CloudInitSpecController
-      source: internal/app/machined/pkg/controllers/hypervisor/cloud_init_spec.go:22
-      doc: CloudInitSpecController projects seed intent from all VM specs, including
-        external producers.
-      area: hypervisor
-      goType: hypervisor.CloudInitSpecController
-    - id: controller.hypervisor.ContentLibraryController
-      name: hypervisor.ContentLibraryController
-      source: internal/app/machined/pkg/controllers/hypervisor/content_library.go:41
-      doc: ContentLibraryController mounts the volume backing each configured content
-        library.
-      area: hypervisor
-      goType: hypervisor.ContentLibraryController
-    - id: controller.hypervisor.VirtualMachineController
-      name: hypervisor.VirtualMachineController
-      source: internal/app/machined/pkg/controllers/hypervisor/virtual_machine.go:46
-      doc: VirtualMachineController reconciles running transient domains with virtqemud.
-      area: hypervisor
-      goType: hypervisor.VirtualMachineController
-    - id: controller.hypervisor.VirtualMachineDiskController
-      name: hypervisor.VirtualMachineDiskController
-      source: internal/app/machined/pkg/controllers/hypervisor/virtual_machine_disk.go:20
-      doc: VirtualMachineDiskController resolves each disk of a virtual machine to
-        a host source.
-      area: hypervisor
-      goType: hypervisor.VirtualMachineDiskController
-    - id: controller.hypervisor.VirtualMachineDomainSpecController
-      name: hypervisor.VirtualMachineDomainSpecController
-      source: internal/app/machined/pkg/controllers/hypervisor/virtual_machine_domain_spec.go:42
-      doc: VirtualMachineDomainSpecController renders backend-neutral specs into libvirt
-        XML. It reads no machine configuration and performs no libvirt operations;
-        host links are observed only to resolve interface link names and aliases.
-      area: hypervisor
-      goType: hypervisor.VirtualMachineDomainSpecController
-    - id: controller.hypervisor.VirtualMachineDomainStatusController
-      name: hypervisor.VirtualMachineDomainStatusController
-      source: internal/app/machined/pkg/controllers/hypervisor/virtual_machine_domain_status.go:29
-      doc: VirtualMachineDomainStatusController inventories all libvirt domains, regardless
-        of Talos ownership.
-      area: hypervisor
-      goType: hypervisor.VirtualMachineDomainStatusController
-    - id: controller.hypervisor.VirtualMachineProfileSpecController
-      name: hypervisor.VirtualMachineProfileSpecController
-      source: internal/app/machined/pkg/controllers/hypervisor/virtual_machine_profile_spec.go:26
-      doc: VirtualMachineProfileSpecController publishes builtin and configured guest
-        hardware profiles.
-      area: hypervisor
-      goType: hypervisor.VirtualMachineProfileSpecController
-    - id: controller.hypervisor.VirtualMachineSpecController
-      name: hypervisor.VirtualMachineSpecController
-      source: internal/app/machined/pkg/controllers/hypervisor/virtual_machine_spec.go:30
-      doc: VirtualMachineSpecController projects machine configuration into backend-neutral
-        specs.
-      area: hypervisor
-      goType: hypervisor.VirtualMachineSpecController
-    - id: controller.hypervisor.VirtualMachineStatusController
-      name: hypervisor.VirtualMachineStatusController
-      source: internal/app/machined/pkg/controllers/hypervisor/virtual_machine_status.go:37
-      doc: 'VirtualMachineStatusController combines desired VMs with independent libvirt
-        observations, and with the host links their interfaces need: a spec that cannot
-        be rendered on this host loses its power intent.'
-      area: hypervisor
-      goType: hypervisor.VirtualMachineStatusController
     - id: controller.k8s.AddressFilterController
       name: k8s.AddressFilterController
       source: internal/app/machined/pkg/controllers/k8s/address_filter.go:25
@@ -10947,26 +10315,6 @@ categories:
         each event.
       area: storage
       goType: storage.MDMonitorController
-    - id: controller.storage.StoragePoolController
-      name: storage.StoragePoolController
-      source: internal/app/machined/pkg/controllers/storage/storage_pool.go:52
-      doc: StoragePoolController defines libvirt directory pools on existing volume
-        mounts.
-      area: storage
-      goType: storage.StoragePoolController
-    - id: controller.storage.StoragePoolSpecController
-      name: storage.StoragePoolSpecController
-      source: internal/app/machined/pkg/controllers/storage/storage_pool_spec.go:23
-      doc: StoragePoolSpecController publishes a spec for each configured pool name.
-      area: storage
-      goType: storage.StoragePoolSpecController
-    - id: controller.storage.StoragePoolVolumeController
-      name: storage.StoragePoolVolumeController
-      source: internal/app/machined/pkg/controllers/storage/storage_pool_volume.go:87
-      doc: StoragePoolVolumeController makes the volumes asked for exist in their
-        storage pools.
-      area: storage
-      goType: storage.StoragePoolVolumeController
     - id: controller.time.AdjtimeStatusController
       name: time.AdjtimeStatusController
       source: internal/app/machined/pkg/controllers/time/adjtime_status.go:23
@@ -11405,20 +10753,6 @@ categories:
       doc: CertSAN contains certficiate subject alternative names.
       goType: secrets.CertSAN
       namespace: secrets
-    - id: resource.CloudInitSpecs.hypervisor.talos.dev
-      name: CloudInitSpecs.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/cloud_init.go:29
-      doc: CloudInitSpec is a VM's opaque desired NoCloud seed, keyed by VM name.
-      goType: hypervisor.CloudInitSpec
-      namespace: hypervisor
-    - id: resource.CloudInitStatuses.hypervisor.talos.dev
-      name: CloudInitStatuses.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/cloud_init.go:99
-      doc: CloudInitStatus tracks one immutable seed incarnation. Its Path, Name and
-        VolumeID identify the seed file and backing mount once Ready. Its ID is CloudInitStatusID;
-        it stays held while an actual domain consumes the asset.
-      goType: hypervisor.CloudInitStatus
-      namespace: hypervisor
     - id: resource.ConfigStatuses.kubernetes.talos.dev
       name: ConfigStatuses.kubernetes.talos.dev
       source: pkg/machinery/resources/k8s/config_status.go:26
@@ -11521,18 +10855,6 @@ categories:
       aliases:
         - containerstatus
         - containerstatuses
-    - id: resource.ContentLibraryStatuses.hypervisor.talos.dev
-      name: ContentLibraryStatuses.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/content_library_status.go:22
-      doc: ContentLibraryStatus resource holds the state of a content library declared
-        via ContentLibraryConfig.
-      goType: hypervisor.ContentLibraryStatus
-      namespace: hypervisor
-      aliases:
-        - contentlibrary
-        - contentlibraries
-        - contentlibrarystatus
-        - contentlibrarystatuses
     - id: resource.ControllerManagerConfigs.kubernetes.talos.dev
       name: ControllerManagerConfigs.kubernetes.talos.dev
       source: pkg/machinery/resources/k8s/controllermanager_config.go:28
@@ -12630,33 +11952,6 @@ categories:
       doc: StaticPod resource holds definition of kubelet static pod.
       goType: k8s.StaticPod
       namespace: k8s
-    - id: resource.StoragePoolSpecs.storage.talos.dev
-      name: StoragePoolSpecs.storage.talos.dev
-      source: pkg/machinery/resources/storage/storage_pool_spec.go:20
-      doc: StoragePoolSpec is the desired state of a directory storage pool, keyed
-        by pool name.
-      goType: storage.StoragePoolSpec
-      namespace: storage
-    - id: resource.StoragePoolStatuses.storage.talos.dev
-      name: StoragePoolStatuses.storage.talos.dev
-      source: pkg/machinery/resources/storage/storage_pool_status.go:30
-      doc: StoragePoolStatus is the observed state of a directory storage pool, keyed
-        by pool name.
-      goType: storage.StoragePoolStatus
-      namespace: storage
-    - id: resource.StoragePoolVolumeSpecs.storage.talos.dev
-      name: StoragePoolVolumeSpecs.storage.talos.dev
-      source: pkg/machinery/resources/storage/storage_pool_volume_spec.go:25
-      doc: StoragePoolVolumeSpec asks for a volume to exist in a storage pool.
-      goType: storage.StoragePoolVolumeSpec
-      namespace: storage
-    - id: resource.StoragePoolVolumeStatuses.storage.talos.dev
-      name: StoragePoolVolumeStatuses.storage.talos.dev
-      source: pkg/machinery/resources/storage/storage_pool_volume_status.go:30
-      doc: StoragePoolVolumeStatus reports what a volume in a storage pool actually
-        is.
-      goType: storage.StoragePoolVolumeStatus
-      namespace: storage
     - id: resource.SwapStatuses.block.talos.dev
       name: SwapStatuses.block.talos.dev
       source: pkg/machinery/resources/block/swap_status.go:20
@@ -12744,75 +12039,6 @@ categories:
       doc: Version resource holds version of Talos.
       goType: runtime.Version
       namespace: runtime
-    - id: resource.VirtualMachineCPUPlacements.hypervisor.talos.dev
-      name: VirtualMachineCPUPlacements.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_cpu_placement.go:23
-      doc: VirtualMachineCPUPlacement grants a VM access to a cgroup partition.
-      goType: hypervisor.VirtualMachineCPUPlacement
-      namespace: hypervisor
-    - id: resource.VirtualMachineDiskStatuses.hypervisor.talos.dev
-      name: VirtualMachineDiskStatuses.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_disk_status.go:26
-      doc: VirtualMachineDiskStatus resolves a disk of a virtual machine to a host
-        source libvirt can open.
-      goType: hypervisor.VirtualMachineDiskStatus
-      namespace: hypervisor
-    - id: resource.VirtualMachineDomainSpecs.hypervisor.talos.dev
-      name: VirtualMachineDomainSpecs.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_domain_spec.go:20
-      doc: VirtualMachineDomainSpec holds a rendered libvirt domain definition.
-      goType: hypervisor.VirtualMachineDomainSpec
-      namespace: hypervisor
-    - id: resource.VirtualMachineDomainStatuses.hypervisor.talos.dev
-      name: VirtualMachineDomainStatuses.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_domain_status.go:23
-      doc: VirtualMachineDomainStatus reports one domain present in libvirt, regardless
-        of owner.
-      goType: hypervisor.VirtualMachineDomainStatus
-      namespace: hypervisor
-    - id: resource.VirtualMachineLifecycles.hypervisor.talos.dev
-      name: VirtualMachineLifecycles.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_lifecycle.go:25
-      doc: VirtualMachineLifecycle resource exists so that virtual machines can be
-        stopped gracefully on the way down.
-      goType: hypervisor.VirtualMachineLifecycle
-      namespace: hypervisor
-      aliases:
-        - vmlifecycle
-        - virtualmachinelifecycle
-        - virtualmachinelifecycles
-    - id: resource.VirtualMachinePowerOverrides.hypervisor.talos.dev
-      name: VirtualMachinePowerOverrides.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_power_override.go:25
-      doc: VirtualMachinePowerOverride overrides the configured power state of a virtual
-        machine for the current boot.
-      goType: hypervisor.VirtualMachinePowerOverride
-      namespace: hypervisor
-      aliases:
-        - vmpoweroverride
-    - id: resource.VirtualMachineProfileSpecs.hypervisor.talos.dev
-      name: VirtualMachineProfileSpecs.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_profile_spec.go:21
-      doc: VirtualMachineProfileSpec is a named guest hardware contract.
-      goType: hypervisor.VirtualMachineProfileSpec
-      namespace: hypervisor
-      aliases:
-        - vmprofile
-        - vmprofiles
-    - id: resource.VirtualMachineSpecs.hypervisor.talos.dev
-      name: VirtualMachineSpecs.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_spec.go:27
-      doc: VirtualMachineSpec holds the backend-neutral desired configuration of a
-        virtual machine.
-      goType: hypervisor.VirtualMachineSpec
-      namespace: hypervisor
-    - id: resource.VirtualMachineStatuses.hypervisor.talos.dev
-      name: VirtualMachineStatuses.hypervisor.talos.dev
-      source: pkg/machinery/resources/hypervisor/virtual_machine_status.go:29
-      doc: VirtualMachineStatus reports the last observed state of a configured virtual
-        machine.
-      goType: hypervisor.VirtualMachineStatus
-      namespace: hypervisor
     - id: resource.VolumeConfigs.block.talos.dev
       name: VolumeConfigs.block.talos.dev
       source: pkg/machinery/resources/block/volume_config.go:32
@@ -13499,7 +12725,7 @@ categories:
       hidden: true
     - id: talosctl.docs
       name: talosctl docs
-      source: cmd/talosctl/cmd/docs.go:80
+      source: cmd/talosctl/cmd/docs.go:79
       doc: Generate documentation for the CLI or config
       flags:
         - --cli
@@ -13713,85 +12939,6 @@ categories:
         - --talosconfig
         - --wait-timeout
         - --worker-nodes
-    - id: talosctl.hypervisor
-      name: talosctl hypervisor
-      source: cmd/talosctl/cmd/talos/hypervisor.go:37
-      doc: Manage the Talos hypervisor
-      aliases:
-        - hv
-      flags:
-        - --cluster
-        - --context
-        - --endpoints
-        - --nodes
-        - --siderov1-keys-dir
-        - --talosconfig
-    - id: talosctl.hypervisor.console
-      name: talosctl hypervisor console
-      source: cmd/talosctl/cmd/talos/hypervisor_console.go:27
-      doc: Attach to a virtual machine's live serial console
-    - id: talosctl.hypervisor.content-library
-      name: talosctl hypervisor content-library
-      source: cmd/talosctl/cmd/talos/hypervisor.go:46
-      doc: Manage the contents of content libraries
-      aliases:
-        - content-libraries
-    - id: talosctl.hypervisor.content-library.delete
-      name: talosctl hypervisor content-library delete
-      source: cmd/talosctl/cmd/talos/hypervisor.go:236
-      doc: Delete an alias or a SHA-256 object from a content library
-      aliases:
-        - d
-        - rm
-      flags:
-        - --force
-    - id: talosctl.hypervisor.content-library.list
-      name: talosctl hypervisor content-library list
-      source: cmd/talosctl/cmd/talos/hypervisor.go:65
-      doc: List SHA256 objects and their attached names
-      aliases:
-        - l
-        - ls
-    - id: talosctl.hypervisor.content-library.upload
-      name: talosctl hypervisor content-library upload
-      source: cmd/talosctl/cmd/talos/hypervisor.go:147
-      doc: Upload a file to a content library
-      aliases:
-        - u
-      flags:
-        - --digest
-        - --name
-    - id: talosctl.hypervisor.reboot
-      name: talosctl hypervisor reboot
-      source: cmd/talosctl/cmd/talos/hypervisor_power.go:65
-      doc: Reboot a running virtual machine
-      flags:
-        - --graceful
-    - id: talosctl.hypervisor.screenshot
-      name: talosctl hypervisor screenshot
-      source: cmd/talosctl/cmd/talos/hypervisor_screenshot.go:38
-      doc: Capture the display of a virtual machine
-      flags:
-        - --force
-        - --max-height
-        - --max-width
-        - --output
-    - id: talosctl.hypervisor.start
-      name: talosctl hypervisor start
-      source: cmd/talosctl/cmd/talos/hypervisor_power.go:24
-      doc: Start a virtual machine
-    - id: talosctl.hypervisor.stop
-      name: talosctl hypervisor stop
-      source: cmd/talosctl/cmd/talos/hypervisor_power.go:43
-      doc: Stop a virtual machine
-      flags:
-        - --graceful
-    - id: talosctl.hypervisor.vnc
-      name: talosctl hypervisor vnc
-      source: cmd/talosctl/cmd/talos/hypervisor_vnc.go:27
-      doc: Expose a virtual machine's VNC console on a local TCP port
-      flags:
-        - --port
     - id: talosctl.image
       name: talosctl image
       source: cmd/talosctl/cmd/talos/image.go:110
@@ -13994,8 +13141,8 @@ categories:
       hidden: true
     - id: talosctl.logs
       name: talosctl logs
-      source: cmd/talosctl/cmd/talos/logs.go:84
-      doc: Retrieve service, container, or VM serial logs
+      source: cmd/talosctl/cmd/talos/logs.go:74
+      doc: Retrieve service or container logs
       flags:
         - --cert-fingerprint
         - --cluster
@@ -16808,12 +15955,12 @@ categories:
       type: string
     - id: talosctl.docs.--cli
       name: talosctl docs --cli
-      source: cmd/talosctl/cmd/docs.go:80
+      source: cmd/talosctl/cmd/docs.go:79
       doc: generate documentation for the CLI
       type: bool
     - id: talosctl.docs.--config
       name: talosctl docs --config
-      source: cmd/talosctl/cmd/docs.go:80
+      source: cmd/talosctl/cmd/docs.go:79
       doc: generate documentation for the default configuration schema
       type: bool
     - id: talosctl.edit.--cluster
@@ -17298,94 +16445,6 @@ categories:
       source: cmd/talosctl/cmd/talos/health.go:95
       doc: specify IPs of worker nodes
       type: stringSlice
-    - id: talosctl.hypervisor.--cluster
-      name: talosctl hypervisor --cluster
-      source: cmd/talosctl/cmd/talos/hypervisor.go:37
-      doc: cluster to connect to if a proxy endpoint is used
-      type: string
-    - id: talosctl.hypervisor.--context
-      name: talosctl hypervisor --context
-      source: cmd/talosctl/cmd/talos/hypervisor.go:37
-      doc: context to be used in command
-      type: string
-    - id: talosctl.hypervisor.--endpoints
-      name: talosctl hypervisor --endpoints
-      source: cmd/talosctl/cmd/talos/hypervisor.go:37
-      doc: override default endpoints in Talos configuration
-      type: stringSlice
-    - id: talosctl.hypervisor.--nodes
-      name: talosctl hypervisor --nodes
-      source: cmd/talosctl/cmd/talos/hypervisor.go:37
-      doc: target the specified nodes
-      type: stringSlice
-    - id: talosctl.hypervisor.--siderov1-keys-dir
-      name: talosctl hypervisor --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/hypervisor.go:37
-      doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
-        env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
-        that use SideroV1 auth
-      type: string
-    - id: talosctl.hypervisor.--talosconfig
-      name: talosctl hypervisor --talosconfig
-      source: cmd/talosctl/cmd/talos/hypervisor.go:37
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
-        in order
-      type: string
-    - id: talosctl.hypervisor.content-library.delete.--force
-      name: talosctl hypervisor content-library delete --force
-      source: cmd/talosctl/cmd/talos/hypervisor.go:236
-      doc: remove all symlinks to the selected SHA-256 object before deleting it
-      type: bool
-    - id: talosctl.hypervisor.content-library.upload.--digest
-      name: talosctl hypervisor content-library upload --digest
-      source: cmd/talosctl/cmd/talos/hypervisor.go:147
-      doc: expected digest of the contents as sha256:<hex>; the upload is refused
-        unless the contents match it
-      type: string
-    - id: talosctl.hypervisor.content-library.upload.--name
-      name: talosctl hypervisor content-library upload --name
-      source: cmd/talosctl/cmd/talos/hypervisor.go:147
-      doc: new name within the library (defaults to the base name of <filename>)
-      type: string
-    - id: talosctl.hypervisor.reboot.--graceful
-      name: talosctl hypervisor reboot --graceful
-      source: cmd/talosctl/cmd/talos/hypervisor_power.go:65
-      doc: ask the guest to restart itself; --graceful=false destroys the domain instead
-      type: bool
-    - id: talosctl.hypervisor.screenshot.--force
-      name: talosctl hypervisor screenshot --force
-      source: cmd/talosctl/cmd/talos/hypervisor_screenshot.go:38
-      doc: overwrite the output file if it already exists
-      type: bool
-    - id: talosctl.hypervisor.screenshot.--max-height
-      name: talosctl hypervisor screenshot --max-height
-      source: cmd/talosctl/cmd/talos/hypervisor_screenshot.go:38
-      doc: scale the image down to at most this height in pixels, keeping its aspect
-        ratio (0 for no bound)
-      type: uint32
-    - id: talosctl.hypervisor.screenshot.--max-width
-      name: talosctl hypervisor screenshot --max-width
-      source: cmd/talosctl/cmd/talos/hypervisor_screenshot.go:38
-      doc: scale the image down to at most this width in pixels, keeping its aspect
-        ratio (0 for no bound)
-      type: uint32
-    - id: talosctl.hypervisor.screenshot.--output
-      name: talosctl hypervisor screenshot --output
-      source: cmd/talosctl/cmd/talos/hypervisor_screenshot.go:38
-      doc: output file path (defaults to <vm-name>.png)
-      type: string
-    - id: talosctl.hypervisor.stop.--graceful
-      name: talosctl hypervisor stop --graceful
-      source: cmd/talosctl/cmd/talos/hypervisor_power.go:43
-      doc: ask the guest to power itself off; --graceful=false destroys the domain
-        instead
-      type: bool
-    - id: talosctl.hypervisor.vnc.--port
-      name: talosctl hypervisor vnc --port
-      source: cmd/talosctl/cmd/talos/hypervisor_vnc.go:27
-      doc: Local loopback TCP port (0 selects an available port)
-      type: int
     - id: talosctl.image.--cluster
       name: talosctl image --cluster
       source: cmd/talosctl/cmd/talos/image.go:110
@@ -17802,79 +16861,79 @@ categories:
       type: stringSlice
     - id: talosctl.logs.--cert-fingerprint
       name: talosctl logs --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.logs.--cluster
       name: talosctl logs --cluster
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.logs.--context
       name: talosctl logs --context
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: context to be used in command
       type: string
     - id: talosctl.logs.--endpoints
       name: talosctl logs --endpoints
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.logs.--follow
       name: talosctl logs --follow
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: specify if the logs should be streamed
       type: bool
     - id: talosctl.logs.--insecure
       name: talosctl logs --insecure
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.logs.--kind
       name: talosctl logs --kind
-      source: cmd/talosctl/cmd/talos/logs.go:84
-      doc: 'log source kind: container, vm, or service (default: legacy routing)'
+      source: cmd/talosctl/cmd/talos/logs.go:74
+      doc: 'log source kind: container or service (default: legacy routing)'
       type: string
     - id: talosctl.logs.--kubernetes
       name: talosctl logs --kubernetes
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: use the k8s.io containerd namespace
       type: bool
       hidden: true
     - id: talosctl.logs.--namespace
       name: talosctl logs --namespace
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: 'namespace to use: "system" (default, Talos service containers), "cri"
         for Kubernetes workloads, "taloscontainers" for containers declared via ContainerConfig'
       type: string
     - id: talosctl.logs.--nodes
       name: talosctl logs --nodes
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.logs.--siderov1-keys-dir
       name: talosctl logs --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.logs.--tail
       name: talosctl logs --tail
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: lines of log file to display (default is to show from the beginning)
       type: int32
     - id: talosctl.logs.--talosconfig
       name: talosctl logs --talosconfig
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.logs.--use-cri
       name: talosctl logs --use-cri
-      source: cmd/talosctl/cmd/talos/logs.go:84
+      source: cmd/talosctl/cmd/talos/logs.go:74
       doc: use the CRI driver
       type: bool
       hidden: true

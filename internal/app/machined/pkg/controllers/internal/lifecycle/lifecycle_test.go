@@ -17,7 +17,6 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/internal/lifecycle"
 	"github.com/siderolabs/talos/pkg/machinery/resources/containers"
-	"github.com/siderolabs/talos/pkg/machinery/resources/hypervisor"
 )
 
 const owner = "test.Controller"
@@ -25,12 +24,6 @@ const owner = "test.Controller"
 func TestContainerLifecycle(t *testing.T) {
 	testBarrier(t, func() *containers.ContainerLifecycle {
 		return containers.NewContainerLifecycle(containers.NamespaceName, containers.ContainerLifecycleID)
-	})
-}
-
-func TestVirtualMachineLifecycle(t *testing.T) {
-	testBarrier(t, func() *hypervisor.VirtualMachineLifecycle {
-		return hypervisor.NewVirtualMachineLifecycle(hypervisor.NamespaceName, hypervisor.VirtualMachineLifecycleID)
 	})
 }
 
