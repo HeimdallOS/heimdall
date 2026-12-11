@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Boots a QEMU cluster from a published HeimdallOS installer image and checks
+# it with the Kubernetes conformance tests (Sonobuoy), the CIS Kubernetes
+# Benchmark (kube-bench) and the NSA, MITRE and CIS frameworks of Kubescape.
+# The results are saved as JSON artifacts and summarised on the job page; the
+# website imports them into a report at https://heimdallos.github.io/reports/.
+#
+# The workflow runs after every successful release run, every night against
+# the newest release, and by hand for any installer image.
+name: compliance
+"on":
+  # TEMPORARY: run on pushes to the branch until the workflow is on main.
+  push:
+    branches:
+      - ci/compliance
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to check, such as v1.15.0-heimdall.1; empty means the newest release
+        default: ""
+      installer:
+        description: Installer image to boot; empty means ghcr.io/heimdallos/installer:<version>
+        default: ""
+      commit:
+        description: Commit the images were built from; empty means the commit of the version tag
+        default: ""
+      mode:
+        description: Sonobuoy mode
+        type: choice
+        default: certified-conformance
+        options:
+          - certified-conformance
+          - quick
+  workflow_run:
+    workflows:
+      - release
+    types:
+      - completed
+  schedule:
+    - cron: "0 1 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+env:
+  BUILDER: heimdall-release
+  PLATFORM: linux/amd64
+  RESULTS: ${{ github.workspace }}/compliance-results
+jobs:
+  compliance:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 480
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: remove files left by an earlier run
+        # The QEMU provisioner runs as root, so a failed run can leave
+        # root-owned files that the checkout step cannot delete.
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE}/src" "${GITHUB_WORKSPACE}/compliance-results"
+      - name: checkout the workflow
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: install crane, kubectl, Sonobuoy and Kubescape
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          hack/heimdall/compliance/install-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: install jq if the runner lacks it
+        run: command -v jq >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends jq; }
+      - name: log in to ghcr.io
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: echo "${GITHUB_TOKEN}" | crane auth login ghcr.io --username "${GH_ACTOR}" --password-stdin
+      - name: choose the version to check
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_INSTALLER: ${{ inputs.installer }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+          INPUT_MODE: ${{ inputs.mode }}
+          RELEASE_REF: ${{ github.event.workflow_run.head_branch }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          version="${INPUT_VERSION}"
+          commit="${INPUT_COMMIT}"
+          mode="${INPUT_MODE:-certified-conformance}"
+
+          case "${GITHUB_EVENT_NAME}" in
+            push)
+              # TEMPORARY: test build v1.15.0-dev.8, built from 11b437f8.
+              version=v1.15.0-dev.8 commit=11b437f84167fa0a5ae7b957d68d5b38a73a14ff mode=quick
+              ;;
+            workflow_run)
+              # A tag push names the version; a manual release run does not,
+              # and its images are the newest tag in the registry.
+              [[ "${RELEASE_REF}" =~ ^v[0-9] ]] && version="${RELEASE_REF}"
+              commit="${RELEASE_SHA}"
+              ;;
+            schedule)
+              # Nightly runs check the newest release in quick mode; the full
+              # conformance suite runs after each release and on demand.
+              mode=quick
+              ;;
+          esac
+
+          if [[ -z "${version}" ]]; then
+            version="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases?per_page=20" \
+              | jq -r '[.[] | select(.draft | not)][0].tag_name // ""')"
+          fi
+          if [[ -z "${version}" ]]; then
+            version="$(crane ls ghcr.io/heimdallos/installer | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)"
+          fi
+
+          installer="${INPUT_INSTALLER:-ghcr.io/heimdallos/installer:${version}}"
+          digest="$(crane digest "${installer}")"
+
+          if [[ -z "${commit}" ]] && git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
+            commit="$(git rev-parse "${version}^{commit}")"
+          fi
+          if [[ -z "${commit}" ]]; then
+            echo "::warning::no tag ${version} and no commit given; talosctl is built from ${GITHUB_SHA} and the report names that commit"
+            commit="${GITHUB_SHA}"
+          fi
+
+          {
+            echo "version=${version}"
+            echo "installer=${installer}"
+            echo "digest=${digest}"
+            echo "commit=${commit}"
+            echo "mode=${mode}"
+          } | tee -a "${GITHUB_OUTPUT}"
+      - name: checkout the commit the images were built from
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.commit }}
+          path: src
+          fetch-depth: 0
+          persist-credentials: false
+      - name: install QEMU if the runner lacks it
+        run: |
+          missing=()
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+      - name: set up the builder
+        # The release workflow keeps the same builder, so talosctl builds
+        # from its cache.
+        run: |
+          if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
+            docker buildx create --name "${BUILDER}" --driver docker-container --driver-opt network=host
+          fi
+          docker buildx use "${BUILDER}"
+          docker buildx inspect --bootstrap
+      - name: build talosctl and the CNI bundle of the same commit
+        working-directory: src
+        run: make talosctl-linux-amd64 talosctl-cni-bundle
+      - name: boot the cluster
+        env:
+          INSTALLER_IMAGE: ${{ steps.target.outputs.installer }}
+          TALOSCTL: ${{ github.workspace }}/src/_out/talosctl-linux-amd64
+          CNI_BUNDLE: ${{ github.workspace }}/src/_out
+          STATE_DIR: ${{ runner.temp }}/cluster
+        run: |
+          hack/heimdall/compliance/cluster.sh create
+          echo "KUBECONFIG=${STATE_DIR}/kubeconfig" >> "${GITHUB_ENV}"
+          mkdir -p "${RESULTS}"
+          cp "${STATE_DIR}/cluster.json" "${RESULTS}/cluster.json"
+          kubectl get nodes -o wide
+      - name: record what is checked
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          INSTALLER: ${{ steps.target.outputs.installer }}
+          DIGEST: ${{ steps.target.outputs.digest }}
+          COMMIT: ${{ steps.target.outputs.commit }}
+          MODE: ${{ steps.target.outputs.mode }}
+        run: |
+          kubernetes="$(kubectl version -o json | jq -r .serverVersion.gitVersion)"
+          jq -n \
+            --arg version "${VERSION}" --arg installer "${INSTALLER}@${DIGEST}" --arg commit "${COMMIT}" \
+            --arg mode "${MODE}" --arg kubernetes "${kubernetes}" --arg event "${GITHUB_EVENT_NAME}" \
+            --arg run_id "${GITHUB_RUN_ID}" --arg run_attempt "${GITHUB_RUN_ATTEMPT}" \
+            --arg run_url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            '$ARGS.named' > "${RESULTS}/context.json"
+          cat "${RESULTS}/context.json"
+      - name: Kubernetes conformance (Sonobuoy)
+        continue-on-error: true
+        env:
+          SONOBUOY_MODE: ${{ steps.target.outputs.mode }}
+        run: hack/heimdall/compliance/sonobuoy.sh "${RESULTS}/sonobuoy"
+      - name: CIS Kubernetes Benchmark (kube-bench)
+        continue-on-error: true
+        run: hack/heimdall/compliance/kube-bench.sh "${RESULTS}/kube-bench"
+      - name: NSA, MITRE and CIS frameworks (Kubescape)
+        continue-on-error: true
+        run: hack/heimdall/compliance/kubescape.sh "${RESULTS}/kubescape"
+      - name: summarise the results
+        # Fails the job when the conformance tests did not pass or a tool left
+        # no results. Benchmark findings are counted, not turned into a failure.
+        run: |
+          hack/heimdall/compliance/summary.py "${RESULTS}" | tee -a "${GITHUB_STEP_SUMMARY}"
+      - name: save the summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-summary
+          path: compliance-results/summary.json
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: save the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-results
+          path: compliance-results
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: destroy the cluster
+        if: always()
+        env:
+          TALOSCTL: ${{ github.workspace }}/src/_out/talosctl-linux-amd64
+          STATE_DIR: ${{ runner.temp }}/cluster
+          LOG_DIR: ${{ runner.temp }}/cluster-logs
+        run: |
+          if [[ -x "${TALOSCTL}" ]]; then
+            hack/heimdall/compliance/cluster.sh destroy
+          fi
+      - name: save the cluster logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-cluster-logs
+          path: ${{ runner.temp }}/cluster-logs
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: clean up
+        if: always()
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE}/src" "${RUNNER_TEMP}/cluster" "${RUNNER_TEMP}/cluster-logs"
+          crane auth logout ghcr.io 2>/dev/null || true
