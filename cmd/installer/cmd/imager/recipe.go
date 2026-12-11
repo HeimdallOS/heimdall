@@ -132,7 +132,12 @@ func readRecipe(path string) (*recipe.Recipe, error) {
 
 func loadCatalog(path string) (*catalog.Catalog, error) {
 	if path == "" {
-		return catalog.Default()
+		c, err := catalog.Default()
+		if err != nil {
+			return nil, fmt.Errorf("loading the built-in extensions catalog: %w", err)
+		}
+
+		return c, nil
 	}
 
 	data, err := os.ReadFile(path)
