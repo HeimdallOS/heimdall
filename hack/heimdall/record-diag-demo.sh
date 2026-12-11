@@ -16,13 +16,21 @@ set -euo pipefail
 : "${TALOSCONFIG:?TALOSCONFIG must point at the client configuration of the cluster}"
 
 OUT="${DIAG_DEMO_OUT:-/tmp/diag-demo}"
-VENV="${OUT}/venv"
 
 mkdir -p "${OUT}"
 
-if [[ ! -x "${VENV}/bin/asciinema" ]]; then
-  python3 -m venv "${VENV}"
-  "${VENV}/bin/pip" install --quiet asciinema==2.4.0
+# asciinema 2.4.0 is pure Python without dependencies, so the wheel runs as it
+# is from PYTHONPATH. A runner may lack python3-venv and pip, which a virtual
+# environment would need.
+ASCIINEMA_WHEEL_URL="https://files.pythonhosted.org/packages/55/72/d79812aa210d411f7659fde4bbb1d5ef0e80950ff70f98bfdc57e12787dc/asciinema-2.4.0-py3-none-any.whl"
+ASCIINEMA_WHEEL_SHA256="249ccf108509d643ddaf38979dac48c99e9e251f597173d8553a30d7a6423104"
+ASCIINEMA_DIR="${OUT}/asciinema"
+
+if [[ ! -d "${ASCIINEMA_DIR}/asciinema" ]]; then
+  wheel="${OUT}/asciinema.whl"
+  curl -fsSL -o "${wheel}" "${ASCIINEMA_WHEEL_URL}"
+  echo "${ASCIINEMA_WHEEL_SHA256}  ${wheel}" | sha256sum -c --quiet
+  python3 -m zipfile -e "${wheel}" "${ASCIINEMA_DIR}"
 fi
 
 # The recordings show "talosctl", the name the reader types.
@@ -63,7 +71,7 @@ record() {
   printf '%s\n' "${script}" >> "${OUT}/${name}.sh"
 
   PATH="${BIN}:${PATH}" TALOSCONFIG="${TALOSCONFIG}" TERM=xterm-256color \
-    "${VENV}/bin/asciinema" rec --overwrite --quiet --cols 110 --rows 32 \
+    PYTHONPATH="${ASCIINEMA_DIR}" python3 -m asciinema rec --overwrite --quiet --cols 110 --rows 32 \
     --command "bash ${OUT}/${name}.sh" "${OUT}/${name}.cast"
 }
 
