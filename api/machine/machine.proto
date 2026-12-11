@@ -220,6 +220,9 @@ message TaskEvent {
     STOP = 1;
   }
   Action action = 2;
+  // Message describes the progress of a running task: the step it is waiting for, a step it skipped
+  // and why, or a fallback it took. It is empty for the events which only mark the start and the end of a task.
+  string message = 3;
 }
 
 message ServiceStateEvent {

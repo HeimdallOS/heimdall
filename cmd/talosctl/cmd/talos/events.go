@@ -107,6 +107,10 @@ var eventsCmd = &cobra.Command{
 				eventArgs = []any{safeout.Cell(msg.GetPhase()), msg.GetAction().String()}
 			case *machine.TaskEvent:
 				eventArgs = []any{safeout.Cell(msg.GetTask()), msg.GetAction().String()}
+
+				if msg.GetMessage() != "" {
+					eventArgs = []any{safeout.Cell(msg.GetTask()), safeout.Cell(msg.GetMessage())}
+				}
 			case *machine.ServiceStateEvent:
 				eventArgs = []any{safeout.Cell(msg.GetService()), fmt.Sprintf("%s: %s", msg.GetAction(), safeout.Cell(msg.GetMessage()))}
 			case *machine.ConfigLoadErrorEvent:

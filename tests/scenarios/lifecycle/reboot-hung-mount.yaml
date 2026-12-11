@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: lifecycle/reboot-hung-mount
+title: A reboot finishes within the shutdown timeout while an NFS server is unreachable
+covers:
+  # the shutdown timeout and the deadline of the reboot sequence
+  - config.ShutdownConfig
+  - config.ShutdownConfig.timeout
+  - api.machine.MachineService.Reboot
+  # the progress output that shows the stuck step
+  - talosctl.reboot
+  - talosctl.reboot.--wait
+level: e2e
+topology:
+  provisioner: qemu
+  controlplanes: 1
+  workers: 1
+setup:
+  - Apply a ShutdownConfig document with timeout 3m to the worker.
+  - Create the cluster with --with-nfs, so that the provisioner runs an NFS server on the bridge gateway, and run the tests with -talos.nfs.
+  - From a privileged pod on the worker, mount the /export share of that server over NFSv4.1 at /var/hung-nfs in the host mount namespace.
+  - Write a marker file to the volume.
+steps:
+  - Watch the task events of the worker.
+  - Reboot the worker through the API.
+  - Wait for the boot ID of the worker to change.
+faults:
+  - Drop the traffic from the worker to the NFS port of the server with an nftables rule in the host network namespace. The rule leaves the other ports of the gateway alone, because the registry and the test client use the same address.
+  - Keep a process writing to the volume with fsync, so that it holds the mount and leaves dirty data.
+invariants:
+  - The node never waits for the volume longer than the shutdown timeout.
+  - The control plane node and its etcd member are not affected.
+success:
+  - The worker boots again within the shutdown timeout plus five minutes.
+  - A task event names the step stuck on the volume, either an unmountPodMounts fallback for /var/hung-nfs or the shutdownDeadline report with the running task.
+evidence:
+  - Test log with the reboot time and the reported stuck step.
+  - Console log of the worker with the shutdown deadline messages.
+  - asciinema recording of talosctl reboot --wait on the worker.
+duration: 15m
+test: internal/integration/api/reboot_hung_mount.go (build tags integration_api,integration_shutdown)
