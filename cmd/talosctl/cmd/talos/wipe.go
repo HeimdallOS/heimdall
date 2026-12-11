@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/types/known/emptypb"
 
+	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/destructive"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/global"
 	"github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/api/storage"
@@ -61,6 +62,16 @@ func cmdWipe(ctx context.Context, args []string) error {
 	method, ok := storage.BlockDeviceWipeDescriptor_Method_value[wipeDiskCmdFlags.wipeMethod]
 	if !ok {
 		return fmt.Errorf("invalid wipe method %q", wipeDiskCmdFlags.wipeMethod)
+	}
+
+	if proceed, err := confirmWipe(clientFactory, destructive.WipePlan{
+		Kind:        "block device",
+		KindPlural:  "block devices",
+		Targets:     args,
+		Detail:      "wipe method " + wipeDiskCmdFlags.wipeMethod,
+		Consequence: "All data on the listed devices is lost.",
+	}); err != nil || !proceed {
+		return err
 	}
 
 	respCh := multiplex.UnaryViaFactory(
@@ -134,6 +145,15 @@ The argument is the qualified logical-volume name, e.g. vg0/lv0.`,
 
 		defer clientFactory.Close() //nolint:errcheck
 
+		if proceed, err := confirmWipe(clientFactory, destructive.WipePlan{
+			Kind:        "LVM logical volume",
+			KindPlural:  "LVM logical volumes",
+			Targets:     []string{args[0]},
+			Consequence: "All data in the logical volume is lost.",
+		}); err != nil || !proceed {
+			return err
+		}
+
 		responseChan := multiplex.UnaryViaFactory(
 			ctx, clientFactory,
 			func(ctx context.Context, c *client.Client) (*emptypb.Empty, error) {
@@ -163,8 +183,8 @@ var wipeVGCmd = &cobra.Command{
 	Long: `Remove an LVM volume group.
 
 WARNING: this is destructive. Every logical volume inside the group is
-removed first, then the volume group itself. There is no separate
-confirmation per LV. The underlying physical volumes keep their LVM
+removed first, then the volume group itself. The command asks for one
+confirmation for the whole group, not one per LV. The underlying physical volumes keep their LVM
 labels and remain claimable until you run "talosctl wipe pv".`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -178,6 +198,16 @@ labels and remain claimable until you run "talosctl wipe pv".`,
 		}
 
 		defer clientFactory.Close() //nolint:errcheck
+
+		if proceed, err := confirmWipe(clientFactory, destructive.WipePlan{
+			Kind:        "LVM volume group",
+			KindPlural:  "LVM volume groups",
+			Targets:     []string{vg},
+			Detail:      "every logical volume in it is removed first",
+			Consequence: "All data in every logical volume of the group is lost.",
+		}); err != nil || !proceed {
+			return err
+		}
 
 		responseChan := multiplex.UnaryViaFactory(
 			ctx, clientFactory,
@@ -221,6 +251,15 @@ The argument is a full device path, e.g. /dev/sda1.`,
 		}
 
 		defer clientFactory.Close() //nolint:errcheck
+
+		if proceed, err := confirmWipe(clientFactory, destructive.WipePlan{
+			Kind:        "LVM physical volume label",
+			KindPlural:  "LVM physical volume labels",
+			Targets:     []string{device},
+			Consequence: "The device is no longer an LVM physical volume.",
+		}); err != nil || !proceed {
+			return err
+		}
 
 		responseChan := multiplex.UnaryViaFactory(
 			ctx, clientFactory,
@@ -267,6 +306,16 @@ by another device). The argument is the full array device path, e.g.
 		}
 
 		defer clientFactory.Close() //nolint:errcheck
+
+		if proceed, err := confirmWipe(clientFactory, destructive.WipePlan{
+			Kind:        "software RAID array",
+			KindPlural:  "software RAID arrays",
+			Targets:     []string{device},
+			Detail:      "the superblock on every member device is cleared",
+			Consequence: "The array is stopped and its data can no longer be assembled.",
+		}); err != nil || !proceed {
+			return err
+		}
 
 		responseChan := multiplex.UnaryViaFactory(
 			ctx, clientFactory,
