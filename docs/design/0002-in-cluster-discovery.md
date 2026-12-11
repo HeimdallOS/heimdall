@@ -122,7 +122,14 @@ When a new node registered, the control plane node holding the service learned i
 The new node had not received the keys of the control plane yet, so the replies never arrived, the node never received the keys, and it stayed outside the mesh.
 Setting `allowDownPeerBypass: true` in `KubeSpanConfig`, which sends traffic directly until the tunnel is up, fixed it.
 
-HeimdallOS keeps the stricter default for other traffic and exempts only the discovery traffic: machined adds an nftables rule, before the KubeSpan marking rules, that leaves TCP traffic to and from port 3000 on the node addresses of control plane nodes outside KubeSpan.
+The same test found a second problem with a virtual IP as the endpoint.
+KubeSpan accepts packets from a peer only from the addresses that the peer published, and the node holding the virtual IP publishes it as one of its addresses.
+After the virtual IP moved to another control plane node, the answers of the new holder came through the tunnel from an address that the other nodes still assigned to the old holder, and WireGuard dropped them.
+The recipe for Talos therefore lists the node address of every control plane node as a separate endpoint.
+
+HeimdallOS keeps the stricter default for other traffic and exempts only the discovery traffic: machined adds an nftables rule, before the KubeSpan marking rules, that leaves TCP traffic to and from port 3000 outside KubeSpan.
+The rule fixes both problems, because neither the first answers to a new node nor the answers from a virtual IP go through a tunnel.
+Clients also connect to every instance at its node address, as the section on several control plane nodes describes, so a node depends on the virtual IP only until it knows the instances.
 The records in this traffic are encrypted end to end and the connection is protected by TLS, so it does not need the tunnel.
 
 ### Bootstrap
