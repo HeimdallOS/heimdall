@@ -33,7 +33,7 @@
 #                        qemu-system process and remove the local registry
 #                        containers; only for a runner that runs no job
 #   --talosctl PATH      talosctl binary used to destroy the clusters first
-#   --keep-storage SIZE  build cache to keep per builder, in GB (default 15)
+#   --keep-storage SIZE  build cache to keep per builder, in GB (default 10)
 #   --journal-size SIZE  journal size to keep (default 500M)
 #   --min-free GB        exit with status 2 if less is free on / afterwards
 #
@@ -45,7 +45,7 @@ set -euo pipefail
 
 DEFAULT_STATE_DIR=/root/.talos/clusters
 STATE_DIR="${DEFAULT_STATE_DIR}"
-KEEP_STORAGE_GB=15
+KEEP_STORAGE_GB=10
 JOURNAL_SIZE=500M
 MIN_FREE_GB=""
 TALOSCTL=""
@@ -141,6 +141,13 @@ qemu_pids() {
   pgrep -x 'qemu-system-[a-z0-9_]+' || true
 }
 
+# PIDs of the talosctl helpers that serve a cluster: dhcpd, NFS, the JSON
+# log receiver, the load balancer and the others. Workflows run talosctl as
+# _out/talosctl-linux-amd64, which the kernel shows as talosctl-linux-.
+talosctl_pids() {
+  pgrep -x 'talosctl(-linux-)?' || true
+}
+
 # Same bridge name as the QEMU provisioner gives the cluster network:
 # "talos" and the first 8 hex digits of the SHA-256 of the network name.
 bridge_name() {
@@ -223,9 +230,11 @@ for dir in ${clusters[@]+"${clusters[@]}"}; do
 done
 
 if [[ "${ALL_CLUSTERS}" == true ]]; then
-  # No job runs on the runner, so every QEMU process and cluster bridge is
-  # left over from a job that did not clean up.
-  mapfile -t leftover < <(for pid in $(qemu_pids); do is_foreign_pid "${pid}" && echo "${pid}"; done)
+  # No job runs on the runner, so every QEMU process, talosctl helper and
+  # cluster bridge is left over from a job that did not clean up. Helpers
+  # outlive a cluster whose directory was removed before they were stopped,
+  # and NFS and the log receiver keep the cluster bridge address.
+  mapfile -t leftover < <(for pid in $(qemu_pids) $(talosctl_pids); do is_foreign_pid "${pid}" && echo "${pid}"; done)
   if (( ${#leftover[@]} )); then
     stop_pids "${leftover[@]}"
   fi
