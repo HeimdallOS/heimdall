@@ -1,0 +1,263 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Builds a HeimdallOS release, boots it in QEMU and runs the short
+# integration tests, then publishes the images to ghcr.io/heimdallos, signs
+# them and creates a GitHub release. Nothing is published if the tests fail.
+#
+# A pushed v* tag publishes the release. A manual run builds the version
+# given as input and creates a draft release, which a maintainer can delete
+# or publish; the draft does not create a git tag.
+#
+# Every step that needs the build output runs in one job, because the
+# images and the QEMU cluster live on the runner that built them. Any runner
+# with the heimdall labels can take the job.
+name: release
+"on":
+  push:
+    tags:
+      - v*
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, for example v1.15.0-heimdall.1
+        required: true
+      platform:
+        description: Target platforms, comma separated
+        default: linux/amd64
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  # The images are built into a plain HTTP registry on the runner and copied
+  # to ghcr.io only after the tests pass.
+  LOCAL_REGISTRY: 127.0.0.1:5005
+  # The QEMU cluster reaches the same registry through its bridge address.
+  CLUSTER_REGISTRY: 172.20.1.1:5005
+  REGISTRY: ghcr.io
+  USERNAME: heimdallos
+  PLATFORM: ${{ inputs.platform || 'linux/amd64' }}
+  BUILDER: heimdall-release
+jobs:
+  build-test-publish:
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 600
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: remove files left by an earlier run
+        # The QEMU test runs as root, so a failed run can leave root-owned
+        # files that the checkout step cannot delete.
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME}"
+          else
+            version="${INPUT_VERSION}"
+          fi
+
+          if [[ ! "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version ${version} is not a semantic version with a v prefix, such as v1.15.0-heimdall.1"
+            exit 1
+          fi
+
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "TAG=${version}"
+            echo "ABBREV_TAG=${version}"
+            echo "SHA=$(git rev-parse --short=8 HEAD)"
+          } >> "${GITHUB_ENV}"
+      - name: install crane and cosign
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: install QEMU if the runner lacks it
+        run: |
+          missing=()
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          [[ -e /usr/share/OVMF ]] || missing+=(ovmf)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+      - name: start the local registry
+        run: |
+          docker rm -f heimdall-release-registry 2>/dev/null || true
+          docker run -d --name heimdall-release-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: set up the builder
+        # The builder is kept between runs, so its build cache survives and
+        # a second run on the same runner does not start from scratch.
+        run: |
+          cat > "${RUNNER_TEMP}/buildkitd.toml" <<EOF
+          [registry."${LOCAL_REGISTRY}"]
+            http = true
+            insecure = true
+          EOF
+          if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
+            docker buildx create --name "${BUILDER}" --driver docker-container \
+              --driver-opt network=host --buildkitd-config "${RUNNER_TEMP}/buildkitd.toml"
+          fi
+          docker buildx use "${BUILDER}"
+          docker buildx inspect --bootstrap
+      - name: build the kernel, initramfs and test tools
+        run: |
+          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle
+      - name: build the installer-base and imager images
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+          PUSH: "true"
+        run: |
+          make installer-base imager
+      - name: build the installer, ISO and disk image
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: |
+          make installer iso image-metal
+      - name: build the SBOM
+        run: |
+          for platform in ${PLATFORM//,/ }; do
+            make "local-sbom-${platform#linux/}" DEST=_out
+          done
+      - name: external test tools
+        run: make external-artifacts
+      - name: boot a QEMU cluster and run the short integration tests
+        env:
+          IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
+          SHORT_INTEGRATION_TEST: "yes"
+          REGISTRY_MIRROR_FLAGS: "no"
+          WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
+          QEMU_CONTROLPLANES: "1"
+          QEMU_WORKERS: "1"
+          QEMU_CPUS: "4"
+          QEMU_MEMORY_CONTROLPLANES: "6144"
+          QEMU_MEMORY_WORKERS: "4096"
+        run: |
+          sudo -E HOME=/root PATH="${PATH}" _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+          sudo -E HOME=/root PATH="${PATH}" make e2e-qemu
+      - name: push the images to ghcr.io
+        id: push
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "${GITHUB_TOKEN}" | crane auth login ghcr.io --username "${GH_ACTOR}" --password-stdin
+          : > _out/images.txt
+          for image in installer installer-base imager; do
+            source="${LOCAL_REGISTRY}/${USERNAME}/${image}:${TAG}"
+            target="${REGISTRY}/${USERNAME}/${image}:${TAG}"
+            crane copy "${source}" "${target}"
+            echo "${target}@$(crane digest "${target}")" >> _out/images.txt
+          done
+          cat _out/images.txt
+      - name: sign the images and attach the SBOM
+        env:
+          COSIGN_YES: "true"
+        run: |
+          while read -r image; do
+            cosign sign "${image}"
+          done < _out/images.txt
+
+          installer="$(grep "/installer:" _out/images.txt)"
+          for sbom in _out/heimdall-amd64.spdx.json; do
+            cosign attest --type spdxjson --predicate "${sbom}" "${installer}"
+          done
+      - name: checksums and file signatures
+        env:
+          COSIGN_YES: "true"
+        run: |
+          cd _out
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst heimdall-*.spdx.json images.txt)
+          sha256sum "${files[@]}" > sha256sum.txt
+          sha512sum "${files[@]}" > sha512sum.txt
+          for file in "${files[@]}" sha256sum.txt sha512sum.txt; do
+            cosign sign-blob --bundle "${file}.bundle" "${file}" > /dev/null
+          done
+          mkdir -p ../release-files
+          cp "${files[@]}" sha256sum.txt sha512sum.txt ./*.bundle ../release-files/
+          ls -la ../release-files
+      - name: upload the release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release-files
+          retention-days: 7
+          compression-level: 0
+      - name: collect the cluster logs
+        if: always()
+        run: |
+          mkdir -p logs
+          sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
+          sudo chown -R "$(id -u)" logs
+      - name: save the cluster logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-qemu-logs
+          path: logs
+          retention-days: 7
+      - name: clean up
+        if: always()
+        run: |
+          if [[ -x _out/talosctl-linux-amd64 ]]; then
+            sudo -E HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+          fi
+          docker rm -f heimdall-release-registry || true
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz release-files
+          crane auth logout ghcr.io 2>/dev/null || true
+
+  release:
+    needs: build-test-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: download the release files
+        uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release-files
+      - name: write the release notes
+        env:
+          VERSION: ${{ needs.build-test-publish.outputs.version }}
+        run: |
+          hack/heimdall/release-notes.sh "${VERSION}" "${GITHUB_SHA}" release-files/images.txt > release-notes.md
+          cat release-notes.md
+      - name: create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-test-publish.outputs.version }}
+        run: |
+          flags=(--repo "${GITHUB_REPOSITORY}" --title "HeimdallOS ${VERSION}" --notes-file release-notes.md --target "${GITHUB_SHA}")
+
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            flags+=(--draft)
+          fi
+
+          if [[ "${VERSION}" =~ -(alpha|beta|rc|dev) ]]; then
+            flags+=(--prerelease)
+          fi
+
+          gh release create "${VERSION}" "${flags[@]}" release-files/*
