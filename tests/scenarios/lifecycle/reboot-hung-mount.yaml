@@ -3,10 +3,13 @@
 id: lifecycle/reboot-hung-mount
 title: A reboot finishes within the shutdown timeout while an NFS server is unreachable
 covers:
-  - ShutdownConfig document (timeout)
-  - shutdown deadline of the reboot sequence
-  - unmount fallbacks of pod volumes (force, lazy detach)
-  - task event messages shown by talosctl reboot --wait
+  # the shutdown timeout and the deadline of the reboot sequence
+  - config.ShutdownConfig
+  - config.ShutdownConfig.timeout
+  - api.machine.MachineService.Reboot
+  # the progress output that shows the stuck step
+  - talosctl.reboot
+  - talosctl.reboot.--wait
 level: e2e
 topology:
   provisioner: qemu
