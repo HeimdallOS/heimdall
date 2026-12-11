@@ -177,7 +177,8 @@ jobs:
           STATE_DIR: ${{ runner.temp }}/cluster
         run: |
           hack/heimdall/compliance/cluster.sh create
-          echo "KUBECONFIG=${STATE_DIR}/kubeconfig" >> "${GITHUB_ENV}"
+          export KUBECONFIG="${STATE_DIR}/kubeconfig"
+          echo "KUBECONFIG=${KUBECONFIG}" >> "${GITHUB_ENV}"
           mkdir -p "${RESULTS}"
           cp "${STATE_DIR}/cluster.json" "${RESULTS}/cluster.json"
           kubectl get nodes -o wide
