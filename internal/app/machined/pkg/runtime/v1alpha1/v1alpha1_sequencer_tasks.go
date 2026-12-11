@@ -366,6 +366,22 @@ func StartAllServices(runtime.Sequence, any) (runtime.TaskExecutionFunc, string)
 			panic(fmt.Sprintf("unexpected machine type %v", t))
 		}
 
+		// nodeapi runs inside machined and needs the controller which machined was loaded with.
+		// It is loaded here, not together with machined, because shutdown waits for every loaded
+		// service to stop, and a service which was loaded but never started never stops: a boot
+		// which fails before this task would then hang on reboot.
+		machinedSvc, _, err := svcs.IsRunning((&services.Machined{}).ID(r))
+		if err != nil {
+			return fmt.Errorf("failed to find the machined service: %w", err)
+		}
+
+		machined, ok := machinedSvc.(*services.Machined)
+		if !ok {
+			return fmt.Errorf("unexpected type %T of the machined service", machinedSvc)
+		}
+
+		serviceList = append(serviceList, &services.NodeAPI{Controller: machined.Controller})
+
 		svcs.LoadAndStart(serviceList...)
 
 		all := make([]conditions.Condition, 0, len(svcs.List()))
