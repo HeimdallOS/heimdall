@@ -56,7 +56,7 @@ Recording: <link to the asciinema recording>. Logs: <link to the support bundle>
 The `qa-verdicts` workflow collects these comments whenever one is posted, edited or deleted.
 It sets the label `qa: pass`, `qa: fail` or `qa: blocked` after the latest verdict and, on a pull request, publishes the "QA verdicts" check on the head commit with a table of all verdicts.
 The check passes when the latest verdict is `PASS` and is neutral otherwise.
-A new commit in the pull request gets the check again, so that the verdicts stay visible, but the tester should look at the new commit before posting another `PASS`.
+A verdict belongs to the commit that was tested, so a new commit in the pull request has no "QA verdicts" check until a tester posts a verdict for it; the label stays and shows the last verdict.
 
 ### The QA board
 
