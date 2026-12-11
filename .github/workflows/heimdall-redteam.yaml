@@ -116,7 +116,14 @@ jobs:
           docker buildx use "${BUILDER}"
           docker buildx inspect --bootstrap >/dev/null
       - name: build talosctl and the CNI bundle
-        run: make talosctl-linux-amd64 talosctl-cni-bundle
+        # The images the build pulls are public. Pull them without the
+        # credentials other jobs may have left in the runner's Docker
+        # configuration; a stale ghcr.io token makes every pull fail.
+        run: |
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+          cp -r "${HOME}/.docker/buildx" "${DOCKER_CONFIG}/" 2>/dev/null || true
+          make talosctl-linux-amd64 talosctl-cni-bundle
       - name: build the attacker image
         run: docker build --progress plain -t "${ATTACKER_IMAGE}" tests/redteam/attacker
       - name: boot the cluster of the release line
