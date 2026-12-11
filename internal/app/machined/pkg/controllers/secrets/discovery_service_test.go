@@ -148,3 +148,72 @@ func (suite *DiscoveryServiceSuite) TestCertificateRemovedWhenNodeBecomesWorker(
 
 	ctest.AssertNoResource[*secrets.DiscoveryService](suite, secrets.DiscoveryServiceID)
 }
+
+func (suite *DiscoveryServiceSuite) TestCertificateRemovedWhenMachineCAKeyIsGone() {
+	suite.setup(machine.TypeControlPlane, "https://10.5.0.50:6443")
+
+	ctest.AssertResource(suite, secrets.DiscoveryServiceID,
+		func(*secrets.DiscoveryService, *assert.Assertions) {})
+
+	_, err := safe.StateUpdateWithConflicts(suite.Ctx(), suite.State(), secrets.NewOSRoot(secrets.OSRootID).Metadata(),
+		func(res *secrets.OSRoot) error {
+			res.TypedSpec().IssuingCA = nil
+
+			return nil
+		})
+	suite.Require().NoError(err)
+
+	ctest.AssertNoResource[*secrets.DiscoveryService](suite, secrets.DiscoveryServiceID)
+}
+
+func (suite *DiscoveryServiceSuite) TestCertificateRemovedWhenMachineCAIsDestroyed() {
+	suite.setup(machine.TypeControlPlane, "https://10.5.0.50:6443")
+
+	ctest.AssertResource(suite, secrets.DiscoveryServiceID,
+		func(*secrets.DiscoveryService, *assert.Assertions) {})
+
+	suite.Destroy(secrets.NewOSRoot(secrets.OSRootID))
+
+	ctest.AssertNoResource[*secrets.DiscoveryService](suite, secrets.DiscoveryServiceID)
+}
+
+func (suite *DiscoveryServiceSuite) TestCertificateWaitsForMissingClusterEndpoint() {
+	ca := suite.setup(machine.TypeControlPlane, "https://10.5.0.50:6443")
+
+	ctest.AssertResource(suite, secrets.DiscoveryServiceID,
+		func(*secrets.DiscoveryService, *assert.Assertions) {})
+
+	suite.Destroy(secrets.NewKubernetesRoot(secrets.KubernetesRootID))
+
+	// While the cluster endpoint is missing, a new accepted CA is not picked up,
+	// because the controller waits for its inputs, and the old certificate stays.
+	other, err := x509.NewSelfSignedCertificateAuthority(x509.Organization("other"))
+	suite.Require().NoError(err)
+
+	accepted := []*x509.PEMEncodedCertificate{{Crt: ca.CrtPEM}, {Crt: other.CrtPEM}}
+
+	_, err = safe.StateUpdateWithConflicts(suite.Ctx(), suite.State(), secrets.NewOSRoot(secrets.OSRootID).Metadata(),
+		func(res *secrets.OSRoot) error {
+			res.TypedSpec().AcceptedCAs = accepted
+
+			return nil
+		})
+	suite.Require().NoError(err)
+
+	ctest.AssertResource(suite, secrets.DiscoveryServiceID,
+		func(res *secrets.DiscoveryService, asrt *assert.Assertions) {
+			asrt.Equal([]*x509.PEMEncodedCertificate{{Crt: ca.CrtPEM}}, res.TypedSpec().AcceptedCAs)
+		})
+
+	endpointURL, err := url.Parse("https://10.5.0.50:6443")
+	suite.Require().NoError(err)
+
+	k8sRoot := secrets.NewKubernetesRoot(secrets.KubernetesRootID)
+	k8sRoot.TypedSpec().Endpoint = endpointURL
+	suite.Create(k8sRoot)
+
+	ctest.AssertResource(suite, secrets.DiscoveryServiceID,
+		func(res *secrets.DiscoveryService, asrt *assert.Assertions) {
+			asrt.Equal(accepted, res.TypedSpec().AcceptedCAs)
+		})
+}

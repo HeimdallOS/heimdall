@@ -10096,7 +10096,7 @@ categories:
       goType: secrets.APIController
     - id: controller.secrets.DiscoveryServiceController
       name: secrets.DiscoveryServiceController
-      source: internal/app/machined/pkg/controllers/secrets/discovery_service.go:34
+      source: internal/app/machined/pkg/controllers/secrets/discovery_service.go:35
       doc: DiscoveryServiceController issues the certificate of the discovery service
         that runs on control plane nodes.
       area: secrets
