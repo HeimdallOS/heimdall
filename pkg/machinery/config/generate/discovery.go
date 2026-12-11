@@ -61,5 +61,10 @@ func (in *Input) discoveryServiceEndpoint() (*url.URL, error) {
 		return InClusterDiscoveryEndpoint(in.ControlPlaneEndpoint)
 	}
 
-	return url.Parse(constants.DefaultDiscoveryServiceEndpoint)
+	endpoint, err := url.Parse(constants.DefaultDiscoveryServiceEndpoint)
+	if err != nil {
+		return nil, fmt.Errorf("parsing the default discovery service endpoint: %w", err)
+	}
+
+	return endpoint, nil
 }
