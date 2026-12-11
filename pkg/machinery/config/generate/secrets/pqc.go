@@ -123,7 +123,7 @@ func (o *options) validate(versionContract *config.VersionContract) error {
 	}
 
 	if len(o.pqcPKIs) > 0 && !versionContract.PQCSupported() {
-		return fmt.Errorf("post-quantum CA is not supported for Talos %s, it requires Talos v1.15+", versionContract)
+		return fmt.Errorf("post-quantum CA is not supported by the configuration contract %s, it requires v1.15 or later", versionContract)
 	}
 
 	return nil

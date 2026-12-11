@@ -51,11 +51,65 @@ func (suite *HostnameConfigSuite) TestDefaultIPBasedHostname() {
 	defaultAddress.TypedSpec().Addresses = []netip.Prefix{netip.MustParsePrefix("33.11.22.44/32")}
 	suite.Create(defaultAddress)
 
+	// The prefix comes from the node identity, so there is no hostname until the identity exists.
+	ctest.AssertNoResource[*network.HostnameSpec](suite, "default/hostname", rtestutils.WithNamespace(network.ConfigNamespaceName))
+
+	suite.Create(legacyIdentity())
+
 	ctest.AssertResource(suite, "default/hostname", func(r *network.HostnameSpec, asrt *assert.Assertions) {
 		asrt.Equal("talos-33-11-22-44", r.TypedSpec().Hostname)
 		asrt.Equal("", r.TypedSpec().Domainname)
 		asrt.Equal(network.ConfigDefault, r.TypedSpec().ConfigLayer)
 	}, rtestutils.WithNamespace(network.ConfigNamespaceName))
+}
+
+func (suite *HostnameConfigSuite) TestStableHostnameOfANewIdentityStartsWithHeimdall() {
+	suite.assertGeneratedHostname(nethelpers.AutoHostnameKindStable, "heimdall", "heimdall-hwz-sw5")
+}
+
+func (suite *HostnameConfigSuite) TestStableHostnameOfAnOlderIdentityKeepsTalos() {
+	suite.assertGeneratedHostname(nethelpers.AutoHostnameKindStable, "", "talos-hwz-sw5")
+}
+
+func (suite *HostnameConfigSuite) TestAddressHostnameOfANewIdentityStartsWithHeimdall() {
+	suite.assertGeneratedHostname(nethelpers.AutoHostnameKindAddr, "heimdall", "heimdall-33-11-22-44")
+}
+
+func (suite *HostnameConfigSuite) TestAddressHostnameOfAnOlderIdentityKeepsTalos() {
+	suite.assertGeneratedHostname(nethelpers.AutoHostnameKindAddr, "", "talos-33-11-22-44")
+}
+
+// assertGeneratedHostname checks the hostname generated for a node whose identity records prefix.
+func (suite *HostnameConfigSuite) assertGeneratedHostname(auto nethelpers.AutoHostnameKind, prefix, expected string) {
+	suite.Require().NoError(suite.Runtime().RegisterController(&netctrl.HostnameConfigController{}))
+
+	hostnameCfg := networkcfg.NewHostnameConfigV1Alpha1()
+	hostnameCfg.ConfigAuto = new(auto)
+
+	ctr, err := container.New(hostnameCfg)
+	suite.Require().NoError(err)
+
+	defaultAddress := network.NewNodeAddress(network.NamespaceName, network.NodeAddressDefaultID)
+	defaultAddress.TypedSpec().Addresses = []netip.Prefix{netip.MustParsePrefix("33.11.22.44/32")}
+	suite.Create(defaultAddress)
+
+	id := legacyIdentity()
+	id.TypedSpec().HostnamePrefix = prefix
+	suite.Create(id)
+
+	suite.Create(config.NewMachineConfig(ctr))
+
+	ctest.AssertResource(suite, "default/hostname", func(r *network.HostnameSpec, asrt *assert.Assertions) {
+		asrt.Equal(expected, r.TypedSpec().Hostname)
+	}, rtestutils.WithNamespace(network.ConfigNamespaceName))
+}
+
+// legacyIdentity is a node identity written before HeimdallOS recorded the hostname prefix in it.
+func legacyIdentity() *cluster.Identity {
+	id := cluster.NewIdentity(cluster.NamespaceName, cluster.LocalIdentity)
+	id.TypedSpec().NodeID = "fGdOI05hVrx3YMagLo0Bwxa2Nm9BAswWm8XLeEj0aS4"
+
+	return id
 }
 
 func (suite *HostnameConfigSuite) TestDefaultStableHostname() {

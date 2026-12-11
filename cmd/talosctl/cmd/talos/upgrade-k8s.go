@@ -24,7 +24,7 @@ import (
 // upgradeK8sCmd represents the upgrade-k8s command.
 var upgradeK8sCmd = &cobra.Command{
 	Use:   "upgrade-k8s",
-	Short: "Upgrade Kubernetes control plane in the Talos cluster.",
+	Short: "Upgrade Kubernetes control plane in the cluster.",
 	Long:  `Command runs upgrade of Kubernetes control plane components between specified versions.`,
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {

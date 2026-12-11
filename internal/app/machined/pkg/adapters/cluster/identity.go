@@ -37,8 +37,21 @@ func (a identity) Generate() error {
 	}
 
 	a.IdentitySpec.NodeID = base62.EncodeToString(buf)
+	a.IdentitySpec.HostnamePrefix = constants.HostnamePrefix
 
 	return nil
+}
+
+// HostnamePrefix returns the prefix of the hostname the node generates for itself.
+//
+// Identities created before HeimdallOS recorded the prefix keep the prefix
+// their node has always used, so an upgrade does not rename the node.
+func (a identity) HostnamePrefix() string {
+	if a.IdentitySpec.HostnamePrefix == "" {
+		return constants.LegacyHostnamePrefix
+	}
+
+	return a.IdentitySpec.HostnamePrefix
 }
 
 // ConvertMachineID returns /etc/machine-id compatible representation.

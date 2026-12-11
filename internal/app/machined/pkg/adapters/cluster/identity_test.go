@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v4"
 
 	clusteradapter "github.com/siderolabs/talos/internal/app/machined/pkg/adapters/cluster"
 	"github.com/siderolabs/talos/pkg/machinery/resources/cluster"
@@ -28,6 +29,51 @@ func TestIdentityGenerate(t *testing.T) {
 
 	assert.GreaterOrEqual(t, length, 43)
 	assert.LessOrEqual(t, length, 45)
+
+	assert.Equal(t, "heimdall", spec1.HostnamePrefix)
+}
+
+func TestIdentityHostnamePrefixSurvivesTheStateFile(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name     string
+		file     string
+		expected string
+	}{
+		{
+			name:     "identity written by Talos or an earlier HeimdallOS build",
+			file:     "nodeId: fGdOI05hVrx3YMagLo0Bwxa2Nm9BAswWm8XLeEj0aS4\n",
+			expected: "talos",
+		},
+		{
+			name:     "identity written by this build",
+			file:     "nodeId: fGdOI05hVrx3YMagLo0Bwxa2Nm9BAswWm8XLeEj0aS4\nhostnamePrefix: heimdall\n",
+			expected: "heimdall",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			var spec cluster.IdentitySpec
+
+			require.NoError(t, yaml.Unmarshal([]byte(test.file), &spec))
+			assert.Equal(t, test.expected, clusteradapter.IdentitySpec(&spec).HostnamePrefix())
+		})
+	}
+}
+
+func TestIdentityWritesTheHostnamePrefix(t *testing.T) {
+	t.Parallel()
+
+	var spec cluster.IdentitySpec
+
+	require.NoError(t, clusteradapter.IdentitySpec(&spec).Generate())
+
+	out, err := yaml.Marshal(&spec)
+	require.NoError(t, err)
+
+	assert.Contains(t, string(out), "hostnamePrefix: heimdall\n")
 }
 
 func TestIdentityConvertMachineID(t *testing.T) {

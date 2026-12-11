@@ -19,6 +19,7 @@ import (
 	"github.com/siderolabs/go-procfs/procfs"
 	"go.uber.org/zap"
 
+	clusteradapter "github.com/siderolabs/talos/internal/app/machined/pkg/adapters/cluster"
 	talosconfig "github.com/siderolabs/talos/pkg/machinery/config"
 	"github.com/siderolabs/talos/pkg/machinery/nethelpers"
 	"github.com/siderolabs/talos/pkg/machinery/resources/cluster"
@@ -111,31 +112,13 @@ func (ctrl *HostnameConfigController) Run(ctx context.Context, r controller.Runt
 			}
 
 			if cfgProvider.NetworkHostnameConfig() != nil {
-				switch cfgProvider.NetworkHostnameConfig().AutoHostname() {
-				case nethelpers.AutoHostnameKindOff:
-				case nethelpers.AutoHostnameKindAddr:
-					defaultAddr, err := safe.ReaderGet[*network.NodeAddress](ctx, r, resource.NewMetadata(network.NamespaceName, network.NodeAddressType, network.NodeAddressDefaultID, resource.VersionUndefined))
-					if err != nil {
-						if !state.IsNotFoundError(err) {
-							return fmt.Errorf("error getting config: %w", err)
-						}
-					} else {
-						specs = append(specs, ctrl.getDefault(defaultAddr))
-					}
-				case nethelpers.AutoHostnameKindStable:
-					var identity *cluster.Identity
+				autoHostname, err := ctrl.autoHostname(ctx, r, cfgProvider.NetworkHostnameConfig().AutoHostname())
+				if err != nil {
+					return err
+				}
 
-					identity, err = safe.ReaderGet[*cluster.Identity](ctx, r, resource.NewMetadata(cluster.NamespaceName, cluster.IdentityType, cluster.LocalIdentity, resource.VersionUndefined))
-					if err != nil {
-						if !state.IsNotFoundError(err) {
-							return fmt.Errorf("error getting local identity: %w", err)
-						}
-					} else {
-						nodeID := identity.TypedSpec().NodeID
-
-						stableHostname := ctrl.getStableDefault(nodeID)
-						specs = append(specs, *stableHostname)
-					}
+				if autoHostname.Hostname != "" {
+					specs = append(specs, autoHostname)
 				}
 			}
 		}
@@ -172,27 +155,69 @@ func (ctrl *HostnameConfigController) apply(ctx context.Context, r controller.Ru
 	return nil
 }
 
-func (ctrl *HostnameConfigController) getStableDefault(nodeID string) *network.HostnameSpecSpec {
+// autoHostname generates the hostname the machine configuration asks for.
+//
+// The prefix comes from the node identity, so the hostname waits for the
+// identity: a node upgraded from Talos keeps its talos- prefix, while a new
+// node gets the HeimdallOS one, and neither changes its name during boot.
+func (ctrl *HostnameConfigController) autoHostname(ctx context.Context, r controller.Reader, kind nethelpers.AutoHostnameKind) (network.HostnameSpecSpec, error) {
+	if kind == nethelpers.AutoHostnameKindOff {
+		return network.HostnameSpecSpec{}, nil
+	}
+
+	identity, err := safe.ReaderGet[*cluster.Identity](ctx, r, resource.NewMetadata(cluster.NamespaceName, cluster.IdentityType, cluster.LocalIdentity, resource.VersionUndefined))
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return network.HostnameSpecSpec{}, nil
+		}
+
+		return network.HostnameSpecSpec{}, fmt.Errorf("error getting local identity: %w", err)
+	}
+
+	prefix := clusteradapter.IdentitySpec(identity.TypedSpec()).HostnamePrefix()
+
+	switch kind { //nolint:exhaustive // AutoHostnameKindOff is handled above.
+	case nethelpers.AutoHostnameKindAddr:
+		defaultAddr, err := safe.ReaderGet[*network.NodeAddress](ctx, r, resource.NewMetadata(network.NamespaceName, network.NodeAddressType, network.NodeAddressDefaultID, resource.VersionUndefined))
+		if err != nil {
+			if state.IsNotFoundError(err) {
+				return network.HostnameSpecSpec{}, nil
+			}
+
+			return network.HostnameSpecSpec{}, fmt.Errorf("error getting default node address: %w", err)
+		}
+
+		return addressHostname(prefix, defaultAddr), nil
+	case nethelpers.AutoHostnameKindStable:
+		return stableHostname(prefix, identity.TypedSpec().NodeID), nil
+	default:
+		return network.HostnameSpecSpec{}, nil
+	}
+}
+
+// stableHostname derives a hostname from the node ID: <prefix>-xxx-yyy.
+func stableHostname(prefix, nodeID string) network.HostnameSpecSpec {
 	hashBytes := sha256.Sum256([]byte(nodeID))
 	b36 := strings.ToLower(base36.EncodeBytes(hashBytes[:8]))
 
-	hostname := fmt.Sprintf("talos-%s-%s", b36[1:4], b36[4:7])
-
-	return &network.HostnameSpecSpec{
-		Hostname:    hostname,
+	return network.HostnameSpecSpec{
+		Hostname:    fmt.Sprintf("%s-%s-%s", prefix, b36[1:4], b36[4:7]),
 		ConfigLayer: network.ConfigDefault,
 	}
 }
 
-func (ctrl *HostnameConfigController) getDefault(defaultAddr *network.NodeAddress) (spec network.HostnameSpecSpec) {
+// addressHostname derives a hostname from the default node address: <prefix>-10-5-0-2.
+func addressHostname(prefix string, defaultAddr *network.NodeAddress) network.HostnameSpecSpec {
 	if defaultAddr == nil || len(defaultAddr.TypedSpec().Addresses) != 1 {
-		return spec
+		return network.HostnameSpecSpec{}
 	}
 
-	spec.Hostname = fmt.Sprintf("talos-%s", strings.ReplaceAll(strings.ReplaceAll(defaultAddr.TypedSpec().Addresses[0].Addr().String(), ":", ""), ".", "-"))
-	spec.ConfigLayer = network.ConfigDefault
+	addr := strings.NewReplacer(":", "", ".", "-").Replace(defaultAddr.TypedSpec().Addresses[0].Addr().String())
 
-	return spec
+	return network.HostnameSpecSpec{
+		Hostname:    fmt.Sprintf("%s-%s", prefix, addr),
+		ConfigLayer: network.ConfigDefault,
+	}
 }
 
 func (ctrl *HostnameConfigController) parseCmdline(logger *zap.Logger) (spec network.HostnameSpecSpec) {

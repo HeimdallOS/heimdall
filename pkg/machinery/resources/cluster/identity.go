@@ -32,6 +32,14 @@ type IdentitySpec struct {
 	// NodeID is a random value which is persisted across reboots,
 	// but it gets reset on wipe.
 	NodeID string `yaml:"nodeId" protobuf:"1"`
+	// HostnamePrefix starts the hostname that the node generates for itself
+	// when the machine configuration asks for an automatic hostname.
+	//
+	// It is set once, when the identity is created, so a node keeps its
+	// hostname (and its Kubernetes node name) across upgrades. An identity
+	// written before the field existed has it empty, which means
+	// constants.LegacyHostnamePrefix.
+	HostnamePrefix string `yaml:"hostnamePrefix,omitempty" protobuf:"2"`
 }
 
 // NewIdentity initializes a Identity resource.

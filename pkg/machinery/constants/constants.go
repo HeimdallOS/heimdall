@@ -379,8 +379,12 @@ const (
 	// DefaultControlPlanePort is the default port to use for the control plane.
 	DefaultControlPlanePort = 6443
 
-	// KubeletImage is the enforced kubelet image to use.
-	KubeletImage = "ghcr.io/siderolabs/kubelet"
+	// KubeletImage is the default kubelet image.
+	//
+	// HeimdallOS builds it from the signed upstream kubelet binaries
+	// (.github/workflows/heimdall-kubelet.yaml), so nodes do not pull from
+	// Sidero's registry by default.
+	KubeletImage = "ghcr.io/heimdallos/kubelet"
 
 	// KubeProxyImage is the enforced kube-proxy image to use for the control plane.
 	KubeProxyImage = "registry.k8s.io/kube-proxy"
@@ -1653,6 +1657,16 @@ var ValidEffects = []string{
 	"PreferNoSchedule",
 	"NoExecute",
 }
+
+// HostnamePrefix starts the hostname a node generates for itself when its
+// node identity is created by HeimdallOS: heimdall-xxx-yyy, or heimdall-<address>.
+const HostnamePrefix = "heimdall"
+
+// LegacyHostnamePrefix starts the generated hostname of a node whose identity
+// was created by Talos or by an earlier HeimdallOS build. Such a node keeps
+// the prefix, because changing it would rename the Kubernetes node and the
+// etcd member.
+const LegacyHostnamePrefix = "talos"
 
 // OSReleaseTemplate is the template for /etc/os-release.
 //

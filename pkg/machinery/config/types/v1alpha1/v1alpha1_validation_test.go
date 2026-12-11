@@ -2408,7 +2408,7 @@ func TestValidateKubernetesVersions(t *testing.T) {
 					},
 				},
 			},
-			expectedError: "1 error occurred:\n\t* kubelet image is not valid: version of Kubernetes 1.24.0 is too old to be used with Talos VERSION\n\n",
+			expectedError: "1 error occurred:\n\t* kubelet image is not valid: version of Kubernetes 1.24.0 is too old to be used with node version VERSION\n\n",
 		},
 		{
 			name: "old api-server version",
@@ -2430,7 +2430,7 @@ func TestValidateKubernetesVersions(t *testing.T) {
 					},
 				},
 			},
-			expectedError: "1 error occurred:\n\t* kube-apiserver image is not valid: version of Kubernetes 1.24.0 is too old to be used with Talos VERSION\n\n",
+			expectedError: "1 error occurred:\n\t* kube-apiserver image is not valid: version of Kubernetes 1.24.0 is too old to be used with node version VERSION\n\n",
 		},
 		{
 			name: "old controller-manager and scheduler version",
@@ -2458,7 +2458,7 @@ func TestValidateKubernetesVersions(t *testing.T) {
 					},
 				},
 			},
-			expectedError: "2 errors occurred:\n\t* kube-controller-manager image is not valid: version of Kubernetes 1.24.0 is too old to be used with Talos VERSION\n\t* kube-scheduler image is not valid: version of Kubernetes 1.24.0 is too old to be used with Talos VERSION\n\n", //nolint:lll
+			expectedError: "2 errors occurred:\n\t* kube-controller-manager image is not valid: version of Kubernetes 1.24.0 is too old to be used with node version VERSION\n\t* kube-scheduler image is not valid: version of Kubernetes 1.24.0 is too old to be used with node version VERSION\n\n", //nolint:lll
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

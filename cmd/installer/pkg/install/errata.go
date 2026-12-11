@@ -65,14 +65,14 @@ func readHostTalosVersion() (*compatibility.TalosVersion, error) {
 
 	resp, err := c.Version(ctx)
 	if err != nil {
-		return nil, xerrors.NewTaggedf[EnvironmentTag]("error getting Talos version: %w", err)
+		return nil, xerrors.NewTaggedf[EnvironmentTag]("error getting the host version: %w", err)
 	}
 
 	hostVersion := unpack(resp.Messages)
 
 	talosVersion, err := compatibility.ParseTalosVersion(hostVersion.Version)
 	if err != nil {
-		return nil, xerrors.NewTaggedf[EnvironmentTag]("error parsing Talos version: %w", err)
+		return nil, xerrors.NewTaggedf[EnvironmentTag]("error parsing the host version: %w", err)
 	}
 
 	return talosVersion, nil

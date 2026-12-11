@@ -42,10 +42,10 @@ type NamespaceDefinition struct {
 // Namespaces returns a list of resource namespaces registered in Talos.
 func Namespaces() []NamespaceDefinition {
 	return []NamespaceDefinition{
-		{v1alpha1.NamespaceName, "Talos v1alpha1 subsystems glue resources."},
+		{v1alpha1.NamespaceName, "Resources that tie the v1alpha1 subsystems together."},
 		{cluster.NamespaceName, "Cluster configuration and discovery resources."},
 		{cluster.RawNamespaceName, "Cluster unmerged raw resources."},
-		{config.NamespaceName, "Talos node configuration."},
+		{config.NamespaceName, "Node configuration."},
 		{etcd.NamespaceName, "etcd resources."},
 		{files.NamespaceName, "Files and file-like resources."},
 		{hardware.NamespaceName, "Hardware resources."},
@@ -55,7 +55,7 @@ func Namespaces() []NamespaceDefinition {
 		{network.NamespaceName, "Networking resources."},
 		{network.ConfigNamespaceName, "Networking configuration resources."},
 		{cri.NamespaceName, "CRI Seccomp resources."},
-		{containers.NamespaceName, "Talos-managed container resources."},
+		{containers.NamespaceName, "Containers that the node manages."},
 		{secrets.NamespaceName, "Resources with secret material."},
 		{security.NamespaceName, "Security resources."},
 		{perf.NamespaceName, "Stats resources."},

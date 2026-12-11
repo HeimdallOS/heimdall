@@ -16,6 +16,7 @@ import (
 
 	"github.com/siderolabs/talos/pkg/imager/utils"
 	"github.com/siderolabs/talos/pkg/machinery/imager/quirks"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 const (
@@ -49,15 +50,15 @@ func VolumeID(label string) string {
 	return label
 }
 
-// Label returns an ISO full label for a given version.
-func Label(version string, secureboot bool) string {
-	label := "Talos-"
+// Label returns an ISO full label for a given version tag.
+func Label(tag string, secureboot bool) string {
+	label := version.Name + "-"
 
 	if secureboot {
 		label += "SB-"
 	}
 
-	return label + version
+	return label + tag
 }
 
 // ExecutorOptions defines the iso generation options.

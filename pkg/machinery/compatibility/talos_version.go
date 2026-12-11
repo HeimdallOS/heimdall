@@ -132,17 +132,17 @@ func (v *TalosVersion) UpgradeableFrom(host *TalosVersion) error {
 	minHostUpgradeVersionCore := ordered.MakeTriple(minHostUpgradeVersion.Major, minHostUpgradeVersion.Minor, minHostUpgradeVersion.Patch)
 
 	if hostCore.LessThan(minHostUpgradeVersionCore) {
-		return fmt.Errorf("host version %s is too old to upgrade to Talos %s", host.version.String(), v.version.String())
+		return fmt.Errorf("host version %s is too old to upgrade to %s", host.version.String(), v.version.String())
 	}
 
 	maxHostDowngradeVersionCore := ordered.MakeTriple(maxHostDowngradeVersion.Major, maxHostDowngradeVersion.Minor, maxHostDowngradeVersion.Patch)
 
 	if hostCore.Compare(maxHostDowngradeVersionCore) >= 0 {
-		return fmt.Errorf("host version %s is too new to downgrade to Talos %s", host.version.String(), v.version.String())
+		return fmt.Errorf("host version %s is too new to downgrade to %s", host.version.String(), v.version.String())
 	}
 
 	if slices.ContainsFunc(deniedHostUpgradeVersions, host.version.EQ) {
-		return fmt.Errorf("host version %s is denied for upgrade to Talos %s", host.version.String(), v.version.String())
+		return fmt.Errorf("host version %s is denied for upgrade to %s", host.version.String(), v.version.String())
 	}
 
 	return nil

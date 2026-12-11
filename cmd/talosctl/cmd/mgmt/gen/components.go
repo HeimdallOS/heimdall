@@ -26,7 +26,7 @@ type componentFlags struct {
 
 func (c *componentFlags) addFlags(flags *pflag.FlagSet, what string) {
 	flags.BoolVar(&c.withKubernetes, withKubernetesFlagName, true,
-		fmt.Sprintf("generate Kubernetes %s; disable to run Talos without Kubernetes (e.g. for containers or virtual machines only)", what))
+		fmt.Sprintf("generate Kubernetes %s; disable to run the nodes without Kubernetes (e.g. for containers or virtual machines only)", what))
 	flags.BoolVar(&c.withEtcd, withEtcdFlagName, true,
 		fmt.Sprintf("generate etcd %s; follows --%s unless set", what, withKubernetesFlagName))
 }
@@ -40,7 +40,7 @@ func (c *componentFlags) resolve(flags *pflag.FlagSet, versionContract *config.V
 	}
 
 	if c.withKubernetes && !c.withEtcd {
-		return nil, fmt.Errorf("--%s=false requires --%s=false: Kubernetes on Talos needs etcd", withEtcdFlagName, withKubernetesFlagName)
+		return nil, fmt.Errorf("--%s=false requires --%s=false: Kubernetes needs etcd", withEtcdFlagName, withKubernetesFlagName)
 	}
 
 	if c.withKubernetes {

@@ -356,7 +356,7 @@ func (r *rotator) verifyConnectivity(ctx context.Context, c *client.Client, labe
 			}
 
 			if !contract.PQCSupported() {
-				return fmt.Errorf("node %s runs Talos %s, which doesn't support a post-quantum (ML-DSA) Talos CA, Talos v1.15+ is required", node.InternalIP, tag)
+				return fmt.Errorf("node %s runs version %s, which doesn't support a post-quantum (ML-DSA) Talos API CA; v1.15 or later is required", node.InternalIP, tag)
 			}
 		}
 

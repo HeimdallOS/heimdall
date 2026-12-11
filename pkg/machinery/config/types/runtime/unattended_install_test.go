@@ -92,7 +92,7 @@ func TestUnattendedInstallValidate(t *testing.T) {
 			cfg:           runtime.NewUnattendedInstallConfigV1Alpha1,
 			expectedError: "provisioning.diskSelector.match is required",
 			expectedWarnings: []string{
-				"installer.image is not set, if Talos is not booted from asset built by Image Factory, installation will fail",
+				"installer.image is not set: unless the node booted from an image built by an Image Factory, installation will fail",
 			},
 		},
 		{
@@ -104,7 +104,7 @@ func TestUnattendedInstallValidate(t *testing.T) {
 				return cfg
 			},
 			expectedWarnings: []string{
-				"installer.image is not set, if Talos is not booted from asset built by Image Factory, installation will fail",
+				"installer.image is not set: unless the node booted from an image built by an Image Factory, installation will fail",
 			},
 		},
 		{

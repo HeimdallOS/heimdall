@@ -20,7 +20,7 @@ func (PXE) Name() string { return "pxe" }
 
 // Description implements the Preset interface.
 func (PXE) Description() string {
-	return "Configure Talos to boot via PXE from the Image Factory."
+	return "Configure the nodes to boot via PXE from the Image Factory."
 }
 
 // ModifyOptions implements the Preset interface.

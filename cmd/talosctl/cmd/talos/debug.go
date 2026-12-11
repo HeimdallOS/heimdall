@@ -50,7 +50,7 @@ func init() {
 var debugCmd = &cobra.Command{
 	Use:   "debug [<image-tar-path|image ref>]",
 	Short: "Run a debug container from an image archive or reference",
-	Example: `  # Run a debug container from a local tar archive (image will be loaded into Talos from the archive)
+	Example: `  # Run a debug container from a local tar archive (image will be loaded into the node from the archive)
     talosctl debug ./debug-tools.tar --args /bin/sh
 
   # Run a debug container from an image reference (Talos will pull the image if not present)

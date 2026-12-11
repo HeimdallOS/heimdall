@@ -67,13 +67,13 @@ func TestValidateMemoryLimitConfiguration(t *testing.T) {
 			name:        "systemReserved memory",
 			extraConfig: map[string]any{"systemReserved": map[string]any{"memory": "1Gi", "cpu": "1"}},
 
-			expectedError: `kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: Talos derives it from the limit`,
+			expectedError: `kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: the node derives it from the limit`,
 		},
 		{
 			name:        "typed systemReserved memory",
 			extraConfig: map[string]any{"systemReserved": map[string]string{"memory": "1Gi"}},
 
-			expectedError: `kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: Talos derives it from the limit`,
+			expectedError: `kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: the node derives it from the limit`,
 		},
 		{
 			name:        "typed enforcement without pods",
@@ -107,7 +107,7 @@ func TestValidateMemoryLimitConfiguration(t *testing.T) {
 				"kubeReservedCgroup":     "kubepods/",
 			},
 
-			expectedError: `kubelet configuration field "kubeReservedCgroup" "kubepods/" is a Talos-managed cgroup: ` +
+			expectedError: `kubelet configuration field "kubeReservedCgroup" "kubepods/" is a cgroup the node manages: ` +
 				`it cannot be enforced with "kube-reserved" together with the kubepods memory limit`,
 		},
 		{
@@ -170,7 +170,7 @@ func TestValidateMemoryLimitConfiguration(t *testing.T) {
 			extraArgs:   map[string][]string{"system-reserved": {"cpu=500m"}},
 
 			expectedError: `kubelet argument "system-reserved" conflicts with the kubepods memory limit: use the "systemReserved" configuration field instead` + "\n" +
-				`kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: Talos derives it from the limit`,
+				`kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: the node derives it from the limit`,
 		},
 		{
 			name: "underscore argument aliases",
@@ -342,13 +342,13 @@ func TestValidateWorkloadRootConfiguration(t *testing.T) {
 			name:      "configuration directory",
 			extraArgs: map[string][]string{"config-dir": {"/etc/kubernetes/kubelet.conf.d"}},
 
-			expectedError: `kubelet argument "config-dir" conflicts with WorkloadResourceConfig: drop-in files can enforce reservations on the Talos-managed cgroups unseen`,
+			expectedError: `kubelet argument "config-dir" conflicts with WorkloadResourceConfig: drop-in files can enforce reservations on the cgroups the node manages unseen`,
 		},
 		{
 			name:      "configuration directory alias",
 			extraArgs: map[string][]string{"config_dir": {"/etc/kubernetes/kubelet.conf.d"}},
 
-			expectedError: `kubelet argument "config_dir" conflicts with WorkloadResourceConfig: drop-in files can enforce reservations on the Talos-managed cgroups unseen`,
+			expectedError: `kubelet argument "config_dir" conflicts with WorkloadResourceConfig: drop-in files can enforce reservations on the cgroups the node manages unseen`,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -371,5 +371,5 @@ func TestValidateWorkloadRootConfiguration(t *testing.T) {
 
 // rootError is the error ValidateWorkloadRootReservations reports for one enforcement key on a Talos-owned root.
 func rootError(field, cgroupName, key string) string {
-	return fmt.Sprintf(`kubelet configuration field %q %q is a Talos-managed cgroup: it cannot be enforced with "enforceNodeAllocatable" %q`, field, cgroupName, key)
+	return fmt.Sprintf(`kubelet configuration field %q %q is a cgroup the node manages: it cannot be enforced with "enforceNodeAllocatable" %q`, field, cgroupName, key)
 }

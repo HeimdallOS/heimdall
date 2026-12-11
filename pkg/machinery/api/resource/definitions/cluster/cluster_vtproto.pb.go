@@ -307,6 +307,13 @@ func (m *IdentitySpec) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if len(m.HostnamePrefix) > 0 {
+		i -= len(m.HostnamePrefix)
+		copy(dAtA[i:], m.HostnamePrefix)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.HostnamePrefix)))
+		i--
+		dAtA[i] = 0x12
+	}
 	if len(m.NodeId) > 0 {
 		i -= len(m.NodeId)
 		copy(dAtA[i:], m.NodeId)
@@ -757,6 +764,10 @@ func (m *IdentitySpec) SizeVT() (n int) {
 	var l int
 	_ = l
 	l = len(m.NodeId)
+	if l > 0 {
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	l = len(m.HostnamePrefix)
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
@@ -1216,6 +1227,7 @@ func (m *AffiliateSpec) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
+
 func (m *ConfigSpec) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -1479,6 +1491,7 @@ func (m *ConfigSpec) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
+
 func (m *ControlPlane) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -1549,6 +1562,7 @@ func (m *ControlPlane) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
+
 func (m *IdentitySpec) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -1610,6 +1624,38 @@ func (m *IdentitySpec) UnmarshalVT(dAtA []byte) error {
 			}
 			m.NodeId = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field HostnamePrefix", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.HostnamePrefix = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
@@ -1632,6 +1678,7 @@ func (m *IdentitySpec) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
+
 func (m *InfoSpec) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -1747,6 +1794,7 @@ func (m *InfoSpec) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
+
 func (m *KubeSpanAffiliateSpec) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -2000,6 +2048,7 @@ func (m *KubeSpanAffiliateSpec) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
+
 func (m *MemberSpec) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -2244,6 +2293,7 @@ func (m *MemberSpec) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
+
 func (m *ServiceEndpoint) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0

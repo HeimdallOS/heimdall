@@ -87,7 +87,7 @@ func (p *Profile) Validate() error {
 	}
 
 	if p.SecureBootEnabled() && !quirks.New(p.Version).SupportsUKI() {
-		return xerrors.NewTaggedf[UnsupportedTag]("secureboot is not supported for Talos version %q", p.Version)
+		return xerrors.NewTaggedf[UnsupportedTag]("secureboot is not supported for version %q", p.Version)
 	}
 
 	switch p.Output.Kind {

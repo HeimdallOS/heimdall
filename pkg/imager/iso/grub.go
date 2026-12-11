@@ -15,6 +15,7 @@ import (
 	"github.com/siderolabs/talos/pkg/imager/utils"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/imager/quirks"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 //go:embed grub.cfg
@@ -48,9 +49,11 @@ func (options Options) CreateGRUB(printf func(string, ...any)) (Generator, error
 	}
 
 	if err = tmpl.Execute(&grubCfg, struct {
+		Name           string
 		Cmdline        string
 		AddResetOption bool
 	}{
+		Name:           version.Name,
 		Cmdline:        options.Cmdline,
 		AddResetOption: quirks.New(options.Version).SupportsResetGRUBOption(),
 	}); err != nil {
