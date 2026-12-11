@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Builds HeimdallOS images into a registry on the runner, boots a QEMU
+# cluster from them and runs the short integration tests. A run takes more
+# than an hour, so it starts on demand: run the workflow by hand on a branch,
+# or add the e2e-qemu label to a pull request.
+name: e2e-qemu
+"on":
+  workflow_dispatch: {}
+  pull_request:
+    types:
+      - labeled
+      - synchronize
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  LOCAL_REGISTRY: 127.0.0.1:5005
+  CLUSTER_REGISTRY: 172.20.1.1:5005
+  USERNAME: heimdallos
+  PLATFORM: linux/amd64
+  BUILDER: heimdall-release
+jobs:
+  e2e-qemu:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e-qemu')
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 360
+    steps:
+      - name: remove files left by an earlier run
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: version
+        # Integration tests derive the machine configuration contract from
+        # the version, so a test build carries a version of the current minor.
+        run: |
+          {
+            echo "TAG=v1.15.0-e2e.${GITHUB_RUN_NUMBER}"
+            echo "ABBREV_TAG=v1.15.0-e2e.${GITHUB_RUN_NUMBER}"
+            echo "SHA=$(git rev-parse --short=8 HEAD)"
+          } >> "${GITHUB_ENV}"
+      - name: install crane and cosign
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: start the local registry
+        run: |
+          docker rm -f heimdall-e2e-registry heimdall-release-registry 2>/dev/null || true
+          docker run -d --name heimdall-e2e-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: set up the builder
+        run: |
+          cat > "${RUNNER_TEMP}/buildkitd.toml" <<EOF
+          [registry."${LOCAL_REGISTRY}"]
+            http = true
+            insecure = true
+          EOF
+          if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
+            docker buildx create --name "${BUILDER}" --driver docker-container \
+              --driver-opt network=host --buildkitd-config "${RUNNER_TEMP}/buildkitd.toml"
+          fi
+          docker buildx use "${BUILDER}"
+          docker buildx inspect --bootstrap
+      - name: build the kernel, initramfs and test tools
+        run: |
+          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
+      - name: build the installer
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: |
+          make installer-base imager PUSH=true
+          make installer
+      - name: boot a QEMU cluster and run the short integration tests
+        env:
+          IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
+          SHORT_INTEGRATION_TEST: "yes"
+          REGISTRY_MIRROR_FLAGS: "no"
+          WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
+          QEMU_CONTROLPLANES: "1"
+          QEMU_WORKERS: "1"
+          QEMU_CPUS: "4"
+          QEMU_MEMORY_CONTROLPLANES: "6144"
+          QEMU_MEMORY_WORKERS: "4096"
+        run: hack/heimdall/e2e-qemu.sh
+      - name: collect the cluster logs
+        if: always()
+        run: |
+          mkdir -p logs
+          sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
+          sudo chown -R "$(id -u)" logs
+      - name: save the cluster logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-qemu-logs
+          path: logs
+          retention-days: 7
+      - name: clean up
+        if: always()
+        run: |
+          if [[ -x _out/talosctl-linux-amd64 ]]; then
+            sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+          fi
+          docker rm -f heimdall-e2e-registry || true
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz

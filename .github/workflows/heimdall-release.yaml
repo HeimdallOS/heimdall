@@ -150,8 +150,7 @@ jobs:
           QEMU_MEMORY_CONTROLPLANES: "6144"
           QEMU_MEMORY_WORKERS: "4096"
         run: |
-          sudo -E HOME=/root PATH="${PATH}" _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
-          sudo -E HOME=/root PATH="${PATH}" make e2e-qemu
+          hack/heimdall/e2e-qemu.sh
       - name: push the images to ghcr.io
         id: push
         env:
@@ -217,7 +216,7 @@ jobs:
         if: always()
         run: |
           if [[ -x _out/talosctl-linux-amd64 ]]; then
-            sudo -E HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+            sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
           fi
           docker rm -f heimdall-release-registry || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz release-files
