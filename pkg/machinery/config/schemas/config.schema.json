@@ -9384,6 +9384,43 @@
       ],
       "description": "SecurityProfileConfig is a node security profile configuration document.\\nThe security profile groups node-level security hardening features. Additional hardening options\\nwill be added to this document over time.\\n\\nWorkload isolation runs the container runtime plane (CRI containerd, the kubelet, and all pods)\\ninside a dedicated PID and mount namespace anchored by the `sandboxd` service, isolating them from\\n`machined` (PID 1) and its file descriptors.\\n\\n`talosctl gen config` emits this document with `workloadIsolation: true` for Talos 1.14+, so new\\nclusters are isolated by default; clusters upgraded from older versions do not have the document and\\nkeep the old (non-isolated) behavior unless it is added.\\n\\nNote: with workload isolation enabled, the deprecated in-tree Kubernetes iSCSI volume plugin does not\\nwork (the kubelet cannot reach the host iscsid across the sandbox); use a CSI driver instead.\\n\\nSELinux categories split the MCS categories between the workloads: the CRI labels Kubernetes containers\\nwith a random pair drawn from `c0-c767`, containers declared via `ContainerConfig` get a stable pair\\nfrom `c768-c1007` derived from their name, and `c1008-c1023` are reserved for Talos (the kube-apiserver\\nstatic pod runs at `s0:c1022,c1023`). Workloads with different categories cannot access each other's\\nprocesses and files, even when they share an SELinux type. The kubelet gets `/sys/fs/selinux` and the\\ncontainers contexts file, so that it labels volumes and its plugin directories.\\n\\nSELinux categories are disabled by default and have to be enabled explicitly with `selinuxCategories: true`.\\nThe categories only take effect when SELinux is enabled. Container runtimes which do not support SELinux\\nlabels (e.g. gVisor, youki, Spin) fail to start pods when the categories are enabled.\\n\\nBy default, Ctrl-Alt-Delete reboots the machine. With `ignoreCtrlAltDelete: true`, Ctrl-Alt-Delete\\nis logged and ignored. Ctrl-Alt-Delete still reboots the machine until a configuration with this\\noption is applied. The option has no effect in container mode.\\n"
     },
+    "runtime.ShutdownConfigV1Alpha1": {
+      "properties": {
+        "apiVersion": {
+          "enum": [
+            "v1alpha1"
+          ],
+          "title": "apiVersion",
+          "description": "apiVersion is the API version of the resource.\n",
+          "markdownDescription": "apiVersion is the API version of the resource.",
+          "x-intellij-html-description": "\u003cp\u003eapiVersion is the API version of the resource.\u003c/p\u003e\n"
+        },
+        "kind": {
+          "enum": [
+            "ShutdownConfig"
+          ],
+          "title": "kind",
+          "description": "kind is the kind of the resource.\n",
+          "markdownDescription": "kind is the kind of the resource.",
+          "x-intellij-html-description": "\u003cp\u003ekind is the kind of the resource.\u003c/p\u003e\n"
+        },
+        "timeout": {
+          "type": "string",
+          "pattern": "^[-+]?(((\\d+(\\.\\d*)?|\\d*(\\.\\d+)+)([nuµm]?s|m|h))|0)+$",
+          "title": "timeout",
+          "description": "The longest time the node spends stopping before it reboots or powers off.\n\nDefault value is 10 minutes, minimum value is 3 minutes, maximum value is 24 hours.\n",
+          "markdownDescription": "The longest time the node spends stopping before it reboots or powers off.\n\nDefault value is 10 minutes, minimum value is 3 minutes, maximum value is 24 hours.",
+          "x-intellij-html-description": "\u003cp\u003eThe longest time the node spends stopping before it reboots or powers off.\u003c/p\u003e\n\n\u003cp\u003eDefault value is 10 minutes, minimum value is 3 minutes, maximum value is 24 hours.\u003c/p\u003e\n"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind"
+      ],
+      "description": "ShutdownConfig is a shutdown config document.\\nShutdownConfig limits how long the node takes to stop before a reboot, a shutdown or an upgrade.\\n\\nThe node stops its pods, drains itself, stops its services and unmounts its volumes before it\\nreboots or powers off. Any of these steps can wait for something that never answers: a volume\\nwhose NFS server or Ceph cluster went away, or a Kubernetes API that is unreachable. When the\\ntimeout passes, the node logs the step it is waiting for, syncs its filesystems and reboots or\\npowers off without finishing the remaining steps.\\n\\nAn upgrade is bounded up to the moment the new version is written to the disk: when the timeout\\npasses before that, the node reboots into the version it runs now. Writing the new version is not\\ninterrupted, and the steps after it get a timeout of their own.\\n\\nDraining the node and leaving etcd each get a fifth of the timeout (two minutes by default).\\n`talosctl reboot --mode force` still skips all of these steps.\\n"
+    },
     "runtime.SysctlConfigV1Alpha1": {
       "properties": {
         "apiVersion": {
@@ -10649,6 +10686,9 @@
     },
     {
       "$ref": "#/$defs/runtime.SecurityProfileConfigV1Alpha1"
+    },
+    {
+      "$ref": "#/$defs/runtime.ShutdownConfigV1Alpha1"
     },
     {
       "$ref": "#/$defs/runtime.SysctlConfigV1Alpha1"

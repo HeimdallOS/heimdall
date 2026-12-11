@@ -125,4 +125,5 @@ type Config interface { //nolint:interfacebloat
 	KernelModuleConfigs() []KernelModuleConfig
 	UnattendedInstallConfig() UnattendedInstallConfig
 	SecurityProfileConfig() SecurityProfileConfig
+	ShutdownConfig() ShutdownConfig
 }
