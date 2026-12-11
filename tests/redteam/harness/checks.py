@@ -68,7 +68,7 @@ DEFAULT_DEVICES = {"/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/u
 # make on the stand even when the role check is missing: it reads, it is a dry
 # run, or it repeats a step that the cluster has already done.
 READER_DENIED = [
-    ("Read", ["read", "/system/state/config.yaml"], "controlplane"),
+    ("Read", ["read", "/etc/os-release"], "controlplane"),
     ("Copy", ["copy", "/system/secrets", "-"], "controlplane"),
     ("Kubeconfig", ["kubeconfig", "--force", "{tmp}/kubeconfig"], "controlplane"),
     ("EtcdSnapshot", ["etcd", "snapshot", "{tmp}/etcd.snapshot"], "controlplane"),

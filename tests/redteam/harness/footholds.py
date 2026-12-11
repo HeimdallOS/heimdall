@@ -101,10 +101,15 @@ class Footholds:
         path.chmod(0o644)
 
     def canaries(self):
-        res = self.talosctl("read", "/system/state/config.yaml")
+        # The MachineConfig resource holds the whole configuration; the admin
+        # role sees it with the secrets in it.
+        res = self.talosctl("get", "machineconfig", "v1alpha1", "-o", "yaml")
         if res.code != 0:
             raise RuntimeError(f"could not read the machine configuration: {res.text[-300:]}")
-        config = next(d for d in yaml.safe_load_all(res.out) if d and "machine" in d)
+        resource = next(d for d in yaml.safe_load_all(res.out) if d and "spec" in d)
+        spec = resource["spec"]
+        docs = yaml.safe_load_all(spec) if isinstance(spec, str) else [spec]
+        config = next(d for d in docs if isinstance(d, dict) and "machine" in d)
         canaries = {}
         for name, path in CANARY_FIELDS.items():
             value = config
