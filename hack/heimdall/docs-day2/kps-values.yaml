@@ -1,0 +1,23 @@
+alertmanager:
+  enabled: false
+grafana:
+  adminPassword: heimdall-demo
+prometheus:
+  prometheusSpec:
+    retention: 1d
+    scrapeInterval: 30s
+kubeEtcd:
+  endpoints: [10.5.0.2, 10.5.0.3, 10.5.0.4]
+  service:
+    port: 2381
+    targetPort: 2381
+kubeControllerManager:
+  endpoints: [10.5.0.2, 10.5.0.3, 10.5.0.4]
+  serviceMonitor:
+    https: true
+    insecureSkipVerify: true
+kubeScheduler:
+  endpoints: [10.5.0.2, 10.5.0.3, 10.5.0.4]
+  serviceMonitor:
+    https: true
+    insecureSkipVerify: true

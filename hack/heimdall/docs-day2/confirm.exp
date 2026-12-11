@@ -1,0 +1,11 @@
+#!/usr/bin/expect -f
+# Runs a talosctl command and types the given answer at its confirmation prompt.
+# usage: confirm.exp ANSWER talosctl args...
+set timeout 120
+set answer [lindex $argv 0]
+spawn {*}[lrange $argv 1 end]
+expect {
+  "to confirm: " { sleep 2; send -- "$answer\r" }
+  eof { exit }
+}
+expect eof

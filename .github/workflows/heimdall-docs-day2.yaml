@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Records the day-2 operations pages of the documentation on a QEMU cluster of
+# three control plane nodes and one worker: upgrades and rollback, Kubernetes
+# upgrade, troubleshooting, monitoring, certificate rotation, etcd backup and
+# restore, control plane replacement, reset and wipe. The recordings and logs
+# are uploaded as an artifact. This workflow lives only on a temporary branch.
+name: docs-day2
+"on":
+  push:
+    branches:
+      - docs/day2-recordings
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: docs-day2
+  cancel-in-progress: true
+jobs:
+  record:
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 360
+    steps:
+      - name: remove what an earlier run left
+        run: |
+          if [[ -x /usr/local/bin/talosctl ]]; then
+            sudo env HOME=/home/demo talosctl cluster destroy --name ops 2>/dev/null || true
+          fi
+          sudo pkill -9 -f 'qemu-system.*ops-' || true
+          sudo pkill -9 -f 'qemu-launch' || true
+          sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"
+          sudo mkdir -p /home/demo
+          sudo chown "$(id -u):$(id -g)" /home/demo
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: download v1.15.0-dev.7
+        uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          run-id: 48741575030
+          github-token: ${{ github.token }}
+          path: /home/demo/img/v1.15.0-dev.7
+      - name: download v1.15.0-dev.8
+        uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          run-id: 48755981729
+          github-token: ${{ github.token }}
+          path: /home/demo/img/v1.15.0-dev.8
+      - name: tools
+        env:
+          HOME: /home/demo
+        run: |
+          ls -la ~/img/*/
+          missing=()
+          for p in expect jq unzip bsdextrautils qemu-system-x86 qemu-utils; do
+            dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
+          done
+          if (( ${#missing[@]} )); then
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+          mkdir -p ~/bin ~/out
+          curl -fsSLo ~/bin/asciinema https://github.com/asciinema/asciinema/releases/download/v3.2.1/asciinema-x86_64-unknown-linux-gnu
+          curl -fsSLo ~/bin/kubectl https://dl.k8s.io/release/v1.37.4/bin/linux/amd64/kubectl
+          curl -fsSL https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz | tar xz -C /tmp linux-amd64/helm
+          mv /tmp/linux-amd64/helm ~/bin/helm
+          chmod +x ~/bin/*
+          cp -r hack/heimdall/docs-day2 ~/day2
+          chmod +x ~/day2/*.sh ~/day2/*.py ~/day2/*.exp
+          ~/bin/asciinema --version; ~/bin/helm version --short; ~/bin/kubectl version --client
+      - name: build talosctl v1.15.0-dev.8
+        run: |
+          if docker buildx inspect heimdall-release >/dev/null 2>&1; then docker buildx use heimdall-release; fi
+          make talosctl-linux-amd64 TAG=v1.15.0-dev.8 ABBREV_TAG=v1.15.0-dev.8 SHA=11b437f8
+          sudo install -m 0755 _out/talosctl-linux-amd64 /usr/local/bin/talosctl
+          talosctl version --client
+      - name: record
+        env:
+          HOME: /home/demo
+        run: |
+          export PATH=$HOME/bin:$PATH
+          rec() {
+            echo "::group::$1"
+            asciinema rec --headless --window-size 110x32 -i 3 -f asciicast-v2 --overwrite \
+              -c "bash $HOME/day2/$1.sh" "$HOME/out/$1.cast" || true
+            sed -e 's/\\u001b\[[0-9;]*m//g' "$HOME/out/$1.cast" | tail -n 5 || true
+            echo "::endgroup::"
+          }
+          probe_reset() { : > ~/probe.log; }
+
+          rec 00-cluster
+          kubectl get nodes || exit 1
+          rec 01-workload
+          setsid nohup bash ~/day2/probe.sh ~/probe.log >/dev/null 2>&1 &
+          sleep 30
+          ~/day2/facts.sh before-upgrade
+          probe_reset; rec 02-upgrade; cp ~/probe.log ~/out/probe-02.log
+          ~/day2/facts.sh after-upgrade
+          rec 03-rollback
+          ~/day2/facts.sh after-rollback-and-upgrade
+          probe_reset; rec 04-upgrade-k8s; cp ~/probe.log ~/out/probe-04.log
+          rec 07-troubleshoot
+          rec 08-monitoring
+          (setsid nohup kubectl -n monitoring port-forward svc/kps-kube-prometheus-stack-prometheus 9090:9090 >/dev/null 2>&1 &)
+          (setsid nohup kubectl -n monitoring port-forward svc/kps-grafana 3000:80 >/dev/null 2>&1 &)
+          sleep 10
+          docker run --rm --network host -v "$HOME/day2:/w:ro" -v "$HOME/out:/out" \
+            mcr.microsoft.com/playwright/python:v1.52.0-noble python /w/shots.py /out || true
+          probe_reset; rec 09-rotate; cp ~/probe.log ~/out/probe-09.log
+          rec 05-etcd-backup
+          probe_reset; rec 06-etcd-disaster; cp ~/probe.log ~/out/probe-06.log
+          probe_reset; rec 10-replace-cp; cp ~/probe.log ~/out/probe-10.log
+          rec 11-reset
+      - name: collect logs
+        if: always()
+        env:
+          HOME: /home/demo
+        run: |
+          mkdir -p ~/out/state
+          sudo sh -c 'cp /home/demo/.talos/clusters/ops/*.log /home/demo/out/state/ 2>/dev/null; cp /home/demo/replace/*.log /home/demo/out/state/ 2>/dev/null' || true
+          cp ~/rotate/*.talosconfig ~/out/ 2>/dev/null || true
+          sudo chown -R "$(id -u)" ~/out
+          rm -f ~/out/*.talosconfig
+          ls -la ~/out
+      - name: upload the recordings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: day2-recordings
+          path: /home/demo/out
+          retention-days: 7
+      - name: clean up
+        if: always()
+        run: |
+          pkill -f 'probe.sh' || true
+          pkill -f 'port-forward' || true
+          sudo env HOME=/home/demo talosctl cluster destroy --name ops || true
+          sudo pkill -9 -f 'qemu-system.*ops-' || true
+          sudo pkill -9 -f 'qemu-launch' || true
+          sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"
