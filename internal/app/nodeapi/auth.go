@@ -97,44 +97,60 @@ func authorizeNode(c *caller, k *kind, verb string) error {
 // certificate, passing the user in request headers. Any other client must present a bearer
 // token, which kube-apiserver checks with a TokenReview. The request headers are trusted only
 // on a connection with the front-proxy certificate.
-//
-//nolint:gocyclo,cyclop
 func authenticateAggregated(ctx context.Context, r *http.Request, kube func(context.Context) (kubernetes.Interface, error)) (*caller, error) {
 	if r.TLS != nil && len(r.TLS.VerifiedChains) > 0 && len(r.TLS.PeerCertificates) > 0 {
-		if cn := r.TLS.PeerCertificates[0].Subject.CommonName; cn != FrontProxyClientName {
-			return nil, apierrors.NewUnauthorized(fmt.Sprintf("client certificate %q is not the front-proxy client of kube-apiserver", cn))
-		}
-
-		user := r.Header.Get(headerRemoteUser)
-		if user == "" {
-			return nil, apierrors.NewUnauthorized("the request names no user in " + headerRemoteUser)
-		}
-
-		c := &caller{
-			Aggregated: true,
-			User:       user,
-			UID:        r.Header.Get(headerRemoteUID),
-			Groups:     r.Header.Values(headerRemoteGroup),
-			Extra:      map[string][]string{},
-		}
-
-		for name, values := range r.Header {
-			suffix, ok := strings.CutPrefix(name, http.CanonicalHeaderKey(headerRemoteExtra))
-			if !ok || suffix == "" {
-				continue
-			}
-
-			key, err := url.PathUnescape(suffix)
-			if err != nil {
-				key = suffix
-			}
-
-			c.Extra[strings.ToLower(key)] = values
-		}
-
-		return c, nil
+		return callerFromFrontProxy(r)
 	}
 
+	return callerFromToken(ctx, r, kube)
+}
+
+// callerFromFrontProxy reads the user that kube-apiserver authenticated from the request headers.
+func callerFromFrontProxy(r *http.Request) (*caller, error) {
+	if cn := r.TLS.PeerCertificates[0].Subject.CommonName; cn != FrontProxyClientName {
+		return nil, apierrors.NewUnauthorized(fmt.Sprintf("client certificate %q is not the front-proxy client of kube-apiserver", cn))
+	}
+
+	user := r.Header.Get(headerRemoteUser)
+	if user == "" {
+		return nil, apierrors.NewUnauthorized("the request names no user in " + headerRemoteUser)
+	}
+
+	return &caller{
+		Aggregated: true,
+		User:       user,
+		UID:        r.Header.Get(headerRemoteUID),
+		Groups:     r.Header.Values(headerRemoteGroup),
+		Extra:      extraFromHeaders(r.Header),
+	}, nil
+}
+
+// extraFromHeaders collects the extra user attributes from the front-proxy headers. The
+// attribute name follows the header prefix, percent-encoded, and is compared in lower case.
+func extraFromHeaders(header http.Header) map[string][]string {
+	extra := map[string][]string{}
+
+	for name, values := range header {
+		suffix, ok := strings.CutPrefix(name, http.CanonicalHeaderKey(headerRemoteExtra))
+		if !ok || suffix == "" {
+			continue
+		}
+
+		key, err := url.PathUnescape(suffix)
+		if err != nil {
+			// A suffix which is not valid percent-encoding is used as it is, as kube-apiserver does.
+			key = suffix
+		}
+
+		extra[strings.ToLower(key)] = values
+	}
+
+	return extra
+}
+
+// callerFromToken checks the bearer token of a client which reached the port directly with a
+// TokenReview in kube-apiserver.
+func callerFromToken(ctx context.Context, r *http.Request, kube func(context.Context) (kubernetes.Interface, error)) (*caller, error) {
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || token == "" {
 		return nil, apierrors.NewUnauthorized("authenticate through kube-apiserver, or send a bearer token")

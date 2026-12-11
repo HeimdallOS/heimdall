@@ -176,7 +176,7 @@ func (s *Server) forward(ctx context.Context, t target, c *caller, nodeRole role
 
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("building the request to node %s: %w", t.Name, err)
 	}
 
 	req.Header.Set("Accept", "application/json")

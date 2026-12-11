@@ -114,23 +114,12 @@ type request struct {
 	subresource string
 }
 
-// ServeHTTP implements http.Handler.
-//
-//nolint:gocyclo,cyclop
+// ServeHTTP implements http.Handler: it authenticates the caller, answers discovery, and passes
+// resource requests to the handler of their verb after an authorization check.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	var (
-		c   *caller
-		err error
-	)
-
-	if r.TLS != nil && r.TLS.ServerName == AggregatedServerName {
-		c, err = authenticateAggregated(ctx, r, s.kubeClient)
-	} else {
-		c, err = authenticateNode(r)
-	}
-
+	c, err := s.authenticate(ctx, r)
 	if err != nil {
 		s.writeError(w, err)
 
@@ -139,30 +128,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	path := strings.TrimSuffix(r.URL.Path, "/")
 
-	switch path {
-	case "/healthz", "/livez", "/readyz":
-		w.Header().Set("Content-Type", "text/plain")
-		io.WriteString(w, "ok") //nolint:errcheck
-
-		return
-	case "/apis":
-		s.writeJSON(w, http.StatusOK, apiGroupList())
-
-		return
-	case "/apis/" + Group:
-		s.writeJSON(w, http.StatusOK, apiGroup())
-
-		return
-	case "/apis/" + GroupVersion:
-		all, err := kinds(ctx, s.local.machine.Resources())
-		if err != nil {
-			s.writeError(w, err)
-
-			return
-		}
-
-		s.writeJSON(w, http.StatusOK, apiResourceList(all))
-
+	if s.serveDiscovery(w, r, path) {
 		return
 	}
 
@@ -187,23 +153,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if c.Aggregated {
-		var client kubernetes.Interface
-
-		client, err = s.kubeClient(ctx)
-		if err == nil {
-			err = authorizeAggregated(ctx, client, c, req.kind, req.verb, req.name, req.subresource)
-		}
-	} else {
-		err = authorizeNode(c, req.kind, req.verb)
-	}
-
-	if err != nil {
+	if err = s.authorize(ctx, c, req); err != nil {
 		s.writeError(w, err)
 
 		return
 	}
 
+	s.dispatch(w, r, c, req)
+}
+
+// dispatch passes an authorized request to the handler of its verb, logging every action.
+func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req *request) {
 	if req.verb == verbCreate {
 		s.logger.Info("action requested",
 			zap.String("resource", req.kind.Plural),
@@ -224,7 +184,59 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-//nolint:gocyclo,cyclop
+// authenticate identifies the caller: kube-apiserver or a token holder on the aggregated server
+// name, a node API client on any other.
+func (s *Server) authenticate(ctx context.Context, r *http.Request) (*caller, error) {
+	if r.TLS != nil && r.TLS.ServerName == AggregatedServerName {
+		return authenticateAggregated(ctx, r, s.kubeClient)
+	}
+
+	return authenticateNode(r)
+}
+
+// authorize checks the request with Kubernetes RBAC for an aggregated caller, and with the node
+// API roles for a node API client.
+func (s *Server) authorize(ctx context.Context, c *caller, req *request) error {
+	if !c.Aggregated {
+		return authorizeNode(c, req.kind, req.verb)
+	}
+
+	client, err := s.kubeClient(ctx)
+	if err != nil {
+		return err
+	}
+
+	return authorizeAggregated(ctx, client, c, req.kind, req.verb, req.name, req.subresource)
+}
+
+// serveDiscovery answers the health and discovery paths, and reports whether path was one of them.
+func (s *Server) serveDiscovery(w http.ResponseWriter, r *http.Request, path string) bool {
+	switch path {
+	case "/healthz", "/livez", "/readyz":
+		w.Header().Set("Content-Type", "text/plain")
+		io.WriteString(w, "ok") //nolint:errcheck
+	case "/apis":
+		s.writeJSON(w, http.StatusOK, apiGroupList())
+	case "/apis/" + Group:
+		s.writeJSON(w, http.StatusOK, apiGroup())
+	case "/apis/" + GroupVersion:
+		all, err := kinds(r.Context(), s.local.machine.Resources())
+		if err != nil {
+			s.writeError(w, err)
+
+			return true
+		}
+
+		s.writeJSON(w, http.StatusOK, apiResourceList(all))
+	default:
+		return false
+	}
+
+	return true
+}
+
+// parseRequest finds the kind, the object name, the subresource and the verb of a request to a
+// path under the group version.
 func parseRequest(all []*kind, method, rest string, query map[string][]string) (*request, error) {
 	parts := strings.Split(rest, "/")
 
@@ -244,30 +256,62 @@ func parseRequest(all []*kind, method, rest string, query map[string][]string) (
 		return nil, errNotFound(req.kind, rest)
 	}
 
-	switch {
-	case method == http.MethodGet && req.subresource == subresourceLog && req.kind.HasLog:
-		req.verb = verbGet
-	case req.subresource != "":
-		return nil, errNotFound(req.kind, req.name+"/"+req.subresource)
-	case method == http.MethodGet && req.name == "":
-		req.verb = verbList
-
-		if w := query["watch"]; len(w) > 0 && w[0] != "false" && w[0] != "0" {
-			return nil, errMethodNotSupported(req.kind, "watch")
-		}
-	case method == http.MethodGet:
-		req.verb = verbGet
-	case method == http.MethodPost && req.name == "":
-		req.verb = verbCreate
-	default:
-		return nil, errMethodNotSupported(req.kind, strings.ToLower(method))
+	verb, err := verbOf(req, method, query)
+	if err != nil {
+		return nil, err
 	}
 
-	if !req.kind.allows(req.verb) {
-		return nil, errMethodNotSupported(req.kind, req.verb)
+	if !req.kind.allows(verb) {
+		return nil, errMethodNotSupported(req.kind, verb)
 	}
+
+	req.verb = verb
 
 	return req, nil
+}
+
+// verbOf maps the HTTP method of a request to the Kubernetes verb, refusing watch, which v1alpha1
+// does not serve.
+func verbOf(req *request, method string, query map[string][]string) (string, error) {
+	if req.subresource != "" {
+		return subresourceVerbOf(req, method)
+	}
+
+	switch {
+	case method == http.MethodGet && req.name == "":
+		if isWatch(query) {
+			return "", errMethodNotSupported(req.kind, "watch")
+		}
+
+		return verbList, nil
+	case method == http.MethodGet:
+		return verbGet, nil
+	case method == http.MethodPost && req.name == "":
+		return verbCreate, nil
+	default:
+		return "", errMethodNotSupported(req.kind, strings.ToLower(method))
+	}
+}
+
+// subresourceVerbOf maps a request for a subresource; the only one served is the log of a kind
+// that has one, read with GET.
+func subresourceVerbOf(req *request, method string) (string, error) {
+	if req.subresource != subresourceLog || !req.kind.HasLog {
+		return "", errNotFound(req.kind, req.name+"/"+req.subresource)
+	}
+
+	if method != http.MethodGet {
+		return "", errMethodNotSupported(req.kind, strings.ToLower(method))
+	}
+
+	return verbGet, nil
+}
+
+// isWatch reports whether a list request asks for a watch.
+func isWatch(query map[string][]string) bool {
+	w := query["watch"]
+
+	return len(w) > 0 && w[0] != "false" && w[0] != "0"
 }
 
 func (s *Server) serveList(w http.ResponseWriter, r *http.Request, c *caller, req *request) {
@@ -542,7 +586,7 @@ func (s *Server) forwardCreate(w http.ResponseWriter, r *http.Request, c *caller
 	copyResponse(w, resp)
 }
 
-//nolint:gocyclo,cyclop
+// serveLog streams the log of a service, from this node or forwarded to the node that runs it.
 func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req *request) {
 	ctx := r.Context()
 
@@ -554,62 +598,28 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	if !t.Local {
-		resp, err := s.forward(ctx, t, c, req.kind.nodeRole(verbGet), http.MethodGet, resourcePath(req.kind.Plural, req.name, subresourceLog), r.URL.Query(), nil)
-		if err != nil {
-			s.writeError(w, err)
-
-			return
-		}
-
-		defer resp.Body.Close() //nolint:errcheck
-
-		copyResponse(w, resp)
+		s.forwardLog(w, r, t, c, req)
 
 		return
 	}
 
-	node, err := s.local.nodeName(ctx)
+	id, err := s.localServiceID(ctx, req)
 	if err != nil {
 		s.writeError(w, err)
-
-		return
-	}
-
-	id, ok := idOf(node, req.name)
-	if !ok {
-		s.writeError(w, errNotFound(req.kind, req.name))
-
-		return
-	}
-
-	exists, err := s.local.serviceExists(ctx, id)
-	if err != nil {
-		s.writeError(w, err)
-
-		return
-	}
-
-	if !exists {
-		s.writeError(w, errNotFound(req.kind, req.name))
 
 		return
 	}
 
 	query := r.URL.Query()
-	follow := query.Get("follow") == "true"
 
-	tailLines := -1
+	tailLines, err := parseTailLines(query.Get("tailLines"))
+	if err != nil {
+		s.writeError(w, err)
 
-	if v := query.Get("tailLines"); v != "" {
-		tailLines, err = strconv.Atoi(v)
-		if err != nil || tailLines < 0 {
-			s.writeError(w, badRequest("tailLines must be a number of lines, not %q", v))
-
-			return
-		}
+		return
 	}
 
-	reader, err := s.local.machine.ServiceLog(id, follow, tailLines)
+	reader, err := s.local.machine.ServiceLog(id, query.Get("follow") == "true", tailLines)
 	if err != nil {
 		s.writeError(w, err)
 
@@ -618,12 +628,65 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 
 	defer reader.Close() //nolint:errcheck
 
+	// A followed log ends only when the client goes away, so the reader is closed then.
 	context.AfterFunc(ctx, func() { reader.Close() }) //nolint:errcheck
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 
 	streamCopy(w, reader)
+}
+
+// forwardLog passes a log request to the node that runs the service and copies its answer.
+func (s *Server) forwardLog(w http.ResponseWriter, r *http.Request, t target, c *caller, req *request) {
+	resp, err := s.forward(r.Context(), t, c, req.kind.nodeRole(verbGet), http.MethodGet, resourcePath(req.kind.Plural, req.name, subresourceLog), r.URL.Query(), nil)
+	if err != nil {
+		s.writeError(w, err)
+
+		return
+	}
+
+	defer resp.Body.Close() //nolint:errcheck
+
+	copyResponse(w, resp)
+}
+
+// localServiceID returns the ID of the service on this node that the object name refers to.
+func (s *Server) localServiceID(ctx context.Context, req *request) (string, error) {
+	node, err := s.local.nodeName(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	id, ok := idOf(node, req.name)
+	if !ok {
+		return "", errNotFound(req.kind, req.name)
+	}
+
+	exists, err := s.local.serviceExists(ctx, id)
+	if err != nil {
+		return "", err
+	}
+
+	if !exists {
+		return "", errNotFound(req.kind, req.name)
+	}
+
+	return id, nil
+}
+
+// parseTailLines reads the tailLines parameter; an empty value means the whole log, -1.
+func parseTailLines(value string) (int, error) {
+	if value == "" {
+		return -1, nil
+	}
+
+	tailLines, err := strconv.Atoi(value)
+	if err != nil || tailLines < 0 {
+		return 0, badRequest("tailLines must be a number of lines, not %q", value)
+	}
+
+	return tailLines, nil
 }
 
 // streamCopy copies a stream to the client, flushing after every read so that a followed log

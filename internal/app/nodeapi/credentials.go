@@ -184,7 +184,7 @@ func (c *credentials) servingCertificate(ca *x509.PEMEncodedCertificateAndKey) (
 
 	cert, err := tls.X509KeyPair(pem.Crt, pem.Key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("loading the serving certificate for kube-apiserver: %w", err)
 	}
 
 	c.serving = &cert
@@ -218,7 +218,7 @@ func (c *credentials) kube(ctx context.Context) (kubernetes.Interface, error) {
 
 	client, err := kubernetes.NewForConfig(config)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("creating the Kubernetes client: %w", err)
 	}
 
 	c.kubeconfig = kubeconfig

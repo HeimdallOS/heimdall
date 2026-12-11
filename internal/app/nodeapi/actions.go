@@ -150,7 +150,8 @@ func (l *local) createReboot(ctx context.Context, k *kind, body []byte, dryRun b
 	return toObject(reboot)
 }
 
-//nolint:gocyclo
+// createReset checks a Reset against the rules talosctl applies and, unless it is a dry run, asks
+// the node to reset itself.
 func (l *local) createReset(ctx context.Context, k *kind, body []byte, dryRun bool) (object, error) {
 	var reset Reset
 
@@ -158,41 +159,14 @@ func (l *local) createReset(ctx context.Context, k *kind, body []byte, dryRun bo
 		return nil, err
 	}
 
-	spec := reset.Spec
-
-	errs := checkActionMeta(k, reset.TypeMeta, &reset.ObjectMeta, spec.NodeName)
-
-	mode, ok := resetModes[spec.Mode]
-	if !ok {
-		errs = append(errs, field.NotSupported(field.NewPath("spec", "mode"), spec.Mode, []string{"all", "system-disk", "user-disks"}))
-	}
-
-	if len(errs) > 0 {
-		return nil, errInvalid(k, reset.Name, errs)
-	}
-
-	if err := l.checkTarget(ctx, k, reset.Name, spec.NodeName); err != nil {
-		return nil, err
-	}
-
-	hostname, err := l.hostname(ctx)
+	mode, err := l.validateReset(ctx, k, &reset)
 	if err != nil {
 		return nil, err
 	}
 
-	if spec.ConfirmNodeName != hostname {
-		detail := fmt.Sprintf("must be %q, the hostname of the node: the reset wipes that node, so name it to confirm", hostname)
-		if spec.ConfirmNodeName == "" {
-			return nil, errInvalid(k, reset.Name, field.ErrorList{field.Required(field.NewPath("spec", "confirmNodeName"), detail)})
-		}
-
-		return nil, errInvalid(k, reset.Name, field.ErrorList{field.Invalid(field.NewPath("spec", "confirmNodeName"), spec.ConfirmNodeName, detail)})
-	}
-
-	graceful := spec.Graceful == nil || *spec.Graceful
-
+	spec := reset.Spec
 	options := destructive.ResetOptions{
-		Graceful:           graceful,
+		Graceful:           spec.Graceful == nil || *spec.Graceful,
 		Reboot:             spec.Reboot,
 		Mode:               mode,
 		SystemLabelsToWipe: spec.SystemLabelsToWipe,
@@ -210,18 +184,7 @@ func (l *local) createReset(ctx context.Context, k *kind, body []byte, dryRun bo
 	}
 
 	reset.Labels = map[string]string{NodeLabel: spec.NodeName}
-	reset.Status.Wipes = plan.Wipes(facts)
-	reset.Status.Summary = plan.Render()
-
-	if plan.Etcd.Known && plan.Etcd.Members > 0 {
-		reset.Status.Etcd = &ResetEtcdStatus{
-			Members:   plan.Etcd.Members,
-			Remaining: plan.Etcd.Remaining(),
-			Quorum:    plan.Etcd.Quorum(),
-			Removed:   plan.Etcd.Targeted,
-			Unchecked: plan.Etcd.Unchecked,
-		}
-	}
+	reset.Status = planStatus(plan, facts)
 
 	if dryRun {
 		reset.Status.Phase = PhaseDryRun
@@ -230,18 +193,7 @@ func (l *local) createReset(ctx context.Context, k *kind, body []byte, dryRun bo
 		return toObject(reset)
 	}
 
-	request := &machineapi.ResetRequest{
-		Graceful:        graceful,
-		Reboot:          spec.Reboot,
-		Mode:            mode,
-		UserDisksToWipe: spec.UserDisksToWipe,
-	}
-
-	for _, label := range spec.SystemLabelsToWipe {
-		request.SystemPartitionsToWipe = append(request.SystemPartitionsToWipe, &machineapi.ResetPartitionSpec{Label: label, Wipe: true})
-	}
-
-	actorID, err := l.machine.Reset(ctx, request)
+	actorID, err := l.machine.Reset(ctx, resetRequest(options))
 	if err != nil {
 		return nil, apierrors.NewBadRequest(fmt.Sprintf("node %s refused the reset: %s", spec.NodeName, err))
 	}
@@ -253,34 +205,120 @@ func (l *local) createReset(ctx context.Context, k *kind, body []byte, dryRun bo
 	return toObject(reset)
 }
 
+// validateReset checks the fields of a Reset, that it targets this node, and that it names the
+// node's hostname as confirmation. It returns the wipe mode the reset asks for.
+func (l *local) validateReset(ctx context.Context, k *kind, reset *Reset) (machineapi.ResetRequest_WipeMode, error) {
+	spec := reset.Spec
+
+	errs := checkActionMeta(k, reset.TypeMeta, &reset.ObjectMeta, spec.NodeName)
+
+	mode, ok := resetModes[spec.Mode]
+	if !ok {
+		errs = append(errs, field.NotSupported(field.NewPath("spec", "mode"), spec.Mode, []string{"all", "system-disk", "user-disks"}))
+	}
+
+	if len(errs) > 0 {
+		return mode, errInvalid(k, reset.Name, errs)
+	}
+
+	if err := l.checkTarget(ctx, k, reset.Name, spec.NodeName); err != nil {
+		return mode, err
+	}
+
+	hostname, err := l.hostname(ctx)
+	if err != nil {
+		return mode, err
+	}
+
+	return mode, checkConfirmation(k, reset.Name, spec.ConfirmNodeName, hostname)
+}
+
+// checkConfirmation refuses a reset whose spec.confirmNodeName is not the hostname of the node.
+func checkConfirmation(k *kind, name, confirmation, hostname string) error {
+	if confirmation == hostname {
+		return nil
+	}
+
+	path := field.NewPath("spec", "confirmNodeName")
+	detail := fmt.Sprintf("must be %q, the hostname of the node: the reset wipes that node, so name it to confirm", hostname)
+
+	if confirmation == "" {
+		return errInvalid(k, name, field.ErrorList{field.Required(path, detail)})
+	}
+
+	return errInvalid(k, name, field.ErrorList{field.Invalid(path, confirmation, detail)})
+}
+
+// planStatus describes in the status of a Reset what the reset wipes and what it does to etcd.
+func planStatus(plan destructive.ResetPlan, facts destructive.NodeFacts) ResetStatus {
+	status := ResetStatus{
+		Wipes:   plan.Wipes(facts),
+		Summary: plan.Render(),
+	}
+
+	if plan.Etcd.Known && plan.Etcd.Members > 0 {
+		status.Etcd = &ResetEtcdStatus{
+			Members:   plan.Etcd.Members,
+			Remaining: plan.Etcd.Remaining(),
+			Quorum:    plan.Etcd.Quorum(),
+			Removed:   plan.Etcd.Targeted,
+			Unchecked: plan.Etcd.Unchecked,
+		}
+	}
+
+	return status
+}
+
+// resetRequest builds the node API request for a checked reset.
+func resetRequest(options destructive.ResetOptions) *machineapi.ResetRequest {
+	request := &machineapi.ResetRequest{
+		Graceful:        options.Graceful,
+		Reboot:          options.Reboot,
+		Mode:            options.Mode,
+		UserDisksToWipe: options.UserDisksToWipe,
+	}
+
+	for _, label := range options.SystemLabelsToWipe {
+		request.SystemPartitionsToWipe = append(request.SystemPartitionsToWipe, &machineapi.ResetPartitionSpec{Label: label, Wipe: true})
+	}
+
+	return request
+}
+
 // factsClient reads the facts a reset is checked against from the node itself,
 // with the same rules talosctl applies.
 type factsClient struct {
 	l *local
 }
 
+// Version returns the HeimdallOS version this node runs.
 func (f factsClient) Version(context.Context) (string, error) { return version.Tag, nil }
 
+// Hostname returns the hostname of the node.
 func (f factsClient) Hostname(ctx context.Context) (string, error) { return f.l.hostname(ctx) }
 
+// MachineType returns whether the node is a control plane or a worker.
 func (f factsClient) MachineType(ctx context.Context) (machine.Type, error) {
 	res, err := safe.StateGetByID[*config.MachineType](ctx, f.l.machine.Resources(), config.MachineTypeID)
 	if err != nil {
-		return machine.TypeUnknown, err
+		return machine.TypeUnknown, fmt.Errorf("reading the machine type: %w", err)
 	}
 
 	return res.MachineType(), nil
 }
 
+// SystemDisk returns the device path of the disk the node boots from.
 func (f factsClient) SystemDisk(ctx context.Context) (string, error) {
 	res, err := safe.StateGetByID[*block.SystemDisk](ctx, f.l.machine.Resources(), block.SystemDiskID)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("reading the system disk: %w", err)
 	}
 
 	return res.TypedSpec().DevPath, nil
 }
 
+// LocalEtcdMemberID returns the ID of the etcd member on this node, or an empty string when the
+// node runs no member.
 func (f factsClient) LocalEtcdMemberID(ctx context.Context) (string, error) {
 	res, err := safe.StateGetByID[*etcd.Member](ctx, f.l.machine.Resources(), etcd.LocalMemberID)
 	if err != nil {
@@ -288,20 +326,21 @@ func (f factsClient) LocalEtcdMemberID(ctx context.Context) (string, error) {
 			return "", nil
 		}
 
-		return "", err
+		return "", fmt.Errorf("reading the local etcd member: %w", err)
 	}
 
 	return res.TypedSpec().MemberID, nil
 }
 
+// EtcdMembers returns the members of the etcd cluster as this node sees them.
 func (f factsClient) EtcdMembers(ctx context.Context) ([]destructive.EtcdMember, error) {
 	members, err := f.l.machine.EtcdMembers(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listing the etcd members: %w", err)
 	}
 
 	if members == nil {
-		return nil, errors.New("the node returned no etcd member list")
+		return nil, errors.New("node returned no etcd member list")
 	}
 
 	result := make([]destructive.EtcdMember, 0, len(members))
@@ -317,10 +356,11 @@ func (f factsClient) EtcdMembers(ctx context.Context) ([]destructive.EtcdMember,
 	return result, nil
 }
 
+// ClusterMembers returns the hostnames of the cluster members that discovery knows.
 func (f factsClient) ClusterMembers(ctx context.Context) ([]string, error) {
 	items, err := safe.StateListAll[*cluster.Member](ctx, f.l.machine.Resources())
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listing the cluster members: %w", err)
 	}
 
 	var hostnames []string

@@ -127,13 +127,13 @@ func objectMeta(node, name string) metav1.ObjectMeta {
 func toObject(v any) (object, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("encoding %T: %w", v, err)
 	}
 
 	var obj object
 
 	if err := json.Unmarshal(raw, &obj); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decoding %T as an object: %w", v, err)
 	}
 
 	return obj, nil
@@ -426,7 +426,7 @@ func specOf(r resource.Resource) (any, error) {
 	var spec any
 
 	if err := json.Unmarshal(asJSON, &spec); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decoding the spec of %s %s: %w", r.Metadata().Type(), r.Metadata().ID(), err)
 	}
 
 	return spec, nil

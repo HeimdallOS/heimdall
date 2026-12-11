@@ -148,7 +148,7 @@ func (s *Server) register(ctx context.Context) error {
 
 	client, err := dynamic.NewForConfig(config)
 	if err != nil {
-		return err
+		return fmt.Errorf("creating the Kubernetes client: %w", err)
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)

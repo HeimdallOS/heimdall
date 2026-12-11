@@ -73,7 +73,7 @@ func table(k *kind, items []object) (*metav1.Table, error) {
 
 		raw, err := json.Marshal(partialMetadata(item))
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("encoding the metadata of a table row: %w", err)
 		}
 
 		t.Rows = append(t.Rows, metav1.TableRow{Cells: cells, Object: runtime.RawExtension{Raw: raw}})

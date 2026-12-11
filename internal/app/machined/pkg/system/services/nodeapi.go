@@ -6,6 +6,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"strconv"
@@ -102,7 +103,7 @@ func (n *NodeAPI) HealthFunc(runtime.Runtime) health.Check {
 
 		conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(nodeapi.Port)))
 		if err != nil {
-			return err
+			return fmt.Errorf("connecting to nodeapi: %w", err)
 		}
 
 		return conn.Close()
@@ -121,14 +122,16 @@ type nodeAPIMachine struct {
 	server  *v1alpha1server.Server
 }
 
+// Resources returns the COSI state of the node.
 func (m *nodeAPIMachine) Resources() state.State {
 	return m.runtime.State().V1Alpha2().Resources()
 }
 
+// Services returns the system services of the node and their state.
 func (m *nodeAPIMachine) Services(ctx context.Context) ([]*machineapi.ServiceInfo, error) {
 	resp, err := m.server.ServiceList(ctx, &emptypb.Empty{})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listing services: %w", err)
 	}
 
 	if len(resp.GetMessages()) == 0 {
@@ -138,6 +141,7 @@ func (m *nodeAPIMachine) Services(ctx context.Context) ([]*machineapi.ServiceInf
 	return resp.GetMessages()[0].GetServices(), nil
 }
 
+// ServiceLog opens the log of a service; tailLines below zero reads the whole log.
 func (m *nodeAPIMachine) ServiceLog(id string, follow bool, tailLines int) (io.ReadCloser, error) {
 	var options []runtime.LogOption
 
@@ -149,13 +153,19 @@ func (m *nodeAPIMachine) ServiceLog(id string, follow bool, tailLines int) (io.R
 		options = append(options, runtime.WithFollow())
 	}
 
-	return m.runtime.Logging().ServiceLog(id).Reader(options...)
+	reader, err := m.runtime.Logging().ServiceLog(id).Reader(options...)
+	if err != nil {
+		return nil, fmt.Errorf("opening the log of service %s: %w", id, err)
+	}
+
+	return reader, nil
 }
 
+// EtcdMembers returns the members of the etcd cluster, through the node API handler.
 func (m *nodeAPIMachine) EtcdMembers(ctx context.Context) ([]*machineapi.EtcdMember, error) {
 	resp, err := m.server.EtcdMemberList(ctx, &machineapi.EtcdMemberListRequest{})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listing etcd members: %w", err)
 	}
 
 	if len(resp.GetMessages()) == 0 {
@@ -165,19 +175,21 @@ func (m *nodeAPIMachine) EtcdMembers(ctx context.Context) ([]*machineapi.EtcdMem
 	return resp.GetMessages()[0].GetMembers(), nil
 }
 
+// Reboot reboots the node through the node API handler and returns the ID of the action.
 func (m *nodeAPIMachine) Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error) {
 	resp, err := m.server.Reboot(ctx, req)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("rebooting: %w", err)
 	}
 
 	return firstActorID(resp.GetMessages()), nil
 }
 
+// Reset resets the node through the node API handler and returns the ID of the action.
 func (m *nodeAPIMachine) Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error) {
 	resp, err := m.server.Reset(ctx, req)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("resetting: %w", err)
 	}
 
 	return firstActorID(resp.GetMessages()), nil
