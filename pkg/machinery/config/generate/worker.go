@@ -144,6 +144,15 @@ func (in *Input) worker() ([]config.Document, error) {
 			DiscoveryEnabled: new(*in.Options.DiscoveryEnabled), //nolint:staticcheck // legacy configuration
 		}
 
+		if in.Options.InClusterDiscovery {
+			endpointURL, err := in.discoveryServiceEndpoint()
+			if err != nil {
+				return nil, err
+			}
+
+			cluster.ClusterDiscoveryConfig.DiscoveryRegistries.RegistryService.RegistryEndpoint = endpointURL.String() //nolint:staticcheck // legacy configuration
+		}
+
 		if in.Options.VersionContract.KubernetesDiscoveryBackendDisabled() {
 			cluster.ClusterDiscoveryConfig.DiscoveryRegistries.RegistryKubernetes.RegistryDisabled = new(true) //nolint:staticcheck // legacy configuration
 		}
@@ -159,7 +168,7 @@ func (in *Input) worker() ([]config.Document, error) {
 	documents := []config.Document{v1alpha1Config}
 
 	if pointer.SafeDeref(in.Options.DiscoveryEnabled) && in.Options.VersionContract.DiscoveryServiceMultidocConfig() {
-		endpointURL, err := url.Parse(constants.DefaultDiscoveryServiceEndpoint)
+		endpointURL, err := in.discoveryServiceEndpoint()
 		if err != nil {
 			return nil, err
 		}
