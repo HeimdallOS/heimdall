@@ -8751,7 +8751,7 @@ categories:
       goType: cluster.NodeIdentityController
     - id: controller.config.AcquireController
       name: config.AcquireController
-      source: internal/app/machined/pkg/controllers/config/acquire.go:72
+      source: internal/app/machined/pkg/controllers/config/acquire.go:73
       doc: AcquireController loads the machine configuration from multiple sources.
       area: config
       goType: config.AcquireController
@@ -9492,7 +9492,7 @@ categories:
       goType: network.HostDNSConfigController
     - id: controller.network.HostnameConfigController
       name: network.HostnameConfigController
-      source: internal/app/machined/pkg/controllers/network/hostname_config.go:30
+      source: internal/app/machined/pkg/controllers/network/hostname_config.go:31
       doc: HostnameConfigController manages network.HostnameSpec based on machine
         configuration, kernel cmdline.
       area: network
@@ -10031,7 +10031,7 @@ categories:
       goType: runtime.UdevServiceController
     - id: controller.runtime.UnattendedInstallController
       name: runtime.UnattendedInstallController
-      source: internal/app/machined/pkg/controllers/runtime/unattended_install.go:38
+      source: internal/app/machined/pkg/controllers/runtime/unattended_install.go:39
       doc: UnattendedInstallController performs an unattended install driven by the
         UnattendedInstallConfig config document.
       area: runtime
@@ -12094,7 +12094,8 @@ categories:
     - id: talosctl
       name: talosctl
       source: cmd/talosctl/cmd/root.go:26
-      doc: A CLI for out-of-band management of Kubernetes nodes created by Talos
+      doc: A CLI for out-of-band management of HeimdallOS nodes and their Kubernetes
+        clusters
     - id: talosctl.apply-config
       name: talosctl apply-config
       source: cmd/talosctl/cmd/talos/apply-config.go:44
@@ -12172,7 +12173,7 @@ categories:
     - id: talosctl.cluster.create
       name: talosctl cluster create
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: Create a local Talos cluster.
+      doc: Create a local cluster.
       flags:
         - --airgapped
         - --arch
@@ -12283,7 +12284,7 @@ categories:
     - id: talosctl.cluster.create.dev
       name: talosctl cluster create dev
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: Creates a local QEMU-based cluster for Talos development.
+      doc: Creates a local QEMU-based cluster for HeimdallOS development.
       flags:
         - --airgapped
         - --arch
@@ -12418,7 +12419,7 @@ categories:
     - id: talosctl.cluster.create.qemu
       name: talosctl cluster create qemu
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
-      doc: Create a local QEMU based Talos cluster.
+      doc: Create a local QEMU-based cluster.
       flags:
         - --cidr
         - --config-patch
@@ -12445,7 +12446,7 @@ categories:
     - id: talosctl.cluster.destroy
       name: talosctl cluster destroy
       source: cmd/talosctl/cmd/mgmt/cluster/destroy.go:30
-      doc: Destroys a local Talos kubernetes cluster
+      doc: Destroys a local Kubernetes cluster
       flags:
         - --force
         - --provisioner
@@ -12635,7 +12636,7 @@ categories:
     - id: talosctl.debug-tool
       name: talosctl debug-tool
       source: cmd/talosctl/cmd/mgmt/debug/debug.go:14
-      doc: A collection of commands to facilitate debugging of Talos.
+      doc: A collection of commands to facilitate debugging of HeimdallOS.
       hidden: true
     - id: talosctl.debug-tool.air-gapped
       name: talosctl debug-tool air-gapped
@@ -12722,7 +12723,7 @@ categories:
     - id: talosctl.edit
       name: talosctl edit
       source: cmd/talosctl/cmd/talos/edit.go:187
-      doc: Edit Talos node machine configuration with the default editor.
+      doc: Edit node machine configuration with the default editor.
       flags:
         - --cluster
         - --context
@@ -12826,7 +12827,7 @@ categories:
     - id: talosctl.gen.config
       name: talosctl gen config
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
-      doc: Generates a set of configuration files for Talos cluster
+      doc: Generates a set of configuration files for a cluster
       flags:
         - --additional-sans
         - --config-patch
@@ -12944,8 +12945,8 @@ categories:
     - id: talosctl.image.cache-cert-gen
       name: talosctl image cache-cert-gen
       source: cmd/talosctl/cmd/talos/image.go:933
-      doc: Generate TLS certificates and CA patch required for securing image cache
-        to Talos communication
+      doc: Generate TLS certificates and CA patch required for securing communication
+        between the image cache and the nodes
       flags:
         - --advertised-address
         - --advertised-name
@@ -12978,7 +12979,7 @@ categories:
     - id: talosctl.image.integration
       name: talosctl image integration
       source: cmd/talosctl/cmd/talos/image.go:633
-      doc: List the integration images used by k8s in Talos
+      doc: List the images the Kubernetes integration tests use
       flags:
         - --installer-tag
         - --registry-and-user
@@ -12987,7 +12988,7 @@ categories:
     - id: talosctl.image.k8s-bundle
       name: talosctl image k8s-bundle
       source: cmd/talosctl/cmd/talos/image.go:462
-      doc: List the default Kubernetes images used by Talos
+      doc: List the default Kubernetes images
       aliases:
         - default
       flags:
@@ -13018,7 +13019,7 @@ categories:
     - id: talosctl.image.talos-bundle
       name: talosctl image talos-bundle
       source: cmd/talosctl/cmd/talos/image.go:552
-      doc: List the default system images and extensions used for Talos
+      doc: List the default system images and extensions
       flags:
         - --extensions
         - --overlays
@@ -13038,7 +13039,7 @@ categories:
     - id: talosctl.inspect
       name: talosctl inspect
       source: cmd/talosctl/cmd/talos/inspect.go:20
-      doc: Inspect internals of Talos
+      doc: Inspect internals of the node
       flags:
         - --cluster
         - --context
@@ -13155,7 +13156,7 @@ categories:
     - id: talosctl.machineconfig.gen
       name: talosctl machineconfig gen
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
-      doc: Generates a set of configuration files for Talos cluster
+      doc: Generates a set of configuration files for a cluster
       flags:
         - --additional-sans
         - --config-patch
@@ -13277,7 +13278,7 @@ categories:
     - id: talosctl.patch
       name: talosctl patch
       source: cmd/talosctl/cmd/talos/patch.go:123
-      doc: Patch machine configuration of a Talos node with a local patch.
+      doc: Patch machine configuration of a node with a local patch.
       flags:
         - --cluster
         - --context
@@ -13544,7 +13545,7 @@ categories:
     - id: talosctl.upgrade
       name: talosctl upgrade
       source: cmd/talosctl/cmd/talos/upgrade.go:103
-      doc: Upgrade Talos on the target node(s)
+      doc: Upgrade the operating system on the target node(s)
       flags:
         - --cluster
         - --context
@@ -13574,7 +13575,7 @@ categories:
     - id: talosctl.upgrade-k8s
       name: talosctl upgrade-k8s
       source: cmd/talosctl/cmd/talos/upgrade-k8s.go:30
-      doc: Upgrade Kubernetes control plane in the Talos cluster.
+      doc: Upgrade Kubernetes control plane in the cluster.
       flags:
         - --apiserver-image
         - --cluster
@@ -13731,7 +13732,7 @@ categories:
     - id: talosctl.apply-config.--endpoints
       name: talosctl apply-config --endpoints
       source: cmd/talosctl/cmd/talos/apply-config.go:44
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.apply-config.--file
       name: talosctl apply-config --file
@@ -13763,8 +13764,8 @@ categories:
     - id: talosctl.apply-config.--talosconfig
       name: talosctl apply-config --talosconfig
       source: cmd/talosctl/cmd/talos/apply-config.go:44
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.apply-config.--timeout
@@ -13837,7 +13838,7 @@ categories:
     - id: talosctl.bootstrap.--endpoints
       name: talosctl bootstrap --endpoints
       source: cmd/talosctl/cmd/talos/bootstrap.go:37
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.bootstrap.--nodes
       name: talosctl bootstrap --nodes
@@ -13865,8 +13866,8 @@ categories:
     - id: talosctl.bootstrap.--talosconfig
       name: talosctl bootstrap --talosconfig
       source: cmd/talosctl/cmd/talos/bootstrap.go:37
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.cgroups.--cluster
@@ -13882,7 +13883,7 @@ categories:
     - id: talosctl.cgroups.--endpoints
       name: talosctl cgroups --endpoints
       source: cmd/talosctl/cmd/talos/cgroups.go:59
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.cgroups.--nodes
       name: talosctl cgroups --nodes
@@ -13914,8 +13915,8 @@ categories:
     - id: talosctl.cgroups.--talosconfig
       name: talosctl cgroups --talosconfig
       source: cmd/talosctl/cmd/talos/cgroups.go:59
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.cluster.--name
@@ -14036,7 +14037,7 @@ categories:
     - id: talosctl.cluster.create.--custom-cni-url
       name: talosctl cluster create --custom-cni-url
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: install custom CNI from the URL (Talos cluster)
+      doc: install custom CNI from the URL
       type: string
       hidden: true
     - id: talosctl.cluster.create.--disable-dhcp-hostname
@@ -14347,15 +14348,15 @@ categories:
     - id: talosctl.cluster.create.--talos-version
       name: talosctl cluster create --talos-version
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: the desired Talos version to generate config for
+      doc: the version of the nodes to generate the configuration for
       type: string
       hidden: true
     - id: talosctl.cluster.create.--talosconfig
       name: talosctl cluster create --talosconfig
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: The location to save the generated Talos configuration file to. Defaults
-        to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and
-        '/var/run/secrets/talos.dev/config' in order.
+      doc: The location to save the generated client configuration (talosconfig) to.
+        Defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config'
+        and '/var/run/secrets/talos.dev/config' in order.
       type: string
       hidden: true
     - id: talosctl.cluster.create.--uki-path
@@ -14441,7 +14442,7 @@ categories:
     - id: talosctl.cluster.create.--with-debug
       name: talosctl cluster create --with-debug
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: enable debug in Talos config to send service logs to the console
+      doc: enable debug in the machine configuration to send service logs to the console
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-firewall
@@ -14473,7 +14474,7 @@ categories:
     - id: talosctl.cluster.create.--with-json-logs
       name: talosctl cluster create --with-json-logs
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: enable JSON logs receiver and configure Talos to send logs there
+      doc: enable JSON logs receiver and configure the nodes to send logs there
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-kubespan
@@ -14676,7 +14677,7 @@ categories:
     - id: talosctl.cluster.create.dev.--custom-cni-url
       name: talosctl cluster create dev --custom-cni-url
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: install custom CNI from the URL (Talos cluster)
+      doc: install custom CNI from the URL
       type: string
     - id: talosctl.cluster.create.dev.--disable-dhcp-hostname
       name: talosctl cluster create dev --disable-dhcp-hostname
@@ -14937,14 +14938,14 @@ categories:
     - id: talosctl.cluster.create.dev.--talos-version
       name: talosctl cluster create dev --talos-version
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: the desired Talos version to generate config for
+      doc: the version of the nodes to generate the configuration for
       type: string
     - id: talosctl.cluster.create.dev.--talosconfig
       name: talosctl cluster create dev --talosconfig
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: The location to save the generated Talos configuration file to. Defaults
-        to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and
-        '/var/run/secrets/talos.dev/config' in order.
+      doc: The location to save the generated client configuration (talosconfig) to.
+        Defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config'
+        and '/var/run/secrets/talos.dev/config' in order.
       type: string
     - id: talosctl.cluster.create.dev.--uki-path
       name: talosctl cluster create dev --uki-path
@@ -15016,7 +15017,7 @@ categories:
     - id: talosctl.cluster.create.dev.--with-debug
       name: talosctl cluster create dev --with-debug
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: enable debug in Talos config to send service logs to the console
+      doc: enable debug in the machine configuration to send service logs to the console
       type: bool
     - id: talosctl.cluster.create.dev.--with-firewall
       name: talosctl cluster create dev --with-firewall
@@ -15043,7 +15044,7 @@ categories:
     - id: talosctl.cluster.create.dev.--with-json-logs
       name: talosctl cluster create dev --with-json-logs
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: enable JSON logs receiver and configure Talos to send logs there
+      doc: enable JSON logs receiver and configure the nodes to send logs there
       type: bool
     - id: talosctl.cluster.create.dev.--with-kubespan
       name: talosctl cluster create dev --with-kubespan
@@ -15229,9 +15230,9 @@ categories:
     - id: talosctl.cluster.create.docker.--talosconfig-destination
       name: talosctl cluster create docker --talosconfig-destination
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
-      doc: The location to save the generated Talos configuration file to. Defaults
-        to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and
-        '/var/run/secrets/talos.dev/config' in order.
+      doc: The location to save the generated client configuration (talosconfig) to.
+        Defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config'
+        and '/var/run/secrets/talos.dev/config' in order.
       type: string
     - id: talosctl.cluster.create.docker.--with-pqc
       name: talosctl cluster create docker --with-pqc
@@ -15348,9 +15349,9 @@ categories:
     - id: talosctl.cluster.create.qemu.--talosconfig-destination
       name: talosctl cluster create qemu --talosconfig-destination
       source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
-      doc: The location to save the generated Talos configuration file to. Defaults
-        to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and
-        '/var/run/secrets/talos.dev/config' in order.
+      doc: The location to save the generated client configuration (talosconfig) to.
+        Defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config'
+        and '/var/run/secrets/talos.dev/config' in order.
       type: string
     - id: talosctl.cluster.create.qemu.--with-pqc
       name: talosctl cluster create qemu --with-pqc
@@ -15412,7 +15413,7 @@ categories:
     - id: talosctl.config.--endpoints
       name: talosctl config --endpoints
       source: cmd/talosctl/cmd/talos/config.go:39
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.config.--nodes
       name: talosctl config --nodes
@@ -15429,8 +15430,8 @@ categories:
     - id: talosctl.config.--talosconfig
       name: talosctl config --talosconfig
       source: cmd/talosctl/cmd/talos/config.go:39
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.config.add.--ca
@@ -15486,7 +15487,7 @@ categories:
     - id: talosctl.conformance.--endpoints
       name: talosctl conformance --endpoints
       source: cmd/talosctl/cmd/talos/conformance.go:18
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.conformance.--nodes
       name: talosctl conformance --nodes
@@ -15503,8 +15504,8 @@ categories:
     - id: talosctl.conformance.--talosconfig
       name: talosctl conformance --talosconfig
       source: cmd/talosctl/cmd/talos/conformance.go:18
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.conformance.kubernetes.--mode
@@ -15525,7 +15526,7 @@ categories:
     - id: talosctl.containers.--endpoints
       name: talosctl containers --endpoints
       source: cmd/talosctl/cmd/talos/containers.go:35
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.containers.--kubernetes
       name: talosctl containers --kubernetes
@@ -15536,7 +15537,7 @@ categories:
     - id: talosctl.containers.--namespace
       name: talosctl containers --namespace
       source: cmd/talosctl/cmd/talos/containers.go:35
-      doc: 'namespace to use: "system" (default, Talos service containers), "cri"
+      doc: 'namespace to use: "system" (default, system service containers), "cri"
         for Kubernetes workloads, "taloscontainers" for containers declared via ContainerConfig'
       type: string
     - id: talosctl.containers.--nodes
@@ -15554,8 +15555,8 @@ categories:
     - id: talosctl.containers.--talosconfig
       name: talosctl containers --talosconfig
       source: cmd/talosctl/cmd/talos/containers.go:35
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.containers.--use-cri
@@ -15577,7 +15578,7 @@ categories:
     - id: talosctl.copy.--endpoints
       name: talosctl copy --endpoints
       source: cmd/talosctl/cmd/talos/copy.go:44
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.copy.--nodes
       name: talosctl copy --nodes
@@ -15594,8 +15595,8 @@ categories:
     - id: talosctl.copy.--talosconfig
       name: talosctl copy --talosconfig
       source: cmd/talosctl/cmd/talos/copy.go:44
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.crashdump.--cluster
@@ -15616,7 +15617,7 @@ categories:
     - id: talosctl.crashdump.--endpoints
       name: talosctl crashdump --endpoints
       source: cmd/talosctl/cmd/talos/crashdump.go:24
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.crashdump.--init-node
       name: talosctl crashdump --init-node
@@ -15638,8 +15639,8 @@ categories:
     - id: talosctl.crashdump.--talosconfig
       name: talosctl crashdump --talosconfig
       source: cmd/talosctl/cmd/talos/crashdump.go:24
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.crashdump.--worker-nodes
@@ -15660,7 +15661,7 @@ categories:
     - id: talosctl.dashboard.--endpoints
       name: talosctl dashboard --endpoints
       source: cmd/talosctl/cmd/talos/dashboard.go:34
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.dashboard.--nodes
       name: talosctl dashboard --nodes
@@ -15677,8 +15678,8 @@ categories:
     - id: talosctl.dashboard.--talosconfig
       name: talosctl dashboard --talosconfig
       source: cmd/talosctl/cmd/talos/dashboard.go:34
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.dashboard.--update-interval
@@ -15750,7 +15751,7 @@ categories:
     - id: talosctl.debug.--endpoints
       name: talosctl debug --endpoints
       source: cmd/talosctl/cmd/talos/debug.go:60
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.debug.--namespace
       name: talosctl debug --namespace
@@ -15773,8 +15774,8 @@ categories:
     - id: talosctl.debug.--talosconfig
       name: talosctl debug --talosconfig
       source: cmd/talosctl/cmd/talos/debug.go:60
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.dhcpd-launch.--addr
@@ -15815,7 +15816,7 @@ categories:
     - id: talosctl.diskfree.--endpoints
       name: talosctl diskfree --endpoints
       source: cmd/talosctl/cmd/talos/diskfree.go:54
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.diskfree.--inodes
       name: talosctl diskfree --inodes
@@ -15837,8 +15838,8 @@ categories:
     - id: talosctl.diskfree.--talosconfig
       name: talosctl diskfree --talosconfig
       source: cmd/talosctl/cmd/talos/diskfree.go:54
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.disks.--cluster
@@ -15854,7 +15855,7 @@ categories:
     - id: talosctl.disks.--endpoints
       name: talosctl disks --endpoints
       source: cmd/talosctl/cmd/talos/disks.go:18
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.disks.--nodes
       name: talosctl disks --nodes
@@ -15871,8 +15872,8 @@ categories:
     - id: talosctl.disks.--talosconfig
       name: talosctl disks --talosconfig
       source: cmd/talosctl/cmd/talos/disks.go:18
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.dmesg.--cert-fingerprint
@@ -15894,7 +15895,7 @@ categories:
     - id: talosctl.dmesg.--endpoints
       name: talosctl dmesg --endpoints
       source: cmd/talosctl/cmd/talos/dmesg.go:34
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.dmesg.--follow
       name: talosctl dmesg --follow
@@ -15927,8 +15928,8 @@ categories:
     - id: talosctl.dmesg.--talosconfig
       name: talosctl dmesg --talosconfig
       source: cmd/talosctl/cmd/talos/dmesg.go:34
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.dnsd-launch.--addr
@@ -15969,7 +15970,7 @@ categories:
     - id: talosctl.edit.--endpoints
       name: talosctl edit --endpoints
       source: cmd/talosctl/cmd/talos/edit.go:187
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.edit.--mode
       name: talosctl edit --mode
@@ -15996,8 +15997,8 @@ categories:
     - id: talosctl.edit.--talosconfig
       name: talosctl edit --talosconfig
       source: cmd/talosctl/cmd/talos/edit.go:187
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.edit.--timeout
@@ -16019,7 +16020,7 @@ categories:
     - id: talosctl.etcd.--endpoints
       name: talosctl etcd --endpoints
       source: cmd/talosctl/cmd/talos/etcd.go:32
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.etcd.--nodes
       name: talosctl etcd --nodes
@@ -16036,8 +16037,8 @@ categories:
     - id: talosctl.etcd.--talosconfig
       name: talosctl etcd --talosconfig
       source: cmd/talosctl/cmd/talos/etcd.go:32
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.events.--actor-id
@@ -16064,7 +16065,7 @@ categories:
     - id: talosctl.events.--endpoints
       name: talosctl events --endpoints
       source: cmd/talosctl/cmd/talos/events.go:36
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.events.--nodes
       name: talosctl events --nodes
@@ -16092,8 +16093,8 @@ categories:
     - id: talosctl.events.--talosconfig
       name: talosctl events --talosconfig
       source: cmd/talosctl/cmd/talos/events.go:36
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.gen.--force
@@ -16181,7 +16182,7 @@ categories:
     - id: talosctl.gen.config.--talos-version
       name: talosctl gen config --talos-version
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
-      doc: the desired Talos version to generate config for (backwards compatibility,
+      doc: the version of the nodes to generate the configuration for (backwards compatibility,
         e.g. v0.8)
       type: string
     - id: talosctl.gen.config.--version
@@ -16212,7 +16213,7 @@ categories:
     - id: talosctl.gen.config.--with-kubernetes
       name: talosctl gen config --with-kubernetes
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
-      doc: generate Kubernetes configuration; disable to run Talos without Kubernetes
+      doc: generate Kubernetes configuration; disable to run the nodes without Kubernetes
         (e.g. for containers or virtual machines only)
       type: bool
     - id: talosctl.gen.config.--with-kubespan
@@ -16234,7 +16235,7 @@ categories:
     - id: talosctl.gen.secrets.--from-controlplane-config
       name: talosctl gen secrets --from-controlplane-config
       source: cmd/talosctl/cmd/mgmt/gen/secrets.go:42
-      doc: use the provided controlplane Talos machine configuration as input
+      doc: use the provided control plane machine configuration as input
       type: string
     - id: talosctl.gen.secrets.--from-kubernetes-pki
       name: talosctl gen secrets --from-kubernetes-pki
@@ -16254,8 +16255,8 @@ categories:
     - id: talosctl.gen.secrets.--talos-version
       name: talosctl gen secrets --talos-version
       source: cmd/talosctl/cmd/mgmt/gen/secrets.go:42
-      doc: the desired Talos version to generate secrets bundle for (backwards compatibility,
-        e.g. v0.8)
+      doc: the version of the nodes to generate the secrets bundle for (backwards
+        compatibility, e.g. v0.8)
       type: string
     - id: talosctl.gen.secrets.--with-etcd
       name: talosctl gen secrets --with-etcd
@@ -16265,8 +16266,8 @@ categories:
     - id: talosctl.gen.secrets.--with-kubernetes
       name: talosctl gen secrets --with-kubernetes
       source: cmd/talosctl/cmd/mgmt/gen/secrets.go:42
-      doc: generate Kubernetes secrets; disable to run Talos without Kubernetes (e.g.
-        for containers or virtual machines only)
+      doc: generate Kubernetes secrets; disable to run the nodes without Kubernetes
+        (e.g. for containers or virtual machines only)
       type: bool
     - id: talosctl.gen.secrets.--with-pqc
       name: talosctl gen secrets --with-pqc
@@ -16323,7 +16324,7 @@ categories:
     - id: talosctl.get.--endpoints
       name: talosctl get --endpoints
       source: cmd/talosctl/cmd/talos/get.go:55
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.get.--insecure
       name: talosctl get --insecure
@@ -16355,8 +16356,8 @@ categories:
     - id: talosctl.get.--talosconfig
       name: talosctl get --talosconfig
       source: cmd/talosctl/cmd/talos/get.go:55
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.get.--watch
@@ -16382,7 +16383,7 @@ categories:
     - id: talosctl.health.--endpoints
       name: talosctl health --endpoints
       source: cmd/talosctl/cmd/talos/health.go:95
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.health.--init-node
       name: talosctl health --init-node
@@ -16419,8 +16420,8 @@ categories:
     - id: talosctl.health.--talosconfig
       name: talosctl health --talosconfig
       source: cmd/talosctl/cmd/talos/health.go:95
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.health.--wait-timeout
@@ -16446,7 +16447,7 @@ categories:
     - id: talosctl.image.--endpoints
       name: talosctl image --endpoints
       source: cmd/talosctl/cmd/talos/image.go:110
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.image.--namespace
       name: talosctl image --namespace
@@ -16470,8 +16471,8 @@ categories:
     - id: talosctl.image.--talosconfig
       name: talosctl image --talosconfig
       source: cmd/talosctl/cmd/talos/image.go:110
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.image.cache-cert-gen.--advertised-address
@@ -16554,7 +16555,7 @@ categories:
     - id: talosctl.image.cache-serve.--mirror
       name: talosctl image cache-serve --mirror
       source: cmd/talosctl/cmd/talos/image.go:804
-      doc: list of registry mirrors to add to the Talos config patch
+      doc: list of registry mirrors to add to the machine configuration patch
       type: stringSlice
     - id: talosctl.image.cache-serve.--tls-cert-file
       name: talosctl image cache-serve --tls-cert-file
@@ -16609,12 +16610,12 @@ categories:
     - id: talosctl.image.talos-bundle.--extensions
       name: talosctl image talos-bundle --extensions
       source: cmd/talosctl/cmd/talos/image.go:552
-      doc: Include images that belong to Talos extensions
+      doc: Include images that belong to system extensions
       type: bool
     - id: talosctl.image.talos-bundle.--overlays
       name: talosctl image talos-bundle --overlays
       source: cmd/talosctl/cmd/talos/image.go:552
-      doc: Include images that belong to Talos overlays
+      doc: Include images that belong to overlays
       type: bool
     - id: talosctl.inject.serviceaccount.--file
       name: talosctl inject serviceaccount --file
@@ -16639,7 +16640,7 @@ categories:
     - id: talosctl.inspect.--endpoints
       name: talosctl inspect --endpoints
       source: cmd/talosctl/cmd/talos/inspect.go:20
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.inspect.--nodes
       name: talosctl inspect --nodes
@@ -16656,8 +16657,8 @@ categories:
     - id: talosctl.inspect.--talosconfig
       name: talosctl inspect --talosconfig
       source: cmd/talosctl/cmd/talos/inspect.go:20
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.inspect.dependencies.--with-resources
@@ -16678,7 +16679,7 @@ categories:
     - id: talosctl.interfaces.--endpoints
       name: talosctl interfaces --endpoints
       source: cmd/talosctl/cmd/talos/interfaces.go:20
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.interfaces.--nodes
       name: talosctl interfaces --nodes
@@ -16695,8 +16696,8 @@ categories:
     - id: talosctl.interfaces.--talosconfig
       name: talosctl interfaces --talosconfig
       source: cmd/talosctl/cmd/talos/interfaces.go:20
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.json-logs-launch.--addr
@@ -16727,7 +16728,7 @@ categories:
     - id: talosctl.kubeconfig.--endpoints
       name: talosctl kubeconfig --endpoints
       source: cmd/talosctl/cmd/talos/kubeconfig.go:45
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.kubeconfig.--force
       name: talosctl kubeconfig --force
@@ -16760,8 +16761,8 @@ categories:
     - id: talosctl.kubeconfig.--talosconfig
       name: talosctl kubeconfig --talosconfig
       source: cmd/talosctl/cmd/talos/kubeconfig.go:45
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.list.--cluster
@@ -16782,7 +16783,7 @@ categories:
     - id: talosctl.list.--endpoints
       name: talosctl list --endpoints
       source: cmd/talosctl/cmd/talos/list.go:51
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.list.--humanize
       name: talosctl list --humanize
@@ -16814,8 +16815,8 @@ categories:
     - id: talosctl.list.--talosconfig
       name: talosctl list --talosconfig
       source: cmd/talosctl/cmd/talos/list.go:51
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.list.--type
@@ -16866,7 +16867,7 @@ categories:
     - id: talosctl.logs.--endpoints
       name: talosctl logs --endpoints
       source: cmd/talosctl/cmd/talos/logs.go:74
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.logs.--follow
       name: talosctl logs --follow
@@ -16892,7 +16893,7 @@ categories:
     - id: talosctl.logs.--namespace
       name: talosctl logs --namespace
       source: cmd/talosctl/cmd/talos/logs.go:74
-      doc: 'namespace to use: "system" (default, Talos service containers), "cri"
+      doc: 'namespace to use: "system" (default, system service containers), "cri"
         for Kubernetes workloads, "taloscontainers" for containers declared via ContainerConfig'
       type: string
     - id: talosctl.logs.--nodes
@@ -16915,8 +16916,8 @@ categories:
     - id: talosctl.logs.--talosconfig
       name: talosctl logs --talosconfig
       source: cmd/talosctl/cmd/talos/logs.go:74
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.logs.--use-cri
@@ -17010,7 +17011,7 @@ categories:
     - id: talosctl.machineconfig.gen.--talos-version
       name: talosctl machineconfig gen --talos-version
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
-      doc: the desired Talos version to generate config for (backwards compatibility,
+      doc: the version of the nodes to generate the configuration for (backwards compatibility,
         e.g. v0.8)
       type: string
     - id: talosctl.machineconfig.gen.--version
@@ -17041,7 +17042,7 @@ categories:
     - id: talosctl.machineconfig.gen.--with-kubernetes
       name: talosctl machineconfig gen --with-kubernetes
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
-      doc: generate Kubernetes configuration; disable to run Talos without Kubernetes
+      doc: generate Kubernetes configuration; disable to run the nodes without Kubernetes
         (e.g. for containers or virtual machines only)
       type: bool
     - id: talosctl.machineconfig.gen.--with-kubespan
@@ -17090,7 +17091,7 @@ categories:
     - id: talosctl.memory.--endpoints
       name: talosctl memory --endpoints
       source: cmd/talosctl/cmd/talos/memory.go:36
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.memory.--insecure
       name: talosctl memory --insecure
@@ -17112,8 +17113,8 @@ categories:
     - id: talosctl.memory.--talosconfig
       name: talosctl memory --talosconfig
       source: cmd/talosctl/cmd/talos/memory.go:36
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.memory.--verbose
@@ -17140,7 +17141,7 @@ categories:
     - id: talosctl.meta.--endpoints
       name: talosctl meta --endpoints
       source: cmd/talosctl/cmd/talos/meta.go:25
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.meta.--insecure
       name: talosctl meta --insecure
@@ -17162,8 +17163,8 @@ categories:
     - id: talosctl.meta.--talosconfig
       name: talosctl meta --talosconfig
       source: cmd/talosctl/cmd/talos/meta.go:25
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.mounts.--cluster
@@ -17179,7 +17180,7 @@ categories:
     - id: talosctl.mounts.--endpoints
       name: talosctl mounts --endpoints
       source: cmd/talosctl/cmd/talos/mounts.go:31
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.mounts.--nodes
       name: talosctl mounts --nodes
@@ -17196,8 +17197,8 @@ categories:
     - id: talosctl.mounts.--talosconfig
       name: talosctl mounts --talosconfig
       source: cmd/talosctl/cmd/talos/mounts.go:31
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.netstat.--all
@@ -17218,7 +17219,7 @@ categories:
     - id: talosctl.netstat.--endpoints
       name: talosctl netstat --endpoints
       source: cmd/talosctl/cmd/talos/netstat.go:95
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.netstat.--extend
       name: talosctl netstat --extend
@@ -17270,8 +17271,8 @@ categories:
     - id: talosctl.netstat.--talosconfig
       name: talosctl netstat --talosconfig
       source: cmd/talosctl/cmd/talos/netstat.go:95
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.netstat.--tcp
@@ -17327,7 +17328,7 @@ categories:
     - id: talosctl.patch.--endpoints
       name: talosctl patch --endpoints
       source: cmd/talosctl/cmd/talos/patch.go:123
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.patch.--mode
       name: talosctl patch --mode
@@ -17365,8 +17366,8 @@ categories:
     - id: talosctl.patch.--talosconfig
       name: talosctl patch --talosconfig
       source: cmd/talosctl/cmd/talos/patch.go:123
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.patch.--timeout
@@ -17398,7 +17399,7 @@ categories:
     - id: talosctl.pcap.--endpoints
       name: talosctl pcap --endpoints
       source: cmd/talosctl/cmd/talos/pcap.go:68
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.pcap.--interface
       name: talosctl pcap --interface
@@ -17437,8 +17438,8 @@ categories:
     - id: talosctl.pcap.--talosconfig
       name: talosctl pcap --talosconfig
       source: cmd/talosctl/cmd/talos/pcap.go:68
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.processes.--cluster
@@ -17454,7 +17455,7 @@ categories:
     - id: talosctl.processes.--endpoints
       name: talosctl processes --endpoints
       source: cmd/talosctl/cmd/talos/processes.go:37
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.processes.--nodes
       name: talosctl processes --nodes
@@ -17476,8 +17477,8 @@ categories:
     - id: talosctl.processes.--talosconfig
       name: talosctl processes --talosconfig
       source: cmd/talosctl/cmd/talos/processes.go:37
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.read.--cluster
@@ -17493,7 +17494,7 @@ categories:
     - id: talosctl.read.--endpoints
       name: talosctl read --endpoints
       source: cmd/talosctl/cmd/talos/read.go:29
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.read.--nodes
       name: talosctl read --nodes
@@ -17510,8 +17511,8 @@ categories:
     - id: talosctl.read.--talosconfig
       name: talosctl read --talosconfig
       source: cmd/talosctl/cmd/talos/read.go:29
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.reboot.--cluster
@@ -17543,7 +17544,7 @@ categories:
     - id: talosctl.reboot.--endpoints
       name: talosctl reboot --endpoints
       source: cmd/talosctl/cmd/talos/reboot.go:46
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.reboot.--mode
       name: talosctl reboot --mode
@@ -17571,8 +17572,8 @@ categories:
     - id: talosctl.reboot.--talosconfig
       name: talosctl reboot --talosconfig
       source: cmd/talosctl/cmd/talos/reboot.go:46
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.reboot.--timeout
@@ -17620,7 +17621,7 @@ categories:
     - id: talosctl.reset.--endpoints
       name: talosctl reset --endpoints
       source: cmd/talosctl/cmd/talos/reset.go:91
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.reset.--force-quorum-loss
       name: talosctl reset --force-quorum-loss
@@ -17659,8 +17660,8 @@ categories:
     - id: talosctl.reset.--talosconfig
       name: talosctl reset --talosconfig
       source: cmd/talosctl/cmd/talos/reset.go:91
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.reset.--timeout
@@ -17703,7 +17704,7 @@ categories:
     - id: talosctl.restart.--endpoints
       name: talosctl restart --endpoints
       source: cmd/talosctl/cmd/talos/restart.go:35
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.restart.--kubernetes
       name: talosctl restart --kubernetes
@@ -17714,7 +17715,7 @@ categories:
     - id: talosctl.restart.--namespace
       name: talosctl restart --namespace
       source: cmd/talosctl/cmd/talos/restart.go:35
-      doc: 'namespace to use: "system" (default, Talos service containers), "cri"
+      doc: 'namespace to use: "system" (default, system service containers), "cri"
         for Kubernetes workloads, "taloscontainers" for containers declared via ContainerConfig'
       type: string
     - id: talosctl.restart.--nodes
@@ -17732,8 +17733,8 @@ categories:
     - id: talosctl.restart.--talosconfig
       name: talosctl restart --talosconfig
       source: cmd/talosctl/cmd/talos/restart.go:35
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.restart.--use-cri
@@ -17755,7 +17756,7 @@ categories:
     - id: talosctl.rollback.--endpoints
       name: talosctl rollback --endpoints
       source: cmd/talosctl/cmd/talos/rollback.go:23
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.rollback.--nodes
       name: talosctl rollback --nodes
@@ -17772,8 +17773,8 @@ categories:
     - id: talosctl.rollback.--talosconfig
       name: talosctl rollback --talosconfig
       source: cmd/talosctl/cmd/talos/rollback.go:23
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.rotate-ca.--cluster
@@ -17799,7 +17800,7 @@ categories:
     - id: talosctl.rotate-ca.--endpoints
       name: talosctl rotate-ca --endpoints
       source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.rotate-ca.--etcd
       name: talosctl rotate-ca --etcd
@@ -17846,8 +17847,8 @@ categories:
     - id: talosctl.rotate-ca.--talosconfig
       name: talosctl rotate-ca --talosconfig
       source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.rotate-ca.--with-docs
@@ -17885,7 +17886,7 @@ categories:
     - id: talosctl.routes.--endpoints
       name: talosctl routes --endpoints
       source: cmd/talosctl/cmd/talos/routes.go:21
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.routes.--nodes
       name: talosctl routes --nodes
@@ -17902,8 +17903,8 @@ categories:
     - id: talosctl.routes.--talosconfig
       name: talosctl routes --talosconfig
       source: cmd/talosctl/cmd/talos/routes.go:21
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.service.--cert-fingerprint
@@ -17925,7 +17926,7 @@ categories:
     - id: talosctl.service.--endpoints
       name: talosctl service --endpoints
       source: cmd/talosctl/cmd/talos/service.go:47
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.service.--insecure
       name: talosctl service --insecure
@@ -17947,8 +17948,8 @@ categories:
     - id: talosctl.service.--talosconfig
       name: talosctl service --talosconfig
       source: cmd/talosctl/cmd/talos/service.go:47
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.shutdown.--cluster
@@ -17970,7 +17971,7 @@ categories:
     - id: talosctl.shutdown.--endpoints
       name: talosctl shutdown --endpoints
       source: cmd/talosctl/cmd/talos/shutdown.go:32
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.shutdown.--force
       name: talosctl shutdown --force
@@ -17992,8 +17993,8 @@ categories:
     - id: talosctl.shutdown.--talosconfig
       name: talosctl shutdown --talosconfig
       source: cmd/talosctl/cmd/talos/shutdown.go:32
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.shutdown.--timeout
@@ -18068,7 +18069,7 @@ categories:
     - id: talosctl.stats.--endpoints
       name: talosctl stats --endpoints
       source: cmd/talosctl/cmd/talos/stats.go:34
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.stats.--kubernetes
       name: talosctl stats --kubernetes
@@ -18079,7 +18080,7 @@ categories:
     - id: talosctl.stats.--namespace
       name: talosctl stats --namespace
       source: cmd/talosctl/cmd/talos/stats.go:34
-      doc: 'namespace to use: "system" (default, Talos service containers), "cri"
+      doc: 'namespace to use: "system" (default, system service containers), "cri"
         for Kubernetes workloads, "taloscontainers" for containers declared via ContainerConfig'
       type: string
     - id: talosctl.stats.--nodes
@@ -18097,8 +18098,8 @@ categories:
     - id: talosctl.stats.--talosconfig
       name: talosctl stats --talosconfig
       source: cmd/talosctl/cmd/talos/stats.go:34
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.stats.--use-cri
@@ -18138,7 +18139,7 @@ categories:
     - id: talosctl.support.--endpoints
       name: talosctl support --endpoints
       source: cmd/talosctl/cmd/talos/support.go:81
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.support.--insecure
       name: talosctl support --insecure
@@ -18175,8 +18176,8 @@ categories:
     - id: talosctl.support.--talosconfig
       name: talosctl support --talosconfig
       source: cmd/talosctl/cmd/talos/support.go:81
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.support.--verbose
@@ -18202,7 +18203,7 @@ categories:
     - id: talosctl.time.--endpoints
       name: talosctl time --endpoints
       source: cmd/talosctl/cmd/talos/time.go:32
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.time.--nodes
       name: talosctl time --nodes
@@ -18219,8 +18220,8 @@ categories:
     - id: talosctl.time.--talosconfig
       name: talosctl time --talosconfig
       source: cmd/talosctl/cmd/talos/time.go:32
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.upgrade-k8s.--apiserver-image
@@ -18256,7 +18257,7 @@ categories:
     - id: talosctl.upgrade-k8s.--endpoints
       name: talosctl upgrade-k8s --endpoints
       source: cmd/talosctl/cmd/talos/upgrade-k8s.go:30
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.upgrade-k8s.--from
       name: talosctl upgrade-k8s --from
@@ -18320,8 +18321,8 @@ categories:
     - id: talosctl.upgrade-k8s.--talosconfig
       name: talosctl upgrade-k8s --talosconfig
       source: cmd/talosctl/cmd/talos/upgrade-k8s.go:30
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.upgrade-k8s.--to
@@ -18373,7 +18374,7 @@ categories:
     - id: talosctl.upgrade.--endpoints
       name: talosctl upgrade --endpoints
       source: cmd/talosctl/cmd/talos/upgrade.go:103
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.upgrade.--force
       name: talosctl upgrade --force
@@ -18466,13 +18467,13 @@ categories:
     - id: talosctl.upgrade.--talos-version
       name: talosctl upgrade --talos-version
       source: cmd/talosctl/cmd/talos/upgrade.go:103
-      doc: Talos version to upgrade to (defaults to talosctl version)
+      doc: version to upgrade to (defaults to the talosctl version)
       type: string
     - id: talosctl.upgrade.--talosconfig
       name: talosctl upgrade --talosconfig
       source: cmd/talosctl/cmd/talos/upgrade.go:103
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.upgrade.--timeout
@@ -18509,7 +18510,7 @@ categories:
     - id: talosctl.usage.--endpoints
       name: talosctl usage --endpoints
       source: cmd/talosctl/cmd/talos/diskusage.go:52
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.usage.--humanize
       name: talosctl usage --humanize
@@ -18531,8 +18532,8 @@ categories:
     - id: talosctl.usage.--talosconfig
       name: talosctl usage --talosconfig
       source: cmd/talosctl/cmd/talos/diskusage.go:52
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.usage.--threshold
@@ -18581,7 +18582,7 @@ categories:
     - id: talosctl.version.--endpoints
       name: talosctl version --endpoints
       source: cmd/talosctl/cmd/talos/version.go:40
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.version.--insecure
       name: talosctl version --insecure
@@ -18613,8 +18614,8 @@ categories:
     - id: talosctl.version.--talosconfig
       name: talosctl version --talosconfig
       source: cmd/talosctl/cmd/talos/version.go:40
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.virtiofsd-launch.--bin
@@ -18645,7 +18646,7 @@ categories:
     - id: talosctl.wipe.--endpoints
       name: talosctl wipe --endpoints
       source: cmd/talosctl/cmd/talos/wipe.go:27
-      doc: override default endpoints in Talos configuration
+      doc: override default endpoints in the client configuration
       type: stringSlice
     - id: talosctl.wipe.--nodes
       name: talosctl wipe --nodes
@@ -18662,8 +18663,8 @@ categories:
     - id: talosctl.wipe.--talosconfig
       name: talosctl wipe --talosconfig
       source: cmd/talosctl/cmd/talos/wipe.go:27
-      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
-        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+      doc: the path to the client configuration file (talosconfig), defaults to 'TALOSCONFIG'
+        env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.wipe.--yes
