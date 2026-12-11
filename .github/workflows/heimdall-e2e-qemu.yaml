@@ -4,9 +4,13 @@
 # Builds HeimdallOS images into a registry on the runner, boots a QEMU
 # cluster from them and runs the short integration tests. A run takes more
 # than an hour, so it starts on demand: run the workflow by hand on a branch,
-# or add the e2e-qemu label to a pull request.
+# or add the e2e-qemu label to a pull request. It also runs on main every
+# Sunday evening, so that the weekly edge release on Monday morning
+# (heimdall-edge.yaml) has a tested commit to build.
 name: e2e-qemu
 "on":
+  schedule:
+    - cron: "0 18 * * 0"
   workflow_dispatch: {}
   pull_request:
     types:
@@ -25,7 +29,7 @@ env:
   BUILDER: heimdall-release
 jobs:
   e2e-qemu:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e-qemu')
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e-qemu')
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 360
     steps:

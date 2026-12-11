@@ -97,5 +97,9 @@ func (r *Registry) New(kind, version string) (config.Document, error) {
 		}
 	}
 
+	if err := checkRemoved(kind); err != nil {
+		return nil, err
+	}
+
 	return nil, fmt.Errorf("%q %q: %w", kind, version, ErrNotRegistered)
 }
