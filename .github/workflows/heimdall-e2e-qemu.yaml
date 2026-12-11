@@ -91,6 +91,13 @@ jobs:
         run: |
           make installer-base imager PUSH=true
           make installer
+      - name: free the build cache before booting the cluster
+        # The cluster preallocates about 30 GB of disks, which does not fit
+        # next to the full build cache on a runner with an 80 GB disk. The
+        # images are already in the local registry.
+        run: |
+          docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
+          df -h /
       - name: TEMPORARY install asciinema to record the node API session
         run: |
           command -v asciinema >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema; }
