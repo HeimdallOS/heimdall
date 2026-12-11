@@ -125,7 +125,7 @@ function create_cluster {
     --kubernetes-version="${KUBERNETES_VERSION}" \
     --controlplanes="${#CONTROL_PLANES[@]}" \
     --workers=1 \
-    --disk=10240 \
+    --disk=6144 \
     --disk-preallocate=false \
     --mtu=1430 \
     --memory=3072 \
