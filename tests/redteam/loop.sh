@@ -4,8 +4,9 @@
 #
 # The long-running stand: keeps one cluster per release line up and runs
 # attack rounds on them one after another, for ever. Fault-injection
-# scenarios run on the same clusters at the same time, from their own runner
-# (tests/scenarios), with the admin credentials in $STAND_ROOT/<line>/creds.
+# scenarios run on the same clusters at the same time, from their own loop:
+#   runner loop -attach $STAND_ROOT/<line>/attach.yaml -scenarios tests/scenarios
+# (tests/scenarios/runner), which stand/up.sh prepares for it.
 #
 # Usage: tests/redteam/loop.sh   (as root, on a long-lived runner)
 #

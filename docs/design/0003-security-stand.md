@@ -116,8 +116,9 @@ The stand publishes the same per-round summaries as the nightly workflow.
 ### Interface with the scenario framework
 
 Both frameworks attack the same cluster, so they share one description of it.
-`stand/up.sh` writes `/var/lib/heimdall-redteam/stand/<line>/stand.json` with the node addresses and roles, and keeps the admin talosconfig and kubeconfig in `creds/` next to it, readable by root only.
-The scenario runner reads those files, and its verdicts go into the same test report format (`heimdallos.github.io/reports`, schema version 1) as its scenarios.
+`stand/up.sh` writes two files to `/var/lib/heimdall-redteam/stand/<line>/`: `stand.json` with the node addresses and roles for the attacks, and `attach.yaml`, the attach file of the scenario runner (`tests/scenarios/runner`), which names the admin talosconfig and kubeconfig in `creds/` (readable by root only) and the QEMU state of the cluster.
+On the long-running stand, `runner loop -attach /var/lib/heimdall-redteam/stand/<line>/attach.yaml -scenarios tests/scenarios` picks attachable scenarios at random while `loop.sh` runs attack rounds on the same cluster.
+The verdicts of the scenarios and the summaries of the rounds use the same test report format (`heimdallos.github.io/reports`, schema version 1), so one report per run can carry both.
 Every round records its start and end time, so a report can place attack rounds and scenario runs on one timeline, and a finding that appears only while a node is rejoining can be linked to the scenario that caused it.
 Scenarios must not destroy the foothold namespaces (`redteam-system`, `redteam-workload`, `redteam-privileged`); attacks must not touch the scenario namespaces.
 

@@ -13,7 +13,8 @@
 #   CNI_BUNDLE  CNI bundle for the provisioner, built with it (required)
 #   STAND_ROOT  where clusters keep their state, /var/lib/heimdall-redteam/stand
 #
-# The result is $STAND_ROOT/<line>/: stand.json describes the nodes, and
+# The result is $STAND_ROOT/<line>/: stand.json describes the nodes for the
+# attacks, attach.yaml describes the cluster for the scenario runner, and
 # creds/ holds the admin talosconfig and kubeconfig. Only root reads creds/.
 
 set -euo pipefail
@@ -145,4 +146,13 @@ cat > "${dir}/stand.json" <<JSON
   "upstream": ${LINE_UPSTREAM}
 }
 JSON
+# The attach file of the scenario runner (tests/scenarios/runner), so that
+# fault-injection scenarios run on the same cluster while it is attacked.
+cat > "${dir}/attach.yaml" <<YAML
+talosconfig: ${dir}/creds/admin.talosconfig
+kubeconfig: ${dir}/creds/admin.kubeconfig
+qemu:
+  state: ${dir}/clusters
+  name: ${cluster}
+YAML
 echo "stand ${LINE}: cluster ${cluster} is up"
