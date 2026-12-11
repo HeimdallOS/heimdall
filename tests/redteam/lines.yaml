@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# The release lines the security stand attacks: the three newest supported
+# lines once there are three. A new line is one entry here; the workflow and
+# the scripts under tests/redteam read everything else from this file.
+#
+# Fields:
+#   name                short name, used in cluster names and file names
+#   imager              imager image of the line; the stand takes the kernel
+#                       and the initramfs of the first boot from it
+#   installer           installer image the nodes install from. When it is
+#                       empty, the stand builds the installer with the imager
+#                       and serves it from the registry on the runner
+#   talos_version       machine configuration contract, "major.minor"
+#   kubernetes_version  Kubernetes version of the cluster; the newest one the
+#                       line supports
+#   cidr                cluster network on the runner; one /24 per line, so
+#                       two lines never collide on one runner
+#   upstream            true for an upstream Talos Linux line. We attack it as
+#                       the baseline that HeimdallOS users migrate from, and a
+#                       finding there goes to Sidero Labs as SECURITY.md says
+lines:
+  - name: v1.15
+    imager: ghcr.io/heimdallos/imager:v1.15.0-dev.8
+    installer: ghcr.io/heimdallos/installer:v1.15.0-dev.8
+    talos_version: "1.15"
+    kubernetes_version: 1.38.0-rc.1
+    cidr: 10.15.0.0/24
+    upstream: false
+  # HeimdallOS has no release of the 1.14 line. Until it has, the previous
+  # line is upstream Talos Linux 1.14, the release our users migrate from.
+  # Its installer is not published on ghcr.io any more, so the stand builds it
+  # from the public imager and installer-base images.
+  - name: v1.14
+    imager: ghcr.io/siderolabs/imager:v1.14.8
+    installer: ""
+    talos_version: "1.14"
+    kubernetes_version: 1.37.4
+    cidr: 10.14.0.0/24
+    upstream: true
