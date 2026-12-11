@@ -17,15 +17,15 @@ topology:
   workers: 1
 setup:
   - Apply a ShutdownConfig document with timeout 3m to the worker.
-  - Start an NFS server pod on the control plane node (image from HEIMDALL_TEST_NFS_SERVER_IMAGE).
-  - From a privileged pod on the worker, mount the NFS export at /var/hung-nfs in the host mount namespace.
+  - Create the cluster with --with-nfs, so that the provisioner runs an NFS server on the bridge gateway, and run the tests with -talos.nfs.
+  - From a privileged pod on the worker, mount the /export share of that server over NFSv4.1 at /var/hung-nfs in the host mount namespace.
   - Write a marker file to the volume.
 steps:
   - Watch the task events of the worker.
   - Reboot the worker through the API.
   - Wait for the boot ID of the worker to change.
 faults:
-  - Drop all traffic from the worker to the NFS server with an nftables rule in the host network namespace.
+  - Drop the traffic from the worker to the NFS port of the server with an nftables rule in the host network namespace. The rule leaves the other ports of the gateway alone, because the registry and the test client use the same address.
   - Keep a process writing to the volume with fsync, so that it holds the mount and leaves dirty data.
 invariants:
   - The node never waits for the volume longer than the shutdown timeout.
