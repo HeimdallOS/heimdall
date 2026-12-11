@@ -1480,9 +1480,12 @@ func (x *PhaseEvent) GetAction() PhaseEvent_Action {
 }
 
 type TaskEvent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Task          string                 `protobuf:"bytes,1,opt,name=task,proto3" json:"task,omitempty"`
-	Action        TaskEvent_Action       `protobuf:"varint,2,opt,name=action,proto3,enum=machine.TaskEvent_Action" json:"action,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Task   string                 `protobuf:"bytes,1,opt,name=task,proto3" json:"task,omitempty"`
+	Action TaskEvent_Action       `protobuf:"varint,2,opt,name=action,proto3,enum=machine.TaskEvent_Action" json:"action,omitempty"`
+	// Message describes the progress of a running task: the step it is waiting for, a step it skipped
+	// and why, or a fallback it took. It is empty for the events which only mark the start and the end of a task.
+	Message       string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1529,6 +1532,13 @@ func (x *TaskEvent) GetAction() TaskEvent_Action {
 		return x.Action
 	}
 	return TaskEvent_START
+}
+
+func (x *TaskEvent) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
 }
 
 type ServiceStateEvent struct {
@@ -11759,10 +11769,11 @@ const file_machine_machine_proto_rawDesc = "" +
 	"\x06action\x18\x02 \x01(\x0e2\x1a.machine.PhaseEvent.ActionR\x06action\"\x1d\n" +
 	"\x06Action\x12\t\n" +
 	"\x05START\x10\x00\x12\b\n" +
-	"\x04STOP\x10\x01\"q\n" +
+	"\x04STOP\x10\x01\"\x8b\x01\n" +
 	"\tTaskEvent\x12\x12\n" +
 	"\x04task\x18\x01 \x01(\tR\x04task\x121\n" +
-	"\x06action\x18\x02 \x01(\x0e2\x19.machine.TaskEvent.ActionR\x06action\"\x1d\n" +
+	"\x06action\x18\x02 \x01(\x0e2\x19.machine.TaskEvent.ActionR\x06action\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\x1d\n" +
 	"\x06Action\x12\t\n" +
 	"\x05START\x10\x00\x12\b\n" +
 	"\x04STOP\x10\x01\"\xba\x02\n" +

@@ -5207,6 +5207,7 @@ The request message containing the containerd namespace.
 | ----- | ---- | ----- | ----------- |
 | task | [string](#string) |  |  |
 | action | [TaskEvent.Action](#machine.TaskEvent.Action) |  |  |
+| message | [string](#string) |  | Message describes the progress of a running task: the step it is waiting for, a step it skipped and why, or a fallback it took. It is empty for the events which only mark the start and the end of a task. |
 
 
 
