@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# An HTTP service with a single replica pinned to one node. Requests that
+# reach it through the node ports of other nodes cross the pod network to
+# that node, so the probe shows whether nodes can reach it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: {{ .Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: echo}
+  template:
+    metadata:
+      labels: {app: echo}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: "{{ .Node }}"
+      tolerations:
+        - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: echo
+          image: {{ .Agnhost }}
+          args: ["netexec", "--http-port=8080"]
+          readinessProbe:
+            httpGet: {path: /hostname, port: 8080}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: {{ .Namespace }}
+spec:
+  type: NodePort
+  externalTrafficPolicy: Cluster
+  selector: {app: echo}
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: {{ .EchoPort }}

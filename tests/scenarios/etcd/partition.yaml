@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: etcd.partition
+title: Cut the etcd leader off from the other control plane nodes and heal the partition
+covers:
+  - api.machine.MachineService.EtcdStatus
+  - talosctl.etcd.status
+  - controller.etcd.*
+  - resource.EtcdMembers.etcd.talos.dev
+level: L1
+topology: ha-3cp-3w
+attachable: true
+setup:
+  version: latest
+  workloads: [counter, web, etcd-writer]
+faults:
+  - id: isolate-leader
+    type: net.partition
+    targets: [etcd-leader]
+    peers: [etcd-followers]
+steps:
+  - name: Drop all traffic between the etcd leader and the other control plane nodes
+    do: inject
+    fault: isolate-leader
+  - name: The majority elects a new leader; the isolated member stops serving
+    do: expect-etcd
+    count: 2
+    timeout: 3m
+  - do: expect-fault-hits
+    fault: isolate-leader
+    count: 1
+  - do: expect-api
+    state: up
+    timeout: 2m
+  - name: Keep the partition for a while
+    do: wait
+    duration: 4m
+  - name: Heal the partition
+    do: revert
+    fault: isolate-leader
+  - do: expect-etcd
+    count: 3
+    timeout: 5m
+  - do: wait-healthy
+    timeout: 15m
+success:
+  - do: expect-workload
+    workload: counter
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 99%
+  - web.available >= 99%
+  - etcd.writes-max-gap <= 30s
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 45m
+schedule: [nightly, rc, stand]

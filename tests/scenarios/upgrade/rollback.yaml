@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: upgrade.rollback
+title: Upgrade every node under load, then roll a control plane node and a worker back
+covers:
+  - api.machine.MachineService.Upgrade
+  - api.machine.MachineService.Rollback
+  - api.machine.MachineService.Version
+  - talosctl.upgrade
+  - talosctl.upgrade.--image
+  - talosctl.upgrade.--wait
+  - talosctl.upgrade.--timeout
+  - talosctl.rollback
+  - talosctl.health
+  - config.v1alpha1.machine.install.image
+level: L1
+topology: ha-3cp-3w
+attachable: false
+setup:
+  version: previous
+  workloads: [counter, web, etcd-writer]
+steps:
+  - name: Upgrade the control plane nodes one by one, then the workers
+    do: upgrade
+    nodes: [cp-1, cp-2, cp-3, worker-1, worker-2, worker-3]
+    version: latest
+    timeout: 25m
+  - do: expect-etcd
+    count: 3
+    timeout: 5m
+  - name: Roll cp-2 back to the previous version
+    do: rollback
+    nodes: [cp-2]
+    version: previous
+    timeout: 15m
+  - name: Roll worker-1 back to the previous version
+    do: rollback
+    nodes: [worker-1]
+    version: previous
+    timeout: 15m
+  - do: wait-healthy
+    timeout: 15m
+success:
+  - do: expect-version
+    nodes: [cp-1, cp-3, worker-2, worker-3]
+    version: latest
+  - do: expect-version
+    nodes: [cp-2, worker-1]
+    version: previous
+  - do: expect-etcd
+    count: 3
+  - do: expect-workload
+    workload: counter
+    timeout: 5m
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 99%
+  - web.available >= 99%
+  - etcd.writes-max-gap <= 30s
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 150m
+schedule: [nightly, rc]
