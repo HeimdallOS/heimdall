@@ -7,7 +7,9 @@
 #
 # A pushed v* tag publishes the release. A manual run builds the version
 # given as input and creates a draft release, which a maintainer can delete
-# or publish; the draft does not create a git tag.
+# or publish; the draft does not create a git tag. An edge version, such as
+# v1.15.0-edge.20261214, is published at once as a prerelease and gets its
+# tag: heimdall-edge.yaml starts such runs every week for a chosen commit.
 #
 # Every step that needs the build output runs in one job, because the
 # images and the QEMU cluster live on the runner that built them. Any runner
@@ -25,6 +27,9 @@ name: release
       platform:
         description: Target platforms, comma separated
         default: linux/amd64
+      ref:
+        description: Commit to build; empty means the branch the workflow runs on
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -40,6 +45,8 @@ env:
   USERNAME: heimdallos
   PLATFORM: ${{ inputs.platform || 'linux/amd64' }}
   BUILDER: heimdall-release
+  # The job stops early if less than this is free on / after the cleanup.
+  MIN_FREE_GB: "20"
 jobs:
   build-test-publish:
     runs-on: [self-hosted, heimdall, kvm]
@@ -50,16 +57,35 @@ jobs:
       id-token: write
     outputs:
       version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
     steps:
       - name: remove files left by an earlier run
         # The QEMU test runs as root, so a failed run can leave root-owned
         # files that the checkout step cannot delete.
         run: |
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: check out the runner cleanup script
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the script. A sparse checkout is small enough
+        # to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - name: version
         id: version
@@ -77,7 +103,10 @@ jobs:
             exit 1
           fi
 
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "version=${version}"
+            echo "commit=$(git rev-parse HEAD)"
+          } >> "${GITHUB_OUTPUT}"
           {
             echo "TAG=${version}"
             echo "ABBREV_TAG=${version}"
@@ -163,6 +192,10 @@ jobs:
       - name: push the images to ghcr.io
         id: push
         env:
+          # The login lives in a directory of this job only. A login in the
+          # runner's own docker config would outlive a cancelled job and make
+          # later builds send this expired token for public images.
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
           GH_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -177,6 +210,7 @@ jobs:
           cat _out/images.txt
       - name: sign the images and attach the SBOM
         env:
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
           COSIGN_YES: "true"
         run: |
           while read -r image; do
@@ -229,18 +263,31 @@ jobs:
           fi
           docker rm -f heimdall-release-registry || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz release-files
+          rm -rf "${RUNNER_TEMP}/registry-auth"
+          # Earlier runs logged in to the runner's own docker config.
           crane auth logout ghcr.io 2>/dev/null || true
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --cluster e2e-qemu
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
 
   release:
     needs: build-test-publish
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      COMMIT: ${{ needs.build-test-publish.outputs.commit }}
     steps:
       - name: checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ needs.build-test-publish.outputs.commit }}
           persist-credentials: false
       - name: download the release files
         uses: actions/download-artifact@v4
@@ -251,16 +298,16 @@ jobs:
         env:
           VERSION: ${{ needs.build-test-publish.outputs.version }}
         run: |
-          hack/heimdall/release-notes.sh "${VERSION}" "${GITHUB_SHA}" release-files/images.txt > release-notes.md
+          hack/heimdall/release-notes.sh "${VERSION}" "${COMMIT}" release-files/images.txt > release-notes.md
           cat release-notes.md
       - name: create the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build-test-publish.outputs.version }}
         run: |
-          flags=(--repo "${GITHUB_REPOSITORY}" --title "HeimdallOS ${VERSION}" --notes-file release-notes.md --target "${GITHUB_SHA}")
+          flags=(--repo "${GITHUB_REPOSITORY}" --title "HeimdallOS ${VERSION}" --notes-file release-notes.md --target "${COMMIT}")
 
-          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+          if [[ "${GITHUB_REF_TYPE}" != "tag" && "${VERSION}" != *-edge.* ]]; then
             flags+=(--draft)
           fi
 

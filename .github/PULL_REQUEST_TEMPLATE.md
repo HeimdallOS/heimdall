@@ -10,6 +10,20 @@ Fixes HeimdallOS/heimdall#  <!-- or: Part of HeimdallOS/heimdall# -->
 
 <!-- Which tool, if any, and whether a person read the code before this pull request was opened. See AI_POLICY.md. -->
 
+## QA
+
+<!--
+A person or an agent who tests this change posts the verdict as a separate comment, not here:
+
+### QA Result: PASS
+
+followed by the build or commit tested, the steps, and links to the terminal recording and logs.
+Use FAIL when the change does not work and BLOCKED when it could not be tested, and say why.
+The qa-verdicts workflow turns the latest verdict into a "qa: ..." label and the "QA verdicts" check.
+-->
+
+What should a tester try, and on what kind of cluster?
+
 ## Checklist
 
 - [ ] Every commit is signed off (`git commit --signoff`).
@@ -18,3 +32,4 @@ Fixes HeimdallOS/heimdall#  <!-- or: Part of HeimdallOS/heimdall# -->
 - [ ] The title is a Conventional Commit subject, such as `fix(network): ...`.
 - [ ] I added or updated tests.
 - [ ] `make lint` and `make unit-tests` pass.
+- [ ] Go code only: `hack/heimdall/lint-heimdall.sh` passes, and a maintainer, or an agent in the maintainer role, reviewed the change against `docs/process/code-style.md`.

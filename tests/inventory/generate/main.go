@@ -79,7 +79,23 @@ func main() {
 		log.Fatalf("cannot resolve the repository root %q: %v", *root, err)
 	}
 
-	ix := newSourceIndex(absRoot)
+	inv, err := collectInventory(absRoot)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if err := writeInventory(inv, *output); err != nil {
+		log.Fatal(err)
+	}
+
+	for _, category := range sortedKeys(inv.Counts) {
+		fmt.Fprintf(os.Stderr, "%-18s %d\n", category, inv.Counts[category])
+	}
+}
+
+// collectInventory lists the items of every category, sorted by ID, and counts them.
+func collectInventory(root string) (Inventory, error) {
+	ix := newSourceIndex(root)
 
 	inv := Inventory{
 		Version:    1,
@@ -87,51 +103,69 @@ func main() {
 		Categories: map[string][]Item{},
 	}
 
-	add := func(category string, items []Item, err error) {
-		if err != nil {
-			log.Fatalf("cannot collect %s items: %v", category, err)
-		}
-
-		inv.Categories[category] = append(inv.Categories[category], items...)
+	docs, fields, err := collectConfig(ix)
+	if err != nil {
+		return Inventory{}, fmt.Errorf("collecting configuration documents: %w", err)
 	}
 
-	docs, fields, err := collectConfig(ix)
-	add(categoryConfigDocument, docs, err)
-	add(categoryConfigField, fields, nil)
+	inv.Categories[categoryConfigDocument] = docs
+	inv.Categories[categoryConfigField] = fields
 
-	services, methods, err := collectAPI(absRoot)
-	add(categoryAPIService, services, err)
-	add(categoryAPIMethod, methods, nil)
+	services, methods, err := collectAPI(root)
+	if err != nil {
+		return Inventory{}, fmt.Errorf("collecting API services: %w", err)
+	}
+
+	inv.Categories[categoryAPIService] = services
+	inv.Categories[categoryAPIMethod] = methods
 
 	commands, flags, err := collectTalosctl(ix)
-	add(categoryTalosctlCommand, commands, err)
-	add(categoryTalosctlFlag, flags, nil)
+	if err != nil {
+		return Inventory{}, fmt.Errorf("collecting talosctl commands: %w", err)
+	}
 
-	resources, err := collectResources(ix)
-	add(categoryResource, resources, err)
+	inv.Categories[categoryTalosctlCommand] = commands
+	inv.Categories[categoryTalosctlFlag] = flags
 
-	controllers, err := collectControllers(ix)
-	add(categoryController, controllers, err)
+	if inv.Categories[categoryResource], err = collectResources(ix); err != nil {
+		return Inventory{}, fmt.Errorf("collecting resources: %w", err)
+	}
 
-	kernelArgs, err := collectKernelArgs(ix)
-	add(categoryKernelArg, kernelArgs, err)
+	if inv.Categories[categoryController], err = collectControllers(ix); err != nil {
+		return Inventory{}, fmt.Errorf("collecting controllers: %w", err)
+	}
+
+	if inv.Categories[categoryKernelArg], err = collectKernelArgs(ix); err != nil {
+		return Inventory{}, fmt.Errorf("collecting kernel arguments: %w", err)
+	}
 
 	for category, items := range inv.Categories {
 		sort.SliceStable(items, func(i, j int) bool { return items[i].ID < items[j].ID })
 
-		seen := map[string]bool{}
-
-		for _, item := range items {
-			if seen[item.ID] {
-				log.Fatalf("duplicate %s ID %q", category, item.ID)
-			}
-
-			seen[item.ID] = true
+		if id, ok := firstDuplicateID(items); ok {
+			return Inventory{}, fmt.Errorf("duplicate %s ID %q", category, id)
 		}
 
 		inv.Counts[category] = len(items)
 	}
 
+	return inv, nil
+}
+
+// firstDuplicateID returns the first ID that appears twice in items sorted by ID.
+func firstDuplicateID(items []Item) (string, bool) {
+	for i := 1; i < len(items); i++ {
+		if items[i].ID == items[i-1].ID {
+			return items[i].ID, true
+		}
+	}
+
+	return "", false
+}
+
+// writeInventory encodes the inventory with its header and writes it to output,
+// or to standard output when output is "-".
+func writeInventory(inv Inventory, output string) error {
 	var buf bytes.Buffer
 
 	buf.WriteString(header)
@@ -140,26 +174,26 @@ func main() {
 	enc.SetIndent(2)
 
 	if err := enc.Encode(inv); err != nil {
-		log.Fatalf("cannot encode the inventory: %v", err)
+		return fmt.Errorf("cannot encode the inventory: %w", err)
 	}
 
 	if err := enc.Close(); err != nil {
-		log.Fatalf("cannot encode the inventory: %v", err)
+		return fmt.Errorf("cannot encode the inventory: %w", err)
 	}
 
-	if *output == "-" {
+	var err error
+
+	if output == "-" {
 		_, err = os.Stdout.Write(buf.Bytes())
 	} else {
-		err = os.WriteFile(*output, buf.Bytes(), 0o644)
+		err = os.WriteFile(output, buf.Bytes(), 0o644)
 	}
 
 	if err != nil {
-		log.Fatalf("cannot write the inventory to %q: %v", *output, err)
+		return fmt.Errorf("cannot write the inventory to %q: %w", output, err)
 	}
 
-	for _, category := range sortedKeys(inv.Counts) {
-		fmt.Fprintf(os.Stderr, "%-18s %d\n", category, inv.Counts[category])
-	}
+	return nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

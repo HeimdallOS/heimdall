@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Collects QA verdicts, comments that start with "### QA Result: PASS",
+# "FAIL" or "BLOCKED", into a "qa: ..." label and, on a pull request, into
+# the informational "QA verdicts" check. See docs/development-process.md.
+#
+# The workflow reads comments and runs the script from the default branch;
+# it never checks out the code of a pull request. It does not run on new
+# commits: the organization does not allow pull_request_target, and a
+# verdict belongs to the commit that was tested, so a new commit waits for
+# a new verdict.
+name: qa-verdicts
+"on":
+  issue_comment:
+    types:
+      - created
+      - edited
+      - deleted
+  pull_request:
+    paths:
+      - hack/heimdall/qa/**
+      - .github/workflows/heimdall-qa.yaml
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && 'test' || 'collect' }}-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: unit tests
+        run: python3 -m unittest discover -v hack/heimdall/qa
+  collect:
+    # Run on comments that may add or remove a verdict.
+    if: >-
+      github.event_name == 'issue_comment' &&
+      (contains(github.event.comment.body, 'QA Result') || github.event.action == 'deleted')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      checks: write
+    steps:
+      - name: checkout the default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: collect the verdicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: python3 hack/heimdall/qa/qa_verdicts.py "${NUMBER}"

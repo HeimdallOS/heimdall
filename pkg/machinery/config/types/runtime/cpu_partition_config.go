@@ -9,7 +9,10 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/siderolabs/go-pointer"
 	"k8s.io/utils/cpuset"
@@ -19,7 +22,6 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config/types/meta"
 	"github.com/siderolabs/talos/pkg/machinery/config/validation"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
-	"github.com/siderolabs/talos/pkg/machinery/hypervisorhelpers"
 )
 
 // CPUPartitionConfigKind is a CPU partition config document kind.
@@ -315,7 +317,7 @@ func (s *CPUPartitionConfigV1Alpha1) Validate(validation.RuntimeMode, ...validat
 		slice := &s.VirtualMachinesConfig.SlicesConfig[i]
 		path := fmt.Sprintf("virtualMachines.slices[%d]", i)
 
-		switch err := hypervisorhelpers.ValidateName(slice.SliceName); {
+		switch err := validateSliceName(slice.SliceName); {
 		case err != nil:
 			validationErrors = errors.Join(validationErrors, fmt.Errorf("%s: %w", path, err))
 		case slices.Contains(ReservedCPUPartitionSliceNames, slice.SliceName):
@@ -375,7 +377,7 @@ func (s *CPUPartitionConfigV1Alpha1) Validate(validation.RuntimeMode, ...validat
 
 // parseRequiredCPUList rejects an empty list, which ParseHostIDList accepts as the empty set.
 func parseRequiredCPUList(path, list string) (cpuset.CPUSet, error) {
-	set, err := hypervisorhelpers.ParseHostIDList(list, hypervisorhelpers.MaxHostCPUID)
+	set, err := ParseHostIDList(list, MaxHostCPUID)
 	if err != nil {
 		return cpuset.New(), fmt.Errorf("%s %q: %w", path, list, err)
 	}
@@ -389,10 +391,64 @@ func parseRequiredCPUList(path, list string) (cpuset.CPUSet, error) {
 
 // canonicalCPUList returns an unparseable list unchanged; validation rejects it before any consumer reads it.
 func canonicalCPUList(list string) string {
-	set, err := hypervisorhelpers.ParseHostIDList(list, hypervisorhelpers.MaxHostCPUID)
+	set, err := ParseHostIDList(list, MaxHostCPUID)
 	if err != nil {
 		return list
 	}
 
 	return set.String()
+}
+
+// maxSliceNameLength is the maximum length of a CPU partition slice name.
+// Way lower than NAME_MAX (255), to give us headroom for prefixes/suffixes down the reconciliation path.
+const maxSliceNameLength = 63
+
+// validSliceNamePattern matches the characters a CPU partition slice name may contain.
+var validSliceNamePattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+
+// validateSliceName checks a CPU partition slice name: nonempty, ASCII letters/digits/hyphens
+// only, and at most 63 characters.
+func validateSliceName(name string) error {
+	switch {
+	case name == "":
+		return errors.New("name is required")
+	case len(name) > maxSliceNameLength:
+		return fmt.Errorf("name %q must be %d characters or fewer", name, maxSliceNameLength)
+	case !validSliceNamePattern.MatchString(name):
+		return fmt.Errorf("name %q: name can only contain ASCII letters, digits and hyphens", name)
+	}
+
+	return nil
+}
+
+// MaxHostCPUID is the highest host logical CPU ID a CPU partition may name.
+//
+// This is a software bound on the ID itself (1000 logical CPUs, SMT threads included), not a
+// statement about the host: whether the CPU exists and is online is only known on the host,
+// when the policy is applied at boot.
+const MaxHostCPUID = 999
+
+// ParseHostIDList parses a Linux cpulist-formatted set of host IDs ("0-3,8") and returns it in
+// canonical form (sorted, deduplicated, ranges collapsed).
+//
+// Every numeric endpoint is bounded to [0, maxID] before the list is expanded, so an absurd range
+// like "0-1000000000" is rejected without allocating for it. The grammar itself, including reversed
+// ranges and duplicates, is left to the library.
+func ParseHostIDList(list string, maxID int) (cpuset.CPUSet, error) {
+	for r := range strings.SplitSeq(list, ",") {
+		for endpoint := range strings.SplitSeq(r, "-") {
+			// Anything the bound check does not understand (a sign, a stray character) is a grammar
+			// error reported by the library below.
+			id, err := strconv.Atoi(endpoint)
+			if err != nil {
+				continue
+			}
+
+			if id < 0 || id > maxID {
+				return cpuset.New(), fmt.Errorf("%d is out of range, IDs must be between 0 and %d", id, maxID)
+			}
+		}
+	}
+
+	return cpuset.Parse(list)
 }
