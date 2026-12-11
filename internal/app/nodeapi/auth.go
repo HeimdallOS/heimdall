@@ -97,6 +97,8 @@ func authorizeNode(c *caller, k *kind, verb string) error {
 // certificate, passing the user in request headers. Any other client must present a bearer
 // token, which kube-apiserver checks with a TokenReview. The request headers are trusted only
 // on a connection with the front-proxy certificate.
+//
+//nolint:gocyclo,cyclop
 func authenticateAggregated(ctx context.Context, r *http.Request, kube func(context.Context) (kubernetes.Interface, error)) (*caller, error) {
 	if r.TLS != nil && len(r.TLS.VerifiedChains) > 0 && len(r.TLS.PeerCertificates) > 0 {
 		if cn := r.TLS.PeerCertificates[0].Subject.CommonName; cn != FrontProxyClientName {

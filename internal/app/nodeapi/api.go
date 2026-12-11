@@ -51,6 +51,9 @@ const (
 	FrontProxyClientName = "front-proxy-client"
 )
 
+// fieldMetadata is the metadata field of an object.
+const fieldMetadata = "metadata"
+
 // Headers used between kube-apiserver and nodeapi, and between nodes.
 const (
 	headerRemoteUser   = "X-Remote-User"

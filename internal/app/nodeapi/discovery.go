@@ -13,7 +13,8 @@ func groupVersionForDiscovery() metav1.GroupVersionForDiscovery {
 
 func apiGroup() *metav1.APIGroup {
 	return &metav1.APIGroup{
-		TypeMeta:         metav1.TypeMeta{APIVersion: "v1", Kind: "APIGroup"},
+		APIVersion:       "v1",
+		Kind:             "APIGroup",
 		Name:             Group,
 		Versions:         []metav1.GroupVersionForDiscovery{groupVersionForDiscovery()},
 		PreferredVersion: groupVersionForDiscovery(),
@@ -22,14 +23,16 @@ func apiGroup() *metav1.APIGroup {
 
 func apiGroupList() *metav1.APIGroupList {
 	return &metav1.APIGroupList{
-		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "APIGroupList"},
-		Groups:   []metav1.APIGroup{*apiGroup()},
+		APIVersion: "v1",
+		Kind:       "APIGroupList",
+		Groups:     []metav1.APIGroup{*apiGroup()},
 	}
 }
 
 func apiResourceList(all []*kind) *metav1.APIResourceList {
 	list := &metav1.APIResourceList{
-		TypeMeta:     metav1.TypeMeta{APIVersion: "v1", Kind: "APIResourceList"},
+		APIVersion:   "v1",
+		Kind:         "APIResourceList",
 		GroupVersion: GroupVersion,
 	}
 

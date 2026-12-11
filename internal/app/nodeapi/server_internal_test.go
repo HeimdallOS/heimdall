@@ -157,7 +157,7 @@ func clientCert(org string) *x509.Certificate {
 
 // nodeRequest builds a request from a node API client with a certificate of the role.
 func nodeRequest(method, path, role, body string) *http.Request {
-	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r := httptest.NewRequestWithContext(context.Background(), method, path, strings.NewReader(body))
 
 	cert := clientCert(role)
 
@@ -172,7 +172,7 @@ func nodeRequest(method, path, role, body string) *http.Request {
 
 // aggregatedRequest builds a request kube-apiserver proxies for user.
 func aggregatedRequest(method, path, user, body string) *http.Request {
-	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r := httptest.NewRequestWithContext(context.Background(), method, path, strings.NewReader(body))
 
 	cert := &x509.Certificate{Subject: pkix.Name{CommonName: FrontProxyClientName}}
 
@@ -451,8 +451,8 @@ func TestImpersonatorRole(t *testing.T) {
 // fakeCluster is a cluster API with one node and RBAC which lets only "admin" create resets.
 func fakeCluster(nodeName string) kubernetes.Interface {
 	client := fake.NewClientset(&corev1.Node{
-		ObjectMeta: metav1.ObjectMeta{Name: nodeName},
-		Status:     corev1.NodeStatus{Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: "172.20.0.2"}}},
+		Name:   nodeName,
+		Status: corev1.NodeStatus{Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: "172.20.0.2"}}},
 	})
 
 	client.PrependReactor("create", "subjectaccessreviews", func(action k8stesting.Action) (bool, runtime.Object, error) {

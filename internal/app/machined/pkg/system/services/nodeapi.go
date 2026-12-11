@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log"
 	"net"
 	"strconv"
 
@@ -172,8 +171,6 @@ func (m *nodeAPIMachine) Reboot(ctx context.Context, req *machineapi.RebootReque
 		return "", err
 	}
 
-	log.Printf("reboot requested through %s", nodeapi.GroupVersion)
-
 	return firstActorID(resp.GetMessages()), nil
 }
 
@@ -182,8 +179,6 @@ func (m *nodeAPIMachine) Reset(ctx context.Context, req *machineapi.ResetRequest
 	if err != nil {
 		return "", err
 	}
-
-	log.Printf("reset requested through %s", nodeapi.GroupVersion)
 
 	return firstActorID(resp.GetMessages()), nil
 }

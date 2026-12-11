@@ -190,16 +190,16 @@ func (l *local) get(ctx context.Context, k *kind, name string) (object, error) {
 }
 
 func nameOf(obj object) string {
-	metadata, _ := obj["metadata"].(map[string]any) //nolint:errcheck
-	name, _ := metadata["name"].(string)            //nolint:errcheck
+	metadata, _ := obj[fieldMetadata].(map[string]any) //nolint:errcheck
+	name, _ := metadata["name"].(string)               //nolint:errcheck
 
 	return name
 }
 
 func nodeOf(obj object) string {
-	metadata, _ := obj["metadata"].(map[string]any) //nolint:errcheck
-	labels, _ := metadata["labels"].(map[string]any) //nolint:errcheck
-	node, _ := labels[NodeLabel].(string)            //nolint:errcheck
+	metadata, _ := obj[fieldMetadata].(map[string]any) //nolint:errcheck
+	labels, _ := metadata["labels"].(map[string]any)   //nolint:errcheck
+	node, _ := labels[NodeLabel].(string)              //nolint:errcheck
 
 	return node
 }
@@ -208,7 +208,8 @@ func (l *local) nodeInfo(ctx context.Context, node string) (object, error) {
 	st := l.machine.Resources()
 
 	info := NodeInfo{
-		TypeMeta:   metav1.TypeMeta{APIVersion: GroupVersion, Kind: "NodeInfo"},
+		APIVersion: GroupVersion,
+		Kind:       "NodeInfo",
 		ObjectMeta: objectMeta(node, node),
 		Status: NodeInfoStatus{
 			Version:     version.Tag,
@@ -288,7 +289,8 @@ func (l *local) services(ctx context.Context, node string) ([]object, error) {
 		}
 
 		obj, err := toObject(NodeService{
-			TypeMeta:   metav1.TypeMeta{APIVersion: GroupVersion, Kind: "NodeService"},
+			APIVersion: GroupVersion,
+			Kind:       "NodeService",
 			ObjectMeta: objectMeta(node, objectName(node, svc.GetId())),
 			Status:     status,
 		})
@@ -339,7 +341,8 @@ func (l *local) etcdMembers(ctx context.Context, node string) ([]object, error) 
 
 	for _, m := range members {
 		obj, err := toObject(EtcdMember{
-			TypeMeta:   metav1.TypeMeta{APIVersion: GroupVersion, Kind: "EtcdMember"},
+			APIVersion: GroupVersion,
+			Kind:       "EtcdMember",
 			ObjectMeta: objectMeta(node, m.GetHostname()),
 			Status: EtcdMemberStatus{
 				ID:         etcd.FormatMemberID(m.GetId()),
@@ -389,7 +392,7 @@ func generatedObject(node string, k *kind, r resource.Resource) object {
 	obj := object{
 		"apiVersion": GroupVersion,
 		"kind":       k.Kind,
-		"metadata": map[string]any{
+		fieldMetadata: map[string]any{
 			"name":              objectName(node, md.ID()),
 			"labels":            map[string]any{NodeLabel: node},
 			"annotations":       annotations,

@@ -15,7 +15,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/tools/clientcmd"
-
 )
 
 const (
@@ -92,18 +91,18 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 
 	clusterRole := func(name string, rules []any) *unstructured.Unstructured {
 		return &unstructured.Unstructured{Object: map[string]any{
-			"apiVersion": "rbac.authorization.k8s.io/v1",
-			"kind":       "ClusterRole",
-			"metadata":   map[string]any{"name": name, "labels": labels},
-			"rules":      rules,
+			"apiVersion":  "rbac.authorization.k8s.io/v1",
+			"kind":        "ClusterRole",
+			fieldMetadata: map[string]any{"name": name, "labels": labels},
+			"rules":       rules,
 		}}
 	}
 
 	return []*unstructured.Unstructured{
 		{Object: map[string]any{
-			"apiVersion": "v1",
-			"kind":       "Service",
-			"metadata":   map[string]any{"name": ServiceName, "namespace": ServiceNamespace, "labels": labels},
+			"apiVersion":  "v1",
+			"kind":        "Service",
+			fieldMetadata: map[string]any{"name": ServiceName, "namespace": ServiceNamespace, "labels": labels},
 			"spec": map[string]any{
 				"type":         "ExternalName",
 				"externalName": "localhost",
@@ -113,9 +112,9 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 			},
 		}},
 		{Object: map[string]any{
-			"apiVersion": "apiregistration.k8s.io/v1",
-			"kind":       "APIService",
-			"metadata":   map[string]any{"name": Version + "." + Group, "labels": labels},
+			"apiVersion":  "apiregistration.k8s.io/v1",
+			"kind":        "APIService",
+			fieldMetadata: map[string]any{"name": Version + "." + Group, "labels": labels},
 			"spec": map[string]any{
 				"group":                Group,
 				"version":              Version,

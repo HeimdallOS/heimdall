@@ -18,7 +18,7 @@ import (
 // wantsTable reports whether the client asked for a Table, which is what kubectl get asks for.
 func wantsTable(r *http.Request) bool {
 	for _, accept := range r.Header.Values("Accept") {
-		for _, part := range strings.Split(accept, ",") {
+		for part := range strings.SplitSeq(accept, ",") {
 			if strings.Contains(part, "as=Table") && strings.Contains(part, "g=meta.k8s.io") {
 				return true
 			}
@@ -31,7 +31,8 @@ func wantsTable(r *http.Request) bool {
 // table renders objects of kind k as the Table kubectl prints.
 func table(k *kind, items []object) (*metav1.Table, error) {
 	t := &metav1.Table{
-		TypeMeta: metav1.TypeMeta{APIVersion: "meta.k8s.io/v1", Kind: "Table"},
+		APIVersion: "meta.k8s.io/v1",
+		Kind:       "Table",
 		ColumnDefinitions: []metav1.TableColumnDefinition{
 			{Name: "Name", Type: "string", Format: "name", Description: "Name of the object: the node name, a dot and the ID on the node"},
 			{Name: "Node", Type: "string", Description: "The node the object belongs to"},
@@ -99,8 +100,8 @@ func cell(p *jsonpath.JSONPath, target any) string {
 // partialMetadata is the object as a Table row carries it: its metadata only.
 func partialMetadata(item object) object {
 	return object{
-		"apiVersion": "meta.k8s.io/v1",
-		"kind":       "PartialObjectMetadata",
-		"metadata":   item["metadata"],
+		"apiVersion":  "meta.k8s.io/v1",
+		"kind":        "PartialObjectMetadata",
+		fieldMetadata: item[fieldMetadata],
 	}
 }

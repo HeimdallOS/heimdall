@@ -67,7 +67,9 @@ func (s *Server) TLSConfig(ctx context.Context) *tls.Config {
 // Run serves the API on Port until ctx is canceled. On control plane nodes it also keeps the
 // APIService and its RBAC roles registered in the cluster.
 func (s *Server) Run(ctx context.Context) error {
-	listener, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(Port)))
+	var lc net.ListenConfig
+
+	listener, err := lc.Listen(ctx, "tcp", net.JoinHostPort("", strconv.Itoa(Port)))
 	if err != nil {
 		return fmt.Errorf("failed to listen on port %d: %w", Port, err)
 	}
@@ -222,6 +224,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+//nolint:gocyclo,cyclop
 func parseRequest(all []*kind, method, rest string, query map[string][]string) (*request, error) {
 	parts := strings.Split(rest, "/")
 
@@ -332,8 +335,8 @@ func localOnly(targets []target) []target {
 }
 
 func labelsOf(obj object) map[string]string {
-	metadata, _ := obj["metadata"].(map[string]any) //nolint:errcheck
-	raw, _ := metadata["labels"].(map[string]any)    //nolint:errcheck
+	metadata, _ := obj[fieldMetadata].(map[string]any) //nolint:errcheck
+	raw, _ := metadata["labels"].(map[string]any)      //nolint:errcheck
 
 	result := make(map[string]string, len(raw))
 
@@ -539,6 +542,7 @@ func (s *Server) forwardCreate(w http.ResponseWriter, r *http.Request, c *caller
 	copyResponse(w, resp)
 }
 
+//nolint:gocyclo,cyclop
 func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req *request) {
 	ctx := r.Context()
 
@@ -680,10 +684,10 @@ func (s *Server) writeObjects(w http.ResponseWriter, r *http.Request, k *kind, i
 	}
 
 	s.writeJSON(w, http.StatusOK, object{
-		"apiVersion": GroupVersion,
-		"kind":       k.Kind + "List",
-		"metadata":   map[string]any{"resourceVersion": ""},
-		"items":      items,
+		"apiVersion":  GroupVersion,
+		"kind":        k.Kind + "List",
+		fieldMetadata: map[string]any{"resourceVersion": ""},
+		"items":       items,
 	})
 }
 
