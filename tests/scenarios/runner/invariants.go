@@ -21,7 +21,7 @@ type invariant struct {
 	Unit  string
 }
 
-var invariantPattern = regexp.MustCompile(`^([a-z0-9.-]+)(?:\s*(>=|<=)\s*([0-9.]+)\s*(%|s|m)?)?$`)
+var invariantPattern = regexp.MustCompile(`^([a-z0-9.-]+)(?:\s*(>=|<=)\s*([0-9.]+)\s*([%sm])?)?$`)
 
 var invariantNames = map[string]string{
 	"api.available":             ">=",
@@ -146,14 +146,14 @@ func (r *Run) checkDataLoss(ctx context.Context, res CheckResult) CheckResult {
 	if r.counter != nil {
 		r.counter.mu.Lock()
 		losses := append([]string(nil), r.counter.Losses...)
-		max, reads := r.counter.Max, r.counter.Reads
+		highest, reads := r.counter.Max, r.counter.Reads
 		r.counter.mu.Unlock()
 
 		if len(losses) > 0 {
 			res.Passed = false
 			details = append(details, "counter: "+strings.Join(losses, "; "))
 		} else {
-			details = append(details, fmt.Sprintf("counter: %d reads, never lower than an earlier read, last value %d", reads, max))
+			details = append(details, fmt.Sprintf("counter: %d reads, never lower than an earlier read, last value %d", reads, highest))
 		}
 	}
 

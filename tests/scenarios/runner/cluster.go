@@ -159,7 +159,7 @@ func (c *Cluster) connectKubernetes() error {
 
 	cs, err := kubernetes.NewForConfig(cfg)
 	if err != nil {
-		return err
+		return fmt.Errorf("creating the Kubernetes client from %s: %w", c.Kubeconfig, err)
 	}
 
 	c.restCfg = cfg
@@ -179,7 +179,7 @@ func (c *Cluster) directClient(n *Node) (*kubernetes.Clientset, error) {
 
 	u, err := url.Parse(c.restCfg.Host)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("API server address %q in %s: %w", c.restCfg.Host, c.Kubeconfig, err)
 	}
 
 	port := u.Port()
@@ -193,7 +193,7 @@ func (c *Cluster) directClient(n *Node) (*kubernetes.Clientset, error) {
 
 	cs, err := kubernetes.NewForConfig(cfg)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("creating the Kubernetes client of %s: %w", n.Alias, err)
 	}
 
 	if c.direct == nil {
@@ -213,9 +213,9 @@ func (c *Cluster) power(ctx context.Context, n *Node, action string) error {
 
 	endpoint := fmt.Sprintf("http://%s/%s", hostPort(c.Gateway, n.APIPort), action)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, http.NoBody)
 	if err != nil {
-		return err
+		return fmt.Errorf("power API request %s: %w", endpoint, err)
 	}
 
 	resp, err := http.DefaultClient.Do(req)
@@ -302,6 +302,56 @@ func (c *Cluster) loadQEMUState(ctx context.Context) error {
 	return nil
 }
 
+// readStandFile fills an attach file from stand.json of the security stand,
+// which describes a cluster by its node addresses and keeps the credentials
+// in creds/ and the QEMU state in clusters/ next to it.
+func readStandFile(path string, raw []byte, af *AttachFile) {
+	var stand struct {
+		Cluster       string   `yaml:"cluster"`
+		ControlPlanes []string `yaml:"controlplanes"`
+		Workers       []string `yaml:"workers"`
+	}
+
+	if yaml.Unmarshal(raw, &stand) != nil || stand.Cluster == "" || len(stand.ControlPlanes) == 0 {
+		return
+	}
+
+	dir := filepath.Dir(path)
+	af.Talosconfig = filepath.Join(dir, "creds", "admin.talosconfig")
+	af.Kubeconfig = filepath.Join(dir, "creds", "admin.kubeconfig")
+	af.QEMU = &struct {
+		State string `yaml:"state"`
+		Name  string `yaml:"name"`
+	}{State: filepath.Join(dir, "clusters"), Name: stand.Cluster}
+
+	for _, ip := range stand.ControlPlanes {
+		af.Nodes = append(af.Nodes, &Node{IP: ip, Role: "controlplane"})
+	}
+
+	for _, ip := range stand.Workers {
+		af.Nodes = append(af.Nodes, &Node{IP: ip, Role: "worker"})
+	}
+}
+
+// assignAliases names the nodes without an alias cp-N and worker-N, in order.
+func assignAliases(nodes []*Node) error {
+	counts := map[string]int{}
+
+	for _, n := range nodes {
+		if n.Role != "controlplane" && n.Role != "worker" {
+			return fmt.Errorf("node %s: role must be controlplane or worker, not %q", n.IP, n.Role)
+		}
+
+		if n.Alias == "" {
+			prefix := map[string]string{"controlplane": "cp", "worker": "worker"}[n.Role]
+			counts[prefix]++
+			n.Alias = fmt.Sprintf("%s-%d", prefix, counts[prefix])
+		}
+	}
+
+	return nil
+}
+
 // Attach connects to a cluster described by an attach file.
 func Attach(ctx context.Context, path string) (*Cluster, error) {
 	raw, err := os.ReadFile(path)
@@ -314,46 +364,12 @@ func Attach(ctx context.Context, path string) (*Cluster, error) {
 		return nil, fmt.Errorf("cannot parse the attach file %s: %w", path, err)
 	}
 
-	// The security stand describes its clusters in stand.json, with the
-	// credentials in creds/ and the QEMU state in clusters/ next to it.
-	var stand struct {
-		Cluster       string   `yaml:"cluster"`
-		ControlPlanes []string `yaml:"controlplanes"`
-		Workers       []string `yaml:"workers"`
-	}
-
-	if yaml.Unmarshal(raw, &stand) == nil && stand.Cluster != "" && len(stand.ControlPlanes) > 0 {
-		dir := filepath.Dir(path)
-		af.Talosconfig = filepath.Join(dir, "creds", "admin.talosconfig")
-		af.Kubeconfig = filepath.Join(dir, "creds", "admin.kubeconfig")
-		af.QEMU = &struct {
-			State string `yaml:"state"`
-			Name  string `yaml:"name"`
-		}{State: filepath.Join(dir, "clusters"), Name: stand.Cluster}
-
-		for _, ip := range stand.ControlPlanes {
-			af.Nodes = append(af.Nodes, &Node{IP: ip, Role: "controlplane"})
-		}
-
-		for _, ip := range stand.Workers {
-			af.Nodes = append(af.Nodes, &Node{IP: ip, Role: "worker"})
-		}
-	}
+	readStandFile(path, raw, &af)
 
 	c := &Cluster{Talosconfig: af.Talosconfig, Kubeconfig: af.Kubeconfig, Nodes: af.Nodes}
 
-	counts := map[string]int{}
-
-	for _, n := range c.Nodes {
-		if n.Role != "controlplane" && n.Role != "worker" {
-			return nil, fmt.Errorf("node %s in %s: role must be controlplane or worker, not %q", n.IP, path, n.Role)
-		}
-
-		if n.Alias == "" {
-			prefix := map[string]string{"controlplane": "cp", "worker": "worker"}[n.Role]
-			counts[prefix]++
-			n.Alias = fmt.Sprintf("%s-%d", prefix, counts[prefix])
-		}
+	if err := assignAliases(c.Nodes); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
 	if af.QEMU != nil {
@@ -376,7 +392,11 @@ func Attach(ctx context.Context, path string) (*Cluster, error) {
 		c.Name = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	}
 
-	return c, c.connectKubernetes()
+	if err := c.connectKubernetes(); err != nil {
+		return nil, err
+	}
+
+	return c, nil
 }
 
 // CreateOptions are the inputs of an owned cluster.
@@ -457,7 +477,7 @@ func Create(ctx context.Context, rec *Recorder, o CreateOptions) (*Cluster, erro
 		for j, p := range groups {
 			file := filepath.Join(o.WorkDir, fmt.Sprintf("patch-%d-%d.yaml", i, j))
 			if err := os.WriteFile(file, []byte(p), 0o600); err != nil {
-				return nil, err
+				return c, fmt.Errorf("writing the config patch: %w", err)
 			}
 
 			args = append(args, flag, "@"+file)
@@ -479,7 +499,11 @@ func Create(ctx context.Context, rec *Recorder, o CreateOptions) (*Cluster, erro
 		return c, fmt.Errorf("cannot fetch the kubeconfig: %w", err)
 	}
 
-	return c, c.connectKubernetes()
+	if err := c.connectKubernetes(); err != nil {
+		return c, err
+	}
+
+	return c, nil
 }
 
 // Destroy saves the logs of an owned cluster and removes it.

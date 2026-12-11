@@ -474,8 +474,12 @@ func (r *Run) wipeDisk(n *Node) error {
 	r.rec.Say("Replacing the system disk of %s with an empty disk of %d MiB", n.Alias, st.Size()>>20)
 
 	if err := os.Truncate(path, 0); err != nil {
-		return err
+		return fmt.Errorf("emptying the disk of %s: %w", n.Alias, err)
 	}
 
-	return os.Truncate(path, st.Size())
+	if err := os.Truncate(path, st.Size()); err != nil {
+		return fmt.Errorf("resizing the disk of %s: %w", n.Alias, err)
+	}
+
+	return nil
 }

@@ -106,7 +106,7 @@ func newRun(sc *Scenario, opts Options) (*Run, error) {
 	r.workDir = filepath.Join(r.outDir, "work")
 
 	if err := os.MkdirAll(r.workDir, 0o755); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("creating the work directory: %w", err)
 	}
 
 	return r, nil
@@ -125,7 +125,11 @@ func (r *Run) outPath(name string) string { return filepath.Join(r.outDir, name)
 func (r *Run) writeWork(name, content string) (string, error) {
 	path := filepath.Join(r.workDir, name)
 
-	return path, os.WriteFile(path, []byte(content), 0o600)
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		return "", fmt.Errorf("writing %s: %w", name, err)
+	}
+
+	return path, nil
 }
 
 func (r *Run) event(kind, format string, args ...any) {
@@ -315,7 +319,7 @@ func (r *Run) execute(ctx context.Context, v *Verdict) error {
 			r.wg.Wait()
 		}
 
-		r.cleanup(ctx, v)
+		r.cleanup(ctx)
 	}()
 
 	r.rec.Say("Deploying the reference workloads")
@@ -336,29 +340,8 @@ func (r *Run) execute(ctx context.Context, v *Verdict) error {
 		return err
 	}
 
-	failed := false
-
-	for i, st := range r.sc.Steps {
-		res := r.timedStep(ctx, fmt.Sprintf("Step %d of %d: %s", i+1, len(r.sc.Steps), st.Title()), st)
-		v.Steps = append(v.Steps, res)
-
-		if !res.Passed {
-			v.fail(fmt.Sprintf("step %d (%s) failed: %s", i+1, st.Title(), res.Error))
-			failed = true
-
-			break
-		}
-	}
-
-	if !failed {
-		for i, st := range r.sc.Success {
-			res := r.timedStep(ctx, fmt.Sprintf("Success check %d of %d: %s", i+1, len(r.sc.Success), st.Title()), st)
-			v.Success = append(v.Success, res)
-
-			if !res.Passed {
-				v.fail(fmt.Sprintf("success check %d (%s) failed: %s", i+1, st.Title(), res.Error))
-			}
-		}
+	if r.runSteps(ctx, v) {
+		r.runSuccessChecks(ctx, v)
 
 		// The reboot-loop check needs the nodes to stay up for a while
 		// after the last step.
@@ -374,8 +357,43 @@ func (r *Run) execute(ctx context.Context, v *Verdict) error {
 
 	monitorsStopped = true
 
+	r.judgeInvariants(ctx, v)
+
+	return nil
+}
+
+// runSteps runs the steps in order until one fails and reports whether all passed.
+func (r *Run) runSteps(ctx context.Context, v *Verdict) bool {
+	for i, st := range r.sc.Steps {
+		res := r.timedStep(ctx, fmt.Sprintf("Step %d of %d: %s", i+1, len(r.sc.Steps), st.Title()), st)
+		v.Steps = append(v.Steps, res)
+
+		if !res.Passed {
+			v.fail(fmt.Sprintf("step %d (%s) failed: %s", i+1, st.Title(), res.Error))
+
+			return false
+		}
+	}
+
+	return true
+}
+
+// runSuccessChecks runs every success check, also after one fails.
+func (r *Run) runSuccessChecks(ctx context.Context, v *Verdict) {
+	for i, st := range r.sc.Success {
+		res := r.timedStep(ctx, fmt.Sprintf("Success check %d of %d: %s", i+1, len(r.sc.Success), st.Title()), st)
+		v.Success = append(v.Success, res)
+
+		if !res.Passed {
+			v.fail(fmt.Sprintf("success check %d (%s) failed: %s", i+1, st.Title(), res.Error))
+		}
+	}
+}
+
+func (r *Run) judgeInvariants(ctx context.Context, v *Verdict) {
 	r.rec.Say("Checking the invariants")
 
+	// One last look at the nodes, so that a reboot in the final seconds counts.
 	r.watchNodes(ctx)
 
 	v.Invariants = r.checkInvariants(ctx)
@@ -390,8 +408,6 @@ func (r *Run) execute(ctx context.Context, v *Verdict) error {
 
 		r.rec.Note("%s  %s: %s", mark, inv.Name, inv.Detail)
 	}
-
-	return nil
 }
 
 func (r *Run) timedStep(ctx context.Context, title string, st Step) StepResult {
@@ -448,33 +464,45 @@ func plannedNodes(name, cidr string, topo Topology) ([]*Node, string, error) {
 
 func (r *Run) prepareCluster(ctx context.Context, v *Verdict) error {
 	if r.opts.Attach != "" {
-		if !r.sc.Attachable {
-			return blockedError{fmt.Errorf("scenario %s installs its own cluster state and cannot run on an attached cluster", r.sc.ID)}
-		}
-
-		cl, err := Attach(ctx, r.opts.Attach)
-		if err != nil {
-			return blockedError{err}
-		}
-
-		r.cl = cl
-		r.setEnv()
-
-		want := topologies[r.sc.Topology]
-		if cps, ws := len(cl.ControlPlanes()), len(cl.Workers()); cps < want.ControlPlanes || ws < want.Workers {
-			return blockedError{fmt.Errorf("scenario %s needs %d control plane nodes and %d workers (%s), and the attached cluster has %d and %d",
-				r.sc.ID, want.ControlPlanes, want.Workers, r.sc.Topology, cps, ws)}
-		}
-
-		if err := r.lock(ctx); err != nil {
-			return blockedError{err}
-		}
-
-		v.Cluster = "attached: " + r.cl.Name
-
-		return nil
+		return r.prepareAttached(ctx, v)
 	}
 
+	return r.prepareOwned(ctx, v)
+}
+
+// prepareAttached connects to an existing cluster and takes its lock. A
+// cluster that cannot hold the scenario blocks the run rather than failing it.
+func (r *Run) prepareAttached(ctx context.Context, v *Verdict) error {
+	if !r.sc.Attachable {
+		return blockedError{fmt.Errorf("scenario %s installs its own cluster state and cannot run on an attached cluster", r.sc.ID)}
+	}
+
+	cl, err := Attach(ctx, r.opts.Attach)
+	if err != nil {
+		return blockedError{err}
+	}
+
+	r.cl = cl
+	r.setEnv()
+
+	want := topologies[r.sc.Topology]
+	if cps, ws := len(cl.ControlPlanes()), len(cl.Workers()); cps < want.ControlPlanes || ws < want.Workers {
+		return blockedError{fmt.Errorf("scenario %s needs %d control plane nodes and %d workers (%s), and the attached cluster has %d and %d",
+			r.sc.ID, want.ControlPlanes, want.Workers, r.sc.Topology, cps, ws)}
+	}
+
+	if err := r.lock(ctx); err != nil {
+		return blockedError{err}
+	}
+
+	v.Cluster = "attached: " + r.cl.Name
+
+	return nil
+}
+
+// prepareOwned boots a new QEMU cluster for the scenario, with the setup
+// faults in place before the nodes boot.
+func (r *Run) prepareOwned(ctx context.Context, v *Verdict) error {
 	topo := topologies[r.sc.Topology]
 
 	tag, err := r.resolveVersion(r.sc.Setup.Version)
@@ -483,8 +511,6 @@ func (r *Run) prepareCluster(ctx context.Context, v *Verdict) error {
 	}
 
 	v.Version = tag
-
-	image, _ := r.image(r.sc.Setup.Version) //nolint:errcheck
 
 	nodes, gateway, err := plannedNodes(r.opts.ClusterName, r.opts.CIDR, topo)
 	if err != nil {
@@ -505,7 +531,7 @@ func (r *Run) prepareCluster(ctx context.Context, v *Verdict) error {
 
 	cl, err := Create(ctx, r.rec, CreateOptions{
 		Talosctl: r.opts.Talosctl, StateDir: r.opts.StateDir, Name: r.opts.ClusterName, CIDR: r.opts.CIDR,
-		WorkDir: r.workDir, InstallImage: image, Artifacts: filepath.Join(r.opts.ArtifactsDir, tag),
+		WorkDir: r.workDir, InstallImage: r.opts.InstallerRepo + ":" + tag, Artifacts: filepath.Join(r.opts.ArtifactsDir, tag),
 		CNIBundle: r.opts.CNIBundle, Registry: r.opts.Registry, Topology: topo, Setup: r.sc.Setup,
 		CPUs: r.opts.CPUs, MemoryCP: r.opts.MemoryCP, MemoryWorker: r.opts.MemoryWorker, DiskMiB: r.opts.DiskMiB,
 	})
@@ -563,12 +589,15 @@ func (r *Run) lock(ctx context.Context) error {
 					AcquireTime: &now, RenewTime: &now,
 				},
 			}, metav1.CreateOptions{})
+			if err != nil {
+				return fmt.Errorf("creating lease %s: %w", lockName, err)
+			}
 
-			return err
+			return nil
 		}
 
 		if err != nil {
-			return err
+			return fmt.Errorf("reading lease %s: %w", lockName, err)
 		}
 
 		s := lease.Spec
@@ -581,9 +610,11 @@ func (r *Run) lock(ctx context.Context) error {
 		lease.Spec.HolderIdentity, lease.Spec.LeaseDurationSeconds = &holder, &duration
 		lease.Spec.AcquireTime, lease.Spec.RenewTime = &now, &now
 
-		_, err = leases.Update(ctx, lease, metav1.UpdateOptions{})
+		if _, err := leases.Update(ctx, lease, metav1.UpdateOptions{}); err != nil {
+			return fmt.Errorf("taking lease %s: %w", lockName, err)
+		}
 
-		return err
+		return nil
 	})
 }
 
@@ -617,29 +648,35 @@ func (r *Run) watchForeignEvents(ctx context.Context) {
 				continue
 			}
 
-			counts := map[string]int{}
-
-			for _, e := range list.Items {
-				if e.Namespace == r.namespace || seen[string(e.UID)] || eventTime(e).Before(since) {
-					continue
-				}
-
-				seen[string(e.UID)] = true
-				counts[fmt.Sprintf("%s %s/%s in %s", e.Reason, e.InvolvedObject.Kind, e.InvolvedObject.Name, e.Namespace)]++
-			}
-
-			keys := make([]string, 0, len(counts))
-			for k := range counts {
-				keys = append(keys, k)
-			}
-
-			sort.Strings(keys)
-
-			for _, k := range keys {
-				r.foreign("warning event %s (%d times)", k, counts[k])
+			for _, warning := range r.newForeignWarnings(list.Items, seen, since) {
+				r.foreign("%s", warning)
 			}
 		}
 	}()
+}
+
+// newForeignWarnings sums up the warning events outside the namespace of
+// this run that were not seen before, such as "BackOff Pod/x in ns (3 times)".
+func (r *Run) newForeignWarnings(events []corev1.Event, seen map[string]bool, since time.Time) []string {
+	counts := map[string]int{}
+
+	for _, e := range events {
+		if e.Namespace == r.namespace || seen[string(e.UID)] || eventTime(e).Before(since) {
+			continue
+		}
+
+		seen[string(e.UID)] = true
+		counts[fmt.Sprintf("%s %s/%s in %s", e.Reason, e.InvolvedObject.Kind, e.InvolvedObject.Name, e.Namespace)]++
+	}
+
+	out := make([]string, 0, len(counts))
+	for k, n := range counts {
+		out = append(out, fmt.Sprintf("warning event %s (%d times)", k, n))
+	}
+
+	sort.Strings(out)
+
+	return out
 }
 
 func eventTime(e corev1.Event) time.Time {
@@ -654,7 +691,7 @@ func eventTime(e corev1.Event) time.Time {
 }
 
 // cleanup collects the evidence and returns the cluster to its owner.
-func (r *Run) cleanup(ctx context.Context, v *Verdict) {
+func (r *Run) cleanup(ctx context.Context) {
 	ctx = context.WithoutCancel(ctx)
 
 	r.revertAll(ctx)

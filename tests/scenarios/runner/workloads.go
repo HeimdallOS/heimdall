@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"strings"
 	"text/template"
@@ -76,41 +77,8 @@ func (r *Run) deployWorkloads(ctx context.Context) error {
 	}
 
 	for _, w := range r.sc.Setup.Workloads {
-		data := r.manifestData()
-
-		if w.Node != "" {
-			n, err := r.cl.Node(w.Node)
-			if err != nil {
-				return fmt.Errorf("workload %s: %w", w.Name, err)
-			}
-
-			data.Node = n.Name
-		}
-
-		switch w.Name {
-		case "counter":
-			if data.Node == "" {
-				data.Node = r.defaultWorkloadNode().Name
-			}
-
-			r.counterNode = data.Node
-		case "echo":
-			if data.Node == "" {
-				return fmt.Errorf("the echo workload needs a node")
-			}
-		case "etcd-writer":
-			r.writer = newWriter(r)
-
-			continue
-		}
-
-		manifest, err := render(w.Name+".yaml.tmpl", data)
-		if err != nil {
+		if err := r.deployWorkload(ctx, w); err != nil {
 			return err
-		}
-
-		if err := r.kubectlApply(ctx, manifest); err != nil {
-			return fmt.Errorf("cannot deploy the %s workload: %w", w.Name, err)
 		}
 	}
 
@@ -123,6 +91,49 @@ func (r *Run) deployWorkloads(ctx context.Context) error {
 			"deployment/"+w.Name, "--timeout=5m"); err != nil {
 			return fmt.Errorf("the %s workload did not become ready: %w", w.Name, err)
 		}
+	}
+
+	return nil
+}
+
+// deployWorkload applies the manifest of one workload. The etcd writer is
+// not a manifest: it runs in the runner and writes through the API.
+func (r *Run) deployWorkload(ctx context.Context, w Workload) error {
+	data := r.manifestData()
+
+	if w.Node != "" {
+		n, err := r.cl.Node(w.Node)
+		if err != nil {
+			return fmt.Errorf("workload %s: %w", w.Name, err)
+		}
+
+		data.Node = n.Name
+	}
+
+	switch w.Name {
+	case "counter":
+		if data.Node == "" {
+			data.Node = r.defaultWorkloadNode().Name
+		}
+
+		r.counterNode = data.Node
+	case "echo":
+		if data.Node == "" {
+			return errors.New("the echo workload needs a node")
+		}
+	case "etcd-writer":
+		r.writer = newWriter(r)
+
+		return nil
+	}
+
+	manifest, err := render(w.Name+".yaml.tmpl", data)
+	if err != nil {
+		return err
+	}
+
+	if err := r.kubectlApply(ctx, manifest); err != nil {
+		return fmt.Errorf("cannot deploy the %s workload: %w", w.Name, err)
 	}
 
 	return nil

@@ -33,9 +33,16 @@ import (
 )
 
 func main() {
+	os.Exit(run())
+}
+
+// run runs a subcommand and returns the exit status, so that the deferred
+// cancel runs before the process exits.
+func run() int {
 	if len(os.Args) < 2 {
 		usage()
-		os.Exit(2)
+
+		return 2
 	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -54,13 +61,17 @@ func main() {
 		err = cmdMerge(os.Args[2:])
 	default:
 		usage()
-		os.Exit(2)
+
+		return 2
 	}
 
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "runner:", err)
-		os.Exit(1)
+
+		return 1
 	}
+
+	return 0
 }
 
 func usage() {
@@ -100,7 +111,7 @@ func parseOptions(fs *flag.FlagSet, args []string) (*Options, error) {
 	fs.StringVar(&o.RunURL, "run-url", "", "URL of the CI job, linked from the verdict")
 
 	if err := fs.Parse(args); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parsing the flags: %w", err)
 	}
 
 	o.Versions["latest"], o.Versions["previous"] = *latest, *previous
@@ -257,7 +268,7 @@ func cmdMerge(args []string) error {
 	title := fs.String("title", "Scenario tests", "title of the merged report")
 
 	if err := fs.Parse(args); err != nil {
-		return err
+		return fmt.Errorf("parsing the flags: %w", err)
 	}
 
 	if fs.NArg() == 0 {

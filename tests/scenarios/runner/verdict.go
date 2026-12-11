@@ -5,11 +5,13 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -185,15 +187,10 @@ func (v *Verdict) reportScenario(runURL string) ReportScenario {
 // write saves the verdict as details.json and as a one-scenario report, verdict.json.
 func (v *Verdict) write(dir string, opts Options) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return fmt.Errorf("creating the verdict directory: %w", err)
 	}
 
-	details, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	if err := os.WriteFile(filepath.Join(dir, "details.json"), details, 0o644); err != nil {
+	if err := writeJSON(filepath.Join(dir, "details.json"), v); err != nil {
 		return err
 	}
 
@@ -244,10 +241,14 @@ func runOf(url string) string {
 func writeJSON(path string, v any) error {
 	raw, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
-		return err
+		return fmt.Errorf("encoding %s: %w", path, err)
 	}
 
-	return os.WriteFile(path, append(raw, '\n'), 0o644)
+	if err := os.WriteFile(path, append(raw, '\n'), 0o644); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+
+	return nil
 }
 
 // Merge combines one-scenario reports into one report, and computes the
@@ -259,14 +260,9 @@ func Merge(inputs []string, inventoryPath, out, title string) error {
 	)
 
 	for _, in := range inputs {
-		raw, err := os.ReadFile(in)
+		rep, err := readReport(in)
 		if err != nil {
 			return err
-		}
-
-		var rep Report
-		if err := json.Unmarshal(raw, &rep); err != nil {
-			return fmt.Errorf("%s is not a report: %w", in, err)
 		}
 
 		if merged.Schema == 0 {
@@ -278,31 +274,25 @@ func Merge(inputs []string, inventoryPath, out, title string) error {
 		merged.Scenarios = append(merged.Scenarios, rep.Scenarios...)
 
 		for _, run := range rep.Runs {
-			if !containsString(merged.Runs, run) {
+			if !slices.Contains(merged.Runs, run) {
 				merged.Runs = append(merged.Runs, run)
 			}
 		}
 
-		// The details next to the report list the inventory elements the scenario covers.
-		if details, err := os.ReadFile(filepath.Join(filepath.Dir(in), "details.json")); err == nil {
-			var d struct {
-				Verdict string   `json:"verdict"`
-				Covers  []string `json:"covers"`
-			}
-
-			if json.Unmarshal(details, &d) == nil && d.Verdict == "pass" {
-				passing = append(passing, d.Covers...)
-			}
-		}
+		passing = append(passing, passingCovers(in)...)
 	}
 
 	if merged.Schema == 0 {
-		return fmt.Errorf("no reports to merge")
+		return errors.New("no reports to merge")
 	}
 
 	sort.Slice(merged.Scenarios, func(i, j int) bool { return merged.Scenarios[i].Name < merged.Scenarios[j].Name })
 
-	date, _ := time.Parse(time.RFC3339, merged.Date) //nolint:errcheck
+	date, err := time.Parse(time.RFC3339, merged.Date)
+	if err != nil {
+		return fmt.Errorf("report date %q: %w", merged.Date, err)
+	}
+
 	merged.ID = reportID.ReplaceAllString(fmt.Sprintf("%s-scenarios-%s", date.Format("2006-01-02"), shortSHA(merged.Commit)), "-")
 	merged.Title = title
 	merged.Notes = "Scenario tests on QEMU clusters on the HeimdallOS CI runners. Coverage is the share of the feature inventory " +
@@ -320,14 +310,39 @@ func Merge(inputs []string, inventoryPath, out, title string) error {
 	return writeJSON(out, merged)
 }
 
-func containsString(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
+func readReport(path string) (Report, error) {
+	var rep Report
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return rep, fmt.Errorf("reading report: %w", err)
 	}
 
-	return false
+	if err := json.Unmarshal(raw, &rep); err != nil {
+		return rep, fmt.Errorf("%s is not a report: %w", path, err)
+	}
+
+	return rep, nil
+}
+
+// passingCovers returns the inventory elements a scenario covers when it
+// passed; the details next to its report list them.
+func passingCovers(reportPath string) []string {
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(reportPath), "details.json"))
+	if err != nil {
+		return nil
+	}
+
+	var d struct {
+		Verdict string   `json:"verdict"`
+		Covers  []string `json:"covers"`
+	}
+
+	if json.Unmarshal(raw, &d) != nil || d.Verdict != "pass" {
+		return nil
+	}
+
+	return d.Covers
 }
 
 // liveCoverage counts the inventory elements that the covers: patterns of

@@ -71,7 +71,11 @@ func (w *Workload) UnmarshalYAML(value *yaml.Node) error {
 
 	type plain Workload
 
-	return value.Decode((*plain)(w))
+	if err := value.Decode((*plain)(w)); err != nil {
+		return fmt.Errorf("line %d: reading the workload: %w", value.Line, err)
+	}
+
+	return nil
 }
 
 // Fault is one entry of the fault library applied to the cluster.
@@ -168,7 +172,7 @@ var idPattern = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)+$`)
 func LoadScenario(path string) (*Scenario, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("reading scenario: %w", err)
 	}
 
 	dec := yaml.NewDecoder(strings.NewReader(string(raw)))
@@ -204,7 +208,7 @@ func LoadScenarios(dir string) ([]*Scenario, error) {
 
 		raw, err := os.ReadFile(path)
 		if err != nil {
-			return err
+			return fmt.Errorf("reading scenario: %w", err)
 		}
 
 		var head struct {
@@ -225,16 +229,11 @@ func LoadScenarios(dir string) ([]*Scenario, error) {
 		return nil
 	})
 
-	return out, err
-}
+	if err != nil {
+		return nil, fmt.Errorf("reading scenarios under %s: %w", dir, err)
+	}
 
-var knownActions = map[string]bool{
-	"wait": true, "talosctl": true, "kubectl": true, "inject": true, "revert": true,
-	"wait-healthy": true, "upgrade": true, "rollback": true, "reboot": true,
-	"expect-version": true, "etcd-snapshot": true, "expect-api": true, "expect-etcd": true,
-	"expect-node": true, "expect-service": true, "wipe-disk": true, "power-on": true,
-	"outage-begin": true, "outage-end": true, "expect-kubespan-peers": true,
-	"expect-fault-hits": true, "expect-workload": true,
+	return out, nil
 }
 
 func (s *Scenario) validate() error {
@@ -256,6 +255,23 @@ func (s *Scenario) validate() error {
 		errs = append(errs, fmt.Errorf("topology %q is unknown; use one of %s", s.Topology, strings.Join(topologyNames(), ", ")))
 	}
 
+	if s.Duration.Duration == 0 {
+		errs = append(errs, errors.New("duration is not set"))
+	}
+
+	faultIDs, faultErrs := s.validateFaults()
+	errs = append(errs, faultErrs...)
+	errs = append(errs, s.validateWorkloads()...)
+	errs = append(errs, s.validateSteps(faultIDs)...)
+	errs = append(errs, s.parseInvariants()...)
+
+	return errors.Join(errs...)
+}
+
+// validateFaults checks the fault library entries and returns their IDs.
+func (s *Scenario) validateFaults() (map[string]bool, []error) {
+	var errs []error
+
 	faultIDs := map[string]bool{}
 
 	for _, f := range s.Faults {
@@ -276,14 +292,26 @@ func (s *Scenario) validate() error {
 		}
 	}
 
+	return faultIDs, errs
+}
+
+func (s *Scenario) validateWorkloads() []error {
+	var errs []error
+
 	for _, w := range s.Setup.Workloads {
 		if !slices.Contains(workloadNames, w.Name) {
 			errs = append(errs, fmt.Errorf("workload %q is unknown; use one of %s", w.Name, strings.Join(workloadNames, ", ")))
 		}
 	}
 
+	return errs
+}
+
+func (s *Scenario) validateSteps(faultIDs map[string]bool) []error {
+	var errs []error
+
 	for i, st := range slices.Concat(s.Steps, s.Success) {
-		if !knownActions[st.Do] {
+		if _, ok := stepActions[st.Do]; !ok {
 			errs = append(errs, fmt.Errorf("step %d (%s): action %q is unknown", i+1, st.Title(), st.Do))
 		}
 
@@ -296,6 +324,12 @@ func (s *Scenario) validate() error {
 		}
 	}
 
+	return errs
+}
+
+func (s *Scenario) parseInvariants() []error {
+	var errs []error
+
 	for _, text := range s.allInvariants() {
 		inv, err := parseInvariant(text)
 		if err != nil {
@@ -307,11 +341,7 @@ func (s *Scenario) validate() error {
 		s.invariants = append(s.invariants, inv)
 	}
 
-	if s.Duration.Duration == 0 {
-		errs = append(errs, errors.New("duration is not set"))
-	}
-
-	return errors.Join(errs...)
+	return errs
 }
 
 // defaultInvariants hold for every scenario, as the catalog requires.

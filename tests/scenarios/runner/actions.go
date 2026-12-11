@@ -33,69 +33,90 @@ type StepResult struct {
 	Recorded string    `json:"recording_offset,omitempty"`
 }
 
+// stepAction runs one action of a step; timeout is the step timeout.
+type stepAction func(r *Run, ctx context.Context, st Step, timeout time.Duration) error
+
+// stepActions are the actions a scenario step can name in "do".
+var stepActions = map[string]stepAction{
+	"wait": func(r *Run, ctx context.Context, st Step, _ time.Duration) error {
+		r.rec.Say("Waiting %s", st.Duration)
+
+		return sleep(ctx, st.Duration.Duration)
+	},
+	"talosctl": (*Run).command,
+	"kubectl":  (*Run).command,
+	"inject":   func(r *Run, ctx context.Context, st Step, _ time.Duration) error { return r.inject(ctx, st.Fault) },
+	"revert":   func(r *Run, ctx context.Context, st Step, _ time.Duration) error { return r.revert(ctx, st.Fault) },
+	"wait-healthy": func(r *Run, ctx context.Context, _ Step, timeout time.Duration) error {
+		return r.waitHealthy(ctx, timeout)
+	},
+	"upgrade":  (*Run).upgrade,
+	"rollback": (*Run).rollback,
+	"reboot":   (*Run).reboot,
+	"expect-version": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
+		return r.forNodes(ctx, st, func(n *Node) error { return r.expectVersion(ctx, n, st.Version, timeout) })
+	},
+	"etcd-snapshot": (*Run).etcdSnapshot,
+	"expect-api": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
+		return r.expectAPI(ctx, st.State, timeout)
+	},
+	"expect-etcd": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
+		return r.expectEtcd(ctx, st.Count, timeout)
+	},
+	"expect-node": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
+		return r.forNodes(ctx, st, func(n *Node) error { return r.expectNode(ctx, n, st.State, timeout) })
+	},
+	"expect-service": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
+		return r.forNodes(ctx, st, func(n *Node) error { return r.expectService(ctx, n, st.Service, st.State, timeout) })
+	},
+	"wipe-disk": func(r *Run, ctx context.Context, st Step, _ time.Duration) error {
+		if !r.cl.QEMU {
+			return fmt.Errorf("wipe-disk: %w", errNotQEMU)
+		}
+
+		return r.forNodes(ctx, st, func(n *Node) error {
+			// The node boots twice: from the kernel of the launcher while it
+			// installs to the empty disk, and then from the disk.
+			r.touch(n.Alias, "reboot")
+			r.touch(n.Alias, "reboot")
+
+			return r.wipeDisk(n)
+		})
+	},
+	"power-on": func(r *Run, ctx context.Context, st Step, _ time.Duration) error {
+		return r.forNodes(ctx, st, func(n *Node) error { return r.cl.power(ctx, n, "poweron") })
+	},
+	"outage-begin": func(r *Run, _ context.Context, st Step, _ time.Duration) error {
+		r.outage(true, st.Probes)
+
+		return nil
+	},
+	"outage-end": func(r *Run, _ context.Context, st Step, _ time.Duration) error {
+		r.outage(false, st.Probes)
+
+		return nil
+	},
+	"expect-kubespan-peers": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
+		return r.forNodes(ctx, st, func(n *Node) error { return r.expectKubeSpanPeers(ctx, n, st.Count, timeout) })
+	},
+	"expect-fault-hits": func(r *Run, ctx context.Context, st Step, _ time.Duration) error { return r.expectFaultHits(ctx, st) },
+	"expect-workload": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
+		return r.expectWorkload(ctx, st.Workload, timeout)
+	},
+}
+
 func (r *Run) runStep(ctx context.Context, st Step) error {
 	timeout := st.Timeout.Duration
 	if timeout == 0 {
 		timeout = 15 * time.Minute
 	}
 
-	switch st.Do {
-	case "wait":
-		r.rec.Say("Waiting %s", st.Duration)
-
-		return sleep(ctx, st.Duration.Duration)
-	case "talosctl", "kubectl":
-		return r.command(ctx, st, timeout)
-	case "inject":
-		return r.inject(ctx, st.Fault)
-	case "revert":
-		return r.revert(ctx, st.Fault)
-	case "wait-healthy":
-		return r.waitHealthy(ctx, timeout)
-	case "upgrade":
-		return r.upgrade(ctx, st, timeout)
-	case "rollback":
-		return r.rollback(ctx, st, timeout)
-	case "reboot":
-		return r.reboot(ctx, st, timeout)
-	case "expect-version":
-		return r.forNodes(ctx, st, func(n *Node) error { return r.expectVersion(ctx, n, st.Version, timeout) })
-	case "etcd-snapshot":
-		return r.etcdSnapshot(ctx, st, timeout)
-	case "expect-api":
-		return r.expectAPI(ctx, st.State, timeout)
-	case "expect-etcd":
-		return r.expectEtcd(ctx, st.Count, timeout)
-	case "expect-node":
-		return r.forNodes(ctx, st, func(n *Node) error { return r.expectNode(ctx, n, st.State, timeout) })
-	case "expect-service":
-		return r.forNodes(ctx, st, func(n *Node) error { return r.expectService(ctx, n, st.Service, st.State, timeout) })
-	case "wipe-disk":
-		if !r.cl.QEMU {
-			return fmt.Errorf("wipe-disk: %w", errNotQEMU)
-		}
-
-		return r.forNodes(ctx, st, func(n *Node) error {
-			r.touch(n.Alias, "reboot")
-			r.touch(n.Alias, "reboot")
-
-			return r.wipeDisk(n)
-		})
-	case "power-on":
-		return r.forNodes(ctx, st, func(n *Node) error { return r.cl.power(ctx, n, "poweron") })
-	case "outage-begin", "outage-end":
-		r.outage(st.Do == "outage-begin", st.Probes)
-
-		return nil
-	case "expect-kubespan-peers":
-		return r.forNodes(ctx, st, func(n *Node) error { return r.expectKubeSpanPeers(ctx, n, st.Count, timeout) })
-	case "expect-fault-hits":
-		return r.expectFaultHits(ctx, st)
-	case "expect-workload":
-		return r.expectWorkload(ctx, st.Workload, timeout)
+	action, ok := stepActions[st.Do]
+	if !ok {
+		return fmt.Errorf("action %q is not implemented", st.Do)
 	}
 
-	return fmt.Errorf("action %q is not implemented", st.Do)
+	return action(r, ctx, st, timeout)
 }
 
 func sleep(ctx context.Context, d time.Duration) error {
@@ -148,44 +169,16 @@ func (r *Run) forNodes(ctx context.Context, st Step, f func(*Node) error) error 
 func (r *Run) resolveNodes(ctx context.Context, refs []string) ([]*Node, error) {
 	var out []*Node
 
-	add := func(ns ...*Node) {
-		for _, n := range ns {
+	for _, ref := range refs {
+		nodes, err := r.resolveRef(ctx, ref)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, n := range nodes {
 			if !containsNode(out, n) {
 				out = append(out, n)
 			}
-		}
-	}
-
-	for _, ref := range refs {
-		switch ref {
-		case "all":
-			add(r.cl.Nodes...)
-		case "controlplanes":
-			add(r.cl.ControlPlanes()...)
-		case "workers":
-			add(r.cl.Workers()...)
-		case "etcd-leader", "etcd-followers":
-			leader, err := r.etcdLeader(ctx)
-			if err != nil {
-				return nil, err
-			}
-
-			if ref == "etcd-leader" {
-				add(leader)
-			} else {
-				for _, n := range r.cl.ControlPlanes() {
-					if n != leader {
-						add(n)
-					}
-				}
-			}
-		default:
-			n, err := r.cl.Node(ref)
-			if err != nil {
-				return nil, err
-			}
-
-			add(n)
 		}
 	}
 
@@ -196,9 +189,60 @@ func (r *Run) resolveNodes(ctx context.Context, refs []string) ([]*Node, error) 
 	return out, nil
 }
 
+func (r *Run) resolveRef(ctx context.Context, ref string) ([]*Node, error) {
+	switch ref {
+	case "all":
+		return r.cl.Nodes, nil
+	case "controlplanes":
+		return r.cl.ControlPlanes(), nil
+	case "workers":
+		return r.cl.Workers(), nil
+	case "etcd-leader", "etcd-followers":
+		leader, err := r.etcdLeader(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		if ref == "etcd-leader" {
+			return []*Node{leader}, nil
+		}
+
+		return slices.DeleteFunc(slices.Clone(r.cl.ControlPlanes()), func(n *Node) bool { return n == leader }), nil
+	}
+
+	n, err := r.cl.Node(ref)
+	if err != nil {
+		return nil, err
+	}
+
+	return []*Node{n}, nil
+}
+
+// etcdMember returns the etcd member status that a control plane node reports.
+func (r *Run) etcdMember(ctx context.Context, n *Node) (*machine.EtcdMemberStatus, error) {
+	sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	c, err := r.cl.Talos(sctx, n)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := c.EtcdStatus(sctx)
+	if err != nil {
+		return nil, fmt.Errorf("etcd status of %s: %w", n.Alias, err)
+	}
+
+	if len(resp.GetMessages()) == 0 {
+		return nil, fmt.Errorf("%s sent an empty etcd status", n.Alias)
+	}
+
+	return resp.GetMessages()[0].GetMemberStatus(), nil
+}
+
 // etcdLeader asks the control plane nodes which member leads etcd.
 func (r *Run) etcdLeader(ctx context.Context) (*Node, error) {
-	var lastErr error
+	lastErr := errors.New("no member reports a leader")
 
 	for range 30 {
 		ids := map[uint64]*Node{}
@@ -206,27 +250,17 @@ func (r *Run) etcdLeader(ctx context.Context) (*Node, error) {
 		var leader uint64
 
 		for _, n := range r.cl.ControlPlanes() {
-			sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-
-			c, err := r.cl.Talos(sctx, n)
-			if err == nil {
-				var resp *machine.EtcdStatusResponse
-
-				resp, err = c.EtcdStatus(sctx)
-				if err == nil && len(resp.GetMessages()) > 0 {
-					ms := resp.GetMessages()[0].GetMemberStatus()
-					ids[ms.GetMemberId()] = n
-
-					if ms.GetLeader() != 0 {
-						leader = ms.GetLeader()
-					}
-				}
-			}
-
-			cancel()
-
+			ms, err := r.etcdMember(ctx, n)
 			if err != nil {
 				lastErr = err
+
+				continue
+			}
+
+			ids[ms.GetMemberId()] = n
+
+			if ms.GetLeader() != 0 {
+				leader = ms.GetLeader()
 			}
 		}
 
@@ -241,7 +275,7 @@ func (r *Run) etcdLeader(ctx context.Context) (*Node, error) {
 		}
 	}
 
-	return nil, fmt.Errorf("cannot find the etcd leader: %v", lastErr)
+	return nil, fmt.Errorf("cannot find the etcd leader: %w", lastErr)
 }
 
 // templateFuncs are available in the arguments of talosctl and kubectl steps.
@@ -306,38 +340,14 @@ var rebootingCommands = []string{"reboot", "reset", "upgrade", "rollback", "shut
 
 // command runs a talosctl or kubectl step and checks its result and output.
 func (r *Run) command(ctx context.Context, st Step, timeout time.Duration) error {
-	args := make([]string, 0, len(st.Args)+4)
-
-	for _, a := range st.Args {
-		e, err := r.expand(st, a)
-		if err != nil {
-			return err
-		}
-
-		args = append(args, e)
+	args, err := r.commandArgs(ctx, st)
+	if err != nil {
+		return err
 	}
 
 	bin := "kubectl"
-
 	if st.Do == "talosctl" {
 		bin = r.opts.Talosctl
-
-		if len(st.Nodes) > 0 {
-			nodes, err := r.resolveNodes(ctx, st.Nodes)
-			if err != nil {
-				return err
-			}
-
-			args = append([]string{"-e", nodes[0].IP, "-n", strings.Join(IPs(nodes), ",")}, args...)
-
-			for _, n := range nodes {
-				r.touch(n.Alias, "config")
-
-				if len(st.Args) > 0 && slices.Contains(rebootingCommands, st.Args[0]) {
-					r.touch(n.Alias, "reboot")
-				}
-			}
-		}
 	}
 
 	run := r.rec.Run
@@ -354,6 +364,57 @@ func (r *Run) command(ctx context.Context, st Step, timeout time.Duration) error
 		return fmt.Errorf("the command failed: %w", err)
 	}
 
+	if err := checkOutput(st, out); err != nil {
+		return err
+	}
+
+	if st.Do == "talosctl" && slices.ContainsFunc(args, isRecoverFlag) {
+		r.mu.Lock()
+		r.restoredAt = time.Now()
+		r.mu.Unlock()
+	}
+
+	return nil
+}
+
+// commandArgs expands the arguments of a command step. For talosctl it
+// also adds the endpoint and the nodes, and records that the step changes
+// them, so that their reboots are not taken for faults.
+func (r *Run) commandArgs(ctx context.Context, st Step) ([]string, error) {
+	args := make([]string, 0, len(st.Args)+4)
+
+	for _, a := range st.Args {
+		e, err := r.expand(st, a)
+		if err != nil {
+			return nil, err
+		}
+
+		args = append(args, e)
+	}
+
+	if st.Do != "talosctl" || len(st.Nodes) == 0 {
+		return args, nil
+	}
+
+	nodes, err := r.resolveNodes(ctx, st.Nodes)
+	if err != nil {
+		return nil, err
+	}
+
+	rebooting := len(st.Args) > 0 && slices.Contains(rebootingCommands, st.Args[0])
+
+	for _, n := range nodes {
+		r.touch(n.Alias, "config")
+
+		if rebooting {
+			r.touch(n.Alias, "reboot")
+		}
+	}
+
+	return append([]string{"-e", nodes[0].IP, "-n", strings.Join(IPs(nodes), ",")}, args...), nil
+}
+
+func checkOutput(st Step, out string) error {
 	for _, s := range st.OutputContains {
 		if !strings.Contains(out, s) {
 			return fmt.Errorf("the output does not contain %q", s)
@@ -366,13 +427,11 @@ func (r *Run) command(ctx context.Context, st Step, timeout time.Duration) error
 		}
 	}
 
-	if st.Do == "talosctl" && slices.Contains(args, "--recover-from") || slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--recover-from=") }) {
-		r.mu.Lock()
-		r.restoredAt = time.Now()
-		r.mu.Unlock()
-	}
-
 	return nil
+}
+
+func isRecoverFlag(arg string) bool {
+	return arg == "--recover-from" || strings.HasPrefix(arg, "--recover-from=")
 }
 
 // firstReachable returns the first of the nodes that answers on the node API.
@@ -646,28 +705,16 @@ func (r *Run) expectEtcd(ctx context.Context, count int, timeout time.Duration) 
 		var problems []string
 
 		for _, n := range r.cl.ControlPlanes() {
-			sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			ms, err := r.etcdMember(ctx, n)
 
-			c, err := r.cl.Talos(sctx, n)
-			if err == nil {
-				var resp *machine.EtcdStatusResponse
-
-				resp, err = c.EtcdStatus(sctx)
-				if err == nil && len(resp.GetMessages()) > 0 {
-					ms := resp.GetMessages()[0].GetMemberStatus()
-					if len(ms.GetErrors()) > 0 {
-						err = fmt.Errorf("%s", strings.Join(ms.GetErrors(), "; "))
-					} else if !ms.GetIsLearner() && ms.GetLeader() != 0 {
-						healthy++
-						leaders[ms.GetLeader()] = true
-					}
-				}
-			}
-
-			cancel()
-
-			if err != nil {
-				problems = append(problems, n.Alias+": "+err.Error())
+			switch {
+			case err != nil:
+				problems = append(problems, err.Error())
+			case len(ms.GetErrors()) > 0:
+				problems = append(problems, n.Alias+": "+strings.Join(ms.GetErrors(), "; "))
+			case !ms.GetIsLearner() && ms.GetLeader() != 0:
+				healthy++
+				leaders[ms.GetLeader()] = true
 			}
 		}
 
@@ -698,7 +745,7 @@ func (r *Run) expectNode(ctx context.Context, n *Node, state string, timeout tim
 
 		node, err := r.cl.kube.CoreV1().Nodes().Get(kctx, n.Name, metav1.GetOptions{})
 		if err != nil {
-			return err
+			return fmt.Errorf("reading node %s: %w", n.Name, err)
 		}
 
 		for _, c := range node.Status.Conditions {

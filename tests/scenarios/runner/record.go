@@ -49,7 +49,7 @@ func NewRecorder(path, title string) (*Recorder, error) {
 	}
 
 	if err := json.NewEncoder(f).Encode(header); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("writing the recording header: %w", err)
 	}
 
 	return r, nil
@@ -113,7 +113,11 @@ func (r *Recorder) Close() error {
 	err := r.cast.Close()
 	r.cast = nil
 
-	return err
+	if err != nil {
+		return fmt.Errorf("closing the recording: %w", err)
+	}
+
+	return nil
 }
 
 // recorderWriter streams command output into the recording line by line.
