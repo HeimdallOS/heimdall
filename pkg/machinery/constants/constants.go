@@ -1658,14 +1658,18 @@ var ValidEffects = []string{
 }
 
 // OSReleaseTemplate is the template for /etc/os-release.
+//
+// ID_LIKE keeps tools that detect Talos Linux by its os-release ID working on HeimdallOS,
+// which is compatible with the Talos API and machine configuration.
 const OSReleaseTemplate = `NAME="%[1]s"
 ID=%[2]s
+ID_LIKE=talos
 VERSION_ID=%[3]s
 PRETTY_NAME="%[1]s (%[3]s)"
-HOME_URL="https://www.talos.dev/"
-BUG_REPORT_URL="https://github.com/siderolabs/talos/issues"
-VENDOR_NAME="Sidero Labs"
-VENDOR_URL="https://www.siderolabs.com/"
+HOME_URL="https://heimdallos.github.io/"
+BUG_REPORT_URL="https://github.com/HeimdallOS/heimdall/issues"
+VENDOR_NAME="The HeimdallOS Authors"
+VENDOR_URL="https://heimdallos.github.io/"
 `
 
 // Installer/imager exit codes.

@@ -14,6 +14,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/integration/base"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 // VersionSuite verifies Talos version.
@@ -41,7 +42,7 @@ func (suite *VersionSuite) TestExpectedVersion() {
 	nodes, err := suite.Clientset.CoreV1().Nodes().List(context.TODO(), metav1.ListOptions{})
 	suite.Require().NoError(err)
 
-	expectedTalosVersion := fmt.Sprintf("Talos (%s)", suite.Version)
+	expectedTalosVersion := fmt.Sprintf("%s (%s)", version.Name, suite.Version)
 	expectedContainerRuntimeVersion := fmt.Sprintf("containerd://%s", constants.DefaultContainerdVersion)
 	expectedKubeletVersion := fmt.Sprintf("v%s", constants.DefaultKubernetesVersion)
 	expectedKernelVersion := constants.DefaultKernelVersion
