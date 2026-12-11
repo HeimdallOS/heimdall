@@ -377,6 +377,16 @@ func (p ResetPlan) wipesLabel(label string) bool {
 	return len(p.Options.SystemLabelsToWipe) == 0 || slices.Contains(p.Options.SystemLabelsToWipe, label)
 }
 
+// Wipes says what the reset wipes on the node, and what that data is.
+func (p ResetPlan) Wipes(n NodeFacts) string {
+	what, meaning := p.describeWipe(n)
+	if meaning == "" {
+		return what
+	}
+
+	return fmt.Sprintf("%s (%s)", what, meaning)
+}
+
 func (p ResetPlan) describeWipe(n NodeFacts) (string, string) {
 	var what, meaning []string
 
