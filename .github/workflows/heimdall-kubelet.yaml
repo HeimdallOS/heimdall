@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Builds the kubelet image that HeimdallOS nodes run by default,
+# ghcr.io/heimdallos/kubelet, from the kubelet binaries the Kubernetes project
+# signs and publishes. Each version gets two tags: vX.Y.Z (slim) and
+# vX.Y.Z-fat (vX.Y.Z-slim is another tag of the slim image), for amd64 and arm64, signed with cosign keyless signing.
+#
+# Nodes used to pull ghcr.io/siderolabs/kubelet by default. HeimdallOS builds
+# its own image so that a node does not depend on Sidero's registry unless
+# its configuration names that image.
+#
+# hack/heimdall/kubelet/kubelet_versions.py picks the versions to build: every
+# released patch of the supported Kubernetes minors and the default version,
+# minus those already published. The daily run picks up new Kubernetes
+# releases. A pull request that changes the build only builds the default
+# version, without pushing it.
+name: kubelet
+"on":
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: JSON list of versions to rebuild, for example ["v1.38.0-rc.1"]; empty means the missing ones
+        default: ""
+  push:
+    branches:
+      - main
+    paths:
+      - hack/heimdall/kubelet/**
+      - pkg/machinery/constants/constants.go
+      - .github/workflows/heimdall-kubelet.yaml
+  pull_request:
+    paths:
+      - hack/heimdall/kubelet/**
+      - .github/workflows/heimdall-kubelet.yaml
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+env:
+  IMAGE: ghcr.io/heimdallos/kubelet
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.select.outputs.versions }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: test the version selector
+        run: python3 -m unittest discover -v hack/heimdall/kubelet
+      - name: select the versions to build
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ github.event.inputs.versions }}
+        run: |
+          if [[ "${EVENT}" == "pull_request" ]]; then
+            versions="$(python3 hack/heimdall/kubelet/kubelet_versions.py --all --limit 1)"
+          elif [[ -n "${REQUESTED}" ]]; then
+            versions="${REQUESTED}"
+          else
+            # A GitHub-hosted runner builds one version in about ten minutes;
+            # twenty jobs keep a run well under the concurrency limits.
+            versions="$(python3 hack/heimdall/kubelet/kubelet_versions.py --limit 20)"
+          fi
+          echo "versions=${versions}" >> "${GITHUB_OUTPUT}"
+          echo "Versions to build: ${versions}" >> "${GITHUB_STEP_SUMMARY}"
+  build:
+    needs: select
+    if: needs.select.outputs.versions != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      # cosign keyless signing proves the image came from this workflow.
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        version: ${{ fromJSON(needs.select.outputs.versions) }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: install crane and cosign
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: set up QEMU for the arm64 build
+        uses: docker/setup-qemu-action@v3
+      - name: set up the builder
+        uses: docker/setup-buildx-action@v3
+      - name: log in to ghcr.io
+        if: github.event_name != 'pull_request'
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
+          GH_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "${GITHUB_TOKEN}" | docker login ghcr.io --username "${GH_ACTOR}" --password-stdin
+      - name: build and push
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
+          VERSION: ${{ matrix.version }}
+          PUSH: ${{ github.event_name != 'pull_request' }}
+        run: |
+          : > "${RUNNER_TEMP}/images.txt"
+          for variant in slim fat; do
+            tag="${VERSION}"
+            [[ "${variant}" == "fat" ]] && tag="${VERSION}-fat"
+            output="type=image,name=${IMAGE}:${tag},push=${PUSH}"
+            [[ "${PUSH}" == "true" ]] || output="type=cacheonly"
+            hack/heimdall/retry.sh docker buildx build \
+              --platform linux/amd64,linux/arm64 \
+              --build-arg "KUBELET_VER=${VERSION}" \
+              --target "${variant}" \
+              --provenance=false \
+              --output "${output}" \
+              hack/heimdall/kubelet
+            if [[ "${PUSH}" == "true" ]]; then
+              echo "${IMAGE}:${tag}@$(crane digest "${IMAGE}:${tag}")" >> "${RUNNER_TEMP}/images.txt"
+            fi
+          done
+          # talosctl upgrade-k8s keeps a -slim suffix it finds in a configuration,
+          # so the slim image answers to that tag too.
+          if [[ "${PUSH}" == "true" ]]; then
+            crane tag "${IMAGE}:${VERSION}" "${VERSION}-slim"
+          fi
+          cat "${RUNNER_TEMP}/images.txt"
+      - name: sign the images
+        if: github.event_name != 'pull_request'
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
+          COSIGN_YES: "true"
+        run: |
+          while read -r image; do
+            hack/heimdall/retry.sh cosign sign "${image}" < /dev/null
+          done < "${RUNNER_TEMP}/images.txt"
+      - name: check that the image runs
+        if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          for tag in "${VERSION}" "${VERSION}-fat"; do
+            docker run --rm --platform linux/amd64 "${IMAGE}:${tag}" --version | tee "${RUNNER_TEMP}/out.txt"
+            grep -qx "Kubernetes ${VERSION}" "${RUNNER_TEMP}/out.txt"
+          done
