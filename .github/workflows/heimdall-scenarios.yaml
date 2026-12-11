@@ -36,8 +36,7 @@ concurrency:
 env:
   VERSION_LATEST: ${{ inputs.version_latest || 'v1.15.0-dev.8' }}
   VERSION_PREVIOUS: ${{ inputs.version_previous || 'v1.15.0-dev.7' }}
-  IMAGE_SOURCE: ghcr.io/heimdallos/installer
-  REGISTRY_PORT: "5006"
+  IMAGE_REPOSITORY: ghcr.io/heimdallos
 jobs:
   plan:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scenarios')
@@ -120,8 +119,9 @@ jobs:
     timeout-minutes: 240
     env:
       CIDR: 172.20.${{ matrix.net }}.0/24
-      REGISTRY: 172.20.${{ matrix.net }}.1:5006
+      GATEWAY: 172.20.${{ matrix.net }}.1
       CLUSTER: scn-${{ matrix.net }}
+      REGISTRY_CONTAINER: heimdall-scenario-registry-${{ matrix.net }}
       OUT: ${{ github.workspace }}/_out/scenarios
     steps:
       - name: remove files left by an earlier run
@@ -142,9 +142,14 @@ jobs:
           hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
       - name: start the local registry
+        # Other workflows run registries on fixed ports of the same runners,
+        # so this one takes a free port that Docker picks.
         run: |
-          docker rm -f heimdall-scenario-registry 2>/dev/null || true
-          docker run -d --name heimdall-scenario-registry -p "0.0.0.0:${REGISTRY_PORT}:5000" registry:2
+          docker rm -f "${REGISTRY_CONTAINER}" 2>/dev/null || true
+          docker run -d --name "${REGISTRY_CONTAINER}" -p "0.0.0.0::5000" registry:2
+          port="$(docker port "${REGISTRY_CONTAINER}" 5000/tcp | head -n 1 | sed 's/.*://')"
+          echo "REGISTRY_PORT=${port}" >> "${GITHUB_ENV}"
+          echo "REGISTRY=${GATEWAY}:${port}" >> "${GITHUB_ENV}"
       - name: copy the installer images and extract their kernels
         env:
           GH_ACTOR: ${{ github.actor }}
@@ -152,10 +157,12 @@ jobs:
         run: |
           echo "${GITHUB_TOKEN}" | crane auth login ghcr.io --username "${GH_ACTOR}" --password-stdin
           for tag in "${VERSION_LATEST}" "${VERSION_PREVIOUS}"; do
-            crane copy --platform linux/amd64 "${IMAGE_SOURCE}:${tag}" "127.0.0.1:${REGISTRY_PORT}/heimdallos/installer:${tag}" --insecure
+            crane copy --platform linux/amd64 "${IMAGE_REPOSITORY}/installer:${tag}" "127.0.0.1:${REGISTRY_PORT}/heimdallos/installer:${tag}" --insecure
+            # The installer carries only the UKI; the kernel and the
+            # initramfs for the first boot come from the imager of the same version.
             dir="_out/scenario-artifacts/${tag}"
             mkdir -p "${dir}"
-            crane export --platform linux/amd64 "${IMAGE_SOURCE}:${tag}" - \
+            crane export --platform linux/amd64 "${IMAGE_REPOSITORY}/imager:${tag}" - \
               | tar -x -C "${dir}" usr/install/amd64/vmlinuz usr/install/amd64/initramfs.xz
             mv "${dir}/usr/install/amd64/vmlinuz" "${dir}/vmlinuz-amd64"
             mv "${dir}/usr/install/amd64/initramfs.xz" "${dir}/initramfs-amd64.xz"
@@ -229,7 +236,7 @@ jobs:
           for table in $(sudo nft list tables bridge 2>/dev/null | awk '/heimdall_/ {print $3}'); do
             sudo nft delete table bridge "${table}" || true
           done
-          docker rm -f heimdall-scenario-registry || true
+          docker rm -f "${REGISTRY_CONTAINER}" || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out"
   report:
     needs: [plan, scenario]
