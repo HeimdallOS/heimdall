@@ -29,7 +29,7 @@ func TestOSReleaseFor(t *testing.T) {
 
 	assert.Equal(
 		t,
-		"NAME=\"Talos\"\nID=talos\nVERSION_ID=v1.0.0\nPRETTY_NAME=\"Talos (v1.0.0)\"\nHOME_URL=\"https://www.talos.dev/\"\nBUG_REPORT_URL=\"https://github.com/siderolabs/talos/issues\"\nVENDOR_NAME=\"Sidero Labs\"\nVENDOR_URL=\"https://www.siderolabs.com/\"\n", //nolint:lll
+		"NAME=\"Talos\"\nID=talos\nID_LIKE=talos\nVERSION_ID=v1.0.0\nPRETTY_NAME=\"Talos (v1.0.0)\"\nHOME_URL=\"https://heimdallos.github.io/\"\nBUG_REPORT_URL=\"https://github.com/HeimdallOS/heimdall/issues\"\nVENDOR_NAME=\"The HeimdallOS Authors\"\nVENDOR_URL=\"https://heimdallos.github.io/\"\n", //nolint:lll
 		string(contents),
 	)
 }
@@ -42,7 +42,7 @@ func TestOSReleaseForName(t *testing.T) {
 
 	assert.Equal(
 		t,
-		"NAME=\"Talos New\"\nID=talos_new\nVERSION_ID=v1.0.0\nPRETTY_NAME=\"Talos New (v1.0.0)\"\nHOME_URL=\"https://www.talos.dev/\"\nBUG_REPORT_URL=\"https://github.com/siderolabs/talos/issues\"\nVENDOR_NAME=\"Sidero Labs\"\nVENDOR_URL=\"https://www.siderolabs.com/\"\n", //nolint:lll
+		"NAME=\"Talos New\"\nID=talos_new\nID_LIKE=talos\nVERSION_ID=v1.0.0\nPRETTY_NAME=\"Talos New (v1.0.0)\"\nHOME_URL=\"https://heimdallos.github.io/\"\nBUG_REPORT_URL=\"https://github.com/HeimdallOS/heimdall/issues\"\nVENDOR_NAME=\"The HeimdallOS Authors\"\nVENDOR_URL=\"https://heimdallos.github.io/\"\n", //nolint:lll
 		string(contents),
 	)
 }

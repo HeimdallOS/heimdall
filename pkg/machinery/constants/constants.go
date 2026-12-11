@@ -1115,8 +1115,15 @@ const (
 	// NodeIdentityFilename is the filename to cache node identity across reboots.
 	NodeIdentityFilename = "node-identity.yaml"
 
-	// DefaultDiscoveryServiceEndpoint is the default endpoint for Talos discovery service.
-	DefaultDiscoveryServiceEndpoint = "https://discovery.talos.dev/"
+	// DefaultDiscoveryServiceEndpoint is the default endpoint for the discovery service.
+	//
+	// HeimdallOS does not send cluster membership to a hosted discovery service by default, so the
+	// default is empty: the discovery service registry stays off unless the machine configuration
+	// sets an endpoint.
+	//
+	// TODO: point new clusters at a discovery service on their own control plane once
+	// https://github.com/HeimdallOS/heimdall/issues/19 lands.
+	DefaultDiscoveryServiceEndpoint = ""
 
 	// KubeSpanIdentityFilename is the filename to cache KubeSpan identity across reboots.
 	KubeSpanIdentityFilename = "kubespan-identity.yaml"
@@ -1648,14 +1655,18 @@ var ValidEffects = []string{
 }
 
 // OSReleaseTemplate is the template for /etc/os-release.
+//
+// ID_LIKE keeps tools that detect Talos Linux by its os-release ID working on HeimdallOS,
+// which is compatible with the Talos API and machine configuration.
 const OSReleaseTemplate = `NAME="%[1]s"
 ID=%[2]s
+ID_LIKE=talos
 VERSION_ID=%[3]s
 PRETTY_NAME="%[1]s (%[3]s)"
-HOME_URL="https://www.talos.dev/"
-BUG_REPORT_URL="https://github.com/siderolabs/talos/issues"
-VENDOR_NAME="Sidero Labs"
-VENDOR_URL="https://www.siderolabs.com/"
+HOME_URL="https://heimdallos.github.io/"
+BUG_REPORT_URL="https://github.com/HeimdallOS/heimdall/issues"
+VENDOR_NAME="The HeimdallOS Authors"
+VENDOR_URL="https://heimdallos.github.io/"
 `
 
 // Installer/imager exit codes.

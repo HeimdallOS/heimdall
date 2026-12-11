@@ -186,15 +186,15 @@ func addOSPackage(doc *v2_3.Document, name, version string, refs ...*v2_3.Packag
 		PackageSPDXIdentifier: osID,
 		PackageVersion:        version,
 		PackageDownloadLocation: fmt.Sprintf(
-			"https://github.com/siderolabs/talos/releases/tag/%s", version,
+			"https://github.com/HeimdallOS/heimdall/releases/tag/%s", version,
 		),
 		PackageSupplier: &common.Supplier{
 			SupplierType: "Organization",
-			Supplier:     "Sidero Labs, Inc. (https://siderolabs.com)",
+			Supplier:     "The HeimdallOS Authors (https://heimdallos.github.io)",
 		},
 		PackageLicenseConcluded:   "MPL-2.0",
 		PackageLicenseDeclared:    "MPL-2.0",
-		PackageCopyrightText:      "Copyright Sidero Labs, Inc.",
+		PackageCopyrightText:      "Copyright Sidero Labs, Inc. and The HeimdallOS Authors",
 		PrimaryPackagePurpose:     "OPERATING-SYSTEM",
 		PackageExternalReferences: append([]*v2_3.PackageExternalReference{}, refs...),
 	}
@@ -300,15 +300,15 @@ func addGoModulePackage(doc *v2_3.Document, version string) {
 		PackageSPDXIdentifier: id,
 		PackageVersion:        version,
 		PackageDownloadLocation: fmt.Sprintf(
-			"https://github.com/siderolabs/talos/releases/tag/%s", version,
+			"https://github.com/HeimdallOS/heimdall/releases/tag/%s", version,
 		),
 		PackageSupplier: &common.Supplier{
 			SupplierType: "Organization",
-			Supplier:     "Sidero Labs, Inc. (https://siderolabs.com)",
+			Supplier:     "The HeimdallOS Authors (https://heimdallos.github.io)",
 		},
 		PackageLicenseConcluded: "MPL-2.0",
 		PackageLicenseDeclared:  "MPL-2.0",
-		PackageCopyrightText:    "Copyright Sidero Labs, Inc.",
+		PackageCopyrightText:    "Copyright Sidero Labs, Inc. and The HeimdallOS Authors",
 		PrimaryPackagePurpose:   "LIBRARY",
 		PackageExternalReferences: []*v2_3.PackageExternalReference{
 			{

@@ -42,8 +42,8 @@ is_source() {
 
 header_at() {
   # header_at <rev> <path>
-  # head exits after HEADER_LINES lines, so git show of a large file is killed by SIGPIPE;
-  # with pipefail that status would make a file with the right header look like it has none.
+  # head exits after the header, so git show of a long file ends with SIGPIPE; with pipefail
+  # that status would make every header check fail, hence the "|| true".
   { git show "$1:$2" 2>/dev/null || true; } | head -n "${HEADER_LINES}"
 }
 

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Regenerates the feature inventory (tests/inventory/inventory.yaml), reports
+# when the committed copy is out of date, and posts the scenario coverage report
+# to the job summary. Informational for now: it does not block merging.
+name: inventory
+"on":
+  pull_request:
+    branches:
+      - main
+      - release-*
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: regenerate the inventory
+        run: make inventory
+      - name: coverage report
+        run: |
+          make inventory-coverage INVENTORY_FORMAT=markdown >> "${GITHUB_STEP_SUMMARY}"
+      - name: check that the committed inventory is up to date
+        run: |
+          if ! git diff --exit-code --stat -- tests/inventory/inventory.yaml; then
+            echo "::error file=tests/inventory/inventory.yaml::The inventory is out of date. Run \"make inventory\" and commit the result."
+            exit 1
+          fi

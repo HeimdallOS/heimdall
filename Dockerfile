@@ -679,7 +679,7 @@ COPY --link --from=talosctl-all /talosctl-linux-${TARGETARCH} /talosctl
 ARG TAG
 ENV VERSION=${TAG}
 LABEL "alpha.talos.dev/version"="${VERSION}"
-LABEL org.opencontainers.image.source=https://github.com/siderolabs/talos
+LABEL org.opencontainers.image.source=https://github.com/HeimdallOS/heimdall
 ENTRYPOINT ["/talosctl"]
 
 # The kernel target is the linux kernel.
@@ -956,11 +956,11 @@ go tool github.com/siderolabs/talos/tools/sbom-builder \
     --source-name "$NAME" \
     --source-version "$TAG" \
     --source-date-epoch "${SOURCE_DATE_EPOCH:-0}" \
-    --output /rootfs/usr/share/spdx/talos-container-arm64.spdx.json
+    --output /rootfs/usr/share/spdx/heimdall-container-arm64.spdx.json
 EOF
 
 FROM scratch AS sbom-container-arm64
-COPY --link --from=sbom-container-arm64-generate /rootfs/usr/share/spdx/talos-container-arm64.spdx.json /
+COPY --link --from=sbom-container-arm64-generate /rootfs/usr/share/spdx/heimdall-container-arm64.spdx.json /
 
 FROM build-sbom AS sbom-container-amd64-generate
 RUN --mount=type=tmpfs,target=/tmp/sbom-src \
@@ -975,11 +975,11 @@ go tool github.com/siderolabs/talos/tools/sbom-builder \
     --source-name "$NAME" \
     --source-version "$TAG" \
     --source-date-epoch "${SOURCE_DATE_EPOCH:-0}" \
-    --output /rootfs/usr/share/spdx/talos-container-amd64.spdx.json
+    --output /rootfs/usr/share/spdx/heimdall-container-amd64.spdx.json
 EOF
 
 FROM scratch AS sbom-container-amd64
-COPY --link --from=sbom-container-amd64-generate /rootfs/usr/share/spdx/talos-container-amd64.spdx.json /
+COPY --link --from=sbom-container-amd64-generate /rootfs/usr/share/spdx/heimdall-container-amd64.spdx.json /
 
 FROM build-sbom AS sbom-arm64-generate
 RUN --mount=type=tmpfs,target=/tmp/sbom-src \
@@ -996,11 +996,11 @@ go tool github.com/siderolabs/talos/tools/sbom-builder \
     --source-name "$NAME" \
     --source-version "$TAG" \
     --source-date-epoch "${SOURCE_DATE_EPOCH:-0}" \
-    --output /rootfs/usr/share/spdx/talos-arm64.spdx.json
+    --output /rootfs/usr/share/spdx/heimdall-arm64.spdx.json
 EOF
 
 FROM scratch AS sbom-arm64
-COPY --link --from=sbom-arm64-generate /rootfs/usr/share/spdx/talos-arm64.spdx.json /
+COPY --link --from=sbom-arm64-generate /rootfs/usr/share/spdx/heimdall-arm64.spdx.json /
 
 FROM build-sbom AS sbom-amd64-generate
 RUN --mount=type=tmpfs,target=/tmp/sbom-src \
@@ -1017,11 +1017,11 @@ go tool github.com/siderolabs/talos/tools/sbom-builder \
     --source-name "$NAME" \
     --source-version "$TAG" \
     --source-date-epoch "${SOURCE_DATE_EPOCH:-0}" \
-    --output /rootfs/usr/share/spdx/talos-amd64.spdx.json
+    --output /rootfs/usr/share/spdx/heimdall-amd64.spdx.json
 EOF
 
 FROM scratch AS sbom-amd64
-COPY --link --from=sbom-amd64-generate /rootfs/usr/share/spdx/talos-amd64.spdx.json /
+COPY --link --from=sbom-amd64-generate /rootfs/usr/share/spdx/heimdall-amd64.spdx.json /
 
 FROM scratch AS sbom
 COPY --link --from=sbom-container-arm64 / /
@@ -1052,7 +1052,7 @@ COPY --link --from=vex-generate /talos.vex.json /talos.vex.json
 COPY --link --from=vex-generate /talos.grype.yaml /talos.grype.yaml
 
 FROM build-go AS grype-scan
-COPY --link --from=sbom-arm64 /talos-arm64.spdx.json /talos-arm64.spdx.json
+COPY --link --from=sbom-arm64 /heimdall-arm64.spdx.json /talos-arm64.spdx.json
 COPY --link --from=vex /talos.vex.json /talos.vex.json
 RUN --mount=type=cache,target=/.cache,id=talos/.cache go tool \
     github.com/anchore/grype/cmd/grype sbom:/talos-arm64.spdx.json \
@@ -1062,7 +1062,7 @@ FROM scratch AS grype-scan-result
 COPY --link --from=grype-scan /grype-scan.log /grype-scan.log
 
 FROM build-go AS grype-validate
-COPY --link --from=sbom-arm64 /talos-arm64.spdx.json /talos-arm64.spdx.json
+COPY --link --from=sbom-arm64 /heimdall-arm64.spdx.json /talos-arm64.spdx.json
 COPY --link --from=vex /talos.vex.json /talos.vex.json
 COPY --link --from=vex /talos.grype.yaml /talos.grype.yaml
 RUN --mount=type=cache,target=/.cache,id=talos/.cache go tool \
@@ -1150,7 +1150,7 @@ COPY --link --from=initramfs-archive /initramfs.xz /initramfs-${TARGETARCH}.xz
 
 FROM scratch AS talos
 COPY --link --from=rootfs / /
-LABEL org.opencontainers.image.source=https://github.com/siderolabs/talos
+LABEL org.opencontainers.image.source=https://github.com/HeimdallOS/heimdall
 ENTRYPOINT ["/sbin/init"]
 
 # The installer target generates an image that can be used to install Talos to
@@ -1171,14 +1171,14 @@ COPY --link --from=pkg-kernel-amd64 /boot/vmlinuz /usr/install/amd64/vmlinuz
 COPY --link --from=initramfs-archive-amd64 /initramfs.xz /usr/install/amd64/initramfs.xz
 COPY --link --from=pkg-sd-boot-amd64 /linuxx64.efi.stub /usr/install/amd64/systemd-stub.efi
 COPY --link --from=pkg-sd-boot-amd64 /systemd-bootx64.efi /usr/install/amd64/systemd-boot.efi
-COPY --link --from=sbom-amd64 /talos-amd64.spdx.json /usr/install/amd64/talos.spdx.json
+COPY --link --from=sbom-amd64 /heimdall-amd64.spdx.json /usr/install/amd64/talos.spdx.json
 
 FROM scratch AS install-artifacts-arm64
 COPY --link --from=pkg-kernel-arm64 /boot/vmlinuz /usr/install/arm64/vmlinuz
 COPY --link --from=initramfs-archive-arm64 /initramfs.xz /usr/install/arm64/initramfs.xz
 COPY --link --from=pkg-sd-boot-arm64 /linuxaa64.efi.stub /usr/install/arm64/systemd-stub.efi
 COPY --link --from=pkg-sd-boot-arm64 /systemd-bootaa64.efi /usr/install/arm64/systemd-boot.efi
-COPY --link --from=sbom-arm64 /talos-arm64.spdx.json /usr/install/arm64/talos.spdx.json
+COPY --link --from=sbom-arm64 /heimdall-arm64.spdx.json /usr/install/arm64/talos.spdx.json
 
 FROM scratch AS install-artifacts-all
 COPY --link --from=install-artifacts-amd64 / /
@@ -1228,7 +1228,7 @@ FROM installer-base-image-squashed AS installer-base
 ARG TAG
 ENV VERSION=${TAG}
 LABEL "alpha.talos.dev/version"="${VERSION}"
-LABEL org.opencontainers.image.source=https://github.com/siderolabs/talos
+LABEL org.opencontainers.image.source=https://github.com/HeimdallOS/heimdall
 ENTRYPOINT ["/bin/installer"]
 
 # Imager can be thought of as an extended installer.
@@ -1267,7 +1267,7 @@ FROM imager-image-squashed AS imager
 ARG TAG
 ENV VERSION=${TAG}
 LABEL "alpha.talos.dev/version"="${VERSION}"
-LABEL org.opencontainers.image.source=https://github.com/siderolabs/talos
+LABEL org.opencontainers.image.source=https://github.com/HeimdallOS/heimdall
 ENTRYPOINT ["/bin/imager"]
 
 FROM imager AS iso-amd64-build

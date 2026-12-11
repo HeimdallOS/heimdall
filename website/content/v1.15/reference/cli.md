@@ -1863,6 +1863,7 @@ talosctl gen config <cluster name> [<cluster endpoint>] [flags]
       --config-patch-worker stringArray          patch generated machineconfigs (applied to 'worker' type)
       --dns-domain string                        the dns domain to use for cluster (default "cluster.local")
   -h, --help[=true|false]                        help for config
+      --in-cluster-discovery[=true|false]        point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000) instead of the hosted service
       --install-disk string                      the disk to install to (default "/dev/sda")
       --install-image string                     the image used to perform an installation (default "factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest")
       --kubernetes-version string                desired kubernetes version to run (default "1.38.0-rc.1")
@@ -3113,7 +3114,26 @@ talosctl remote-provision-launch [flags]
 
 ## talosctl reset
 
-Reset a node
+Reset a node: wipe its disks and remove it from the cluster
+
+### Synopsis
+
+Reset a node: drain it, leave etcd, wipe the system disk or the selected
+partitions and disks, then shut the node down or reboot it.
+
+Before anything is wiped, talosctl reads each target node through its API and
+prints what the reset will do: the node name, its role, whether it is an etcd
+member, what is wiped and what happens to the node afterwards. It then asks you
+to type the node name (or "reset N nodes" for several nodes) to confirm.
+
+When standard input is not a terminal, talosctl does not ask: pass --yes to
+reset without confirmation, for example in a script. Pass --dry-run to print
+the summary and exit without resetting anything.
+
+talosctl refuses a reset that would leave etcd without quorum, for example
+resetting two of three control plane nodes at once, or the only control plane
+node of a cluster which has other nodes. Pass --force-quorum-loss to reset
+anyway.
 
 ```
 talosctl reset [flags]
@@ -3125,7 +3145,9 @@ talosctl reset [flags]
   -c, --cluster string                           cluster to connect to if a proxy endpoint is used
       --context string                           context to be used in command
       --debug[=true|false]                       debug operation from kernel logs. --wait is set to true when this flag is set
+      --dry-run[=true|false]                     print the summary and exit without resetting anything
   -e, --endpoints strings                        override default endpoints in Talos configuration
+      --force-quorum-loss[=true|false]           reset even if etcd is left without quorum, or every etcd member of a cluster with other nodes is reset
       --graceful[=true|false]                    if true, attempt to cordon/drain node and leave etcd (if applicable) (default true)
   -h, --help[=true|false]                        help for reset
   -n, --nodes strings                            target the specified nodes
@@ -3137,6 +3159,7 @@ talosctl reset [flags]
       --user-disks-to-wipe strings               if set, wipes defined devices in the list
       --wait[=true|false]                        wait for the operation to complete, tracking its progress. always set to true when --debug is set (default true)
       --wipe-mode all, system-disk, user-disks   disk reset mode (default all)
+  -y, --yes[=true|false]                         reset the nodes without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -3613,6 +3636,11 @@ Wipe a block device (disk or partition) which is not used as a volume.
 
 Use device names as arguments, for example: vda or sda5.
 
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
+
 ```
 talosctl wipe disk <device names>... [flags]
 ```
@@ -3632,10 +3660,12 @@ talosctl wipe disk <device names>... [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -3651,6 +3681,11 @@ Remove an LVM logical volume
 Remove an LVM logical volume.
 
 The argument is the qualified logical-volume name, e.g. vg0/lv0.
+
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
 
 ```
 talosctl wipe lv <vg/lv> [flags]
@@ -3669,10 +3704,12 @@ talosctl wipe lv <vg/lv> [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -3691,6 +3728,11 @@ WARNING: this is destructive. The array must not be in use (mounted or claimed
 by another device). The argument is the full array device path, e.g.
 /dev/disk/by-id/md-name-data.
 
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
+
 ```
 talosctl wipe md <device> [flags]
 ```
@@ -3708,10 +3750,12 @@ talosctl wipe md <device> [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -3730,6 +3774,11 @@ The PV must not be part of an active volume group; remove the VG first with "tal
 
 The argument is a full device path, e.g. /dev/sda1.
 
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
+
 ```
 talosctl wipe pv <device> [flags]
 ```
@@ -3747,10 +3796,12 @@ talosctl wipe pv <device> [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -3766,9 +3817,14 @@ Remove an LVM volume group (cascades to its LVs)
 Remove an LVM volume group.
 
 WARNING: this is destructive. Every logical volume inside the group is
-removed first, then the volume group itself. There is no separate
-confirmation per LV. The underlying physical volumes keep their LVM
+removed first, then the volume group itself. The command asks for one
+confirmation for the whole group, not one per LV. The underlying physical volumes keep their LVM
 labels and remain claimable until you run "talosctl wipe pv".
+
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
 
 ```
 talosctl wipe vg <name> [flags]
@@ -3787,10 +3843,12 @@ talosctl wipe vg <name> [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -3806,11 +3864,13 @@ Wipe block device or volumes
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -h, --help[=true|false]          help for wipe
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -3870,7 +3930,7 @@ A CLI for out-of-band management of Kubernetes nodes created by Talos
 * [talosctl read](#talosctl-read)	 - Read a file on the machine
 * [talosctl reboot](#talosctl-reboot)	 - Reboot a node
 * [talosctl remote-provision-launch](#talosctl-remote-provision-launch)	 - Run the remote QEMU provisioner gRPC server
-* [talosctl reset](#talosctl-reset)	 - Reset a node
+* [talosctl reset](#talosctl-reset)	 - Reset a node: wipe its disks and remove it from the cluster
 * [talosctl restart](#talosctl-restart)	 - Restart a process
 * [talosctl rollback](#talosctl-rollback)	 - Rollback a node to the previous installation
 * [talosctl rotate-ca](#talosctl-rotate-ca)	 - Rotate cluster CAs (Talos API, Kubernetes API and etcd).

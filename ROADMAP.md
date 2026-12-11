@@ -37,12 +37,13 @@ Talos nodes find each other through a discovery service, and by default they use
 We wrote a new discovery service under Apache-2.0 that speaks the same protocol: [HeimdallOS/discovery-service](https://github.com/HeimdallOS/discovery-service). HeimdallOS will use it by default once it has been tested with real nodes.
 Anyone will be able to run their own instance.
 
-## 4. A kubectl plugin as an alternative to talosctl
+## 4. kubectl instead of talosctl
 
-`talosctl` keeps working, and we add a second way to manage nodes from the tools that Kubernetes users already know.
-First comes a `kubectl` plugin that talks to the same node API as `talosctl`.
-Then comes an API server registered through the Kubernetes API Aggregation Layer, which exposes node resources, such as network links, disks and the machine configuration, as Kubernetes resources.
-With it, `kubectl get` and `kubectl describe` work for nodes, and access to them is granted with Kubernetes RBAC instead of separate client certificates.
+Every task that a user does with `talosctl` today becomes possible with `kubectl`, so that nobody needs a second CLI with its own configuration and certificates.
+Each node serves a Kubernetes-style API, `node.heimdallos.dev`, which works before a cluster exists and is registered through the Kubernetes API Aggregation Layer once it does.
+Node state, such as network links, disks and services, becomes Kubernetes resources, and operations such as upgrades, reboots and resets become resources that Kubernetes RBAC grants and the Kubernetes audit log records.
+A reset or a disk wipe is refused unless it names the node it is sent to, and the server refuses a reset that would leave etcd without quorum.
+HeimdallOS does not ship its own `talosctl`; the one published by Sidero Labs keeps working because the API stays compatible. The design is in [docs/design/0001-kubectl-node-api.md](docs/design/0001-kubectl-node-api.md).
 
 ## 5. Safer changes and backups
 

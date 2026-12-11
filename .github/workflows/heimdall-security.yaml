@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Scans the code and its dependencies for known vulnerabilities.
+# Informational for now: findings go to the Security tab and the job log,
+# and the workflow does not block merging.
+name: security
+"on":
+  pull_request: {}
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: set up Go
+        uses: actions/setup-go@v5
+        with:
+          # The images are built with the Go release in the TOOLS image, not the
+          # minimum version in go.mod; scan the standard library of that release.
+          go-version: "1.27.5"
+      - name: find vulnerable code paths
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./...
+  osv-scanner:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: scan dependencies
+        # Reachability of Go code is checked by the govulncheck job; the call
+        # analysis built into osv-scanner fails on modules without packages,
+        # such as tools/go.mod, and turns the whole scan into an error.
+        run: |
+          curl -fsSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          chmod +x osv-scanner
+          ./osv-scanner scan source --config osv-scanner.toml --no-call-analysis=go --recursive --format sarif --output osv.sarif . || true
+          ./osv-scanner scan source --config osv-scanner.toml --no-call-analysis=go --recursive .
+      - name: upload results
+        if: always() && github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: osv.sarif
+          category: osv-scanner
+  codeql:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: go
+          build-mode: autobuild
+      - name: analyze
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: codeql-go
