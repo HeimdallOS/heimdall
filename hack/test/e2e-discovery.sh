@@ -126,6 +126,7 @@ function create_cluster {
     --controlplanes="${#CONTROL_PLANES[@]}" \
     --workers=1 \
     --disk=10240 \
+    --disk-preallocate=false \
     --mtu=1430 \
     --memory=3072 \
     --memory-workers=2048 \
