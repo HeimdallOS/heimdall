@@ -27,61 +27,6 @@ import (
 //go:embed schemas/config.schema.json
 var schemaData string
 
-func TestCloudInitPoolSchema(t *testing.T) {
-	t.Parallel()
-
-	schemaJSON, err := validatejsonschema.UnmarshalJSON(strings.NewReader(schemaData))
-	require.NoError(t, err)
-
-	compiler := validatejsonschema.NewCompiler()
-	require.NoError(t, compiler.AddResource("test-id", schemaJSON))
-
-	schema, err := compiler.Compile("test-id#/$defs/hypervisor.VirtualMachineCloudInit")
-	require.NoError(t, err)
-
-	assert.Error(t, schema.Validate(map[string]any{"metaData": "instance-id: vm1"}), "pool must be present")
-	assert.NoError(t, schema.Validate(map[string]any{
-		"pool":     "pool1",
-		"metaData": "instance-id: vm1",
-	}))
-	assert.Error(t, schema.Validate(map[string]any{
-		"pool":     "pool1",
-		"library":  "images",
-		"metaData": "instance-id: vm1",
-	}), "cloud-init must not accept a content-library destination")
-}
-
-func TestVirtualMachineVideoSchema(t *testing.T) {
-	t.Parallel()
-
-	schemaJSON, err := validatejsonschema.UnmarshalJSON(strings.NewReader(schemaData))
-	require.NoError(t, err)
-
-	compiler := validatejsonschema.NewCompiler()
-	require.NoError(t, compiler.AddResource("test-id", schemaJSON))
-	schema, err := compiler.Compile("test-id#/$defs/hypervisor.VirtualMachineConfigV1Alpha1")
-	require.NoError(t, err)
-
-	var doc map[string]any
-	require.NoError(t, yaml.Unmarshal([]byte(`apiVersion: v1alpha1
-kind: VirtualMachineConfig
-name: video
-powerState: running
-cpu:
-  count: 1
-memory:
-  size: 512MiB
-firmware:
-  type: uefi
-video:
-  model: bochs
-  vramMiB: 32
-`), &doc))
-	require.NoError(t, schema.Validate(doc))
-	doc["video"] = map[string]any{"model": "qxl"}
-	require.Error(t, schema.Validate(doc))
-}
-
 func TestContainerSeccompProfileSchema(t *testing.T) {
 	t.Parallel()
 

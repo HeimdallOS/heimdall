@@ -7,7 +7,9 @@
 #
 # A pushed v* tag publishes the release. A manual run builds the version
 # given as input and creates a draft release, which a maintainer can delete
-# or publish; the draft does not create a git tag.
+# or publish; the draft does not create a git tag. An edge version, such as
+# v1.15.0-edge.20261214, is published at once as a prerelease and gets its
+# tag: heimdall-edge.yaml starts such runs every week for a chosen commit.
 #
 # Every step that needs the build output runs in one job, because the
 # images and the QEMU cluster live on the runner that built them. Any runner
@@ -25,6 +27,9 @@ name: release
       platform:
         description: Target platforms, comma separated
         default: linux/amd64
+      ref:
+        description: Commit to build; empty means the branch the workflow runs on
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -50,6 +55,7 @@ jobs:
       id-token: write
     outputs:
       version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
     steps:
       - name: remove files left by an earlier run
         # The QEMU test runs as root, so a failed run can leave root-owned
@@ -60,6 +66,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - name: version
         id: version
@@ -77,7 +84,10 @@ jobs:
             exit 1
           fi
 
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "version=${version}"
+            echo "commit=$(git rev-parse HEAD)"
+          } >> "${GITHUB_OUTPUT}"
           {
             echo "TAG=${version}"
             echo "ABBREV_TAG=${version}"
@@ -236,11 +246,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      COMMIT: ${{ needs.build-test-publish.outputs.commit }}
     steps:
       - name: checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ needs.build-test-publish.outputs.commit }}
           persist-credentials: false
       - name: download the release files
         uses: actions/download-artifact@v4
@@ -251,16 +264,16 @@ jobs:
         env:
           VERSION: ${{ needs.build-test-publish.outputs.version }}
         run: |
-          hack/heimdall/release-notes.sh "${VERSION}" "${GITHUB_SHA}" release-files/images.txt > release-notes.md
+          hack/heimdall/release-notes.sh "${VERSION}" "${COMMIT}" release-files/images.txt > release-notes.md
           cat release-notes.md
       - name: create the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build-test-publish.outputs.version }}
         run: |
-          flags=(--repo "${GITHUB_REPOSITORY}" --title "HeimdallOS ${VERSION}" --notes-file release-notes.md --target "${GITHUB_SHA}")
+          flags=(--repo "${GITHUB_REPOSITORY}" --title "HeimdallOS ${VERSION}" --notes-file release-notes.md --target "${COMMIT}")
 
-          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+          if [[ "${GITHUB_REF_TYPE}" != "tag" && "${VERSION}" != *-edge.* ]]; then
             flags+=(--draft)
           fi
 
