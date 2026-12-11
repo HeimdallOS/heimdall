@@ -155,8 +155,9 @@ jobs:
           # the boots, and the cluster never comes up.
           WITH_UEFI: "false"
           # A node booted by SeaBIOS does not start from a UKI, so the UKI
-          # check does not apply.
-          EXTRA_TEST_ARGS: "-talos.verifyukibooted=false"
+          # check does not apply. Without fail-fast, one run reports every
+          # failing test instead of the first one.
+          EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
         run: |
           hack/heimdall/e2e-qemu.sh
       - name: push the images to ghcr.io
