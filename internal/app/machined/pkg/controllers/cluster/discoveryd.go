@@ -200,7 +200,7 @@ func (ctrl *DiscoverydController) reconcile(ctx context.Context, r controller.Ru
 		return nil
 	}
 
-	if err = ctrl.writeCertificate(server.Crt, server.Key); err != nil {
+	if err := ctrl.writeCertificate(server.Crt, server.Key); err != nil {
 		return err
 	}
 

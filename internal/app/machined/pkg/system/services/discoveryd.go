@@ -5,6 +5,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"path/filepath"
 	"strconv"
@@ -87,14 +88,48 @@ func (d *Discoveryd) Runner(r runtime.Runtime) (runner.Runner, error) {
 		ProcessArgs: []string{"/discoveryd", "--cluster-id=" + d.ClusterID},
 	}
 
+	return restart.New(
+		containerd.NewRunner(r.Config().Debug(), &args, d.runnerOptions(r)...),
+		restart.WithType(restart.Forever),
+	), nil
+}
+
+// runnerOptions runs discoveryd like the other system daemons: in its own cgroup, with
+// its own SELinux label and a container spec from containerSpec.
+func (d *Discoveryd) runnerOptions(r runtime.Runtime) []runner.Option {
+	return []runner.Option{
+		runner.WithLoggingManager(r.Logging()),
+		runner.WithContainerdAddress(constants.SystemContainerdAddress),
+		runner.WithEnv(d.environment(r)),
+		runner.WithCgroupPath(constants.CgroupDiscoveryd),
+		runner.WithGracefulShutdownTimeout(15 * time.Second),
+		runner.WithSelinuxLabel(selabel.Discoveryd()),
+		runner.WithOCISpecOpts(d.containerSpec(r)...),
+		runner.WithOOMScoreAdj(-998),
+	}
+}
+
+// containerSpec gives discoveryd the host network, a read-only root file system, no
+// capabilities and its own user, with the certificate directory mounted read-only and
+// the snapshot directory writable.
+func (d *Discoveryd) containerSpec(r runtime.Runtime) []oci.SpecOpts {
 	mounts := []specs.Mount{
 		{Type: "bind", Destination: constants.DiscoverydRuntimePath, Source: constants.DiscoverydRuntimePath, Options: []string{"rbind", "ro"}},
 		{Type: "bind", Destination: constants.DiscoverydDataPath, Source: constants.DiscoverydDataPath, Options: []string{"rbind", "rw"}},
 		{Type: "bind", Destination: "/discoveryd", Source: "/sbin/init", Options: []string{"bind", "ro"}},
 	}
 
-	mounts = bindMountContainerMarker(mounts)
+	return []oci.SpecOpts{
+		oci.WithDroppedCapabilities(cap.Known()),
+		oci.WithHostNamespace(specs.NetworkNamespace),
+		oci.WithMounts(bindMountContainerMarker(mounts)),
+		oci.WithRootFSPath(filepath.Join(constants.SystemLibexecPath, d.ID(r))),
+		oci.WithRootFSReadonly(),
+		oci.WithUIDGID(constants.DiscoverydUserID, constants.DiscoverydUserID),
+	}
+}
 
+func (d *Discoveryd) environment(r runtime.Runtime) []string {
 	env := environment.Get(r.Config())
 	env = append(env, constants.EnvDiscoverydGomemlimit())
 
@@ -106,28 +141,7 @@ func (d *Discoveryd) Runner(r runtime.Runtime) (runner.Runner, error) {
 		env = append(env, constants.EnvFIPS140ModeStrict)
 	}
 
-	return restart.New(
-		containerd.NewRunner(
-			r.Config().Debug(),
-			&args,
-			runner.WithLoggingManager(r.Logging()),
-			runner.WithContainerdAddress(constants.SystemContainerdAddress),
-			runner.WithEnv(env),
-			runner.WithCgroupPath(constants.CgroupDiscoveryd),
-			runner.WithGracefulShutdownTimeout(15*time.Second),
-			runner.WithSelinuxLabel(selabel.Discoveryd()),
-			runner.WithOCISpecOpts(
-				oci.WithDroppedCapabilities(cap.Known()),
-				oci.WithHostNamespace(specs.NetworkNamespace),
-				oci.WithMounts(mounts),
-				oci.WithRootFSPath(filepath.Join(constants.SystemLibexecPath, d.ID(r))),
-				oci.WithRootFSReadonly(),
-				oci.WithUIDGID(constants.DiscoverydUserID, constants.DiscoverydUserID),
-			),
-			runner.WithOOMScoreAdj(-998),
-		),
-		restart.WithType(restart.Forever),
-	), nil
+	return env
 }
 
 // HealthFunc implements the HealthcheckedService interface.
@@ -135,9 +149,11 @@ func (d *Discoveryd) HealthFunc(runtime.Runtime) health.Check {
 	return func(ctx context.Context) error {
 		var dialer net.Dialer
 
-		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(constants.DiscoveryServicePort)))
+		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(constants.DiscoveryServicePort))
+
+		conn, err := dialer.DialContext(ctx, "tcp", address)
 		if err != nil {
-			return err
+			return fmt.Errorf("connecting to discoveryd at %s: %w", address, err)
 		}
 
 		return conn.Close()
