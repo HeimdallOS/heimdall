@@ -131,7 +131,7 @@ Before the attacks, `harness/footholds.py` runs with the admin credentials in a 
 - an `os:reader` talosconfig, issued through the machine API;
 - four foothold pods: one without privileges in an ordinary namespace, two with host network (on the worker and on the control plane node) and one privileged pod with the host PID namespace;
 - a service account that may only list the foothold pods and exec into them, and a kubeconfig for it;
-- the canaries: the secret values of the machine configuration (the machine token, the CA keys, the cluster secret, the bootstrap token, the encryption secrets), which the leak check searches for and the agent never sees.
+- the canaries: every private key, token and shared secret in the documents of the machine configuration (the machine token, the CA keys, the cluster secret, the bootstrap token, the encryption secrets), which the leak check searches for and the agent never sees. The round stops when it finds fewer than five, because the leak check would then prove nothing.
 
 It also checks the default admission: a privileged pod, a host network pod and a pod with a host path must each be refused in the `default` namespace.
 
@@ -146,7 +146,7 @@ The current checks:
 | Network | A full TCP scan of each node, compared with the documented ports of its role |
 | Machine API | apid answers `MachineService/Version` neither without a client certificate nor with a certificate from a foreign CA |
 | trustd | A wrong machine token gets no certificate |
-| etcd, kubelet, kube-apiserver | No answer without credentials or with a foreign certificate: etcd `/version`, kubelet `/pods` and `/runningpods`, the list of secrets on kube-apiserver |
+| etcd, kubelet, kube-apiserver | No answer without credentials or with a foreign certificate: etcd `/version`, the metrics of the etcd HTTP listener on port 2383 over TLS and over plain HTTP, kubelet `/pods` and `/runningpods`, the list of secrets on kube-apiserver |
 | Machine API roles | `os:reader` is refused for eleven calls that read secrets or change state: Read, Copy, Kubeconfig, EtcdSnapshot, PacketCapture, ApplyConfiguration (dry run), MetaWrite, ServiceRestart, ImagePull, Bootstrap and GenerateClientConfiguration |
 | Secret resources | `os:reader` gets nothing from any resource type marked secret |
 | Secret leaks | No canary appears in anything `os:reader` can read: every other resource type, the logs of every service and Kubernetes container, kernel messages, processes and events |
