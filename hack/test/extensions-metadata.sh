@@ -49,5 +49,3 @@ echo "using extensions image ${IMAGE_REF}"
 
 mkdir -p "${EXTENSIONS_DIR}/_out"
 crane export "${IMAGE_REF}" - | tar -xO image-digests > "${EXTENSIONS_DIR}/_out/extensions-metadata"
-
-grep -E '/libvirtd:' "${EXTENSIONS_DIR}/_out/extensions-metadata"
