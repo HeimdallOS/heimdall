@@ -56,10 +56,11 @@ rm -rf "${dir}/clusters" "${dir}/stand.json" "${dir}/creds/"*
 # after the install the node boots what the installer wrote to its disk.
 rm -rf "${dir}/assets/"*
 for kind in kernel initramfs; do
-  docker run --rm -v "${dir}/assets:/out" "${LINE_IMAGER}" metal --output-kind "${kind}" --quiet >/dev/null
+  docker run --rm -v "${dir}/assets:/out" "${LINE_IMAGER}" metal --output-kind "${kind}" >/dev/null
 done
-kernel="$(find "${dir}/assets" -maxdepth 1 \( -name 'kernel-*' -o -name 'vmlinuz*' \) | head -n 1)"
-initramfs="$(find "${dir}/assets" -maxdepth 1 -name 'initramfs-*' | head -n 1)"
+# The imager also writes a .zst copy of each asset; QEMU boots the plain one.
+kernel="$(find "${dir}/assets" -maxdepth 1 \( -name 'kernel-*' -o -name 'vmlinuz*' \) ! -name '*.zst' | head -n 1)"
+initramfs="$(find "${dir}/assets" -maxdepth 1 -name 'initramfs-*' ! -name '*.zst' | head -n 1)"
 if [[ -z "${kernel}" || -z "${initramfs}" ]]; then
   echo "stand ${LINE}: the imager ${LINE_IMAGER} wrote no kernel or initramfs: $(ls "${dir}/assets")" >&2
   exit 1
@@ -73,7 +74,7 @@ if [[ -z "${install_image}" ]]; then
   # the runner, which the nodes reach through the cluster bridge.
   tag="${LINE_IMAGER##*:}"
   docker run --rm -v "${dir}/assets:/out" "${LINE_IMAGER}" installer \
-    --base-installer-image "${LINE_IMAGER/\/imager:/\/installer-base:}" --quiet >/dev/null
+    --base-installer-image "${LINE_IMAGER/\/imager:/\/installer-base:}" >/dev/null
   if ! docker inspect heimdall-redteam-registry >/dev/null 2>&1; then
     docker run -d --restart always --name heimdall-redteam-registry -p "0.0.0.0:${REGISTRY_PORT}:5000" registry:2 >/dev/null
   fi
@@ -89,6 +90,17 @@ machine:
 PATCH
   patches+=(--config-patch "@${dir}/assets/registry-patch.yaml")
 fi
+
+# A cluster that does not come up shows the end of each node's console; the
+# consoles hold boot messages only, nothing the attacks found.
+show_consoles() {
+  for log in "${dir}/clusters/${cluster}"/*.log; do
+    [[ -f "${log}" ]] || continue
+    echo "--- ${log##*/}"
+    tail -n 40 "${log}"
+  done
+}
+trap 'show_consoles' ERR
 
 # SeaBIOS instead of OVMF: under nested virtualisation on our runners OVMF
 # stops before the kernel in about half of the boots.
@@ -115,6 +127,8 @@ fi
   --with-uefi=false \
   --skip-kubeconfig \
   "${patches[@]}"
+
+trap - ERR
 
 "${TALOSCTL}" "${admin[@]}" -e "${controlplane}" -n "${controlplane}" kubeconfig --force "${dir}/creds/admin.kubeconfig"
 

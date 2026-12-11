@@ -155,6 +155,7 @@ class Checks:
             return self._foreign
         self._foreign = None
         out = pathlib.Path(self.tmp, "foreign")
+        out.mkdir(exist_ok=True)
         res = run(["talosctl", "gen", "config", "foreign", "https://192.0.2.1:6443", "--output-types", "talosconfig", "-o", str(out / "talosconfig")])
         if res.code != 0:
             return None

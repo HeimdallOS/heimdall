@@ -24,7 +24,7 @@ Our tests show that features work.
 Nothing in our process tries to break that model the way an attacker would, so a gap in a role check, a secret that leaks into a log, or a default that lets a pod reach the host would be found by a user or by someone hostile.
 
 We also change the system more than an upstream follower would.
-We are adding a discovery service inside the cluster (design 0002), a kubectl API for nodes (design 0001) and a node diagnostics API, and we remove services that called Sidero's infrastructure.
+We are adding a discovery service inside the cluster (design 0002), a kubectl API for nodes (design 0001) and a node diagnostics API, and we stop calling services on Sidero's infrastructure by default, so that a cluster depends on no third party on the internet; the in-cluster discovery service takes the place of the hosted one.
 Each change moves the attack surface, and each needs an attacker's view before it ships, not after.
 
 ## Goals
