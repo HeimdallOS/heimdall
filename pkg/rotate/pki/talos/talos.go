@@ -6,7 +6,6 @@
 package talos
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -16,7 +15,6 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/siderolabs/crypto/x509"
 	"github.com/siderolabs/go-retry/retry"
-	"go.yaml.in/yaml/v4"
 	"google.golang.org/grpc/codes"
 
 	"github.com/siderolabs/talos/pkg/cluster"
@@ -208,17 +206,7 @@ func (r *rotator) fetchCurrentCA(ctx context.Context) error {
 
 	r.currentCA = osRoot.TypedSpec().IssuingCA.Crt
 
-	var b bytes.Buffer
-
-	if err = yaml.NewEncoder(&b).Encode(osRoot.TypedSpec().IssuingCA); err != nil {
-		return fmt.Errorf("error encoding new Talos CA: %w", err)
-	}
-
-	for scanner := bufio.NewScanner(&b); scanner.Scan(); {
-		r.opts.Printf("  %s\n", scanner.Text())
-	}
-
-	return nil
+	return helpers.PrintCASummary(r.opts.Printf, r.currentCA)
 }
 
 func (r *rotator) generateNewCA() error {
@@ -256,21 +244,11 @@ func (r *rotator) inspectNewCA() error {
 func (r *rotator) printNewCA() error {
 	r.opts.Printf("> New Talos CA:\n")
 
-	var b bytes.Buffer
-
-	if err := yaml.NewEncoder(&b).Encode(r.opts.NewTalosCA); err != nil {
-		return fmt.Errorf("error encoding new Talos CA: %w", err)
-	}
-
-	for scanner := bufio.NewScanner(&b); scanner.Scan(); {
-		r.opts.Printf("  %s\n", scanner.Text())
-	}
-
-	return nil
+	return helpers.PrintCASummary(r.opts.Printf, r.opts.NewTalosCA.Crt)
 }
 
 func (r *rotator) generateClients(ctx context.Context) error {
-	r.opts.Printf("> Generating new talosconfig:\n")
+	r.opts.Printf("> Generating new talosconfig...\n")
 
 	newBundle := &secrets.Bundle{
 		Clock: secrets.NewFixedClock(time.Now()),
@@ -290,12 +268,8 @@ func (r *rotator) generateClients(ctx context.Context) error {
 	// using new server CA and a new client cert
 	r.newTalosconfig = clientconfig.NewConfig(r.opts.ContextName, r.opts.Endpoints, r.opts.NewTalosCA.Crt, cert)
 
-	marshalledTalosconfig, err := r.newTalosconfig.Bytes()
-	if err != nil {
-		return fmt.Errorf("error marshaling talosconfig: %w", err)
-	}
-
-	r.opts.Printf("%s\n", string(marshalledTalosconfig))
+	// the talosconfig carries an admin client key, so it is written to the
+	// output file after the rotation and never printed
 
 	r.intermediateClient, err = client.New(
 		ctx,
