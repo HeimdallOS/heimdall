@@ -87,6 +87,9 @@ jobs:
         run: |
           make installer-base imager PUSH=true
           make installer
+      - name: TEMPORARY install asciinema to record the node API session
+        run: |
+          command -v asciinema >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema; }
       - name: boot a QEMU cluster and run the short integration tests
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
@@ -109,6 +112,7 @@ jobs:
           # After the integration tests, manage the cluster with kubectl
           # through the node.heimdallos.dev API.
           WITH_TEST: hack/heimdall/e2e-nodeapi.sh
+          NODEAPI_RECORD_DIR: /tmp/e2e/record
         run: hack/heimdall/e2e-qemu.sh
       - name: collect the cluster logs
         if: always()
@@ -116,6 +120,7 @@ jobs:
           mkdir -p logs
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
+          sudo cp -r /tmp/e2e/record logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
