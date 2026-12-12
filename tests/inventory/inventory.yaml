@@ -13763,28 +13763,28 @@ categories:
         - --skip-volume-check
     - id: talosctl.wipe.lv
       name: talosctl wipe lv
-      source: cmd/talosctl/cmd/talos/wipe.go:133
+      source: cmd/talosctl/cmd/talos/wipe.go:139
       doc: Remove an LVM logical volume
       flags:
         - --cert-fingerprint
         - --insecure
     - id: talosctl.wipe.md
       name: talosctl wipe md
-      source: cmd/talosctl/cmd/talos/wipe.go:295
+      source: cmd/talosctl/cmd/talos/wipe.go:301
       doc: Destroy an MD (software RAID) array
       flags:
         - --cert-fingerprint
         - --insecure
     - id: talosctl.wipe.pv
       name: talosctl wipe pv
-      source: cmd/talosctl/cmd/talos/wipe.go:243
+      source: cmd/talosctl/cmd/talos/wipe.go:249
       doc: Remove an LVM physical volume label
       flags:
         - --cert-fingerprint
         - --insecure
     - id: talosctl.wipe.vg
       name: talosctl wipe vg
-      source: cmd/talosctl/cmd/talos/wipe.go:190
+      source: cmd/talosctl/cmd/talos/wipe.go:196
       doc: Remove an LVM volume group (cascades to its LVs)
       flags:
         - --cert-fingerprint
@@ -18971,45 +18971,45 @@ categories:
       hidden: true
     - id: talosctl.wipe.lv.--cert-fingerprint
       name: talosctl wipe lv --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:133
+      source: cmd/talosctl/cmd/talos/wipe.go:139
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.lv.--insecure
       name: talosctl wipe lv --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:133
+      source: cmd/talosctl/cmd/talos/wipe.go:139
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.wipe.md.--cert-fingerprint
       name: talosctl wipe md --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:295
+      source: cmd/talosctl/cmd/talos/wipe.go:301
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.md.--insecure
       name: talosctl wipe md --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:295
+      source: cmd/talosctl/cmd/talos/wipe.go:301
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.wipe.pv.--cert-fingerprint
       name: talosctl wipe pv --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:243
+      source: cmd/talosctl/cmd/talos/wipe.go:249
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.pv.--insecure
       name: talosctl wipe pv --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:243
+      source: cmd/talosctl/cmd/talos/wipe.go:249
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
     - id: talosctl.wipe.vg.--cert-fingerprint
       name: talosctl wipe vg --cert-fingerprint
-      source: cmd/talosctl/cmd/talos/wipe.go:190
+      source: cmd/talosctl/cmd/talos/wipe.go:196
       doc: list of server certificate fingerprints to accept (defaults to no check,
         only used with --insecure flag)
       type: stringSlice
     - id: talosctl.wipe.vg.--insecure
       name: talosctl wipe vg --insecure
-      source: cmd/talosctl/cmd/talos/wipe.go:190
+      source: cmd/talosctl/cmd/talos/wipe.go:196
       doc: use the insecure (encrypted with no auth) maintenance service
       type: bool
