@@ -6,7 +6,6 @@
 package etcd
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -18,7 +17,6 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/siderolabs/crypto/x509"
 	"github.com/siderolabs/go-retry/retry"
-	"go.yaml.in/yaml/v4"
 	"google.golang.org/grpc/codes"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -191,17 +189,7 @@ func (r *rotator) controlPlaneNodes() []cluster.NodeInfo {
 }
 
 func (r *rotator) printCA(ca *x509.PEMEncodedCertificateAndKey) error {
-	var b bytes.Buffer
-
-	if err := yaml.NewEncoder(&b).Encode(ca); err != nil {
-		return fmt.Errorf("error encoding etcd CA: %w", err)
-	}
-
-	for scanner := bufio.NewScanner(&b); scanner.Scan(); {
-		r.opts.Printf("  %s\n", scanner.Text())
-	}
-
-	return nil
+	return helpers.PrintCASummary(r.opts.Printf, ca.Crt)
 }
 
 // fetchCurrentCAs gathers the issuing etcd CAs from all control plane nodes.
