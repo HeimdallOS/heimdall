@@ -65,6 +65,10 @@ var rootCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 
+		if err := applyRecipe(cmd, args[0]); err != nil {
+			return err
+		}
+
 		report := reporter.New()
 		report.Report(reporter.Update{
 			Message: "assembling the finalized profile...",
