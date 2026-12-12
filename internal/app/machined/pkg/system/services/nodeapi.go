@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"strings"
 
 	"github.com/cosi-project/runtime/pkg/state"
 	"go.uber.org/zap/zapcore"
@@ -23,6 +24,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/goroutine"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/restart"
 	"github.com/siderolabs/talos/internal/app/nodeapi"
+	"github.com/siderolabs/talos/internal/pkg/etcd"
 	"github.com/siderolabs/talos/pkg/conditions"
 	"github.com/siderolabs/talos/pkg/logging"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
@@ -173,6 +175,28 @@ func (m *nodeAPIMachine) EtcdMembers(ctx context.Context) ([]*machineapi.EtcdMem
 	}
 
 	return resp.GetMessages()[0].GetMembers(), nil
+}
+
+// EtcdMemberStatus asks the etcd member at the client URL for its status, through
+// a client with the credentials of the etcd member on this node.
+func (m *nodeAPIMachine) EtcdMemberStatus(ctx context.Context, clientURL string) error {
+	client, err := etcd.NewLocalClient(ctx)
+	if err != nil {
+		return fmt.Errorf("connecting to the local etcd member: %w", err)
+	}
+
+	defer client.Close() //nolint:errcheck
+
+	resp, err := client.Status(ctx, clientURL)
+	if err != nil {
+		return err
+	}
+
+	if len(resp.Errors) > 0 {
+		return errors.New(strings.Join(resp.Errors, "; "))
+	}
+
+	return nil
 }
 
 // Reboot reboots the node through the node API handler and returns the ID of the action.

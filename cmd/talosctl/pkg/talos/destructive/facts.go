@@ -221,10 +221,11 @@ func (a APIFactsClient) EtcdMembers(ctx context.Context) ([]EtcdMember, error) {
 
 	for _, m := range resp.GetMessages()[0].GetMembers() {
 		members = append(members, EtcdMember{
-			ID:       etcd.FormatMemberID(m.GetId()),
-			Hostname: m.GetHostname(),
-			Addr:     memberAddr(m.GetClientUrls()),
-			Learner:  m.GetIsLearner(),
+			ID:        etcd.FormatMemberID(m.GetId()),
+			Hostname:  m.GetHostname(),
+			Addr:      memberAddr(m.GetClientUrls()),
+			ClientURL: FirstURL(m.GetClientUrls()),
+			Learner:   m.GetIsLearner(),
 		})
 	}
 
@@ -240,6 +241,15 @@ func memberAddr(clientURLs []string) string {
 	}
 
 	return ""
+}
+
+// FirstURL returns the first of the etcd client URLs, or an empty string.
+func FirstURL(urls []string) string {
+	if len(urls) == 0 {
+		return ""
+	}
+
+	return urls[0]
 }
 
 // EtcdMemberHealth implements FactsClient: it asks the member's node, through

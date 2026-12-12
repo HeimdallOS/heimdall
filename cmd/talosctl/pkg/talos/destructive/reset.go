@@ -29,8 +29,10 @@ type EtcdMember struct {
 	ID       string
 	Hostname string
 	// Addr is the address of the member's node, taken from its client URLs.
-	Addr    string
-	Learner bool
+	Addr string
+	// ClientURL is the first etcd client URL of the member.
+	ClientURL string
+	Learner   bool
 	// Down says why the member counts as lost, empty when its node answered
 	// the health check or the member was not checked.
 	Down string
