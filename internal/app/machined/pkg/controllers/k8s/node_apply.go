@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/cosi-project/runtime/pkg/controller"
 	"github.com/cosi-project/runtime/pkg/resource"
@@ -18,11 +17,8 @@ import (
 	"github.com/siderolabs/gen/maps"
 	"github.com/siderolabs/gen/optional"
 	"github.com/siderolabs/gen/xslices"
-	"github.com/siderolabs/go-retry/retry"
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/siderolabs/talos/pkg/conditions"
 	"github.com/siderolabs/talos/pkg/kubernetes"
@@ -33,7 +29,11 @@ import (
 )
 
 // NodeApplyController watches k8s.NodeLabelSpecs, k8s.NodeTaintSpecs and applies them to the k8s Node object.
-type NodeApplyController struct{}
+type NodeApplyController struct {
+	// refusedTaints is the taint set last reported as refused by the API
+	// server, so that the warning is logged once per change.
+	refusedTaints string
+}
 
 // Name implements controller.Controller interface.
 func (ctrl *NodeApplyController) Name() string {
@@ -238,26 +238,11 @@ func (ctrl *NodeApplyController) reconcileWithK8s(
 		return err
 	}
 
-	return ctrl.sync(ctx, logger, k8sClient, nodename, nodeLabelSpecs, nodeAnnotationSpecs, nodeTaintSpecs, nodeShouldCordon)
-}
-
-func (ctrl *NodeApplyController) sync(
-	ctx context.Context,
-	logger *zap.Logger,
-	k8sClient *kubernetes.Client,
-	nodeName string,
-	nodeLabelSpecs, nodeAnnotationSpecs map[string]string,
-	nodeTaintSpecs []k8s.NodeTaintSpecSpec,
-	nodeShouldCordon bool,
-) error {
-	// run several attempts retrying conflict errors
-	return retry.Constant(10*time.Second, retry.WithUnits(100*time.Millisecond)).RetryWithContext(ctx, func(ctx context.Context) error {
-		err := ctrl.syncOnce(ctx, logger, k8sClient, nodeName, nodeLabelSpecs, nodeAnnotationSpecs, nodeTaintSpecs, nodeShouldCordon)
-		if err != nil && (apierrors.IsConflict(err) || apierrors.IsForbidden(err)) {
-			return retry.ExpectedError(err)
-		}
-
-		return err
+	return ctrl.syncNode(ctx, logger, k8sClient.CoreV1().Nodes(), nodename, nodeSpec{
+		labels:      nodeLabelSpecs,
+		annotations: nodeAnnotationSpecs,
+		taints:      nodeTaintSpecs,
+		cordoned:    nodeShouldCordon,
 	})
 }
 
@@ -296,61 +281,6 @@ func marshalOwnedAnnotation(node *corev1.Node, annotation string, ownedMap map[s
 	}
 
 	return nil
-}
-
-func (ctrl *NodeApplyController) syncOnce(
-	ctx context.Context,
-	logger *zap.Logger,
-	k8sClient *kubernetes.Client,
-	nodeName string,
-	nodeLabelSpecs, nodeAnnotationSpecs map[string]string,
-	nodeTaintSpecs []k8s.NodeTaintSpecSpec,
-	nodeShouldCordon bool,
-) error {
-	node, err := k8sClient.CoreV1().Nodes().Get(ctx, nodeName, metav1.GetOptions{})
-	if err != nil {
-		return fmt.Errorf("error getting node: %w", err)
-	}
-
-	if node.Labels == nil {
-		node.Labels = make(map[string]string)
-	}
-
-	ownedLabelsMap, err := umarshalOwnedAnnotation(node, constants.AnnotationOwnedLabels)
-	if err != nil {
-		return fmt.Errorf("error unmarshaling owned labels: %w", err)
-	}
-
-	ownedAnnotationsMap, err := umarshalOwnedAnnotation(node, constants.AnnotationOwnedAnnotations)
-	if err != nil {
-		return fmt.Errorf("error unmarshaling owned annotations: %w", err)
-	}
-
-	ownedTaintsMap, err := umarshalOwnedAnnotation(node, constants.AnnotationOwnedTaints)
-	if err != nil {
-		return fmt.Errorf("error unmarshaling owned taints: %w", err)
-	}
-
-	ctrl.ApplyLabels(logger, node, ownedLabelsMap, nodeLabelSpecs)
-	ctrl.ApplyAnnotations(logger, node, ownedAnnotationsMap, nodeAnnotationSpecs)
-	ctrl.ApplyTaints(logger, node, ownedTaintsMap, nodeTaintSpecs)
-	ctrl.ApplyCordoned(logger, node, nodeShouldCordon)
-
-	if err = marshalOwnedAnnotation(node, constants.AnnotationOwnedLabels, ownedLabelsMap); err != nil {
-		return fmt.Errorf("error marshaling owned labels: %w", err)
-	}
-
-	if err = marshalOwnedAnnotation(node, constants.AnnotationOwnedAnnotations, ownedAnnotationsMap); err != nil {
-		return fmt.Errorf("error marshaling owned annotations: %w", err)
-	}
-
-	if err = marshalOwnedAnnotation(node, constants.AnnotationOwnedTaints, ownedTaintsMap); err != nil {
-		return fmt.Errorf("error marshaling owned taints: %w", err)
-	}
-
-	_, err = k8sClient.CoreV1().Nodes().Update(ctx, node, metav1.UpdateOptions{})
-
-	return err
 }
 
 func (ctrl *NodeApplyController) applyNodeKV(logger *zap.Logger, nodeKV map[string]string, owned map[string]struct{}, spec map[string]string) {

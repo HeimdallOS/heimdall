@@ -241,6 +241,8 @@ func (s *Server) ApplyConfiguration(ctx context.Context, in *machine.ApplyConfig
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
+	warnings = append(warnings, workerTaintWarnings(s.Controller.Runtime().Config(), cfgProvider)...)
+
 	//nolint:exhaustive
 	switch in.Mode {
 	// --mode=auto
