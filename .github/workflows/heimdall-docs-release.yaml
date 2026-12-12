@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Records the release pages of the documentation on v1.15.0-heimdall.1: the
+# verification of signatures and SBOM, the first-cluster tutorial and the move
+# of a Talos v1.14.8 cluster to HeimdallOS. The recordings are uploaded as an
+# artifact. This workflow lives only on a temporary branch.
+name: docs-release
+"on":
+  push:
+    branches:
+      - docs/release-recordings
+permissions:
+  contents: read
+concurrency:
+  group: docs-release
+  cancel-in-progress: true
+env:
+  HOME: /home/rel
+  RELEASE: v1.15.0-heimdall.1
+jobs:
+  record:
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 240
+    steps:
+      - name: remove what an earlier run left
+        run: |
+          for c in first mig; do
+            for t in /usr/local/bin/talosctl /usr/local/bin/talosctl-v1.15.0-rc.0; do
+              [[ -x "$t" ]] && sudo env HOME=/home/rel "$t" cluster destroy --name "$c" 2>/dev/null && break
+            done
+          done
+          sudo pkill -9 -f 'qemu-system.*(first|mig)-' || true
+          sudo rm -rf /home/rel
+          sudo mkdir -p /home/rel "${RUNNER_TEMP}/keep"
+          sudo chown "$(id -u):$(id -g)" /home/rel
+          for b in talosctl kubectl; do
+            [[ -e /usr/local/bin/$b ]] && sudo cp -P /usr/local/bin/$b "${RUNNER_TEMP}/keep/$b" || true
+          done
+          df -h /
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: tools
+        run: |
+          missing=()
+          for p in jq unzip qemu-system-x86 qemu-utils; do
+            dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
+          done
+          if (( ${#missing[@]} )); then
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+          mkdir -p ~/bin ~/out ~/dl/talos-v1.14.8 ~/mig
+          curl -fsSLo ~/bin/asciinema https://github.com/asciinema/asciinema/releases/download/v3.2.1/asciinema-x86_64-unknown-linux-gnu
+          curl -fsSLo ~/bin/cosign https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64
+          curl -fsSL https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz | tar xz -C ~/bin crane
+          chmod +x ~/bin/*
+          for f in vmlinuz-amd64 initramfs-amd64.xz; do
+            curl -fsSLo ~/dl/talos-v1.14.8/$f https://github.com/siderolabs/talos/releases/download/v1.14.8/$f
+          done
+          for v in v1.14.8 v1.15.0-rc.0; do
+            curl -fsSLo /tmp/talosctl-$v https://github.com/siderolabs/talos/releases/download/$v/talosctl-linux-amd64
+            sudo install -m 0755 /tmp/talosctl-$v /usr/local/bin/talosctl-$v
+          done
+          cp -r hack/heimdall/docs-release ~/rel
+          cp ~/rel/workload.yaml ~/rel/probe.sh ~/rel/probe-summary.sh ~/mig/
+          sed -i '1,/^# Copyright/{/^# SPDX/d;/^# Copyright/d}' ~/mig/workload.yaml ~/mig/probe.sh ~/mig/probe-summary.sh
+          chmod +x ~/rel/*.sh ~/mig/*.sh
+          ~/bin/asciinema --version; ~/bin/cosign version | grep GitVersion; ~/bin/crane version
+      - name: record
+        run: |
+          export PATH=$HOME/bin:$PATH
+          rec() {
+            local name=$1; shift
+            echo "::group::${name}"
+            asciinema rec --headless --window-size 120x34 -f asciicast-v2 --overwrite \
+              -c "bash $HOME/rel/$*" "$HOME/out/${name}.cast" || true
+            sed -e 's/\\u001b\[[0-9;]*m//g' "$HOME/out/${name}.cast" | tail -n 8 || true
+            echo "::endgroup::"
+          }
+          rec verify verify.sh
+
+          rec first-1-download tut-1-download.sh
+          rec first-2-create tut-2-create.sh
+          rec first-3-check tut-3-check.sh
+          rec first-4-destroy tut-4-destroy.sh
+
+          sudo ln -sf /usr/local/bin/talosctl-v1.14.8 /usr/local/bin/talosctl
+          img=ghcr.io/heimdallos/installer:${RELEASE}
+          rec mig-1-create mig-1-create.sh
+          kubectl get nodes || exit 1
+          rec mig-2-workload mig-2-workload.sh
+          rec mig-3-prepare mig-3-prepare.sh
+          rec mig-4-upgrade-cp1 mig-upgrade.sh 10.5.0.2 "$img"
+          rec mig-4-upgrade-cp2 mig-upgrade.sh 10.5.0.3 "$img"
+          rec mig-4-upgrade-cp3 mig-upgrade.sh 10.5.0.4 "$img"
+          rec mig-4-upgrade-worker mig-upgrade.sh 10.5.0.5 "$img"
+          rec mig-5-check mig-5-check.sh
+          rec mig-6-discovery mig-6-discovery.sh
+          rec mig-6-verify mig-6-verify.sh
+          rec mig-7-back mig-7-back.sh
+          sleep 30
+          rec mig-7-after mig-7-after.sh
+          cp ~/mig/probe.log ~/out/mig-probe.log
+      - name: collect logs
+        if: always()
+        run: |
+          mkdir -p ~/out/state
+          sudo sh -c 'cp /home/rel/.talos/clusters/*/*.log /home/rel/out/state/ 2>/dev/null' || true
+          sudo chown -R "$(id -u)" ~/out
+          ls -la ~/out
+      - name: upload the recordings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-recordings
+          path: /home/rel/out
+          retention-days: 7
+      - name: clean up
+        if: always()
+        run: |
+          pkill -f 'probe.sh' || true
+          for c in first mig; do
+            sudo env HOME=/home/rel /usr/local/bin/talosctl-v1.15.0-rc.0 cluster destroy --name "$c" 2>/dev/null || true
+          done
+          sudo pkill -9 -f 'qemu-system.*(first|mig)-' || true
+          sudo rm -f /usr/local/bin/talosctl /usr/local/bin/kubectl /usr/local/bin/talosctl-v1.14.8 /usr/local/bin/talosctl-v1.15.0-rc.0
+          for b in talosctl kubectl; do
+            [[ -e "${RUNNER_TEMP}/keep/$b" ]] && sudo cp -P "${RUNNER_TEMP}/keep/$b" /usr/local/bin/$b || true
+          done
+          sudo rm -rf /home/rel "${RUNNER_TEMP}/keep"
