@@ -9,6 +9,7 @@ name: docs-reset-quorum
   push:
     branches:
       - docs/reset-quorum-recording
+  workflow_dispatch: {}
 permissions:
   contents: read
   actions: read
