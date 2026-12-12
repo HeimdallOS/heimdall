@@ -42,7 +42,7 @@ var dfCmd = &cobra.Command{
 	Use:     "diskfree [volume ID]",
 	Aliases: []string{"df"},
 	Short:   "Retrieve disk usage information for mounted volumes",
-	Long: `Reports storage and inode usage for the volumes Talos has mounted.
+	Long: `Reports storage and inode usage for the volumes the node has mounted.
 
 Only volumes backed by a filesystem of their own are listed. Directory, symlink and
 overlay volumes are omitted, since their usage is already accounted for by the volume

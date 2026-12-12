@@ -17,7 +17,7 @@ func ValidateKubernetesImageTag(imageRef string) error {
 	// so the version of Talos is available, and we can check compatibility
 	currentTalosVersion, err := ParseTalosVersion(version.NewVersion())
 	if err != nil {
-		return fmt.Errorf("failed to parse Talos version: %w", err)
+		return fmt.Errorf("failed to parse the node version: %w", err)
 	}
 
 	k8sVersion, err := KubernetesVersionFromImageRef(imageRef)

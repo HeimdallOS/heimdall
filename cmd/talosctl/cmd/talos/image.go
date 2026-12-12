@@ -457,7 +457,7 @@ var imageK8sBundleCmdFlags = struct {
 var imageK8sBundleCmd = &cobra.Command{
 	Use:     "k8s-bundle",
 	Aliases: []string{"default"},
-	Short:   "List the default Kubernetes images used by Talos",
+	Short:   "List the default Kubernetes images",
 	Long:    ``,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		images := images.ListWithOptions(
@@ -507,7 +507,7 @@ var imageTalosBundleCmdFlags = struct {
 // imageTalosBundleCmd represents the image talos-bundle command.
 var imageTalosBundleCmd = &cobra.Command{
 	Use:   "talos-bundle [talos-version]",
-	Short: "List the default system images and extensions used for Talos",
+	Short: "List the default system images and extensions",
 	Long:  ``,
 	Args: cobra.MatchAll(
 		cobra.RangeArgs(0, 1),
@@ -627,7 +627,7 @@ var (
 // imageIntegrationCmd represents the integration image command.
 var imageIntegrationCmd = &cobra.Command{
 	Use:    "integration",
-	Short:  "List the integration images used by k8s in Talos",
+	Short:  "List the images the Kubernetes integration tests use",
 	Args:   cobra.NoArgs,
 	Hidden: true,
 	RunE: func(*cobra.Command, []string) error {
@@ -724,7 +724,7 @@ var imageCacheCreateCmd = &cobra.Command{
 	Short: "Create a cache of images in OCI format into a directory",
 	Long:  `Create a cache of images in OCI format into a directory`,
 	Example: fmt.Sprintf(
-		`talosctl images cache-create --images=ghcr.io/siderolabs/kubelet:v%s --image-cache-path=/tmp/talos-image-cache
+		`talosctl images cache-create --images=ghcr.io/heimdallos/kubelet:v%s --image-cache-path=/tmp/talos-image-cache
 
 Alternatively, stdin can be piped to the command:
 talosctl images default | talosctl images cache-create --image-cache-path=/tmp/talos-image-cache --images=-
@@ -815,7 +815,7 @@ var imageCacheServeCmd = &cobra.Command{
 			imageCacheServeCmdFlags.mirrors,
 			imageCacheServeCmdFlags.tlsCertFile != "" && imageCacheServeCmdFlags.tlsKeyFile != "",
 		); err != nil {
-			development.Error("failed to generate Talos config patch for registry mirrors", zap.Error(err))
+			development.Error("failed to generate the machine configuration patch for registry mirrors", zap.Error(err))
 		}
 
 		it := func(yield func(string) bool) {
@@ -926,8 +926,8 @@ var imageCacheServeCmdFlags struct {
 // imageCacheCertGenCmd represents the image cache tls certificate generation command.
 var imageCacheCertGenCmd = &cobra.Command{
 	Use:     "cache-cert-gen",
-	Short:   "Generate TLS certificates and CA patch required for securing image cache to Talos communication",
-	Long:    `Generate TLS certificates and CA patch required for securing image cache to Talos communication`,
+	Short:   "Generate TLS certificates and CA patch required for securing communication between the image cache and the nodes",
+	Long:    `Generate TLS certificates and CA patch required for securing communication between the image cache and the nodes`,
 	Example: ``,
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -1002,8 +1002,8 @@ func init() {
 	imageCmd.AddCommand(imageRemoveCmd)
 
 	imageCmd.AddCommand(imageTalosBundleCmd)
-	imageTalosBundleCmd.PersistentFlags().BoolVar(&imageTalosBundleCmdFlags.overlays, "overlays", true, "Include images that belong to Talos overlays")
-	imageTalosBundleCmd.PersistentFlags().BoolVar(&imageTalosBundleCmdFlags.extensions, "extensions", true, "Include images that belong to Talos extensions")
+	imageTalosBundleCmd.PersistentFlags().BoolVar(&imageTalosBundleCmdFlags.overlays, "overlays", true, "Include images that belong to overlays")
+	imageTalosBundleCmd.PersistentFlags().BoolVar(&imageTalosBundleCmdFlags.extensions, "extensions", true, "Include images that belong to system extensions")
 
 	imageCmd.AddCommand(imageK8sBundleCmd)
 	imageK8sBundleCmd.PersistentFlags().Var(imageK8sBundleCmdFlags.k8sVersion, "k8s-version", "Kubernetes semantic version")
@@ -1031,7 +1031,7 @@ func init() {
 	imageCacheServeCmd.MarkPersistentFlagRequired("image-cache-path") //nolint:errcheck
 	imageCacheServeCmd.PersistentFlags().StringVar(&imageCacheServeCmdFlags.address, "address", constants.RegistrydListenAddress, "address to serve the registry on")
 	imageCacheServeCmd.PersistentFlags().StringSliceVar(&imageCacheServeCmdFlags.mirrors, "mirror", []string{"docker.io", "ghcr.io", "registry.k8s.io"},
-		"list of registry mirrors to add to the Talos config patch")
+		"list of registry mirrors to add to the machine configuration patch")
 	imageCacheServeCmd.PersistentFlags().StringVar(&imageCacheServeCmdFlags.tlsCertFile, "tls-cert-file", "", "TLS certificate file to use for serving")
 	imageCacheServeCmd.PersistentFlags().StringVar(&imageCacheServeCmdFlags.tlsKeyFile, "tls-key-file", "", "TLS key file to use for serving")
 

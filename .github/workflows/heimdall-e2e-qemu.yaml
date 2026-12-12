@@ -37,7 +37,7 @@ jobs:
     steps:
       - name: remove files left by an earlier run
         run: |
-          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" "${GITHUB_WORKSPACE}/recordings" /tmp/e2e /tmp/logs-*.tar.gz
       - name: check out the runner cleanup script
         # From the commit of this workflow, not the commit under test: an
         # older commit may lack the script. A sparse checkout is small enough
@@ -158,12 +158,35 @@ jobs:
           # through the node.heimdallos.dev API.
           WITH_TEST: hack/heimdall/e2e-nodeapi.sh
         run: hack/heimdall/e2e-qemu.sh
+      # The upgrade checks boot their own small clusters on the same network,
+      # one at a time, after the integration test cluster is gone. They show
+      # that an upgrade keeps the hostnames, Kubernetes node names and kubelet
+      # images of existing nodes, and that a new install gets the HeimdallOS
+      # defaults (heimdall- hostnames, ghcr.io/heimdallos/kubelet).
+      - name: install asciinema and binutils for the upgrade checks
+        run: command -v asciinema >/dev/null && command -v objcopy >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema binutils; }
+      - name: install a new cluster and check its defaults
+        env:
+          IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
+        run: sudo env "PATH=${PATH}" HOME=/root TAG="${TAG}" IMAGE_REGISTRY="${IMAGE_REGISTRY}" RECORD_DIR="${GITHUB_WORKSPACE}/recordings" hack/heimdall/e2e-upgrade.sh fresh
+      - name: upgrade a Talos v1.14.8 cluster
+        if: success() || failure()
+        env:
+          IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
+        run: sudo env "PATH=${PATH}" HOME=/root TAG="${TAG}" IMAGE_REGISTRY="${IMAGE_REGISTRY}" RECORD_DIR="${GITHUB_WORKSPACE}/recordings" hack/heimdall/e2e-upgrade.sh talos
+      - name: upgrade a cluster on the previous HeimdallOS build
+        if: success() || failure()
+        env:
+          IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
+        run: sudo env "PATH=${PATH}" HOME=/root TAG="${TAG}" IMAGE_REGISTRY="${IMAGE_REGISTRY}" RECORD_DIR="${GITHUB_WORKSPACE}/recordings" hack/heimdall/e2e-upgrade.sh previous
       - name: collect the cluster logs
         if: always()
         run: |
           mkdir -p logs
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
+          sudo cp -r recordings logs/ 2>/dev/null || true
+          sudo rm -rf recordings
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
@@ -179,7 +202,7 @@ jobs:
             sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
           fi
           docker rm -f heimdall-e2e-registry || true
-          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" "${GITHUB_WORKSPACE}/recordings" /tmp/e2e /tmp/logs-*.tar.gz
       - name: free disk space on the runner
         if: always()
         run: |

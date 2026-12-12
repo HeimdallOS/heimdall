@@ -174,7 +174,7 @@ func (s *UnattendedInstallConfigV1Alpha1) Validate(validation.RuntimeMode, ...va
 	)
 
 	if s.Installer.Image == "" {
-		warnings = append(warnings, "installer.image is not set, if Talos is not booted from asset built by Image Factory, installation will fail")
+		warnings = append(warnings, "installer.image is not set: unless the node booted from an image built by an Image Factory, installation will fail")
 	}
 
 	if err := s.ProvisioningSpec.Validate(); err != nil {

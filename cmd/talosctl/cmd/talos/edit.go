@@ -176,7 +176,7 @@ func addEditingComment(in string) string {
 // editCmd represents the edit command.
 var editCmd = &cobra.Command{
 	Use:   "edit machineconfig",
-	Short: "Edit Talos node machine configuration with the default editor.",
+	Short: "Edit node machine configuration with the default editor.",
 	Args:  cobra.RangeArgs(1, 2),
 	Long: `The edit command allows you to directly edit the machine configuration
 of a Talos node using your preferred text editor.

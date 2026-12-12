@@ -14,7 +14,7 @@ func (ISOSecureBoot) Name() string { return "iso-secureboot" }
 
 // Description implements the Preset interface.
 func (ISOSecureBoot) Description() string {
-	return "Configure Talos for Secureboot via ISO. Only available on Linux hosts."
+	return "Configure the nodes for Secureboot via ISO. Only available on Linux hosts."
 }
 
 // ModifyOptions implements the Preset interface.

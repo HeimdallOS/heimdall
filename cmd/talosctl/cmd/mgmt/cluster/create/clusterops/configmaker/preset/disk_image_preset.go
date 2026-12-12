@@ -20,7 +20,7 @@ func (DiskImage) Name() string { return "disk-image" }
 
 // Description implements the Preset interface.
 func (DiskImage) Description() string {
-	return "Configure Talos to boot from a disk image from the Image Factory."
+	return "Configure the nodes to boot from a disk image from the Image Factory."
 }
 
 // ModifyOptions implements the Preset interface.

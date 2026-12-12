@@ -187,7 +187,7 @@ func TestKubeAuthorizerConfigValidate(t *testing.T) {
 				return cfg
 			},
 
-			expectedError: "authorizer webhook connectionInfo should not be set when kubeconfig is set, Talos fills it in",
+			expectedError: "authorizer webhook connectionInfo should not be set when kubeconfig is set, the node fills it in",
 		},
 		{
 			name: "webhook with invalid kubeconfig",

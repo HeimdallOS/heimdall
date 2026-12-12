@@ -200,7 +200,7 @@ func (suite *KubeletSpecMemorySuite) TestLimitLifecycle() {
 		spec.ExtraConfig = map[string]any{"systemReserved": map[string]any{"memory": "1Gi"}}
 	})
 
-	suite.assertRenderFailure(`error creating kubelet configuration: kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: Talos derives it from the limit`)
+	suite.assertRenderFailure(`error creating kubelet configuration: kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: the node derives it from the limit`)
 	suite.Assert().Equal(managedVersion, suite.renderedVersion())
 
 	// the settings change is held back until the limit is valid again, then lands in one update

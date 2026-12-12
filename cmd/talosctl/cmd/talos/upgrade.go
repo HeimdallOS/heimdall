@@ -75,7 +75,7 @@ var upgradeCmdFlags = struct {
 }
 
 const (
-	upgradeCmdDescription     = "Upgrade Talos on the target node(s)"
+	upgradeCmdDescription     = "Upgrade the operating system on the target node(s)"
 	upgradeCmdDescriptionLong = upgradeCmdDescription + "\n" + `
 For nodes running Talos versions before 1.14 supplying an --image flag is necessary.
 
@@ -143,7 +143,7 @@ func upgradeViaLifecycleService(ctx context.Context, clientFactory *global.Clien
 	}
 
 	if upgradeCmdFlags.legacy {
-		safeout.Warningf("Forcing use of legacy upgrade method. This flag is deprecated and will be removed in Talos 1.18.")
+		safeout.Warningf("Forcing use of legacy upgrade method. This flag is deprecated and will be removed in v1.18.")
 
 		if upgradeCmdFlags.upgradeImage == "" {
 			return errors.New("error: --image flag is required with the legacy mode")
@@ -168,10 +168,10 @@ func upgradeViaLifecycleService(ctx context.Context, clientFactory *global.Clien
 
 	lowestVersion, highestVersion, err := helpers.GetTalosVersionBounds(ctx, clientFactory)
 	if err != nil {
-		return fmt.Errorf("error checking Talos version compatibility: %w", err)
+		return fmt.Errorf("error checking version compatibility: %w", err)
 	}
 
-	versionsErr := fmt.Errorf("the Talos versions across the nodes range from %s to %s", lowestVersion, highestVersion)
+	versionsErr := fmt.Errorf("the versions of the nodes range from %s to %s", lowestVersion, highestVersion)
 
 	// the range is contiguous, so all nodes are within it if both the lowest and the highest versions are
 	if !talosUpgradeAPIVersionRange(lowestVersion) || !talosUpgradeAPIVersionRange(highestVersion) {
@@ -370,7 +370,7 @@ func requireImageFlag(versionErr error) error {
 		return nil
 	}
 
-	err := fmt.Errorf("--%s flag is required if any of the nodes runs Talos version before 1.14", upgradeImageFlagName)
+	err := fmt.Errorf("--%s flag is required if any of the nodes runs a version before 1.14", upgradeImageFlagName)
 	if versionErr != nil {
 		err = fmt.Errorf("%w:\n%w", err, versionErr)
 	}
@@ -611,7 +611,7 @@ func init() {
 	upgradeCmd.Flags().StringVar(&upgradeCmdFlags.schematicID, schematicIDFlagName, "",
 		"Image Factory schematic ID to use for the installer image (defaults to the node's current schematic)")
 	upgradeCmd.Flags().StringVar(&upgradeCmdFlags.talosVersion, talosVersionFlagName, version.Trim(version.Tag),
-		"Talos version to upgrade to (defaults to talosctl version)")
+		"version to upgrade to (defaults to the talosctl version)")
 	upgradeCmd.Flags().BoolVar(&upgradeCmdFlags.secureBoot, secureBootFlagName, false,
 		"use the SecureBoot installer image (defaults to the node's current SecureBoot state)")
 
@@ -650,7 +650,7 @@ func init() {
 	upgradeCmd.Flags().BoolVarP(&upgradeCmdFlags.stage, "stage", "s", false, "stage the upgrade to perform it after a reboot")
 
 	for _, flag := range []string{"force", "insecure", "preserve", "stage"} {
-		helpers.MarkFlagDeprecated(upgradeCmd.Flags(), flag, "legacy flag for MachineService.Upgrade fallback, to be removed in Talos 1.18") //nolint:errcheck
+		helpers.MarkFlagDeprecated(upgradeCmd.Flags(), flag, "legacy flag for MachineService.Upgrade fallback, to be removed in v1.18") //nolint:errcheck
 	}
 
 	addCommand(upgradeCmd)

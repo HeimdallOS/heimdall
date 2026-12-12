@@ -118,7 +118,7 @@ func patchFn(patches []configpatcher.Patch) func(context.Context, *client.Client
 // patchCmd represents the edit command.
 var patchCmd = &cobra.Command{
 	Use:   "patch machineconfig",
-	Short: "Patch machine configuration of a Talos node with a local patch.",
+	Short: "Patch machine configuration of a node with a local patch.",
 	Args:  cobra.RangeArgs(1, 2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if patchCmdFlags.patchFile != "" {

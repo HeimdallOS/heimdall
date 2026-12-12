@@ -284,9 +284,17 @@ type IdentitySpec struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// NodeID is a random value which is persisted across reboots,
 	// but it gets reset on wipe.
-	NodeId        string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// HostnamePrefix starts the hostname that the node generates for itself
+	// when the machine configuration asks for an automatic hostname.
+	//
+	// It is set once, when the identity is created, so a node keeps its
+	// hostname (and its Kubernetes node name) across upgrades. An identity
+	// written before the field existed has it empty, which means
+	// constants.LegacyHostnamePrefix.
+	HostnamePrefix string `protobuf:"bytes,2,opt,name=hostname_prefix,json=hostnamePrefix,proto3" json:"hostname_prefix,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *IdentitySpec) Reset() {
@@ -322,6 +330,13 @@ func (*IdentitySpec) Descriptor() ([]byte, []int) {
 func (x *IdentitySpec) GetNodeId() string {
 	if x != nil {
 		return x.NodeId
+	}
+	return ""
+}
+
+func (x *IdentitySpec) GetHostnamePrefix() string {
+	if x != nil {
+		return x.HostnamePrefix
 	}
 	return ""
 }
@@ -627,9 +642,10 @@ const file_resource_definitions_cluster_cluster_proto_rawDesc = "" +
 	"\x12service_cluster_id\x18\a \x01(\tR\x10serviceClusterId\x12`\n" +
 	"\x11service_endpoints\x18\b \x03(\v23.talos.resource.definitions.cluster.ServiceEndpointR\x10serviceEndpoints\"6\n" +
 	"\fControlPlane\x12&\n" +
-	"\x0fapi_server_port\x18\x01 \x01(\x03R\rapiServerPort\"'\n" +
+	"\x0fapi_server_port\x18\x01 \x01(\x03R\rapiServerPort\"P\n" +
 	"\fIdentitySpec\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"L\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12'\n" +
+	"\x0fhostname_prefix\x18\x02 \x01(\tR\x0ehostnamePrefix\"L\n" +
 	"\bInfoSpec\x12\x1d\n" +
 	"\n" +
 	"cluster_id\x18\x01 \x01(\tR\tclusterId\x12!\n" +
@@ -667,21 +683,24 @@ func file_resource_definitions_cluster_cluster_proto_rawDescGZIP() []byte {
 	return file_resource_definitions_cluster_cluster_proto_rawDescData
 }
 
-var file_resource_definitions_cluster_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
-var file_resource_definitions_cluster_cluster_proto_goTypes = []any{
-	(*AffiliateSpec)(nil),         // 0: talos.resource.definitions.cluster.AffiliateSpec
-	(*ConfigSpec)(nil),            // 1: talos.resource.definitions.cluster.ConfigSpec
-	(*ControlPlane)(nil),          // 2: talos.resource.definitions.cluster.ControlPlane
-	(*IdentitySpec)(nil),          // 3: talos.resource.definitions.cluster.IdentitySpec
-	(*InfoSpec)(nil),              // 4: talos.resource.definitions.cluster.InfoSpec
-	(*KubeSpanAffiliateSpec)(nil), // 5: talos.resource.definitions.cluster.KubeSpanAffiliateSpec
-	(*MemberSpec)(nil),            // 6: talos.resource.definitions.cluster.MemberSpec
-	(*ServiceEndpoint)(nil),       // 7: talos.resource.definitions.cluster.ServiceEndpoint
-	(*common.NetIP)(nil),          // 8: common.NetIP
-	(enums.MachineType)(0),        // 9: talos.resource.definitions.enums.MachineType
-	(*common.NetIPPrefix)(nil),    // 10: common.NetIPPrefix
-	(*common.NetIPPort)(nil),      // 11: common.NetIPPort
-}
+var (
+	file_resource_definitions_cluster_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+	file_resource_definitions_cluster_cluster_proto_goTypes  = []any{
+		(*AffiliateSpec)(nil),         // 0: talos.resource.definitions.cluster.AffiliateSpec
+		(*ConfigSpec)(nil),            // 1: talos.resource.definitions.cluster.ConfigSpec
+		(*ControlPlane)(nil),          // 2: talos.resource.definitions.cluster.ControlPlane
+		(*IdentitySpec)(nil),          // 3: talos.resource.definitions.cluster.IdentitySpec
+		(*InfoSpec)(nil),              // 4: talos.resource.definitions.cluster.InfoSpec
+		(*KubeSpanAffiliateSpec)(nil), // 5: talos.resource.definitions.cluster.KubeSpanAffiliateSpec
+		(*MemberSpec)(nil),            // 6: talos.resource.definitions.cluster.MemberSpec
+		(*ServiceEndpoint)(nil),       // 7: talos.resource.definitions.cluster.ServiceEndpoint
+		(*common.NetIP)(nil),          // 8: common.NetIP
+		enums.MachineType(0),          // 9: talos.resource.definitions.enums.MachineType
+		(*common.NetIPPrefix)(nil),    // 10: common.NetIPPrefix
+		(*common.NetIPPort)(nil),      // 11: common.NetIPPort
+	}
+)
+
 var file_resource_definitions_cluster_cluster_proto_depIdxs = []int32{
 	8,  // 0: talos.resource.definitions.cluster.AffiliateSpec.addresses:type_name -> common.NetIP
 	9,  // 1: talos.resource.definitions.cluster.AffiliateSpec.machine_type:type_name -> talos.resource.definitions.enums.MachineType

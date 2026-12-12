@@ -124,7 +124,7 @@ func (suite *ImageSuite) TestList() {
 	suite.RunCLI(
 		[]string{"image", "ls", "--namespace", "system", "--nodes", suite.RandomDiscoveredNodeInternalIP()},
 		base.StdoutShouldMatch(regexp.MustCompile(`IMAGE\s+DIGEST\s+SIZE`)),
-		base.StdoutShouldMatch(regexp.MustCompile(regexp.QuoteMeta("ghcr.io/siderolabs/kubelet:"))),
+		base.StdoutShouldMatch(regexp.MustCompile(regexp.QuoteMeta(constants.KubeletImage + ":"))),
 	)
 }
 

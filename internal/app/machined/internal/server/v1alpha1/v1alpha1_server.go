@@ -530,7 +530,7 @@ func (s *Server) Upgrade(ctx context.Context, in *machine.UpgradeRequest) (*mach
 	}
 
 	if !s.Controller.Runtime().State().Machine().Installed() {
-		return nil, status.Errorf(codes.FailedPrecondition, "Talos is not installed")
+		return nil, status.Errorf(codes.FailedPrecondition, "%s is not installed on a disk", version.Name)
 	}
 
 	log.Printf("upgrade request received: staged %v, force %v, reboot mode %v", in.GetStage(), in.GetForce(), in.GetRebootMode().String())

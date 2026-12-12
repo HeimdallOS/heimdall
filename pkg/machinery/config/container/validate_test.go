@@ -783,8 +783,8 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 
 	configDirKubelet := newKubelet(nil, meta.Args{"config_dir": meta.NewArgValue("/etc/kubernetes/kubelet.conf.d", nil)})
 
-	talosRootMemoryError := `kubelet enforces the "systemReserved.memory" reservation on the Talos-managed cgroup "/taloscontainers" through "enforceNodeAllocatable" "system-reserved"`
-	talosRootError := `kubelet configuration field "systemReservedCgroup" "/taloscontainers" is a Talos-managed cgroup: it cannot be enforced with "enforceNodeAllocatable" "system-reserved"`
+	talosRootMemoryError := `kubelet enforces the "systemReserved.memory" reservation on the cgroup the node manages "/taloscontainers" through "enforceNodeAllocatable" "system-reserved"`
+	talosRootError := `kubelet configuration field "systemReservedCgroup" "/taloscontainers" is a cgroup the node manages: it cannot be enforced with "enforceNodeAllocatable" "system-reserved"`
 
 	conflictingKubelet := &v1alpha1.KubeletConfig{ //nolint:staticcheck // testing legacy features
 		KubeletImage: "kubelet", //nolint:staticcheck // testing legacy features
@@ -852,7 +852,7 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 				"systemReservedCgroup":   "/virtualmachines.partition",
 				"enforceNodeAllocatable": []any{"pods", "system-reserved"},
 			}, nil), true)},
-			expectedErrors: []string{`"systemReserved.memory" reservation on the Talos-managed cgroup "/virtualmachines.partition"`},
+			expectedErrors: []string{`"systemReserved.memory" reservation on the cgroup the node manages "/virtualmachines.partition"`},
 		},
 		{
 			name: "no document rejects kube memory on containers root",
@@ -861,12 +861,12 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 				"kubeReservedCgroup":     "/taloscontainers",
 				"enforceNodeAllocatable": []any{"pods", "kube-reserved"},
 			}, nil), true)},
-			expectedErrors: []string{`"kubeReserved.memory" reservation on the Talos-managed cgroup "/taloscontainers"`},
+			expectedErrors: []string{`"kubeReserved.memory" reservation on the cgroup the node manages "/taloscontainers"`},
 		},
 		{
 			name:           "no document rejects kube memory on VM root via aliases",
 			documents:      []config.Document{newV1Alpha1(talosRootArgsKubelet, true)},
-			expectedErrors: []string{`"kubeReserved.memory" reservation on the Talos-managed cgroup "virtualmachines.partition"`},
+			expectedErrors: []string{`"kubeReserved.memory" reservation on the cgroup the node manages "virtualmachines.partition"`},
 		},
 		{
 			name:           "no document rejects default system memory on containers root",
@@ -879,7 +879,7 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 				"system_reserved_cgroup":   meta.NewArgValue("/virtualmachines.partition", nil),
 				"enforce_node_allocatable": meta.NewArgValue("pods,system-reserved", nil),
 			}), true)},
-			expectedErrors: []string{`"systemReserved.memory" reservation on the Talos-managed cgroup "/virtualmachines.partition"`},
+			expectedErrors: []string{`"systemReserved.memory" reservation on the cgroup the node manages "/virtualmachines.partition"`},
 		},
 		{
 			name:      "no document allows compressible enforcement",
@@ -927,7 +927,7 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 		{
 			name:           "containers limit with compressible enforcement on its root",
 			documents:      []config.Document{newV1Alpha1(talosRootCompressibleKubelet, true), newWorkloadResources("", "10%")},
-			expectedErrors: []string{`"systemReservedCgroup" "/taloscontainers" is a Talos-managed cgroup`},
+			expectedErrors: []string{`"systemReservedCgroup" "/taloscontainers" is a cgroup the node manages`},
 		},
 		{
 			name:      "containers limit without Kubernetes",
@@ -960,7 +960,7 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 			name:      "virtual machines limit with argument enforcement on its root",
 			documents: []config.Document{newV1Alpha1(talosRootArgsKubelet, true), newVirtualMachineResources("40%")},
 
-			expectedErrors: []string{`kubelet configuration field "kubeReservedCgroup" "virtualmachines.partition" is a Talos-managed cgroup: ` +
+			expectedErrors: []string{`kubelet configuration field "kubeReservedCgroup" "virtualmachines.partition" is a cgroup the node manages: ` +
 				`it cannot be enforced with "enforceNodeAllocatable" "kube-reserved"`},
 		},
 		{

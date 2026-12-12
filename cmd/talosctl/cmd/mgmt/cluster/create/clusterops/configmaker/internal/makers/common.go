@@ -223,7 +223,7 @@ func (m *Maker[T]) initConfigBundleOps() error {
 // getStaticEndpointsPatch builds a StaticEndpointsConfig document listing IPs of all controlplane nodes.
 func (m *Maker[T]) getStaticEndpointsPatch() (configpatcher.Patch, error) {
 	if !m.VersionContract.Greater(config.TalosVersion1_14) {
-		return nil, fmt.Errorf("static endpoints are not supported for Talos version %q", m.Ops.TalosVersion)
+		return nil, fmt.Errorf("static endpoints are not supported for version %q", m.Ops.TalosVersion)
 	}
 
 	staticEndpoints := clustercfg.NewStaticEndpointsConfigV1Alpha1()
@@ -251,7 +251,7 @@ func (m *Maker[T]) initVersionContract() error {
 
 	versionContract, err := config.ParseContractFromVersion(m.Ops.TalosVersion)
 	if err != nil {
-		return fmt.Errorf("error parsing Talos version %q: %w", m.Ops.TalosVersion, err)
+		return fmt.Errorf("error parsing version %q: %w", m.Ops.TalosVersion, err)
 	}
 
 	if m.Ops.SkipEtcdK8sConfig {

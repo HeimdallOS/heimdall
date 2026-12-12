@@ -583,7 +583,7 @@ func (bundle *Bundle) validateCerts(versionContract *config.VersionContract) err
 	} else if err := validatePEMEncodedCertificateAndKey(bundle.Certs.OS); err != nil {
 		multiErr = multierror.Append(multiErr, fmt.Errorf("certs.os is invalid: %w", err))
 	} else if crt, err := bundle.Certs.OS.GetCert(); err == nil && IsPQC(crt) && !versionContract.PQCSupported() {
-		multiErr = multierror.Append(multiErr, fmt.Errorf("certs.os is a post-quantum (ML-DSA) CA, which is not supported for Talos %s, it requires Talos v1.15+", versionContract))
+		multiErr = multierror.Append(multiErr, fmt.Errorf("certs.os is a post-quantum (ML-DSA) CA, which is not supported by the configuration contract %s, it requires v1.15 or later", versionContract))
 	}
 
 	return multiErr

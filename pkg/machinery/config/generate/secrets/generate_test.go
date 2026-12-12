@@ -297,7 +297,7 @@ func TestNewBundlePQCUnsupported(t *testing.T) {
 func TestNewBundlePQCVersionContract(t *testing.T) {
 	t.Parallel()
 
-	const expectedErr = "post-quantum CA is not supported for Talos v1.14, it requires Talos v1.15+"
+	const expectedErr = "post-quantum CA is not supported by the configuration contract v1.14, it requires v1.15 or later"
 
 	_, err := secrets.NewBundle(secrets.NewFixedClock(time.Now()), config.TalosVersion1_14, secrets.WithPQC(secrets.PKITalos), secrets.WithECDSAServiceAccountKey())
 	require.EqualError(t, err, expectedErr)
@@ -312,7 +312,7 @@ func TestNewBundlePQCVersionContract(t *testing.T) {
 	// a bundle with a post-quantum CA (e.g. loaded from a file) can't be used with the older versions
 	require.NoError(t, bundle.Validate(config.TalosVersion1_15))
 	require.ErrorContains(t, bundle.Validate(config.TalosVersion1_14),
-		"certs.os is a post-quantum (ML-DSA) CA, which is not supported for Talos v1.14, it requires Talos v1.15+")
+		"certs.os is a post-quantum (ML-DSA) CA, which is not supported by the configuration contract v1.14, it requires v1.15 or later")
 }
 
 // assertMutualTLS performs a mutual TLS handshake with the default TLS settings of Talos API.

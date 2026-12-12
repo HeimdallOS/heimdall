@@ -95,11 +95,11 @@ func (ext *Extension) validateConstraints(talosVersion semver.Version) error {
 	if constraint != "" {
 		versionConstraint, err := semver.ParseRange(trim(constraint))
 		if err != nil {
-			return fmt.Errorf("error parsing Talos version constraint: %w", err)
+			return fmt.Errorf("error parsing the version constraint: %w", err)
 		}
 
 		if !versionConstraint(coreVersion(talosVersion)) {
-			return fmt.Errorf("version constraint %s can't be satisfied with Talos version %s", constraint, talosVersion)
+			return fmt.Errorf("version constraint %s can't be satisfied with node version %s", constraint, talosVersion)
 		}
 	}
 

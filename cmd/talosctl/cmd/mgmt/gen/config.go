@@ -87,7 +87,7 @@ var genConfigCmdFlags struct {
 func NewConfigCmd(name string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   fmt.Sprintf("%s <cluster name> [<cluster endpoint>]", name),
-		Short: "Generates a set of configuration files for Talos cluster",
+		Short: "Generates a set of configuration files for a cluster",
 		Long: `By default, the generated configuration runs Kubernetes and etcd, and the cluster
 endpoint is required: it is the URL for the Kubernetes API. If you decide to use
 a control plane node, common in a single node control plane setup, use port 6443 as
@@ -315,7 +315,7 @@ func clusterNameAndEndpoint(args []string) (clusterName, endpoint string, err er
 	}
 
 	if len(args) < 2 {
-		return "", "", fmt.Errorf("the cluster endpoint is required to generate Kubernetes configuration, or pass --%s=false to run Talos without Kubernetes", withKubernetesFlagName)
+		return "", "", fmt.Errorf("the cluster endpoint is required to generate Kubernetes configuration, or pass --%s=false to run the nodes without Kubernetes", withKubernetesFlagName)
 	}
 
 	endpoint = args[1]
@@ -518,7 +518,7 @@ func addConfigFlags(genConfigCmd *cobra.Command) {
 	genConfigCmd.Flags().StringSliceVar(&genConfigCmdFlags.additionalSANs, "additional-sans", []string{}, "additional Subject-Alt-Names for the APIServer certificate")
 	genConfigCmd.Flags().StringVar(&genConfigCmdFlags.dnsDomain, "dns-domain", "cluster.local", "the dns domain to use for cluster")
 	genConfigCmd.Flags().StringVar(&genConfigCmdFlags.configVersion, "version", "v1alpha1", "the desired machine config version to generate")
-	genConfigCmd.Flags().StringVar(&genConfigCmdFlags.talosVersion, "talos-version", "", "the desired Talos version to generate config for (backwards compatibility, e.g. v0.8)")
+	genConfigCmd.Flags().StringVar(&genConfigCmdFlags.talosVersion, "talos-version", "", "the version of the nodes to generate the configuration for (backwards compatibility, e.g. v0.8)")
 	genConfigCmd.Flags().StringVar(&genConfigCmdFlags.kubernetesVersion, "kubernetes-version", constants.DefaultKubernetesVersion, "desired kubernetes version to run")
 	genConfigCmd.Flags().StringArrayVar(&genConfigCmdFlags.configPatch, "config-patch", nil, "patch generated machineconfigs (applied to all node types), use @file to read a patch from file")
 	genConfigCmd.Flags().StringArrayVar(&genConfigCmdFlags.configPatchControlPlane, "config-patch-control-plane", nil, "patch generated machineconfigs (applied to 'init' and 'controlplane' types)")

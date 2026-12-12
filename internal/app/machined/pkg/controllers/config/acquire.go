@@ -44,6 +44,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/runtime"
 	"github.com/siderolabs/talos/pkg/machinery/resources/v1alpha1"
 	"github.com/siderolabs/talos/pkg/xfs"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 // PlatformConfigurator is a reduced interface of runtime.Platform.
@@ -206,7 +207,7 @@ func (ctrl *AcquireController) Run(ctx context.Context, r controller.Runtime, lo
 					ctx,
 					platform.Event{
 						Type:    platform.EventTypeFailure,
-						Message: "Error loading and validating Talos machine config.",
+						Message: "Error loading and validating the machine configuration.",
 						Error:   err,
 					},
 				)
@@ -696,7 +697,7 @@ func (ctrl *AcquireController) stateMaintenanceEnter(ctx context.Context, r cont
 		ctx,
 		platform.Event{
 			Type:    platform.EventTypeActivate,
-			Message: "Talos booted into maintenance mode. Ready for user interaction.",
+			Message: version.Name + " booted into maintenance mode. Ready for user interaction.",
 		},
 	)
 
@@ -789,7 +790,7 @@ func (ctrl *AcquireController) stateDone(ctx context.Context, r controller.Runti
 		ctx,
 		platform.Event{
 			Type:    platform.EventTypeConfigLoaded,
-			Message: "Talos machine config loaded successfully.",
+			Message: "Machine configuration loaded successfully.",
 		},
 	)
 

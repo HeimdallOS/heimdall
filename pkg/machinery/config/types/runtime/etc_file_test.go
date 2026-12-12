@@ -54,92 +54,92 @@ func TestEtcFileValidate(t *testing.T) {
 		{
 			name:          "resolv.conf",
 			configName:    "resolv.conf",
-			expectedError: `user etc file "resolv.conf" is managed by Talos`,
+			expectedError: `user etc file "resolv.conf" is managed by the operating system`,
 		},
 		{
 			name:          "hosts",
 			configName:    "hosts",
-			expectedError: `user etc file "hosts" is managed by Talos`,
+			expectedError: `user etc file "hosts" is managed by the operating system`,
 		},
 		{
 			name:          "machine-id",
 			configName:    "machine-id",
-			expectedError: `user etc file "machine-id" is managed by Talos`,
+			expectedError: `user etc file "machine-id" is managed by the operating system`,
 		},
 		{
 			name:          "extensions.yaml",
 			configName:    "extensions.yaml",
-			expectedError: `user etc file "extensions.yaml" is managed by Talos`,
+			expectedError: `user etc file "extensions.yaml" is managed by the operating system`,
 		},
 		{
 			name:          "os-release",
 			configName:    "os-release",
-			expectedError: `user etc file "os-release" is managed by Talos`,
+			expectedError: `user etc file "os-release" is managed by the operating system`,
 		},
 		{
 			name:          "localtime",
 			configName:    "localtime",
-			expectedError: `user etc file "localtime" is managed by Talos`,
+			expectedError: `user etc file "localtime" is managed by the operating system`,
 		},
 		{
 			name:          "xattr.conf",
 			configName:    "xattr.conf",
-			expectedError: `user etc file "xattr.conf" is managed by Talos`,
+			expectedError: `user etc file "xattr.conf" is managed by the operating system`,
 		},
 		{
 			name:          "cri prefix",
 			configName:    "cri/conf.d/foo.part",
-			expectedError: `user etc file "cri/conf.d/foo.part" is managed by Talos`,
+			expectedError: `user etc file "cri/conf.d/foo.part" is managed by the operating system`,
 		},
 		{
 			name:          "trusted roots",
 			configName:    "ssl/certs/ca-certificates.crt",
-			expectedError: `user etc file "ssl/certs/ca-certificates.crt" is managed by Talos`,
+			expectedError: `user etc file "ssl/certs/ca-certificates.crt" is managed by the operating system`,
 		},
 		{
 			name:          "cni prefix",
 			configName:    "cni/net.d/10-flannel.conflist",
-			expectedError: `user etc file "cni/net.d/10-flannel.conflist" is managed by Talos`,
+			expectedError: `user etc file "cni/net.d/10-flannel.conflist" is managed by the operating system`,
 		},
 		{
 			name:          "kubernetes prefix",
 			configName:    "kubernetes/kubelet.conf",
-			expectedError: `user etc file "kubernetes/kubelet.conf" is managed by Talos`,
+			expectedError: `user etc file "kubernetes/kubelet.conf" is managed by the operating system`,
 		},
 		{
 			name:          "apparmor prefix",
 			configName:    "apparmor/parser.conf",
-			expectedError: `user etc file "apparmor/parser.conf" is managed by Talos`,
+			expectedError: `user etc file "apparmor/parser.conf" is managed by the operating system`,
 		},
 		{
 			name:          "apparmor.d prefix",
 			configName:    "apparmor.d/profile",
-			expectedError: `user etc file "apparmor.d/profile" is managed by Talos`,
+			expectedError: `user etc file "apparmor.d/profile" is managed by the operating system`,
 		},
 		{
 			name:          "ca-certificates prefix",
 			configName:    "ca-certificates/update.d/foo",
-			expectedError: `user etc file "ca-certificates/update.d/foo" is managed by Talos`,
+			expectedError: `user etc file "ca-certificates/update.d/foo" is managed by the operating system`,
 		},
 		{
 			name:          "ca-certificates exact",
 			configName:    "ca-certificates",
-			expectedError: `user etc file "ca-certificates" is managed by Talos`,
+			expectedError: `user etc file "ca-certificates" is managed by the operating system`,
 		},
 		{
 			name:          "lvm prefix",
 			configName:    "lvm/lvm.conf",
-			expectedError: `user etc file "lvm/lvm.conf" is managed by Talos`,
+			expectedError: `user etc file "lvm/lvm.conf" is managed by the operating system`,
 		},
 		{
 			name:          "pki prefix",
 			configName:    "pki/tls/certs/ca-bundle.crt",
-			expectedError: `user etc file "pki/tls/certs/ca-bundle.crt" is managed by Talos`,
+			expectedError: `user etc file "pki/tls/certs/ca-bundle.crt" is managed by the operating system`,
 		},
 		{
 			name:          "selinux prefix",
 			configName:    "selinux/config",
-			expectedError: `user etc file "selinux/config" is managed by Talos`,
+			expectedError: `user etc file "selinux/config" is managed by the operating system`,
 		},
 		{
 			name:       "iscsid.conf",
@@ -148,12 +148,12 @@ func TestEtcFileValidate(t *testing.T) {
 		{
 			name:          "iscsi initiator name",
 			configName:    "iscsi/initiatorname.iscsi",
-			expectedError: `user etc file "iscsi/initiatorname.iscsi" is managed by Talos`,
+			expectedError: `user etc file "iscsi/initiatorname.iscsi" is managed by the operating system`,
 		},
 		{
 			name:          "iscsi directory",
 			configName:    "iscsi",
-			expectedError: `user etc file "iscsi" is managed by Talos`,
+			expectedError: `user etc file "iscsi" is managed by the operating system`,
 		},
 		{
 			name:       "nvme discovery.conf",
@@ -162,17 +162,17 @@ func TestEtcFileValidate(t *testing.T) {
 		{
 			name:          "nvme hostid",
 			configName:    "nvme/hostid",
-			expectedError: `user etc file "nvme/hostid" is managed by Talos`,
+			expectedError: `user etc file "nvme/hostid" is managed by the operating system`,
 		},
 		{
 			name:          "nvme hostnqn",
 			configName:    "nvme/hostnqn",
-			expectedError: `user etc file "nvme/hostnqn" is managed by Talos`,
+			expectedError: `user etc file "nvme/hostnqn" is managed by the operating system`,
 		},
 		{
 			name:          "nvme directory",
 			configName:    "nvme",
-			expectedError: `user etc file "nvme" is managed by Talos`,
+			expectedError: `user etc file "nvme" is managed by the operating system`,
 		},
 		{
 			name:          "escaped path",

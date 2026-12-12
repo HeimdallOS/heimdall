@@ -90,13 +90,13 @@ func (v *KubernetesVersion) SupportedWith(target *TalosVersion) error {
 	minK8sVersionCore := ordered.MakeTriple(minK8sVersion.Major, minK8sVersion.Minor, minK8sVersion.Patch)
 
 	if core.LessThan(minK8sVersionCore) {
-		return fmt.Errorf("version of Kubernetes %s is too old to be used with Talos %s", v.vers.String(), target.version.String())
+		return fmt.Errorf("version of Kubernetes %s is too old to be used with node version %s", v.vers.String(), target.version.String())
 	}
 
 	maxK8sVersionCore := ordered.MakeTriple(maxK8sVersion.Major, maxK8sVersion.Minor, maxK8sVersion.Patch)
 
 	if core.Compare(maxK8sVersionCore) >= 0 {
-		return fmt.Errorf("version of Kubernetes %s is too new to be used with Talos %s", v.vers.String(), target.version.String())
+		return fmt.Errorf("version of Kubernetes %s is too new to be used with node version %s", v.vers.String(), target.version.String())
 	}
 
 	return nil
