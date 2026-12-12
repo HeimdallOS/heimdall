@@ -1,0 +1,234 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# The security stand, nightly: boots a QEMU cluster of every release line in
+# tests/redteam/lines.yaml on our runners and attacks it, first with the
+# deterministic attacks and then, when the CLAUDE_CODE_OAUTH_TOKEN secret is
+# set, with the attacker agent. docs/design/0003-security-stand.md describes
+# the stand, its threat model and how findings are handled.
+#
+# Nothing in this workflow publishes a finding. The job log shows counts only,
+# the detailed results stay on the runner, and the artifacts hold the public
+# summary plus, when tests/redteam/recipients.txt lists maintainers, the
+# results encrypted to them.
+name: redteam
+"on":
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: Release lines to attack, separated by spaces; empty for all lines in lines.yaml
+        required: false
+        default: ""
+      agent_mission:
+        description: Mission of the attacker agent (a file name in tests/redteam/prompts without .md); empty to take turns
+        required: false
+        default: ""
+      agent_minutes:
+        description: Time limit of the attacker agent, in minutes
+        required: false
+        default: "60"
+  schedule:
+    - cron: "17 1 * * *"
+  pull_request:
+    types:
+      - labeled
+      - synchronize
+permissions:
+  contents: read
+# A label other than redteam, which bots add to pull requests, gets a group
+# of its own, so it does not cancel a round that is running.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
+    (github.event.action == 'labeled' && github.event.label.name != 'redteam') && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+env:
+  BUILDER: heimdall-release
+  # The jobs on our runners stop early if less than this is free on / after
+  # the cleanup.
+  MIN_FREE_GB: "20"
+jobs:
+  lines:
+    # A pull request runs the stand only when a maintainer adds the redteam
+    # label, and never from a fork: the jobs run on our own runners.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'redteam') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'redteam') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.lines.outputs.matrix }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: list the release lines
+        id: lines
+        env:
+          WANTED: ${{ github.event.inputs.lines }}
+        run: |
+          if [[ -n "${WANTED}" ]]; then
+            matrix="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1].split()))' "${WANTED}")"
+          else
+            matrix="$(python3 tests/redteam/lines.py matrix)"
+          fi
+          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+          echo "Release lines: ${matrix}"
+
+  round:
+    needs: lines
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        line: ${{ fromJSON(needs.lines.outputs.matrix) }}
+    env:
+      LINE: ${{ matrix.line }}
+      TALOSCTL: ${{ github.workspace }}/_out/talosctl-linux-amd64
+      CNI_BUNDLE: ${{ github.workspace }}/_out/talosctl-cni-bundle-amd64.tar.gz
+      ATTACKER_IMAGE: heimdall-redteam-attacker:${{ github.run_id }}
+      PUBLIC_DIR: ${{ github.workspace }}/redteam-public
+    steps:
+      - name: remove files left by an earlier run
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" "${GITHUB_WORKSPACE}/redteam-public"
+      - name: check out the runner cleanup script
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the script. A sparse checkout is small enough
+        # to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: install crane
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: install QEMU if the runner lacks it
+        run: |
+          missing=()
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          command -v age >/dev/null || missing+=(age)
+          command -v zstd >/dev/null || missing+=(zstd)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+      - name: set up the builder
+        run: |
+          if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
+            docker buildx create --name "${BUILDER}" --driver docker-container --driver-opt network=host
+          fi
+          docker buildx use "${BUILDER}"
+          docker buildx inspect --bootstrap >/dev/null
+      - name: build talosctl and the CNI bundle
+        # The images the build pulls are public. Pull them without the
+        # credentials other jobs may have left in the runner's Docker
+        # configuration; a stale ghcr.io token makes every pull fail.
+        run: |
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+          cp -r "${HOME}/.docker/buildx" "${DOCKER_CONFIG}/" 2>/dev/null || true
+          make talosctl-linux-amd64 talosctl-cni-bundle
+      - name: build the attacker image
+        run: docker build --progress plain -t "${ATTACKER_IMAGE}" tests/redteam/attacker
+      - name: boot the cluster of the release line
+        run: |
+          sudo env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" CNI_BUNDLE="${CNI_BUNDLE}" \
+            tests/redteam/stand/up.sh "${LINE}"
+      - name: say whether the attacker agent runs
+        env:
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          if [[ "${HAS_TOKEN}" != "true" ]]; then
+            echo "::notice title=Attacker agent skipped::The repository has no CLAUDE_CODE_OAUTH_TOKEN secret, so this round runs the deterministic attacks only. A maintainer adds the secret under Settings, Secrets and variables, Actions."
+          fi
+      - name: attack
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          AGENT_MISSION: ${{ github.event.inputs.agent_mission }}
+          AGENT_MINUTES: ${{ github.event.inputs.agent_minutes || '60' }}
+        run: |
+          sudo --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,AGENT_MISSION,AGENT_MINUTES \
+            env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" ATTACKER_IMAGE="${ATTACKER_IMAGE}" \
+            PUBLIC_DIR="${PUBLIC_DIR}" ROUND_ID="run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            tests/redteam/round.sh "${LINE}"
+          sudo chown -R "$(id -u)" "${PUBLIC_DIR}"
+      - name: save the public summary and the encrypted results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redteam-${{ matrix.line }}
+          path: redteam-public/${{ matrix.line }}
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: destroy the cluster
+        if: always()
+        run: |
+          if [[ -x "${TALOSCTL}" ]]; then
+            sudo env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" tests/redteam/stand/down.sh "${LINE}" || true
+          fi
+          docker image rm "${ATTACKER_IMAGE}" >/dev/null 2>&1 || true
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" "${GITHUB_WORKSPACE}/redteam-public"
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --state "/var/lib/heimdall-redteam/stand/${LINE}/clusters" --cluster "redteam-${LINE//./-}"
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
+
+  report:
+    needs: round
+    if: always() && needs.round.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: download the summaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: redteam-*
+          path: summaries
+      - name: write the report for heimdallos.github.io/reports
+        run: |
+          mkdir -p report
+          for dir in summaries/redteam-*; do
+            [[ -f "${dir}/summary.json" ]] || continue
+            mkdir -p "report/lines/${dir#summaries/redteam-}"
+            cp "${dir}/summary.json" "report/lines/${dir#summaries/redteam-}/"
+          done
+          cd tests/redteam
+          python3 -m harness.summary report --summaries ../../report/lines \
+            --commit "${GITHUB_SHA}" --version main \
+            --run "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            > ../../report/report.json
+          python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); [print(s["name"], "-", s["status"]) for s in r["suites"]]' ../../report/report.json
+      - name: save the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: redteam-report
+          path: report/report.json
+          retention-days: 30

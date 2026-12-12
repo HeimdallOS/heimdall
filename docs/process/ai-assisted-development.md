@@ -26,6 +26,7 @@ An agent opens a pull request like any contributor, and the [AI policy](../../AI
 A bot account works under a named maintainer or contributor, who answers for what it submits.
 Every merge into main is a maintainer's decision, made on the change itself, its checks and its QA verdicts, and the maintainer who merges answers for it.
 A larger change starts with a design document in `docs/design/`, and the maintainers agree on it before the code is written.
+What a reviewer checks, which evidence a pull request carries, and how an agent reviewer and a maintainer share the work are described in [code-review.md](code-review.md); the research behind those rules is in [code-review-evidence.md](code-review-evidence.md).
 
 ### Go code gets a maintainer review for readability
 
