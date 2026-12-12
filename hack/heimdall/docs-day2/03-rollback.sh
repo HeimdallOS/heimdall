@@ -3,7 +3,7 @@
 # then upgrades it again.
 source ~/day2/demo.sh
 cd ~
-IMG=ghcr.io/heimdallos/installer:v1.15.0-heimdall.1
+IMG=ghcr.io/heimdallos/installer:$RELEASE
 wait_node() { run 'until talosctl -n 10.5.0.5 version --short >/dev/null 2>&1; do sleep 5; done; kubectl wait --for=condition=Ready node/ops-worker-1 --timeout=5m'; }
 run talosctl -n 10.5.0.5 version --short
 run talosctl -n 10.5.0.5 read /proc/cmdline

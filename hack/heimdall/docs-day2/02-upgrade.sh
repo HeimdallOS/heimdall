@@ -1,8 +1,8 @@
 #!/bin/bash
-# Upgrades the nodes one by one from v1.15.0-dev.8 to v1.15.0-heimdall.1.
+# Upgrades the nodes one by one from $FROM_RELEASE to $RELEASE.
 source ~/day2/demo.sh
 cd ~
-IMG=ghcr.io/heimdallos/installer:v1.15.0-heimdall.1
+IMG=ghcr.io/heimdallos/installer:$RELEASE
 run talosctl -n 10.5.0.2,10.5.0.3,10.5.0.4,10.5.0.5 version --short
 run talosctl -n 10.5.0.2 etcd status
 for ip in 10.5.0.2 10.5.0.3 10.5.0.4; do

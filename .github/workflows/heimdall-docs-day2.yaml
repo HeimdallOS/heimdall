@@ -5,7 +5,8 @@
 # three control plane nodes and one worker: upgrades and rollback, Kubernetes
 # upgrade, troubleshooting, monitoring, certificate rotation, etcd backup and
 # restore, control plane replacement, reset and wipe. The recordings and logs
-# are uploaded as an artifact. This workflow lives only on a temporary branch.
+# are uploaded as an artifact. The run starts only when RELEASE is published.
+# This workflow lives only on a temporary branch.
 name: docs-day2
 "on":
   push:
@@ -20,8 +21,21 @@ permissions:
 concurrency:
   group: docs-day2
   cancel-in-progress: true
+env:
+  # The cluster starts on FROM_RELEASE and is upgraded to RELEASE.
+  FROM_RELEASE: v1.15.0-heimdall.1
+  RELEASE: v1.15.0-heimdall.2
 jobs:
+  # Stops the run before it takes a runner when RELEASE is not published yet.
+  release-published:
+    runs-on: ubuntu-latest
+    steps:
+      - name: check that the release is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "${RELEASE}" -R "${GITHUB_REPOSITORY}" --json tagName,isDraft --jq 'if .isDraft then error("draft") else .tagName end'
   record:
+    needs: release-published
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 360
     steps:
@@ -40,25 +54,20 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: download v1.15.0-dev.8
-        uses: actions/download-artifact@v4
-        with:
-          name: release-files
-          run-id: 48755981729
-          github-token: ${{ github.token }}
-          path: /home/demo/img/v1.15.0-dev.8
-      - name: download v1.15.0-heimdall.1
+      - name: download the release files
         run: |
-          d=/home/demo/img/v1.15.0-heimdall.1
-          mkdir -p "$d"
-          for f in vmlinuz-amd64 initramfs-amd64.xz sha256sum.txt; do
-            curl -fsSLo "$d/$f" "https://github.com/HeimdallOS/heimdall/releases/download/v1.15.0-heimdall.1/$f"
+          for v in "${FROM_RELEASE}" "${RELEASE}"; do
+            d=/home/demo/img/$v
+            mkdir -p "$d"
+            for f in vmlinuz-amd64 initramfs-amd64.xz sha256sum.txt; do
+              curl -fsSLo "$d/$f" "https://github.com/HeimdallOS/heimdall/releases/download/$v/$f"
+            done
+            (cd "$d" && sha256sum --check --ignore-missing sha256sum.txt)
           done
-          (cd "$d" && sha256sum --check --ignore-missing sha256sum.txt)
-      - name: checkout v1.15.0-heimdall.1
+      - name: checkout the release
         uses: actions/checkout@v4
         with:
-          ref: v1.15.0-heimdall.1
+          ref: ${{ env.RELEASE }}
           path: release-src
           persist-credentials: false
       - name: tools
@@ -83,11 +92,11 @@ jobs:
           cp -r hack/heimdall/docs-day2 ~/day2
           chmod +x ~/day2/*.sh ~/day2/*.py ~/day2/*.exp
           ~/bin/asciinema --version; ~/bin/helm version --short; ~/bin/kubectl version --client
-      - name: build talosctl v1.15.0-heimdall.1
+      - name: build talosctl of the release
         working-directory: release-src
         run: |
           if docker buildx inspect heimdall-release >/dev/null 2>&1; then docker buildx use heimdall-release; fi
-          make talosctl-linux-amd64 TAG=v1.15.0-heimdall.1 ABBREV_TAG=v1.15.0-heimdall.1 SHA=e8bb4e4e
+          make talosctl-linux-amd64 TAG="${RELEASE}" ABBREV_TAG="${RELEASE}" SHA="$(git rev-parse --short=8 HEAD)"
           sudo install -m 0755 _out/talosctl-linux-amd64 /usr/local/bin/talosctl
           talosctl version --client
       - name: record
