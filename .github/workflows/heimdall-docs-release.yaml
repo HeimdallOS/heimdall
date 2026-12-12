@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright The HeimdallOS Authors.
 #
-# Records the release pages of the documentation on v1.15.0-heimdall.1: the
+# Records the release pages of the documentation on RELEASE: the
 # verification of signatures and SBOM, the first-cluster tutorial and the move
 # of a Talos v1.14.8 cluster to HeimdallOS. The recordings are uploaded as an
-# artifact. This workflow lives only on a temporary branch.
+# artifact. The run starts only when RELEASE is published. This workflow
+# lives only on a temporary branch.
 name: docs-release
 "on":
   push:
@@ -17,9 +18,18 @@ concurrency:
   cancel-in-progress: true
 env:
   HOME: /home/rel
-  RELEASE: v1.15.0-heimdall.1
+  RELEASE: v1.15.0-heimdall.2
 jobs:
+  # Stops the run before it takes a runner when RELEASE is not published yet.
+  release-published:
+    runs-on: ubuntu-latest
+    steps:
+      - name: check that the release is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "${RELEASE}" -R "${GITHUB_REPOSITORY}" --json tagName,isDraft --jq 'if .isDraft then error("draft") else .tagName end'
   record:
+    needs: release-published
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 240
     steps:

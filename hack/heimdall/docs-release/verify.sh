@@ -4,7 +4,7 @@
 # Verifies the signatures, the checksums and the SBOM attestation of the release.
 source ~/rel/lib.sh
 rm -rf ~/verify && mkdir -p ~/verify && cd ~/verify
-V=v1.15.0-heimdall.1
+V=${RELEASE:?}
 ID="--certificate-identity https://github.com/HeimdallOS/heimdall/.github/workflows/heimdall-release.yaml@refs/tags/$V --certificate-oidc-issuer https://token.actions.githubusercontent.com"
 run cosign version '|' grep GitVersion
 run "for f in sha256sum.txt sha256sum.txt.bundle vmlinuz-amd64 initramfs-amd64.xz metal-amd64.iso heimdall-amd64.spdx.json; do curl -fsSLO https://github.com/HeimdallOS/heimdall/releases/download/$V/\$f; done"
