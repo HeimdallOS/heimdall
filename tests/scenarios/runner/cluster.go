@@ -443,6 +443,9 @@ func Create(ctx context.Context, rec *Recorder, o CreateOptions) (*Cluster, erro
 		"--memory", strconv.Itoa(o.MemoryCP),
 		"--memory-workers", strconv.Itoa(o.MemoryWorker),
 		"--disk", strconv.Itoa(o.DiskMiB),
+		// Six preallocated disks fill most of the runner's disk before a
+		// node boots; sparse files grow only as the nodes write.
+		"--disk-preallocate=false",
 		"--install-image", o.InstallImage,
 		"--vmlinuz-path", filepath.Join(o.Artifacts, "vmlinuz-amd64"),
 		"--initrd-path", filepath.Join(o.Artifacts, "initramfs-amd64.xz"),
