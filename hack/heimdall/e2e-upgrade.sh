@@ -88,15 +88,21 @@ prepare_talos_source() {
 }
 
 # prepare_previous_source takes the kernel and initramfs out of the installer
-# of the previous build, which holds both for the install it performs.
+# of the previous build. That installer ships them only inside the unified
+# kernel image, so objcopy extracts its .linux and .initrd sections.
 prepare_previous_source() {
   local image="ghcr.io/heimdallos/installer:${PREVIOUS_SOURCE_VERSION}"
+  local uki="${WORK}/usr/install/amd64/vmlinuz.efi"
+
+  command -v objcopy >/dev/null || fail "objcopy is required; install binutils"
 
   crane export --platform linux/amd64 "${image}" - |
-    tar -x -C "${WORK}" usr/install/amd64/vmlinuz usr/install/amd64/initramfs.xz
+    tar -x -C "${WORK}" usr/install/amd64/vmlinuz.efi
 
-  mv "${WORK}/usr/install/amd64/vmlinuz" "${WORK}/vmlinuz-amd64"
-  mv "${WORK}/usr/install/amd64/initramfs.xz" "${WORK}/initramfs-amd64.xz"
+  objcopy -O binary --only-section=.linux "${uki}" "${WORK}/vmlinuz-amd64"
+  objcopy -O binary --only-section=.initrd "${uki}" "${WORK}/initramfs-amd64.xz"
+  [[ -s "${WORK}/vmlinuz-amd64" && -s "${WORK}/initramfs-amd64.xz" ]] ||
+    fail "${image} holds no kernel or initramfs in its unified kernel image"
 }
 
 # The configurations of existing clusters name Sidero's kubelet image; the
@@ -251,7 +257,9 @@ check_fresh_install() {
 case "${MODE}" in
   talos)
     prepare_talos_source
-    create_cluster
+    create_cluster \
+      --talos-version "${TALOS_SOURCE_VERSION}" \
+      --install-image "ghcr.io/siderolabs/installer:${TALOS_SOURCE_VERSION}"
     upgrade_and_compare
     upgrade_kubernetes
     ;;

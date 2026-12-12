@@ -163,8 +163,8 @@ jobs:
       # that an upgrade keeps the hostnames, Kubernetes node names and kubelet
       # images of existing nodes, and that a new install gets the HeimdallOS
       # defaults (heimdall- hostnames, ghcr.io/heimdallos/kubelet).
-      - name: install asciinema for the recordings of the upgrade checks
-        run: command -v asciinema >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema; }
+      - name: install asciinema and binutils for the upgrade checks
+        run: command -v asciinema >/dev/null && command -v objcopy >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema binutils; }
       - name: install a new cluster and check its defaults
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
