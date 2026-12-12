@@ -11,6 +11,7 @@ name: docs-fixes
   push:
     branches:
       - docs/fix-recordings
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:
@@ -26,12 +27,18 @@ jobs:
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 360
     steps:
+      - name: check out the runner cleanup script
+        uses: actions/checkout@v4
+        with:
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
       - name: remove what an earlier run left
         run: |
-          if [[ -x /usr/local/bin/talosctl ]]; then
-            for c in ops cfg; do sudo env HOME=/home/demo talosctl cluster destroy --name "$c" 2>/dev/null || true; done
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          if [[ -d /home/demo/.talos/clusters ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --state /home/demo/.talos/clusters --cluster ops --cluster cfg || true
           fi
-          sudo pkill -9 -f 'qemu-system.*(ops|cfg)-' || true
           sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"
           sudo mkdir -p /home/demo
           sudo chown "$(id -u):$(id -g)" /home/demo
@@ -185,7 +192,6 @@ jobs:
       - name: clean up
         if: always()
         run: |
-          for c in ops cfg; do sudo env HOME=/home/demo talosctl cluster destroy --name "$c" 2>/dev/null || true; done
-          sudo pkill -9 -f 'qemu-system.*(ops|cfg)-' || true
+          "${RUNNER_TEMP}/runner-cleanup.sh" --state /home/demo/.talos/clusters --talosctl /usr/local/bin/talosctl --cluster ops --cluster cfg || true
           docker rm -f heimdall-docs-registry || true
           sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"
