@@ -17,13 +17,18 @@ run talosctl -n 10.5.0.2 etcd members
 run kubectl delete node ops-controlplane-3
 say "a new machine boots into maintenance mode"
 sudo python3 ~/day2/new-machine.py $S ops-controlplane-3 ops-controlplane-4 10.5.0.4 10.5.0.6 \
-  $HOME/img/v1.15.0-dev.7/vmlinuz-amd64 $HOME/img/v1.15.0-dev.7/initramfs-amd64.xz > ~/replace/new-machine.log 2>&1
+  $HOME/img/v1.15.0-heimdall.1/vmlinuz-amd64 $HOME/img/v1.15.0-heimdall.1/initramfs-amd64.xz > ~/replace/new-machine.log 2>&1
 sudo rm -f controlplane.yaml
 sudo bash -c "cd $S && setsid $(command -v talosctl) qemu-launch < ops-controlplane-4.config > ops-controlplane-4.log 2>&1 & echo \$! > ops-controlplane-4.pid"
 run 'until talosctl -n 10.5.0.6 get disks --insecure >/dev/null 2>&1; do sleep 5; done'
 run talosctl -n 10.5.0.6 get disks --insecure
 run "talosctl -n 10.5.0.3 get machineconfig v1alpha1 -o jsonpath='{.spec}' > controlplane.yaml"
 run 'grep -nE "^ *image:" controlplane.yaml'
+if ! grep -q 'installer:v1.15.0-heimdall.1' controlplane.yaml; then
+  say "install the version the cluster runs now"
+  run "sed -i 's#ghcr.io/heimdallos/installer:v[^ ]*#ghcr.io/heimdallos/installer:v1.15.0-heimdall.1#' controlplane.yaml"
+  run 'grep -nE "^ *image:" controlplane.yaml | head -n 1'
+fi
 run talosctl apply-config --insecure -n 10.5.0.6 --file controlplane.yaml
 run 'sleep 60; timeout 15m bash -c "until talosctl -n 10.5.0.6 version --short >/dev/null 2>&1; do sleep 10; done"'
 run talosctl -n 10.5.0.6 version --short
