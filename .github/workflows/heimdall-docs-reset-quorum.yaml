@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: prepare
         run: |
-          sudo pkill -9 -f 'qemu-system.*rq-' || true
+          sudo pkill -9 -f '[q]emu-system.*rq-' || true
           sudo rm -rf "$RQ_HOME"
           sudo mkdir -p "$RQ_HOME"
           sudo chown "$(id -u):$(id -g)" "$RQ_HOME"
@@ -86,5 +86,5 @@ jobs:
         if: always()
         run: |
           sudo env HOME=/home/rq talosctl cluster destroy --name rq || true
-          sudo pkill -9 -f 'qemu-system.*rq-' || true
+          sudo pkill -9 -f '[q]emu-system.*rq-' || true
           sudo rm -rf /home/rq "${GITHUB_WORKSPACE}/_out"

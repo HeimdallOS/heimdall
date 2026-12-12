@@ -8,7 +8,7 @@
 source ~/rq/demo.sh
 cd ~
 run talosctl -n 10.7.0.3 etcd members
-run "sudo pkill -STOP -f 'qemu-system.*rq-controlplane-1'"
+run "sudo pkill -STOP -f '[q]emu-system.*rq-controlplane-1'"
 run sleep 20
 run talosctl -n 10.7.0.3 etcd members
 run talosctl -n 10.7.0.3 reset --graceful=false --dry-run
