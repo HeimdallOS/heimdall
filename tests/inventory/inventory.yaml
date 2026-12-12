@@ -5,20 +5,42 @@
 # Regenerate with "make inventory". The format is described in tests/inventory/README.md.
 version: 1
 counts:
-  api_method: 77
-  api_service: 13
+  api_method: 81
+  api_service: 14
   config_document: 103
   config_field: 1267
   controller: 270
   kernel_arg: 34
   resource: 228
-  talosctl_command: 129
-  talosctl_flag: 915
+  talosctl_command: 134
+  talosctl_flag: 949
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
       name: ClusterService.HealthCheck
       source: api/cluster/cluster.proto:13
+      streaming: server
+    - id: api.heimdall.diagnostics.Diagnostics.HTTPCheck
+      name: Diagnostics.HTTPCheck
+      source: api/heimdall/diagnostics/diagnostics.proto:30
+      doc: 'HTTPCheck connects to an endpoint and streams the timing of every step:
+        name lookup, TCP connect, TLS handshake and HTTP request.'
+      streaming: server
+    - id: api.heimdall.diagnostics.Diagnostics.Ping
+      name: Diagnostics.Ping
+      source: api/heimdall/diagnostics/diagnostics.proto:22
+      doc: Ping sends ICMP echo requests to a host and streams every reply.
+      streaming: server
+    - id: api.heimdall.diagnostics.Diagnostics.Resolve
+      name: Diagnostics.Resolve
+      source: api/heimdall/diagnostics/diagnostics.proto:27
+      doc: Resolve looks a name up through the DNS servers the node uses and streams
+        the answer of every server it asked.
+      streaming: server
+    - id: api.heimdall.diagnostics.Diagnostics.Traceroute
+      name: Diagnostics.Traceroute
+      source: api/heimdall/diagnostics/diagnostics.proto:24
+      doc: Traceroute sends probes with growing TTL and streams every hop.
       streaming: server
     - id: api.inspect.InspectService.ControllerRuntimeDependencies
       name: InspectService.ControllerRuntimeDependencies
@@ -332,6 +354,13 @@ categories:
       name: cluster.ClusterService
       source: api/cluster/cluster.proto:12
       doc: The cluster service definition.
+    - id: api.heimdall.diagnostics.Diagnostics
+      name: heimdall.diagnostics.Diagnostics
+      source: api/heimdall/diagnostics/diagnostics.proto:20
+      doc: 'Diagnostics checks the network from the node itself: it sends ICMP echo
+        requests, traces the route to a host, resolves names through the resolvers
+        the node uses, and checks TCP, TLS and HTTP endpoints. Every method streams
+        its results as they arrive, so a slow or failing check shows its progress.'
     - id: api.inspect.InspectService
       name: inspect.InspectService
       source: api/inspect/inspect.proto:14
@@ -12662,6 +12691,66 @@ categories:
         - --ipxe-next-handler
         - --state-path
       hidden: true
+    - id: talosctl.diag
+      name: talosctl diag
+      source: cmd/talosctl/cmd/talos/diag.go:23
+      doc: 'Check the network from a node: ping, traceroute, DNS lookups and HTTP
+        checks'
+      flags:
+        - --cluster
+        - --context
+        - --endpoints
+        - --nodes
+        - --siderov1-keys-dir
+        - --talosconfig
+    - id: talosctl.diag.http
+      name: talosctl diag http
+      source: cmd/talosctl/cmd/talos/diag_http.go:48
+      doc: Check an HTTP, TLS or TCP endpoint from the node
+      flags:
+        - --insecure
+        - --ipv4
+        - --ipv6
+        - --server-name
+        - --source
+        - --timeout
+    - id: talosctl.diag.ping
+      name: talosctl diag ping
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: Send ICMP echo requests from the node
+      flags:
+        - --count
+        - --interface
+        - --interval
+        - --ipv4
+        - --ipv6
+        - --size
+        - --source
+        - --timeout
+        - --ttl
+    - id: talosctl.diag.resolve
+      name: talosctl diag resolve
+      source: cmd/talosctl/cmd/talos/diag_resolve.go:39
+      doc: Look a name up through the DNS servers of the node
+      flags:
+        - --all
+        - --server
+        - --timeout
+        - --type
+    - id: talosctl.diag.traceroute
+      name: talosctl diag traceroute
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: Trace the route from the node to a host
+      flags:
+        - --icmp
+        - --interface
+        - --ipv4
+        - --ipv6
+        - --max-hops
+        - --port
+        - --queries
+        - --source
+        - --timeout
     - id: talosctl.diskfree
       name: talosctl diskfree
       source: cmd/talosctl/cmd/talos/diskfree.go:54
@@ -15798,6 +15887,180 @@ categories:
       source: cmd/talosctl/cmd/mgmt/dhcpd_launch.go:35
       doc: path to state directory
       type: string
+    - id: talosctl.diag.--cluster
+      name: talosctl diag --cluster
+      source: cmd/talosctl/cmd/talos/diag.go:23
+      doc: cluster to connect to if a proxy endpoint is used
+      type: string
+    - id: talosctl.diag.--context
+      name: talosctl diag --context
+      source: cmd/talosctl/cmd/talos/diag.go:23
+      doc: context to be used in command
+      type: string
+    - id: talosctl.diag.--endpoints
+      name: talosctl diag --endpoints
+      source: cmd/talosctl/cmd/talos/diag.go:23
+      doc: override default endpoints in Talos configuration
+      type: stringSlice
+    - id: talosctl.diag.--nodes
+      name: talosctl diag --nodes
+      source: cmd/talosctl/cmd/talos/diag.go:23
+      doc: target the specified nodes
+      type: stringSlice
+    - id: talosctl.diag.--siderov1-keys-dir
+      name: talosctl diag --siderov1-keys-dir
+      source: cmd/talosctl/cmd/talos/diag.go:23
+      doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
+        env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
+        that use SideroV1 auth
+      type: string
+    - id: talosctl.diag.--talosconfig
+      name: talosctl diag --talosconfig
+      source: cmd/talosctl/cmd/talos/diag.go:23
+      doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
+        variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
+        in order
+      type: string
+    - id: talosctl.diag.http.--insecure
+      name: talosctl diag http --insecure
+      source: cmd/talosctl/cmd/talos/diag_http.go:48
+      doc: complete the TLS handshake even if the certificate does not verify
+      type: bool
+    - id: talosctl.diag.http.--ipv4
+      name: talosctl diag http --ipv4
+      source: cmd/talosctl/cmd/talos/diag_http.go:48
+      doc: use IPv4 when the target is a host name
+      type: bool
+    - id: talosctl.diag.http.--ipv6
+      name: talosctl diag http --ipv6
+      source: cmd/talosctl/cmd/talos/diag_http.go:48
+      doc: use IPv6 when the target is a host name
+      type: bool
+    - id: talosctl.diag.http.--server-name
+      name: talosctl diag http --server-name
+      source: cmd/talosctl/cmd/talos/diag_http.go:48
+      doc: server name for TLS (SNI) and certificate verification
+      type: string
+    - id: talosctl.diag.http.--source
+      name: talosctl diag http --source
+      source: cmd/talosctl/cmd/talos/diag_http.go:48
+      doc: connect from this address of the node
+      type: string
+    - id: talosctl.diag.http.--timeout
+      name: talosctl diag http --timeout
+      source: cmd/talosctl/cmd/talos/diag_http.go:48
+      doc: time for the whole check (at most 1m)
+      type: duration
+    - id: talosctl.diag.ping.--count
+      name: talosctl diag ping --count
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: number of echo requests to send (at most 1000)
+      type: uint32
+    - id: talosctl.diag.ping.--interface
+      name: talosctl diag ping --interface
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: send from this network interface of the node
+      type: string
+    - id: talosctl.diag.ping.--interval
+      name: talosctl diag ping --interval
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: time between echo requests (at least 200ms)
+      type: duration
+    - id: talosctl.diag.ping.--ipv4
+      name: talosctl diag ping --ipv4
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: use IPv4 when the target is a host name
+      type: bool
+    - id: talosctl.diag.ping.--ipv6
+      name: talosctl diag ping --ipv6
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: use IPv6 when the target is a host name
+      type: bool
+    - id: talosctl.diag.ping.--size
+      name: talosctl diag ping --size
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: payload size in bytes
+      type: uint32
+    - id: talosctl.diag.ping.--source
+      name: talosctl diag ping --source
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: send from this address of the node
+      type: string
+    - id: talosctl.diag.ping.--timeout
+      name: talosctl diag ping --timeout
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: time to wait for each reply (at most 10s)
+      type: duration
+    - id: talosctl.diag.ping.--ttl
+      name: talosctl diag ping --ttl
+      source: cmd/talosctl/cmd/talos/diag_ping.go:39
+      doc: TTL or hop limit of the echo requests (0 keeps the default)
+      type: uint32
+    - id: talosctl.diag.resolve.--all
+      name: talosctl diag resolve --all
+      source: cmd/talosctl/cmd/talos/diag_resolve.go:39
+      doc: ask every resolver, not only until one answers
+      type: bool
+    - id: talosctl.diag.resolve.--server
+      name: talosctl diag resolve --server
+      source: cmd/talosctl/cmd/talos/diag_resolve.go:39
+      doc: ask this DNS server (address or address:port) instead of the node's resolvers
+      type: string
+    - id: talosctl.diag.resolve.--timeout
+      name: talosctl diag resolve --timeout
+      source: cmd/talosctl/cmd/talos/diag_resolve.go:39
+      doc: time to wait for each server (at most 10s)
+      type: duration
+    - id: talosctl.diag.resolve.--type
+      name: talosctl diag resolve --type
+      source: cmd/talosctl/cmd/talos/diag_resolve.go:39
+      doc: record types to query, such as A, AAAA, MX or TXT (default A and AAAA)
+      type: stringSlice
+    - id: talosctl.diag.traceroute.--icmp
+      name: talosctl diag traceroute --icmp
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: send ICMP echo requests instead of UDP datagrams
+      type: bool
+    - id: talosctl.diag.traceroute.--interface
+      name: talosctl diag traceroute --interface
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: send from this network interface of the node
+      type: string
+    - id: talosctl.diag.traceroute.--ipv4
+      name: talosctl diag traceroute --ipv4
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: use IPv4 when the target is a host name
+      type: bool
+    - id: talosctl.diag.traceroute.--ipv6
+      name: talosctl diag traceroute --ipv6
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: use IPv6 when the target is a host name
+      type: bool
+    - id: talosctl.diag.traceroute.--max-hops
+      name: talosctl diag traceroute --max-hops
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: largest TTL to try (at most 64)
+      type: uint32
+    - id: talosctl.diag.traceroute.--port
+      name: talosctl diag traceroute --port
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: first destination port of the UDP probes
+      type: uint32
+    - id: talosctl.diag.traceroute.--queries
+      name: talosctl diag traceroute --queries
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: probes for every hop (at most 10)
+      type: uint32
+    - id: talosctl.diag.traceroute.--source
+      name: talosctl diag traceroute --source
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: send from this address of the node
+      type: string
+    - id: talosctl.diag.traceroute.--timeout
+      name: talosctl diag traceroute --timeout
+      source: cmd/talosctl/cmd/talos/diag_traceroute.go:40
+      doc: time to wait for the answer to a probe (at most 10s)
+      type: duration
     - id: talosctl.diskfree.--bytes
       name: talosctl diskfree --bytes
       source: cmd/talosctl/cmd/talos/diskfree.go:54
