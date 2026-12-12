@@ -91,7 +91,8 @@ By the end of this work, every file in the repository should be under Apache-2.0
 ## 9. Virtual machines as an optional extension
 
 Talos 1.15 added a hypervisor that runs virtual machines on the node through libvirt and QEMU and is configured with the `VirtualMachineConfig`, `VirtualMachineProfileConfig`, `ContentLibraryConfig` and `StoragePoolConfig` documents.
-HeimdallOS does not include it: the feature was less than a month old when we forked, its tests were not stable, and it would put libvirt and QEMU on every node, including the many that never run a virtual machine.
+HeimdallOS does not include it: the feature was less than a month old when we forked and its tests were not stable.
+QEMU and libvirt themselves ship as separate system extensions, but the code that manages them lives in the base system: its controllers, API services and configuration documents run in machined on every node, and the boot, shutdown, reboot and upgrade sequences wait at a virtual machine shutdown step, including on nodes that never run a virtual machine.
 Our first release is compatible with Talos v1.14, which never had this feature, so removing it breaks no supported configuration.
 
 A machine configuration that contains one of these documents is rejected with an error that names the document, so that a node never starts without virtual machines its operator declared.

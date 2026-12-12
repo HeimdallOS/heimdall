@@ -88,7 +88,7 @@ var ErrNotConfirmed = errors.New("not confirmed")
 // confirmed.
 func Ask(term Terminal, flags Flags, p Prompt) (bool, error) {
 	if _, err := io.WriteString(term.Out, p.Summary); err != nil {
-		return false, err
+		return false, fmt.Errorf("printing the summary: %w", err)
 	}
 
 	refused := p.Refusal != nil && !p.Override

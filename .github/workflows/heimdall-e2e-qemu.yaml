@@ -88,6 +88,24 @@ jobs:
         run: |
           docker rm -f heimdall-e2e-registry heimdall-release-registry 2>/dev/null || true
           docker run -d --name heimdall-e2e-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: use a docker configuration without registry logins
+        # The build pulls public images and pushes only to the local
+        # registry, so it needs no credentials. A login that another job
+        # left on the runner outlives its token, and ghcr.io then refuses
+        # every pull that carries it ("failed to fetch oauth token: denied").
+        # The job keeps the builders and CLI plugins and drops the logins.
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
       - name: set up the builder
         run: |
           cat > "${RUNNER_TEMP}/buildkitd.toml" <<EOF
@@ -110,6 +128,13 @@ jobs:
         run: |
           make installer-base imager PUSH=true
           make installer
+      - name: free the build cache before booting the cluster
+        # The cluster preallocates about 30 GB of disks, which does not fit
+        # next to the full build cache on a runner with an 80 GB disk. The
+        # images are already in the local registry.
+        run: |
+          docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
+          df -h /
       - name: boot a QEMU cluster and run the short integration tests
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
@@ -129,12 +154,16 @@ jobs:
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
+          # After the integration tests, manage the cluster with kubectl
+          # through the node.heimdallos.dev API.
+          WITH_TEST: hack/heimdall/e2e-nodeapi.sh
         run: hack/heimdall/e2e-qemu.sh
       - name: collect the cluster logs
         if: always()
         run: |
           mkdir -p logs
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
