@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: etcd.quorum-loss
+title: Lose two of three control plane nodes with their disks and restore etcd from a snapshot
+covers:
+  - api.machine.MachineService.EtcdSnapshot
+  - api.machine.MachineService.Bootstrap
+  - api.machine.MachineService.EtcdRecover
+  - api.machine.MachineService.Reset
+  - talosctl.etcd.snapshot
+  - talosctl.bootstrap
+  - talosctl.bootstrap.--recover-from
+  - talosctl.reset
+  - talosctl.reset.--graceful
+  - talosctl.reset.--reboot
+  - talosctl.reset.--system-labels-to-wipe
+  - talosctl.reset.--force-quorum-loss
+  - talosctl.reset.--yes
+  - talosctl.service
+level: L1
+topology: ha-3cp-3w
+attachable: false
+setup:
+  version: latest
+  workloads: [counter, web, etcd-writer]
+faults:
+  - id: kill-two
+    type: power.kill-node
+    targets: [cp-2, cp-3]
+steps:
+  - name: Take an etcd snapshot, as a backup job would
+    do: etcd-snapshot
+    nodes: [cp-1]
+    file: etcd.snapshot
+  - name: Keep writing after the snapshot; the restore is expected to lose these writes
+    do: wait
+    duration: 30s
+  - do: outage-begin
+    probes: [api]
+  - name: Switch off cp-2 and cp-3 at once
+    do: inject
+    fault: kill-two
+  - name: etcd has no quorum, so the Kubernetes API stops
+    do: expect-api
+    state: down
+    timeout: 5m
+  - name: The disks of cp-2 and cp-3 are lost
+    do: wipe-disk
+    nodes: [cp-2, cp-3]
+  - name: Wipe the etcd data of the surviving control plane node
+    do: talosctl
+    nodes: [cp-1]
+    args: [reset, --graceful=false, --reboot, --system-labels-to-wipe=EPHEMERAL, --yes, --force-quorum-loss]
+    timeout: 20m
+  - name: etcd on cp-1 waits to be bootstrapped
+    do: expect-service
+    nodes: [cp-1]
+    service: etcd
+    state: Preparing
+    timeout: 15m
+  - name: Bootstrap etcd on cp-1 from the snapshot
+    do: talosctl
+    nodes: [cp-1]
+    args: [bootstrap, "--recover-from={{out \"etcd.snapshot\"}}"]
+    timeout: 5m
+  - do: expect-api
+    state: up
+    timeout: 15m
+  - do: outage-end
+    probes: [api]
+  - name: Switch on cp-2 and cp-3 with their new, empty disks
+    do: revert
+    fault: kill-two
+  - do: wait-healthy
+    timeout: 30m
+  - do: expect-etcd
+    count: 3
+    timeout: 10m
+success:
+  - do: expect-workload
+    workload: counter
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 99%
+  - web.available >= 99%
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 90m
+schedule: [nightly, rc]

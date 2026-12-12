@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: config.bad-patch-rollback
+title: Reject an invalid patch, and roll back harmful patches applied in try mode
+covers:
+  - api.machine.MachineService.ApplyConfiguration
+  - talosctl.patch
+  - talosctl.patch.--mode
+  - talosctl.patch.--timeout
+  - talosctl.patch.--patch
+  - talosctl.get
+  - resource.MachineConfigs.config.talos.dev
+  - config.v1alpha1.machine.kubelet.extraArgs
+  - config.v1alpha1.machine.network.interfaces
+level: L1
+topology: ha-3cp-3w
+attachable: true
+setup:
+  version: latest
+  workloads: [counter, web, etcd-writer]
+steps:
+  - name: A patch with an invalid address is rejected
+    do: talosctl
+    nodes: [cp-1]
+    args: [patch, machineconfig, --patch, "@{{patch}}"]
+    patch: |
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                physical: true
+              dhcp: true
+              addresses:
+                - not-an-address
+    expect: failure
+    timeout: 2m
+  - name: The configuration of cp-1 did not change
+    do: talosctl
+    nodes: [cp-1]
+    args: [get, machineconfig, -o, yaml]
+    hide-output: true
+    output-not-contains: [not-an-address]
+    timeout: 2m
+  - name: Break the kubelet of worker-1 in try mode, with a rollback after three minutes
+    do: talosctl
+    nodes: [worker-1]
+    args: [patch, machineconfig, --mode=try, --timeout=3m, --patch, "@{{patch}}"]
+    patch: |
+      machine:
+        kubelet:
+          extraArgs:
+            feature-gates: HeimdallScenarioNoSuchGate=true
+    timeout: 2m
+  - name: worker-1 stops being Ready
+    do: expect-node
+    nodes: [worker-1]
+    state: not-ready
+    timeout: 3m
+  - name: After the try timeout worker-1 is Ready again
+    do: expect-node
+    nodes: [worker-1]
+    state: ready
+    timeout: 10m
+  - name: The configuration of worker-1 no longer has the bad argument
+    do: talosctl
+    nodes: [worker-1]
+    args: [get, machineconfig, -o, yaml]
+    hide-output: true
+    output-not-contains: [HeimdallScenarioNoSuchGate]
+    timeout: 2m
+  - name: Take cp-3 off the network in try mode, with a rollback after two minutes
+    do: talosctl
+    nodes: [cp-3]
+    args: [patch, machineconfig, --mode=try, --timeout=2m, --patch, "@{{patch}}"]
+    patch: |
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                physical: true
+              dhcp: false
+              addresses:
+                - 192.0.2.10/24
+    timeout: 2m
+  - do: wait
+    duration: 30s
+  - name: cp-3 cannot be reached
+    do: talosctl
+    nodes: [cp-3]
+    args: [version]
+    expect: failure
+    timeout: 30s
+  - name: The rollback restores the network of cp-3 and it rejoins etcd
+    do: expect-etcd
+    count: 3
+    timeout: 10m
+  - do: expect-node
+    nodes: [cp-3]
+    state: ready
+    timeout: 5m
+  - do: wait-healthy
+    timeout: 15m
+success:
+  - do: expect-workload
+    workload: counter
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 99%
+  - web.available >= 99%
+  - etcd.writes-max-gap <= 30s
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 60m
+schedule: [nightly, rc, stand]

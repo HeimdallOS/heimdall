@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: etcd.member-loss
+title: Lose the control plane node that leads etcd and bring it back
+covers:
+  - api.machine.MachineService.EtcdStatus
+  - api.machine.MachineService.EtcdMemberList
+  - talosctl.etcd.status
+  - talosctl.etcd.members
+  - talosctl.health
+  - controller.etcd.*
+  - resource.EtcdMembers.etcd.talos.dev
+level: L1
+topology: ha-3cp-3w
+attachable: true
+setup:
+  version: latest
+  workloads: [counter, web, etcd-writer]
+faults:
+  - id: kill-leader
+    type: power.kill-node
+    targets: [etcd-leader]
+steps:
+  - name: Switch off the etcd leader without warning
+    do: inject
+    fault: kill-leader
+  - name: The two remaining members elect a new leader
+    do: expect-etcd
+    count: 2
+    timeout: 3m
+  - do: expect-api
+    state: up
+    timeout: 2m
+  - name: Run on two control plane nodes for a while
+    do: wait
+    duration: 5m
+  - name: Switch the node on again
+    do: revert
+    fault: kill-leader
+  - do: wait-healthy
+    timeout: 20m
+  - do: expect-etcd
+    count: 3
+    timeout: 10m
+success:
+  - do: expect-workload
+    workload: counter
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 98%
+  - web.available >= 99%
+  - etcd.writes-max-gap <= 30s
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 60m
+schedule: [nightly, rc, stand]

@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: storage.ephemeral-full
+title: Fill the EPHEMERAL volume of a worker; the node evicts pods, stays up and recovers
+covers:
+  - resource.VolumeStatuses.block.talos.dev
+  - resource.MountStatuses.runtime.talos.dev
+  - config.v1alpha1.machine.kubelet.*
+  - api.machine.MachineService.Version
+level: L1
+topology: ha-3cp-3w
+attachable: true
+setup:
+  version: latest
+  workloads: [counter, web, etcd-writer]
+faults:
+  - id: fill
+    type: disk.full
+    targets: [worker-1]
+    params:
+      leave-mib: "200"
+steps:
+  - name: Fill /var on worker-1, where the counter keeps its data
+    do: inject
+    fault: fill
+  - name: The kubelet reports disk pressure
+    do: kubectl
+    args: [wait, --for=condition=DiskPressure, "node/{{name \"worker-1\"}}", --timeout=10m]
+    timeout: 11m
+  - name: Run with a full disk for a while
+    do: wait
+    duration: 3m
+  - name: The node API still answers
+    do: talosctl
+    nodes: [worker-1]
+    args: [version]
+    timeout: 2m
+  - name: The node still runs its system services
+    do: expect-service
+    nodes: [worker-1]
+    service: kubelet
+    state: Running
+    timeout: 2m
+  - name: Free the disk
+    do: revert
+    fault: fill
+  - name: The disk pressure goes away
+    do: kubectl
+    args: [wait, --for=condition=DiskPressure=false, "node/{{name \"worker-1\"}}", --timeout=10m]
+    timeout: 11m
+  - do: wait-healthy
+    timeout: 15m
+success:
+  - do: expect-workload
+    workload: counter
+    timeout: 10m
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 99%
+  - web.available >= 99%
+  - etcd.writes-max-gap <= 30s
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 60m
+schedule: [nightly, rc, stand]

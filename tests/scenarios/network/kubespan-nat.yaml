@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: network.kubespan-nat
+title: Join a worker behind NAT to the cluster through KubeSpan
+covers:
+  - config.v1alpha1.machine.network.kubespan.enabled
+  - config.v1alpha1.cluster.discovery.enabled
+  - config.v1alpha1.cluster.discovery.registries.kubernetes.disabled
+  - controller.kubespan.*
+  - resource.KubeSpanPeerStatuses.kubespan.talos.dev
+  - resource.KubeSpanPeerSpecs.kubespan.talos.dev
+  - resource.KubeSpanEndpoints.kubespan.talos.dev
+  - resource.KubeSpanIdentities.kubespan.talos.dev
+  - talosctl.cluster.create.--with-kubespan
+level: L2
+topology: ha-3cp-3w
+attachable: false
+setup:
+  version: latest
+  kubespan: true
+  # HeimdallOS ships no default discovery service endpoint, so the nodes
+  # find each other through the Kubernetes registry.
+  patches:
+    - |
+      cluster:
+        discovery:
+          enabled: true
+          registries:
+            kubernetes:
+              disabled: false
+  # worker-3 sits behind NAT from the first boot: it can open connections to
+  # the other nodes, but none of them can open a connection to it.
+  faults: [nat]
+  workloads: [web, etcd-writer, {name: echo, node: worker-3}]
+faults:
+  - id: nat
+    type: net.inbound-blocked
+    targets: [worker-3]
+steps:
+  - name: worker-3 has KubeSpan tunnels to all five other nodes
+    do: expect-kubespan-peers
+    nodes: [worker-3]
+    count: 5
+    timeout: 10m
+  - name: cp-1 has a KubeSpan tunnel to worker-3 as well
+    do: expect-kubespan-peers
+    nodes: [cp-1]
+    count: 5
+    timeout: 5m
+  - name: The firewall did drop connections opened towards worker-3
+    do: expect-fault-hits
+    fault: nat
+    count: 1
+  - name: The control plane nodes reach the pod on worker-3
+    do: expect-workload
+    workload: echo
+    timeout: 5m
+  - do: outage-begin
+    probes: [echo]
+  - name: Reboot worker-3; it must find its peers again from behind NAT
+    do: reboot
+    nodes: [worker-3]
+    timeout: 15m
+  - do: expect-kubespan-peers
+    nodes: [worker-3]
+    count: 5
+    timeout: 10m
+  - do: expect-workload
+    workload: echo
+    timeout: 5m
+  - do: outage-end
+    probes: [echo]
+success:
+  - do: wait-healthy
+    timeout: 10m
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 99%
+  - echo.available >= 99%
+  - web.available >= 99%
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 60m
+schedule: [nightly, rc]

@@ -1,0 +1,342 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Runs the scenarios of tests/scenarios on QEMU clusters on our runners, one
+# scenario per job, and collects their verdicts into one report in the format
+# of heimdallos.github.io/reports. The clusters run published HeimdallOS
+# images: "latest" and "previous" in the scenarios are the two versions given
+# as inputs. A nightly run takes the scenarios whose schedule lists nightly;
+# a manual run takes the scenarios that match the given pattern. A pull
+# request with the scenarios label runs them on every push.
+name: scenarios
+"on":
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Regular expression over scenario IDs; empty runs every nightly scenario
+        default: ""
+      version_latest:
+        description: HeimdallOS tag that scenarios call latest
+        default: v1.15.0-dev.8
+      version_previous:
+        description: HeimdallOS tag that scenarios call previous
+        default: v1.15.0-dev.7
+  schedule:
+    - cron: "17 1 * * *"
+  pull_request:
+    types:
+      - labeled
+      - synchronize
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # The jobs on our runners stop early if less than this is free on / after
+  # the cleanup.
+  MIN_FREE_GB: "20"
+  VERSION_LATEST: ${{ inputs.version_latest || 'v1.15.0-dev.8' }}
+  VERSION_PREVIOUS: ${{ inputs.version_previous || 'v1.15.0-dev.7' }}
+  IMAGE_REPOSITORY: ghcr.io/heimdallos
+jobs:
+  plan:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scenarios')
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: pick the scenarios
+        id: plan
+        env:
+          PATTERN: ${{ inputs.scenarios }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, pathlib, re, yaml
+          pattern = re.compile(os.environ.get("PATTERN") or ".")
+          picked = []
+          for path in sorted(pathlib.Path("tests/scenarios").rglob("*.yaml")):
+              doc = yaml.safe_load(path.read_text()) or {}
+              if not isinstance(doc, dict) or "id" not in doc:
+                  continue
+              if not os.environ.get("PATTERN") and "nightly" not in doc.get("schedule", []):
+                  continue
+              if pattern.search(doc["id"]):
+                  picked.append({"id": doc["id"], "path": str(path), "net": 20 + len(picked)})
+          print(json.dumps(picked, indent=2))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("matrix=" + json.dumps({"include": picked}, separators=(",", ":")) + "\n")
+          EOF
+  build:
+    needs: plan
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 60
+    steps:
+      - name: check out the runner cleanup script
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the script. A sparse checkout is small enough
+        # to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: set up the builder
+        run: |
+          docker buildx inspect heimdall-scenarios >/dev/null 2>&1 || \
+            docker buildx create --name heimdall-scenarios --driver docker-container --driver-opt network=host
+          docker buildx use heimdall-scenarios
+          docker buildx inspect --bootstrap
+      - name: build talosctl and the CNI bundle
+        run: make talosctl-linux-amd64 talosctl-cni-bundle
+      - name: set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: build the scenario runner
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go test -count=1 ./tests/scenarios/runner/
+          go build -o _out/scenario-runner ./tests/scenarios/runner/
+          _out/scenario-runner validate tests/scenarios
+      - name: save the tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-tools
+          path: |
+            _out/talosctl-linux-amd64
+            _out/talosctl-cni-bundle-amd64.tar.gz
+            _out/scenario-runner
+          retention-days: 3
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh"
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
+  scenario:
+    needs: [plan, build]
+    if: needs.plan.outputs.matrix != '{"include":[]}'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.id }}
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 240
+    env:
+      CIDR: 172.20.${{ matrix.net }}.0/24
+      GATEWAY: 172.20.${{ matrix.net }}.1
+      CLUSTER: scn-${{ matrix.net }}
+      # runner-cleanup.sh removes a registry left by a cancelled job by this
+      # exact name; a runner takes one job at a time.
+      REGISTRY_CONTAINER: heimdall-scenario-registry
+      OUT: ${{ github.workspace }}/_out/scenarios
+    steps:
+      - name: remove files left by an earlier run
+        run: sudo rm -rf "${GITHUB_WORKSPACE}/_out"
+      - name: check out the runner cleanup script
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the script. A sparse checkout is small enough
+        # to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: fetch the tools
+        uses: actions/download-artifact@v4
+        with:
+          name: scenario-tools
+          path: _out
+      - name: install kubectl, crane and the host packages
+        run: |
+          chmod +x _out/talosctl-linux-amd64 _out/scenario-runner
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: start the local registry
+        # Other workflows run registries on fixed ports of the same runners,
+        # so this one takes a free port that Docker picks.
+        run: |
+          docker rm -f "${REGISTRY_CONTAINER}" 2>/dev/null || true
+          docker run -d --name "${REGISTRY_CONTAINER}" -p "0.0.0.0::5000" registry:2
+          port="$(docker port "${REGISTRY_CONTAINER}" 5000/tcp | head -n 1 | sed 's/.*://')"
+          echo "REGISTRY_PORT=${port}" >> "${GITHUB_ENV}"
+          echo "REGISTRY=${GATEWAY}:${port}" >> "${GITHUB_ENV}"
+      - name: copy the installer images and extract their kernels
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "${GITHUB_TOKEN}" | crane auth login ghcr.io --username "${GH_ACTOR}" --password-stdin
+          for tag in "${VERSION_LATEST}" "${VERSION_PREVIOUS}"; do
+            crane copy --platform linux/amd64 "${IMAGE_REPOSITORY}/installer:${tag}" "127.0.0.1:${REGISTRY_PORT}/heimdallos/installer:${tag}" --insecure
+            # The installer carries only the UKI; the kernel and the
+            # initramfs for the first boot come from the imager of the same version.
+            dir="_out/scenario-artifacts/${tag}"
+            mkdir -p "${dir}"
+            crane export --platform linux/amd64 "${IMAGE_REPOSITORY}/imager:${tag}" - \
+              | tar -x -C "${dir}" usr/install/amd64/vmlinuz usr/install/amd64/initramfs.xz
+            mv "${dir}/usr/install/amd64/vmlinuz" "${dir}/vmlinuz-amd64"
+            mv "${dir}/usr/install/amd64/initramfs.xz" "${dir}/initramfs-amd64.xz"
+            rm -rf "${dir}/usr"
+            ls -la "${dir}"
+          done
+          crane auth logout ghcr.io || true
+      - name: run ${{ matrix.id }}
+        run: |
+          sudo env "PATH=${PATH}" HOME=/root _out/scenario-runner run \
+            -scenario "${{ matrix.path }}" \
+            -talosctl "${PWD}/_out/talosctl-linux-amd64" \
+            -cni-bundle "${PWD}/_out/talosctl-cni-bundle-amd64.tar.gz" \
+            -artifacts "${PWD}/_out/scenario-artifacts" \
+            -registry "${REGISTRY}" \
+            -installer "${REGISTRY}/heimdallos/installer" \
+            -version-latest "${VERSION_LATEST}" \
+            -version-previous "${VERSION_PREVIOUS}" \
+            -cidr "${CIDR}" \
+            -cluster-name "${CLUSTER}" \
+            -state /var/lib/heimdall-scenarios/clusters \
+            -out "${OUT}" \
+            -commit "${GITHUB_SHA}" \
+            -run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+      - name: collect the results
+        id: collect
+        if: always()
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "${OUT}" 2>/dev/null || true
+          dir="$(find "${OUT}" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          if [[ -z "${dir}" ]]; then
+            echo "the runner wrote no results" >&2
+            exit 1
+          fi
+          # The work directory holds patches and manifests; the etcd
+          # snapshot holds the Secrets of the test cluster. Neither is evidence.
+          rm -rf "${dir}/work" "${dir}"/*.snapshot
+          echo "dir=${dir}" >> "${GITHUB_OUTPUT}"
+          if [[ -f "${dir}/details.json" ]]; then
+            jq -r '"| \(.id) | \(.verdict) | \(.reasons // [] | join("; ")) |"' "${dir}/details.json" \
+              | { echo "| Scenario | Verdict | Reasons |"; echo "|---|---|---|"; cat; } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+      - name: save the recording
+        id: recording
+        if: always() && steps.collect.outputs.dir != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: recording-${{ matrix.id }}
+          path: ${{ steps.collect.outputs.dir }}/recording.cast
+          retention-days: 90
+      - name: link the recording from the verdict
+        if: always() && steps.recording.outputs.artifact-url != ''
+        env:
+          URL: ${{ steps.recording.outputs.artifact-url }}
+          DIR: ${{ steps.collect.outputs.dir }}
+        run: |
+          jq --arg url "${URL}" '.scenarios[0].recording = $url' "${DIR}/verdict.json" > "${DIR}/verdict.json.new"
+          mv "${DIR}/verdict.json.new" "${DIR}/verdict.json"
+      - name: save the verdict and the logs
+        if: always() && steps.collect.outputs.dir != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-${{ matrix.id }}
+          path: ${{ steps.collect.outputs.dir }}
+          retention-days: 30
+      - name: clean up
+        if: always()
+        run: |
+          sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu \
+            --name "${CLUSTER}" --state /var/lib/heimdall-scenarios/clusters 2>/dev/null || true
+          for table in $(sudo nft list tables bridge 2>/dev/null | awk '/heimdall_/ {print $3}'); do
+            sudo nft delete table bridge "${table}" || true
+          done
+          docker rm -f "${REGISTRY_CONTAINER}" || true
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out"
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --state /var/lib/heimdall-scenarios/clusters --cluster "${CLUSTER}"
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
+  report:
+    needs: [plan, scenario]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '{"include":[]}'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: fetch the tools
+        uses: actions/download-artifact@v4
+        with:
+          name: scenario-tools
+          path: _out
+      - name: fetch the verdicts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: scenario-*
+          path: verdicts
+      - name: merge the verdicts into one report
+        run: |
+          chmod +x _out/scenario-runner
+          mapfile -t files < <(find verdicts -name verdict.json | sort)
+          if (( ${#files[@]} == 0 )); then
+            echo "no scenario wrote a verdict" >&2
+            exit 1
+          fi
+          _out/scenario-runner merge -inventory tests/inventory/inventory.yaml \
+            -title "Scenario tests of ${VERSION_LATEST}" -out report.json "${files[@]}"
+          id="$(jq -r .id report.json)"
+          mkdir -p scenario-report
+          mv report.json "scenario-report/${id}.json"
+          {
+            echo "## Scenario report ${id}"
+            echo
+            echo "| Scenario | Verdict | Notes |"
+            echo "|---|---|---|"
+            jq -r '.scenarios[] | "| \(.name) | \(.verdict) | \(.notes) |"' "scenario-report/${id}.json"
+            echo
+            jq -r '"Verified live: \(.coverage.verified_live.covered) of \(.coverage.verified_live.total) inventory elements (\(.coverage.percent)%)."' "scenario-report/${id}.json"
+          } >> "${GITHUB_STEP_SUMMARY}"
+      - name: save the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-report
+          path: scenario-report
+          retention-days: 90
