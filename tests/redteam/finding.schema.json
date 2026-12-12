@@ -1,0 +1,22 @@
+{
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Copyright The HeimdallOS Authors.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HeimdallOS/heimdall/tests/redteam/finding.schema.json",
+  "title": "A finding of the HeimdallOS security stand",
+  "description": "One successful attack on a stand cluster. Findings are private until the fix is released; see docs/design/0003-security-stand.md.",
+  "type": "object",
+  "required": ["id", "line", "surface", "technique", "severity", "title", "reproduction", "evidence"],
+  "properties": {
+    "id": {"type": "string", "description": "Stable ID: RT-<line>-<hash of the check> for checks, RT-<line>-agent-<short name> for the agent"},
+    "line": {"type": "string", "description": "Release line, as in lines.yaml"},
+    "surface": {"type": "string", "description": "Attacked surface, as in the attack catalogue of the design: network, machine-api, machine-api-rbac, trustd, secrets, kubelet, etcd, kube-apiserver, admission, workload, container-escape, host-network, kubespan, discovery, upgrade, boot, extensions, kubernetes"},
+    "technique": {"type": "string", "description": "MITRE ATT&CK technique ID, such as T1611"},
+    "severity": {"enum": ["critical", "high", "medium", "low", "info"]},
+    "title": {"type": "string", "description": "What an attacker can do, in one sentence"},
+    "reproduction": {"type": "string", "description": "Commands that repeat the attack from the attacker's position, with addresses replaced by roles such as <worker>"},
+    "evidence": {"type": "string", "description": "What the system answered. Secret values are left out"},
+    "found_by": {"enum": ["checks", "agent"]},
+    "check": {"type": "string", "description": "ID of the deterministic check, when found_by is checks"},
+    "time": {"type": "string", "format": "date-time"}
+  }
+}
