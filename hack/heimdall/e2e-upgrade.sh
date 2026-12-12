@@ -33,7 +33,11 @@ MODE="${1:?usage: $0 talos|previous|fresh}"
 : "${IMAGE_REGISTRY:?IMAGE_REGISTRY must name the registry the cluster pulls the installer from}"
 
 TALOS_SOURCE_VERSION="${TALOS_SOURCE_VERSION:-v1.14.8}"
-PREVIOUS_SOURCE_VERSION="${PREVIOUS_SOURCE_VERSION:-v1.15.0-dev.8}"
+# Sidero publishes no ghcr.io/siderolabs/installer image for Talos v1.14 and
+# later: the installer comes from the Image Factory. This is its schematic
+# without extensions.
+TALOS_SOURCE_INSTALLER="${TALOS_SOURCE_INSTALLER:-factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:${TALOS_SOURCE_VERSION}}"
+PREVIOUS_SOURCE_VERSION="${PREVIOUS_SOURCE_VERSION:-v1.15.0-heimdall.1}"
 
 TALOSCTL="${PWD}/_out/talosctl-linux-amd64"
 TARGET_INSTALLER="${IMAGE_REGISTRY}/heimdallos/installer:${TAG}"
@@ -259,7 +263,7 @@ case "${MODE}" in
     prepare_talos_source
     create_cluster \
       --talos-version "${TALOS_SOURCE_VERSION}" \
-      --install-image "ghcr.io/siderolabs/installer:${TALOS_SOURCE_VERSION}"
+      --install-image "${TALOS_SOURCE_INSTALLER}"
     upgrade_and_compare
     upgrade_kubernetes
     ;;
