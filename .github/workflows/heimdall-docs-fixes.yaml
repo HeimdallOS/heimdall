@@ -32,7 +32,6 @@ jobs:
             for c in ops cfg; do sudo env HOME=/home/demo talosctl cluster destroy --name "$c" 2>/dev/null || true; done
           fi
           sudo pkill -9 -f 'qemu-system.*(ops|cfg)-' || true
-          sudo pkill -9 -f 'qemu-launch' || true
           sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"
           sudo mkdir -p /home/demo
           sudo chown "$(id -u):$(id -g)" /home/demo
@@ -53,7 +52,6 @@ jobs:
       - name: tools
         env:
           HOME: /home/demo
-          GH_TOKEN: ${{ github.token }}
         run: |
           hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
@@ -66,7 +64,9 @@ jobs:
           fi
           sudo chmod 666 /dev/kvm
           mkdir -p ~/bin ~/out ~/img/base ~/img/fix
-          gh release download v1.15.0-heimdall.1 -R HeimdallOS/heimdall -D ~/img/base -p vmlinuz-amd64 -p initramfs-amd64.xz
+          for f in vmlinuz-amd64 initramfs-amd64.xz; do
+            curl -fsSLo ~/img/base/$f https://github.com/HeimdallOS/heimdall/releases/download/v1.15.0-heimdall.1/$f
+          done
           curl -fsSLo ~/bin/asciinema https://github.com/asciinema/asciinema/releases/download/v3.2.1/asciinema-x86_64-unknown-linux-gnu
           curl -fsSLo ~/bin/kubectl https://dl.k8s.io/release/v1.37.4/bin/linux/amd64/kubectl
           curl -fsSL https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz | tar xz -C /tmp
@@ -187,6 +187,5 @@ jobs:
         run: |
           for c in ops cfg; do sudo env HOME=/home/demo talosctl cluster destroy --name "$c" 2>/dev/null || true; done
           sudo pkill -9 -f 'qemu-system.*(ops|cfg)-' || true
-          sudo pkill -9 -f 'qemu-launch' || true
           docker rm -f heimdall-docs-registry || true
           sudo rm -rf /home/demo "${GITHUB_WORKSPACE}/_out"
