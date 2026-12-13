@@ -19,7 +19,6 @@ import (
 	"github.com/siderolabs/talos/internal/integration/api"
 	"github.com/siderolabs/talos/internal/integration/base"
 	"github.com/siderolabs/talos/internal/integration/cli"
-	"github.com/siderolabs/talos/internal/integration/hypervisor"
 	"github.com/siderolabs/talos/internal/integration/k8s"
 	provision_test "github.com/siderolabs/talos/internal/integration/provision"
 	"github.com/siderolabs/talos/pkg/images"
@@ -39,7 +38,6 @@ var (
 	trustedBoot         bool
 	selinuxEnforcing    bool
 	extensionsQEMU      bool
-	extensionsLibvirt   bool
 	extensionsNvidia    bool
 	lldpEnabled         bool
 	ipv6Enabled         bool
@@ -57,25 +55,22 @@ var (
 
 	dedicatedSystemVolumes bool
 
-	talosConfig             string
-	endpoint                string
-	k8sEndpoint             string
-	expectedVersion         string
-	expectedGoVersion       string
-	talosctlPath            string
-	kubectlPath             string
-	helmPath                string
-	kubeStrPath             string
-	provisionerName         string
-	remoteEndpoint          string
-	clusterName             string
-	stateDir                string
-	talosImage              string
-	csiTestName             string
-	csiTestTimeout          string
-	hypervisorTalosISOPath  string
-	hypervisorAlpineISOPath string
-	hypervisorDiskImagePath string
+	talosConfig       string
+	endpoint          string
+	k8sEndpoint       string
+	expectedVersion   string
+	expectedGoVersion string
+	talosctlPath      string
+	kubectlPath       string
+	helmPath          string
+	kubeStrPath       string
+	provisionerName   string
+	remoteEndpoint    string
+	clusterName       string
+	stateDir          string
+	talosImage        string
+	csiTestName       string
+	csiTestTimeout    string
 )
 
 // TestIntegration ...
@@ -132,42 +127,38 @@ func TestIntegration(t *testing.T) {
 	for _, s := range allSuites {
 		if configuredSuite, ok := s.(base.ConfiguredSuite); ok {
 			configuredSuite.SetConfig(base.TalosSuite{
-				Endpoint:                endpoint,
-				K8sEndpoint:             k8sEndpoint,
-				Cluster:                 cluster,
-				HTTPProbeProvisioner:    httpProbeProvisioner,
-				TalosConfig:             talosConfig,
-				Version:                 expectedVersion,
-				GoVersion:               expectedGoVersion,
-				TalosctlPath:            talosctlPath,
-				KubectlPath:             kubectlPath,
-				HelmPath:                helmPath,
-				KubeStrPath:             kubeStrPath,
-				ExtensionsQEMU:          extensionsQEMU,
-				ExtensionsLibvirt:       extensionsLibvirt,
-				ExtensionsNvidia:        extensionsNvidia,
-				HypervisorTalosISOPath:  hypervisorTalosISOPath,
-				HypervisorAlpineISOPath: hypervisorAlpineISOPath,
-				HypervisorDiskImagePath: hypervisorDiskImagePath,
-				LLDPEnabled:             lldpEnabled,
-				IPv6Enabled:             ipv6Enabled,
-				BGPEnabled:              bgpEnabled,
-				BGPCLOSEnabled:          bgpCLOSEnabled,
-				CiliumBGPEnabled:        ciliumBGPEnabled,
-				TrustedBoot:             trustedBoot,
-				SelinuxEnforcing:        selinuxEnforcing,
-				VerifyUKIBooted:         verifyUKIBooted,
-				TalosImage:              talosImage,
-				CSITestName:             csiTestName,
-				CSITestTimeout:          csiTestTimeout,
-				Airgapped:               airgapped,
-				Virtiofsd:               virtiofsd,
-				NFS:                     nfs,
-				IPMI:                    ipmi,
-				NUMANodes:               numaNodes,
-				Race:                    race,
-				SkipEphemeralPolicy:     skipEphemeralPolicy,
-				DedicatedSystemVolumes:  dedicatedSystemVolumes,
+				Endpoint:               endpoint,
+				K8sEndpoint:            k8sEndpoint,
+				Cluster:                cluster,
+				HTTPProbeProvisioner:   httpProbeProvisioner,
+				TalosConfig:            talosConfig,
+				Version:                expectedVersion,
+				GoVersion:              expectedGoVersion,
+				TalosctlPath:           talosctlPath,
+				KubectlPath:            kubectlPath,
+				HelmPath:               helmPath,
+				KubeStrPath:            kubeStrPath,
+				ExtensionsQEMU:         extensionsQEMU,
+				ExtensionsNvidia:       extensionsNvidia,
+				LLDPEnabled:            lldpEnabled,
+				IPv6Enabled:            ipv6Enabled,
+				BGPEnabled:             bgpEnabled,
+				BGPCLOSEnabled:         bgpCLOSEnabled,
+				CiliumBGPEnabled:       ciliumBGPEnabled,
+				TrustedBoot:            trustedBoot,
+				SelinuxEnforcing:       selinuxEnforcing,
+				VerifyUKIBooted:        verifyUKIBooted,
+				TalosImage:             talosImage,
+				CSITestName:            csiTestName,
+				CSITestTimeout:         csiTestTimeout,
+				Airgapped:              airgapped,
+				Virtiofsd:              virtiofsd,
+				NFS:                    nfs,
+				IPMI:                   ipmi,
+				NUMANodes:              numaNodes,
+				Race:                   race,
+				SkipEphemeralPolicy:    skipEphemeralPolicy,
+				DedicatedSystemVolumes: dedicatedSystemVolumes,
 			})
 		}
 
@@ -200,14 +191,7 @@ func init() {
 	flag.BoolVar(&trustedBoot, "talos.trustedboot", false, "enable tests for trusted boot mode")
 	flag.BoolVar(&selinuxEnforcing, "talos.enforcing", false, "enable tests for SELinux enforcing mode")
 	flag.BoolVar(&extensionsQEMU, "talos.extensions.qemu", false, "enable tests for qemu extensions")
-	flag.BoolVar(&extensionsLibvirt, "talos.extensions.libvirt", false, "enable tests for libvirt extensions")
 	flag.BoolVar(&extensionsNvidia, "talos.extensions.nvidia", false, "enable tests for nvidia extensions")
-	flag.StringVar(&hypervisorTalosISOPath, "talos.hypervisor.talos-iso", "",
-		"path to a Talos ISO the hypervisor tests upload into a content library; unset skips the tests needing a real image")
-	flag.StringVar(&hypervisorAlpineISOPath, "talos.hypervisor.alpine-iso", "",
-		"path to a stock Alpine virt ISO for the hypervisor serial-console test; unset skips the test needing the image")
-	flag.StringVar(&hypervisorDiskImagePath, "talos.hypervisor.disk-image", "",
-		"path to the OpenWrt disk decompressed from a checksum-pinned archive, for writable-image tests; unset skips those tests")
 	flag.BoolVar(&lldpEnabled, "talos.lldp", false, "enable LLDP receive tests (requires a cluster created with --with-lldp)")
 	flag.BoolVar(&bgpEnabled, "talos.bgp", false, "enable tests for native BGP (requires a cluster created with --with-bgp)")
 	flag.BoolVar(&bgpCLOSEnabled, "talos.bgp.clos", false, "enable the full-CLOS BGP test (requires a cluster created with --with-bgp-clos)")
@@ -265,5 +249,5 @@ func init() {
 		provision_test.DefaultSettings.TargetInstallImageRegistry, "image registry for target installer image (provision tests only)")
 	flag.StringVar(&provision_test.DefaultSettings.CNIBundleURL, "talos.provision.cni-bundle-url", provision_test.DefaultSettings.CNIBundleURL, "URL to download CNI bundle from")
 
-	allSuites = slices.Concat(api.GetAllSuites(), cli.GetAllSuites(), hypervisor.GetAllSuites(), k8s.GetAllSuites(), provision_test.GetAllSuites())
+	allSuites = slices.Concat(api.GetAllSuites(), cli.GetAllSuites(), k8s.GetAllSuites(), provision_test.GetAllSuites())
 }

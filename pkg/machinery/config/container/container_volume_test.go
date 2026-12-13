@@ -11,8 +11,62 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/siderolabs/talos/pkg/machinery/config/config"
+	"github.com/siderolabs/talos/pkg/machinery/config/container"
+	blockcfg "github.com/siderolabs/talos/pkg/machinery/config/types/block"
 	containercfg "github.com/siderolabs/talos/pkg/machinery/config/types/container"
 )
+
+// newUserVolumeDoc builds a UserVolumeConfig document, the kind which is never read-only.
+func newUserVolumeDoc(name string) *blockcfg.UserVolumeConfigV1Alpha1 {
+	doc := blockcfg.NewUserVolumeConfigV1Alpha1()
+	doc.MetaName = name
+
+	return doc
+}
+
+// newInlineDataVolumeDoc builds a InlineDataVolumeConfig document with a single file.
+func newInlineDataVolumeDoc(name string) *blockcfg.InlineDataVolumeConfigV1Alpha1 {
+	doc := blockcfg.NewInlineDataVolumeConfigV1Alpha1()
+	doc.MetaName = name
+	doc.FilesConfig = map[string]blockcfg.InlineDataVolumeFileV1Alpha1{
+		"app.conf": {FileContents: "key=value\n"},
+	}
+
+	return doc
+}
+
+// newExternalVolumeDoc builds an ExternalVolumeConfig document, read-only when asked for.
+func newExternalVolumeDoc(name string, readOnly bool) *blockcfg.ExternalVolumeConfigV1Alpha1 {
+	doc := blockcfg.NewExternalVolumeConfigV1Alpha1()
+	doc.MetaName = name
+	doc.MountSpec.MountReadOnly = new(readOnly)
+
+	return doc
+}
+
+// newExistingVolumeDoc builds an ExistingVolumeConfig document, read-only when asked for.
+func newExistingVolumeDoc(name string, readOnly bool) *blockcfg.ExistingVolumeConfigV1Alpha1 {
+	doc := blockcfg.NewExistingVolumeConfigV1Alpha1()
+	doc.MetaName = name
+	doc.MountSpec.MountReadOnly = new(readOnly)
+
+	return doc
+}
+
+// validateCrossDocs runs container-level validation over the given documents.
+//
+// The volume documents are left bare, so their own validation has plenty to say about them; only
+// what the cross-document check under test reports is of interest here.
+func validateCrossDocs(t *testing.T, docs ...config.Document) error {
+	t.Helper()
+
+	ctr, err := container.New(docs...)
+	require.NoError(t, err)
+
+	_, err = ctr.ValidateAsClient(validationMode{})
+
+	return err
+}
 
 // newVolumeMountContainerDoc builds a ContainerConfig document mounting the named volume.
 func newVolumeMountContainerDoc(volumeName string, options ...string) *containercfg.ContainerConfigV1Alpha1 {

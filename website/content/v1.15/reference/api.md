@@ -33,6 +33,33 @@ description: Talos gRPC API reference.
   
     - [ClusterService](#cluster.ClusterService)
   
+- [heimdall/diagnostics/diagnostics.proto](#heimdall/diagnostics/diagnostics.proto)
+    - [Certificate](#heimdall.diagnostics.Certificate)
+    - [HTTPCheckRequest](#heimdall.diagnostics.HTTPCheckRequest)
+    - [HTTPCheckResponse](#heimdall.diagnostics.HTTPCheckResponse)
+    - [HTTPCheckResult](#heimdall.diagnostics.HTTPCheckResult)
+    - [HTTPCheckStep](#heimdall.diagnostics.HTTPCheckStep)
+    - [PingReply](#heimdall.diagnostics.PingReply)
+    - [PingRequest](#heimdall.diagnostics.PingRequest)
+    - [PingResponse](#heimdall.diagnostics.PingResponse)
+    - [PingStart](#heimdall.diagnostics.PingStart)
+    - [PingSummary](#heimdall.diagnostics.PingSummary)
+    - [ResolveRecord](#heimdall.diagnostics.ResolveRecord)
+    - [ResolveRequest](#heimdall.diagnostics.ResolveRequest)
+    - [ResolveResponse](#heimdall.diagnostics.ResolveResponse)
+    - [TLSInfo](#heimdall.diagnostics.TLSInfo)
+    - [TracerouteHop](#heimdall.diagnostics.TracerouteHop)
+    - [TracerouteProbe](#heimdall.diagnostics.TracerouteProbe)
+    - [TracerouteRequest](#heimdall.diagnostics.TracerouteRequest)
+    - [TracerouteResponse](#heimdall.diagnostics.TracerouteResponse)
+    - [TracerouteStart](#heimdall.diagnostics.TracerouteStart)
+  
+    - [AddressFamily](#heimdall.diagnostics.AddressFamily)
+    - [HTTPCheckPhase](#heimdall.diagnostics.HTTPCheckPhase)
+    - [TracerouteProtocol](#heimdall.diagnostics.TracerouteProtocol)
+  
+    - [Diagnostics](#heimdall.diagnostics.Diagnostics)
+  
 - [inspect/inspect.proto](#inspect/inspect.proto)
     - [ControllerDependencyEdge](#inspect.ControllerDependencyEdge)
     - [ControllerRuntimeDependenciesResponse](#inspect.ControllerRuntimeDependenciesResponse)
@@ -41,18 +68,6 @@ description: Talos gRPC API reference.
     - [DependencyEdgeType](#inspect.DependencyEdgeType)
   
     - [InspectService](#inspect.InspectService)
-  
-- [machine/contentlibrary.proto](#machine/contentlibrary.proto)
-    - [ContentLibraryServiceDeleteRequest](#machine.ContentLibraryServiceDeleteRequest)
-    - [ContentLibraryServiceDeleteResponse](#machine.ContentLibraryServiceDeleteResponse)
-    - [ContentLibraryServiceListRequest](#machine.ContentLibraryServiceListRequest)
-    - [ContentLibraryServiceListResponse](#machine.ContentLibraryServiceListResponse)
-    - [ContentLibraryServiceUploadDigests](#machine.ContentLibraryServiceUploadDigests)
-    - [ContentLibraryServiceUploadInfo](#machine.ContentLibraryServiceUploadInfo)
-    - [ContentLibraryServiceUploadRequest](#machine.ContentLibraryServiceUploadRequest)
-    - [ContentLibraryServiceUploadResponse](#machine.ContentLibraryServiceUploadResponse)
-  
-    - [ContentLibraryService](#machine.ContentLibraryService)
   
 - [machine/debug.proto](#machine/debug.proto)
     - [DebugContainerRunRequest](#machine.DebugContainerRunRequest)
@@ -64,23 +79,6 @@ description: Talos gRPC API reference.
     - [DebugContainerRunRequestSpec.Profile](#machine.DebugContainerRunRequestSpec.Profile)
   
     - [DebugService](#machine.DebugService)
-  
-- [machine/hypervisor.proto](#machine/hypervisor.proto)
-    - [ConsoleAttach](#machine.ConsoleAttach)
-    - [ConsoleRequest](#machine.ConsoleRequest)
-    - [ConsoleResponse](#machine.ConsoleResponse)
-    - [VNCAttach](#machine.VNCAttach)
-    - [VNCRequest](#machine.VNCRequest)
-    - [VNCResponse](#machine.VNCResponse)
-    - [VirtualMachineRebootRequest](#machine.VirtualMachineRebootRequest)
-    - [VirtualMachineRebootResponse](#machine.VirtualMachineRebootResponse)
-    - [VirtualMachineScreenshotRequest](#machine.VirtualMachineScreenshotRequest)
-    - [VirtualMachineStartRequest](#machine.VirtualMachineStartRequest)
-    - [VirtualMachineStartResponse](#machine.VirtualMachineStartResponse)
-    - [VirtualMachineStopRequest](#machine.VirtualMachineStopRequest)
-    - [VirtualMachineStopResponse](#machine.VirtualMachineStopResponse)
-  
-    - [HypervisorService](#machine.HypervisorService)
   
 - [machine/image.proto](#machine/image.proto)
     - [ImageServiceCredentials](#machine.ImageServiceCredentials)
@@ -553,40 +551,6 @@ description: Talos gRPC API reference.
     - [PCIDriverRebindStatusSpec](#talos.resource.definitions.hardware.PCIDriverRebindStatusSpec)
     - [ProcessorSpec](#talos.resource.definitions.hardware.ProcessorSpec)
     - [SystemInformationSpec](#talos.resource.definitions.hardware.SystemInformationSpec)
-  
-- [resource/definitions/hypervisor/hypervisor.proto](#resource/definitions/hypervisor/hypervisor.proto)
-    - [CloudInitSpecSpec](#talos.resource.definitions.hypervisor.CloudInitSpecSpec)
-    - [CloudInitStatusSpec](#talos.resource.definitions.hypervisor.CloudInitStatusSpec)
-    - [ContentLibraryStatusSpec](#talos.resource.definitions.hypervisor.ContentLibraryStatusSpec)
-    - [VirtualMachineAgentSpec](#talos.resource.definitions.hypervisor.VirtualMachineAgentSpec)
-    - [VirtualMachineCPUPlacementSpec](#talos.resource.definitions.hypervisor.VirtualMachineCPUPlacementSpec)
-    - [VirtualMachineCPUSpec](#talos.resource.definitions.hypervisor.VirtualMachineCPUSpec)
-    - [VirtualMachineCPUTopologySpec](#talos.resource.definitions.hypervisor.VirtualMachineCPUTopologySpec)
-    - [VirtualMachineCloudInitSpec](#talos.resource.definitions.hypervisor.VirtualMachineCloudInitSpec)
-    - [VirtualMachineConsoleSpec](#talos.resource.definitions.hypervisor.VirtualMachineConsoleSpec)
-    - [VirtualMachineDiskFromImageSpec](#talos.resource.definitions.hypervisor.VirtualMachineDiskFromImageSpec)
-    - [VirtualMachineDiskProvisionSpec](#talos.resource.definitions.hypervisor.VirtualMachineDiskProvisionSpec)
-    - [VirtualMachineDiskSpec](#talos.resource.definitions.hypervisor.VirtualMachineDiskSpec)
-    - [VirtualMachineDiskStatusSpec](#talos.resource.definitions.hypervisor.VirtualMachineDiskStatusSpec)
-    - [VirtualMachineDomainSpecSpec](#talos.resource.definitions.hypervisor.VirtualMachineDomainSpecSpec)
-    - [VirtualMachineDomainStatusSpec](#talos.resource.definitions.hypervisor.VirtualMachineDomainStatusSpec)
-    - [VirtualMachineFirmwareSpec](#talos.resource.definitions.hypervisor.VirtualMachineFirmwareSpec)
-    - [VirtualMachineGuestInterfaceSpec](#talos.resource.definitions.hypervisor.VirtualMachineGuestInterfaceSpec)
-    - [VirtualMachineGuestSpec](#talos.resource.definitions.hypervisor.VirtualMachineGuestSpec)
-    - [VirtualMachineInterfaceSpec](#talos.resource.definitions.hypervisor.VirtualMachineInterfaceSpec)
-    - [VirtualMachineLifecycleSpec](#talos.resource.definitions.hypervisor.VirtualMachineLifecycleSpec)
-    - [VirtualMachineMemoryBallooningSpec](#talos.resource.definitions.hypervisor.VirtualMachineMemoryBallooningSpec)
-    - [VirtualMachineMemoryNUMASpec](#talos.resource.definitions.hypervisor.VirtualMachineMemoryNUMASpec)
-    - [VirtualMachineMemorySpec](#talos.resource.definitions.hypervisor.VirtualMachineMemorySpec)
-    - [VirtualMachinePowerOverrideSpec](#talos.resource.definitions.hypervisor.VirtualMachinePowerOverrideSpec)
-    - [VirtualMachineProfileCPUFeatureSpec](#talos.resource.definitions.hypervisor.VirtualMachineProfileCPUFeatureSpec)
-    - [VirtualMachineProfileCPUSpec](#talos.resource.definitions.hypervisor.VirtualMachineProfileCPUSpec)
-    - [VirtualMachineProfileSpecSpec](#talos.resource.definitions.hypervisor.VirtualMachineProfileSpecSpec)
-    - [VirtualMachineProfileTimersSpec](#talos.resource.definitions.hypervisor.VirtualMachineProfileTimersSpec)
-    - [VirtualMachineSpecSpec](#talos.resource.definitions.hypervisor.VirtualMachineSpecSpec)
-    - [VirtualMachineStatusSpec](#talos.resource.definitions.hypervisor.VirtualMachineStatusSpec)
-    - [VirtualMachineVCPUPinSpec](#talos.resource.definitions.hypervisor.VirtualMachineVCPUPinSpec)
-    - [VirtualMachineVideoSpec](#talos.resource.definitions.hypervisor.VirtualMachineVideoSpec)
   
 - [resource/definitions/proto/proto.proto](#resource/definitions/proto/proto.proto)
     - [LinuxIDMapping](#talos.resource.definitions.proto.LinuxIDMapping)
@@ -1243,6 +1207,449 @@ The cluster service definition.
 
 
 
+<a name="heimdall/diagnostics/diagnostics.proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## heimdall/diagnostics/diagnostics.proto
+
+
+
+<a name="heimdall.diagnostics.Certificate"></a>
+
+### Certificate
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| subject | [string](#string) |  |  |
+| issuer | [string](#string) |  |  |
+| not_before | [google.protobuf.Timestamp](#google.protobuf.Timestamp) |  |  |
+| not_after | [google.protobuf.Timestamp](#google.protobuf.Timestamp) |  |  |
+| dns_names | [string](#string) | repeated |  |
+| ip_addresses | [string](#string) | repeated |  |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckRequest"></a>
+
+### HTTPCheckRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| url | [string](#string) |  | Endpoint to check: http://, https://, tcp://host:port (TCP connect only) or tls://host:port (TCP connect and TLS handshake). |
+| timeout | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time for the whole check. Zero means 10 seconds; the maximum is 60 seconds. |
+| insecure_skip_verify | [bool](#bool) |  | Complete the TLS handshake even if the certificate does not verify. The verification result is reported either way. |
+| server_name | [string](#string) |  | Server name for TLS (SNI) and certificate verification, if it differs from the host in the URL. |
+| source | [string](#string) |  | Connect from this source address. It must belong to the node. |
+| family | [AddressFamily](#heimdall.diagnostics.AddressFamily) |  | IP version to use when the host is a name. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckResponse"></a>
+
+### HTTPCheckResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| step | [HTTPCheckStep](#heimdall.diagnostics.HTTPCheckStep) |  | Sent when a step finishes or fails. |
+| result | [HTTPCheckResult](#heimdall.diagnostics.HTTPCheckResult) |  | Sent once, at the end. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckResult"></a>
+
+### HTTPCheckResult
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| success | [bool](#bool) |  | Every step succeeded. An HTTP error status, such as 503, still counts as success, because the server answered; check status_code. |
+| error | [string](#string) |  | Why the check failed. |
+| total | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| status_code | [uint32](#uint32) |  |  |
+| status | [string](#string) |  | Status line, such as "200 OK". |
+| protocol | [string](#string) |  | Protocol of the response, such as "HTTP/1.1". |
+| body_bytes | [int64](#int64) |  | Bytes of the response body that were read. The body is discarded after 1 MiB. |
+| location | [string](#string) |  | Location header of a redirect. Redirects are not followed. |
+| remote_address | [string](#string) |  | Address the check connected to. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckStep"></a>
+
+### HTTPCheckStep
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| phase | [HTTPCheckPhase](#heimdall.diagnostics.HTTPCheckPhase) |  |  |
+| duration | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| detail | [string](#string) |  | What the step produced: the addresses of DNS, the remote address of CONNECT. |
+| error | [string](#string) |  | Why the step failed. The check stops after a failed step. |
+| tls | [TLSInfo](#heimdall.diagnostics.TLSInfo) |  | Set for the TLS step. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingReply"></a>
+
+### PingReply
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| sequence | [uint32](#uint32) |  | Sequence number of the echo request, starting from 1. |
+| from | [string](#string) |  | Address the reply or the ICMP error came from. Empty on timeout. |
+| rtt | [google.protobuf.Duration](#google.protobuf.Duration) |  | Round-trip time of the reply. |
+| ttl | [uint32](#uint32) |  | TTL (IPv4) or hop limit (IPv6) of the reply. |
+| bytes | [uint32](#uint32) |  | Size of the ICMP reply in bytes. |
+| timeout | [bool](#bool) |  | No reply arrived within the timeout. |
+| error | [string](#string) |  | ICMP error received instead of a reply, such as "destination host unreachable". |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingRequest"></a>
+
+### PingRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| target | [string](#string) |  | Host name or IP address to ping. |
+| count | [uint32](#uint32) |  | Number of echo requests to send. Zero means 4; the maximum is 1000. |
+| interval | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time between two echo requests. Zero means one second; the minimum is 200 ms. |
+| timeout | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time to wait for each reply. Zero means one second; the maximum is 10 seconds. |
+| size | [uint32](#uint32) |  | Payload size in bytes. Zero means 56; the maximum is 65000. |
+| interface | [string](#string) |  | Send from this network interface (SO_BINDTODEVICE). |
+| source | [string](#string) |  | Send from this source address. It must belong to the node. |
+| family | [AddressFamily](#heimdall.diagnostics.AddressFamily) |  | IP version to use when the target is a host name. |
+| ttl | [uint32](#uint32) |  | TTL (IPv4) or hop limit (IPv6) of the echo requests. Zero means the system default. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingResponse"></a>
+
+### PingResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| start | [PingStart](#heimdall.diagnostics.PingStart) |  | Sent once, before the first echo request. |
+| reply | [PingReply](#heimdall.diagnostics.PingReply) |  | Sent for every echo request: a reply, an ICMP error or a timeout. |
+| summary | [PingSummary](#heimdall.diagnostics.PingSummary) |  | Sent once, after the last echo request. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingStart"></a>
+
+### PingStart
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| target | [string](#string) |  | Target as given in the request. |
+| address | [string](#string) |  | Address the echo requests are sent to. |
+| size | [uint32](#uint32) |  | Payload size in bytes. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.PingSummary"></a>
+
+### PingSummary
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| sent | [uint32](#uint32) |  |  |
+| received | [uint32](#uint32) |  |  |
+| rtt_min | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| rtt_avg | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| rtt_max | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| rtt_stddev | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.ResolveRecord"></a>
+
+### ResolveRecord
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| name | [string](#string) |  |  |
+| type | [string](#string) |  |  |
+| ttl | [uint32](#uint32) |  |  |
+| value | [string](#string) |  | Record data in zone file format, such as "192.0.2.10" or "10 mail.example.com.". |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.ResolveRequest"></a>
+
+### ResolveRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| name | [string](#string) |  | Name to look up. It is queried as an absolute name; search domains are not applied. |
+| types | [string](#string) | repeated | Record types to query, such as A, AAAA, CNAME, MX, NS, PTR, SRV or TXT. Empty means A and AAAA. For PTR, name may be an IP address. |
+| server | [string](#string) |  | Query only this server (an IP address, optionally with a port) instead of the resolvers configured on the node. |
+| all_servers | [bool](#bool) |  | Query every resolver, not only until the first one answers. |
+| timeout | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time to wait for each server. Zero means two seconds; the maximum is 10 seconds. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.ResolveResponse"></a>
+
+### ResolveResponse
+ResolveResponse is the answer of one server to one query.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| server | [string](#string) |  | Server that was asked, as address:port. |
+| type | [string](#string) |  | Record type that was queried. |
+| rtt | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| rcode | [string](#string) |  | DNS response code, such as NOERROR, NXDOMAIN or SERVFAIL. Empty when no response arrived. |
+| records | [ResolveRecord](#heimdall.diagnostics.ResolveRecord) | repeated |  |
+| error | [string](#string) |  | Why the server gave no response, such as a timeout. |
+| answered | [bool](#bool) |  | The node would have used this answer: it is the first answer, in the order of the configured resolvers, which is not SERVFAIL or REFUSED. |
+| tcp | [bool](#bool) |  | The response arrived over TCP, because the UDP response was truncated. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TLSInfo"></a>
+
+### TLSInfo
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| version | [string](#string) |  | Protocol version, such as "TLS 1.3". |
+| cipher_suite | [string](#string) |  |  |
+| alpn | [string](#string) |  | Protocol chosen by ALPN. |
+| certificates | [Certificate](#heimdall.diagnostics.Certificate) | repeated | Certificates the server sent, the leaf first. |
+| verified | [bool](#bool) |  | The chain verified against the root certificates of the node. |
+| verify_error | [string](#string) |  | Why the verification failed. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteHop"></a>
+
+### TracerouteHop
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| ttl | [uint32](#uint32) |  | TTL of the probes of this hop, starting from 1. |
+| probes | [TracerouteProbe](#heimdall.diagnostics.TracerouteProbe) | repeated |  |
+| reached | [bool](#bool) |  | A probe of this hop reached the target; this is the last hop. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteProbe"></a>
+
+### TracerouteProbe
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| from | [string](#string) |  | Address the answer came from. Empty on timeout. |
+| rtt | [google.protobuf.Duration](#google.protobuf.Duration) |  |  |
+| timeout | [bool](#bool) |  | No answer arrived within the timeout. |
+| icmp | [string](#string) |  | ICMP message that answered the probe, such as "time exceeded" or "port unreachable". |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteRequest"></a>
+
+### TracerouteRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| target | [string](#string) |  | Host name or IP address to trace the route to. |
+| protocol | [TracerouteProtocol](#heimdall.diagnostics.TracerouteProtocol) |  |  |
+| max_hops | [uint32](#uint32) |  | Largest TTL to try. Zero means 30; the maximum is 64. |
+| probes | [uint32](#uint32) |  | Probes sent for every TTL. Zero means 3; the maximum is 10. |
+| timeout | [google.protobuf.Duration](#google.protobuf.Duration) |  | Time to wait for the answer to a probe. Zero means one second; the maximum is 10 seconds. |
+| port | [uint32](#uint32) |  | First destination port of UDP probes; every probe uses the next port. Zero means 33434. |
+| interface | [string](#string) |  | Send from this network interface (SO_BINDTODEVICE). |
+| source | [string](#string) |  | Send from this source address. It must belong to the node. |
+| family | [AddressFamily](#heimdall.diagnostics.AddressFamily) |  | IP version to use when the target is a host name. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteResponse"></a>
+
+### TracerouteResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| start | [TracerouteStart](#heimdall.diagnostics.TracerouteStart) |  | Sent once, before the first probe. |
+| hop | [TracerouteHop](#heimdall.diagnostics.TracerouteHop) |  | Sent after all probes of one TTL are answered or timed out. |
+
+
+
+
+
+
+<a name="heimdall.diagnostics.TracerouteStart"></a>
+
+### TracerouteStart
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| target | [string](#string) |  |  |
+| address | [string](#string) |  | Address the probes are sent to. |
+| max_hops | [uint32](#uint32) |  |  |
+| protocol | [TracerouteProtocol](#heimdall.diagnostics.TracerouteProtocol) |  |  |
+
+
+
+
+
+ <!-- end messages -->
+
+
+<a name="heimdall.diagnostics.AddressFamily"></a>
+
+### AddressFamily
+AddressFamily selects the IP version used when the target is a host name.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| ADDRESS_FAMILY_ANY | 0 | Use the first address the name resolves to. |
+| ADDRESS_FAMILY_IPV4 | 1 |  |
+| ADDRESS_FAMILY_IPV6 | 2 |  |
+
+
+
+<a name="heimdall.diagnostics.HTTPCheckPhase"></a>
+
+### HTTPCheckPhase
+HTTPCheckPhase is one step of an HTTP check.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| HTTP_CHECK_PHASE_UNSPECIFIED | 0 |  |
+| HTTP_CHECK_PHASE_DNS | 1 |  |
+| HTTP_CHECK_PHASE_CONNECT | 2 |  |
+| HTTP_CHECK_PHASE_TLS | 3 |  |
+| HTTP_CHECK_PHASE_FIRST_BYTE | 4 | From sending the request to the first byte of the response. |
+| HTTP_CHECK_PHASE_BODY | 5 | Reading the response body. |
+
+
+
+<a name="heimdall.diagnostics.TracerouteProtocol"></a>
+
+### TracerouteProtocol
+TracerouteProtocol selects the probes traceroute sends.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| TRACEROUTE_PROTOCOL_UDP | 0 | UDP datagrams to high ports, as the classic traceroute sends. |
+| TRACEROUTE_PROTOCOL_ICMP | 1 | ICMP echo requests, which pass firewalls that drop UDP. |
+
+
+ <!-- end enums -->
+
+ <!-- end HasExtensions -->
+
+
+<a name="heimdall.diagnostics.Diagnostics"></a>
+
+### Diagnostics
+Diagnostics checks the network from the node itself: it sends ICMP echo
+requests, traces the route to a host, resolves names through the resolvers
+the node uses, and checks TCP, TLS and HTTP endpoints. Every method streams
+its results as they arrive, so a slow or failing check shows its progress.
+
+The service is served by the node the request is addressed to; it does not
+fan out to several nodes.
+
+| Method Name | Request Type | Response Type | Description |
+| ----------- | ------------ | ------------- | ------------|
+| Ping | [PingRequest](#heimdall.diagnostics.PingRequest) | [PingResponse](#heimdall.diagnostics.PingResponse) stream | Ping sends ICMP echo requests to a host and streams every reply. |
+| Traceroute | [TracerouteRequest](#heimdall.diagnostics.TracerouteRequest) | [TracerouteResponse](#heimdall.diagnostics.TracerouteResponse) stream | Traceroute sends probes with growing TTL and streams every hop. |
+| Resolve | [ResolveRequest](#heimdall.diagnostics.ResolveRequest) | [ResolveResponse](#heimdall.diagnostics.ResolveResponse) stream | Resolve looks a name up through the DNS servers the node uses and streams the answer of every server it asked. |
+| HTTPCheck | [HTTPCheckRequest](#heimdall.diagnostics.HTTPCheckRequest) | [HTTPCheckResponse](#heimdall.diagnostics.HTTPCheckResponse) stream | HTTPCheck connects to an endpoint and streams the timing of every step: name lookup, TCP connect, TLS handshake and HTTP request. |
+
+ <!-- end services -->
+
+
+
 <a name="inspect/inspect.proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
@@ -1331,168 +1738,6 @@ InspectService provides auxiliary API to inspect OS internals.
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | ControllerRuntimeDependencies | [.google.protobuf.Empty](#google.protobuf.Empty) | [ControllerRuntimeDependenciesResponse](#inspect.ControllerRuntimeDependenciesResponse) |  |
-
- <!-- end services -->
-
-
-
-<a name="machine/contentlibrary.proto"></a>
-<p align="right"><a href="#top">Top</a></p>
-
-## machine/contentlibrary.proto
-
-
-
-<a name="machine.ContentLibraryServiceDeleteRequest"></a>
-
-### ContentLibraryServiceDeleteRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| library_id | [string](#string) |  | ID of the content library to delete from. |
-| name | [string](#string) |  | Remove only this name, retaining the immutable object. |
-| sha256 | [string](#string) |  | Remove the object identified by "sha256:<hex>". |
-| force | [bool](#bool) |  | Remove all symlinks to the selected object before deleting it. Valid only with a sha256 target; otherwise existing links prevent deletion. |
-
-
-
-
-
-
-<a name="machine.ContentLibraryServiceDeleteResponse"></a>
-
-### ContentLibraryServiceDeleteResponse
-
-
-
-
-
-
-
-<a name="machine.ContentLibraryServiceListRequest"></a>
-
-### ContentLibraryServiceListRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| library_id | [string](#string) |  | ID of the content library to list. |
-
-
-
-
-
-
-<a name="machine.ContentLibraryServiceListResponse"></a>
-
-### ContentLibraryServiceListResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| sha256 | [string](#string) |  | Canonical immutable object identity. |
-| size | [uint64](#uint64) |  | Size of the object in bytes. |
-| names | [string](#string) | repeated | Sorted aliases referring to this object (may be empty). |
-
-
-
-
-
-
-<a name="machine.ContentLibraryServiceUploadDigests"></a>
-
-### ContentLibraryServiceUploadDigests
-ContentLibraryServiceUploadDigests are the digests of what an upload carried.
-
-They are computed over everything the node received, under every algorithm the API can verify,
-whether or not the contents were stored: they are carried by the response of an upload which
-succeeded, and by the details of the error of one which completed and was then refused.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| sha256 | [string](#string) |  | Digest of the contents, as "sha256:<hex>". |
-
-
-
-
-
-
-<a name="machine.ContentLibraryServiceUploadInfo"></a>
-
-### ContentLibraryServiceUploadInfo
-ContentLibraryServiceUploadInfo is the metadata of an upload.
-
-It is sent as the first message of the Upload stream.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| library_id | [string](#string) |  | ID of the content library to upload to. |
-| name | [string](#string) |  | Name of the file within the library. |
-| digest | [string](#string) |  | Expected digest of the contents, as "sha256:<hex>".<br><br>Optional: when it is set, the upload is rejected unless the contents hash to it. |
-
-
-
-
-
-
-<a name="machine.ContentLibraryServiceUploadRequest"></a>
-
-### ContentLibraryServiceUploadRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| info | [ContentLibraryServiceUploadInfo](#machine.ContentLibraryServiceUploadInfo) |  | Metadata of the upload, sent as the first message. |
-| chunk | [common.Data](#common.Data) |  | Chunk of the file contents. |
-
-
-
-
-
-
-<a name="machine.ContentLibraryServiceUploadResponse"></a>
-
-### ContentLibraryServiceUploadResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  | Name of the uploaded file. |
-| size | [uint64](#uint64) |  | Size of the uploaded file in bytes. |
-| digests | [ContentLibraryServiceUploadDigests](#machine.ContentLibraryServiceUploadDigests) |  | Digests of the contents stored. |
-
-
-
-
-
- <!-- end messages -->
-
- <!-- end enums -->
-
- <!-- end HasExtensions -->
-
-
-<a name="machine.ContentLibraryService"></a>
-
-### ContentLibraryService
-The ContentLibraryService manages the contents of content libraries.
-
-Content libraries store virtual machine images; they are declared with the
-ContentLibraryConfig document and backed by a volume.
-
-| Method Name | Request Type | Response Type | Description |
-| ----------- | ------------ | ------------- | ------------|
-| List | [ContentLibraryServiceListRequest](#machine.ContentLibraryServiceListRequest) | [ContentLibraryServiceListResponse](#machine.ContentLibraryServiceListResponse) stream | One SHA256 object and the names currently attached to it. |
-| Upload | [ContentLibraryServiceUploadRequest](#machine.ContentLibraryServiceUploadRequest) stream | [ContentLibraryServiceUploadResponse](#machine.ContentLibraryServiceUploadResponse) | Upload a file to a content library. |
-| Delete | [ContentLibraryServiceDeleteRequest](#machine.ContentLibraryServiceDeleteRequest) | [ContentLibraryServiceDeleteResponse](#machine.ContentLibraryServiceDeleteResponse) | Delete removes an alias or explicitly deletes a SHA256 object. Object deletion refuses existing aliases unless force is set. |
 
  <!-- end services -->
 
@@ -1618,223 +1863,6 @@ DebugService provides debugging and inspection capabilities for a Talos node.
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | ContainerRun | [DebugContainerRunRequest](#machine.DebugContainerRunRequest) stream | [DebugContainerRunResponse](#machine.DebugContainerRunResponse) stream | ContainerRun runs a debug container, attaches to it, and streams I/O. |
-
- <!-- end services -->
-
-
-
-<a name="machine/hypervisor.proto"></a>
-<p align="right"><a href="#top">Top</a></p>
-
-## machine/hypervisor.proto
-
-
-
-<a name="machine.ConsoleAttach"></a>
-
-### ConsoleAttach
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="machine.ConsoleRequest"></a>
-
-### ConsoleRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| attach | [ConsoleAttach](#machine.ConsoleAttach) |  |  |
-| stdin_data | [bytes](#bytes) |  |  |
-
-
-
-
-
-
-<a name="machine.ConsoleResponse"></a>
-
-### ConsoleResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| stdout_data | [bytes](#bytes) |  |  |
-
-
-
-
-
-
-<a name="machine.VNCAttach"></a>
-
-### VNCAttach
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="machine.VNCRequest"></a>
-
-### VNCRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| attach | [VNCAttach](#machine.VNCAttach) |  |  |
-| data | [bytes](#bytes) |  |  |
-
-
-
-
-
-
-<a name="machine.VNCResponse"></a>
-
-### VNCResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| data | [bytes](#bytes) |  |  |
-
-
-
-
-
-
-<a name="machine.VirtualMachineRebootRequest"></a>
-
-### VirtualMachineRebootRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  | Name of the virtual machine, which must be running. |
-| force | [bool](#bool) |  | Destroy the domain instead of asking the guest to restart itself.<br><br>Unset asks the guest, so pulling the plug on it is something a caller opts into. |
-
-
-
-
-
-
-<a name="machine.VirtualMachineRebootResponse"></a>
-
-### VirtualMachineRebootResponse
-
-
-
-
-
-
-
-<a name="machine.VirtualMachineScreenshotRequest"></a>
-
-### VirtualMachineScreenshotRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  | Name of the virtual machine, which must be running. |
-| max_width | [uint32](#uint32) |  | Maximum width of the image in pixels, or 0 for no bound. The image is scaled down to fit within max_width × max_height, keeping its aspect ratio. It is never enlarged: an image which already fits is returned at its native resolution. |
-| max_height | [uint32](#uint32) |  | Maximum height of the image in pixels, or 0 for no bound. See max_width. |
-
-
-
-
-
-
-<a name="machine.VirtualMachineStartRequest"></a>
-
-### VirtualMachineStartRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  | Name of the virtual machine, identified by its VirtualMachineSpec resource. |
-
-
-
-
-
-
-<a name="machine.VirtualMachineStartResponse"></a>
-
-### VirtualMachineStartResponse
-
-
-
-
-
-
-
-<a name="machine.VirtualMachineStopRequest"></a>
-
-### VirtualMachineStopRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  | Name of the virtual machine, identified by its VirtualMachineSpec resource. |
-| force | [bool](#bool) |  | Destroy the domain instead of asking the guest to power itself off.<br><br>Unset asks the guest, so pulling the plug on it is something a caller opts into. |
-
-
-
-
-
-
-<a name="machine.VirtualMachineStopResponse"></a>
-
-### VirtualMachineStopResponse
-
-
-
-
-
-
- <!-- end messages -->
-
- <!-- end enums -->
-
- <!-- end HasExtensions -->
-
-
-<a name="machine.HypervisorService"></a>
-
-### HypervisorService
-HypervisorService exposes virtual machine APIs.
-
-| Method Name | Request Type | Response Type | Description |
-| ----------- | ------------ | ------------- | ------------|
-| ConsoleStream | [ConsoleRequest](#machine.ConsoleRequest) stream | [ConsoleResponse](#machine.ConsoleResponse) stream | ConsoleStream attaches exclusively to one managed VM's live serial console. The first request must be an attach with a nonempty name; subsequent requests must contain stdin_data, at most 64 KiB per frame. Bytes pass through unchanged. Client input EOF (half-close), cancellation, or guest EOF detaches the session. Only live output is sent: there is no replay, persistent log, or resize support. |
-| VNCStream | [VNCRequest](#machine.VNCRequest) stream | [VNCResponse](#machine.VNCResponse) stream | VNCStream attaches exclusively to one managed VM's live VNC endpoint. The first request must attach a nonempty name; subsequent requests contain opaque data, at most 64 KiB per frame. RFB negotiation is end-to-end. Input EOF, cancellation, or guest EOF detaches; serial attachment is separate. |
-| Start | [VirtualMachineStartRequest](#machine.VirtualMachineStartRequest) | [VirtualMachineStartResponse](#machine.VirtualMachineStartResponse) | Start temporarily overrides a virtual machine's power state to running for the current host boot. The machine configuration is unchanged; a host reboot drops the override. |
-| Stop | [VirtualMachineStopRequest](#machine.VirtualMachineStopRequest) | [VirtualMachineStopResponse](#machine.VirtualMachineStopResponse) | Stop temporarily overrides a virtual machine's power state to stopped for the current host boot. The machine configuration is unchanged; a host reboot drops the override. |
-| Reboot | [VirtualMachineRebootRequest](#machine.VirtualMachineRebootRequest) | [VirtualMachineRebootResponse](#machine.VirtualMachineRebootResponse) | Reboot restarts a running virtual machine, leaving the machine configuration alone. |
-| Screenshot | [VirtualMachineScreenshotRequest](#machine.VirtualMachineScreenshotRequest) | [.common.Data](#common.Data) stream | Screenshot captures the current display of a running virtual machine. The image is PNG, streamed in chunks. It is at the guest's native resolution, unless the request bounds its size, in which case it is scaled down to fit, keeping its aspect ratio. An error after the first chunk aborts the stream, and the received data must be discarded. |
 
  <!-- end services -->
 
@@ -9748,606 +9776,6 @@ SystemInformationSpec represents the system information obtained from smbios.
 | wake_up_type | [string](#string) |  |  |
 | sku_number | [string](#string) |  |  |
 | bios_version | [string](#string) |  |  |
-
-
-
-
-
- <!-- end messages -->
-
- <!-- end enums -->
-
- <!-- end HasExtensions -->
-
- <!-- end services -->
-
-
-
-<a name="resource/definitions/hypervisor/hypervisor.proto"></a>
-<p align="right"><a href="#top">Top</a></p>
-
-## resource/definitions/hypervisor/hypervisor.proto
-
-
-
-<a name="talos.resource.definitions.hypervisor.CloudInitSpecSpec"></a>
-
-### CloudInitSpecSpec
-CloudInitSpecSpec carries opaque payload bytes (strings preserve verbatim content).
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| pool | [string](#string) |  |  |
-| meta_data | [string](#string) |  |  |
-| user_data | [string](#string) |  |  |
-| network_config | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.CloudInitStatusSpec"></a>
-
-### CloudInitStatusSpec
-CloudInitStatusSpec never contains the raw guest seed.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| virtual_machine | [string](#string) |  |  |
-| pool | [string](#string) |  |  |
-| name | [string](#string) |  |  |
-| path | [string](#string) |  | Path and VolumeID pin the backing identity and prevent stale readiness across remounts. |
-| volume_id | [string](#string) |  |  |
-| digest | [string](#string) |  |  |
-| size_bytes | [uint64](#uint64) |  |  |
-| input_digest | [string](#string) |  |  |
-| observed_generation | [string](#string) |  |  |
-| phase | [talos.resource.definitions.enums.HypervisorCloudInitPhase](#talos.resource.definitions.enums.HypervisorCloudInitPhase) |  |  |
-| error | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.ContentLibraryStatusSpec"></a>
-
-### ContentLibraryStatusSpec
-ContentLibraryStatusSpec is the spec for ContentLibraryStatus.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| volume_id | [string](#string) |  | VolumeID is the block volume ID of the volume backing the library, e.g. "u-vm-images".<br><br>Deprecated: use VolumeName. Still populated for compatibility with older clients and nodes. |
-| path | [string](#string) |  | Path is the absolute path of the library's contents, the target the backing volume is mounted at.<br><br>Only meaningful when Ready. |
-| phase | [talos.resource.definitions.enums.HypervisorContentLibraryPhase](#talos.resource.definitions.enums.HypervisorContentLibraryPhase) |  | Phase is Ready once the backing volume is mounted. |
-| error | [string](#string) |  | Error describes why the library is not ready. |
-| fingerprint | [string](#string) |  | Fingerprint changes whenever the files in the library do (name, size, modification time). |
-| volume_name | [string](#string) |  | VolumeName is the name of the user, existing or external volume backing the library, e.g. "vm-images". |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineAgentSpec"></a>
-
-### VirtualMachineAgentSpec
-VirtualMachineAgentSpec describes the qemu-guest-agent channel attached to the guest.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| enabled | [bool](#bool) |  | Enabled attaches the org.qemu.guest_agent.0 virtio-serial channel to the domain. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineCPUPlacementSpec"></a>
-
-### VirtualMachineCPUPlacementSpec
-VirtualMachineCPUPlacementSpec is the spec for VirtualMachineCPUPlacement.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| partition | [string](#string) |  |  |
-| slice | [string](#string) |  |  |
-| exclusive | [bool](#bool) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineCPUSpec"></a>
-
-### VirtualMachineCPUSpec
-VirtualMachineCPUSpec describes the desired virtual CPUs and the host CPU time they may consume.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| count | [uint32](#uint32) |  |  |
-| limit | [uint64](#uint64) |  | Limit is the whole-domain host CPU ceiling in millicores; zero means unlimited. |
-| pins | [VirtualMachineVCPUPinSpec](#talos.resource.definitions.hypervisor.VirtualMachineVCPUPinSpec) | repeated | Pins are the per-vCPU host CPU pins; an unlisted vCPU is unpinned. |
-| emulator_pin | [string](#string) |  | EmulatorPin is the host CPU list the emulator threads are pinned to; empty means unpinned. |
-| topology | [VirtualMachineCPUTopologySpec](#talos.resource.definitions.hypervisor.VirtualMachineCPUTopologySpec) |  | Topology is the guest-visible CPU geometry; nil leaves it to libvirt. |
-| slice | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineCPUTopologySpec"></a>
-
-### VirtualMachineCPUTopologySpec
-VirtualMachineCPUTopologySpec describes the sockets, cores and threads presented to the guest.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| sockets | [uint32](#uint32) |  |  |
-| cores | [uint32](#uint32) |  |  |
-| threads | [uint32](#uint32) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineCloudInitSpec"></a>
-
-### VirtualMachineCloudInitSpec
-VirtualMachineCloudInitSpec is backend-neutral guest seed intent.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| pool | [string](#string) |  |  |
-| meta_data | [string](#string) |  |  |
-| user_data | [string](#string) |  |  |
-| network_config | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineConsoleSpec"></a>
-
-### VirtualMachineConsoleSpec
-VirtualMachineConsoleSpec describes requested guest consoles.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| serial | [bool](#bool) |  |  |
-| vnc | [bool](#bool) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineDiskFromImageSpec"></a>
-
-### VirtualMachineDiskFromImageSpec
-VirtualMachineDiskFromImageSpec identifies an image in a content library.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| library | [string](#string) |  |  |
-| file | [string](#string) |  |  |
-| digest | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineDiskProvisionSpec"></a>
-
-### VirtualMachineDiskProvisionSpec
-VirtualMachineDiskProvisionSpec names exactly one volume-content source.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| blank | [bool](#bool) |  |  |
-| from_image | [VirtualMachineDiskFromImageSpec](#talos.resource.definitions.hypervisor.VirtualMachineDiskFromImageSpec) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineDiskSpec"></a>
-
-### VirtualMachineDiskSpec
-VirtualMachineDiskSpec describes a disk before its volume has a host source.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  |  |
-| pool | [string](#string) |  |  |
-| size | [uint64](#uint64) |  |  |
-| format | [string](#string) |  |  |
-| bus | [string](#string) |  |  |
-| type | [string](#string) |  |  |
-| boot_order | [uint32](#uint32) |  |  |
-| provision | [VirtualMachineDiskProvisionSpec](#talos.resource.definitions.hypervisor.VirtualMachineDiskProvisionSpec) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineDiskStatusSpec"></a>
-
-### VirtualMachineDiskStatusSpec
-VirtualMachineDiskStatusSpec is the spec for VirtualMachineDiskStatus.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| virtual_machine | [string](#string) |  | VirtualMachine is the name of the virtual machine the disk belongs to. |
-| name | [string](#string) |  | Name is the disk's name within that virtual machine. |
-| source_path | [string](#string) |  | SourcePath is the absolute host path libvirt opens.<br><br>Only meaningful when Ready. |
-| format | [string](#string) |  | Format is the on-host format of SourcePath, as libvirt's disk driver type.<br><br>Only meaningful when Ready. |
-| read_only | [bool](#bool) |  | ReadOnly is true when the guest must not write to the source. |
-| phase | [talos.resource.definitions.enums.HypervisorVirtualMachineDiskPhase](#talos.resource.definitions.enums.HypervisorVirtualMachineDiskPhase) |  | Phase reports whether the source may be attached or observation is unavailable. |
-| error | [string](#string) |  | Error describes why the disk is not ready. |
-| image | [VirtualMachineDiskFromImageSpec](#talos.resource.definitions.hypervisor.VirtualMachineDiskFromImageSpec) |  | Image is the content library image this status resolved. |
-| pool | [string](#string) |  | Pool is the storage pool the disk's volume lives in, for a disk provisioned into one.<br><br>Stamped whether or not the disk resolved, so a failed one still names what it was for. That is what lets a pool a running guest is reading from be recognized as in use: a status which did not resolve has no SourcePath to go on. |
-| volume | [string](#string) |  | Volume is the name of that volume within the pool.<br><br>Stamped whether or not the disk resolved, for the same reason as Pool. |
-| size | [uint64](#uint64) |  | Size is the volume's actual logical capacity in bytes.<br><br>It may exceed the size configured: a volume is never shrunk. |
-| blank | [bool](#bool) |  | Blank is true when the disk was provisioned as an empty volume. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineDomainSpecSpec"></a>
-
-### VirtualMachineDomainSpecSpec
-VirtualMachineDomainSpecSpec is the spec for VirtualMachineDomainSpec.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| domain_xml | [string](#string) |  | DomainXML is the libvirt domain description used to start the guest. |
-| power_state | [string](#string) |  | PowerState selects running or stopped transient-domain behavior. |
-| disks | [string](#string) | repeated | Disks lists the IDs of the VirtualMachineDiskStatus resources DomainXML attaches.<br><br>It is what the controller which starts the domain holds against, rather than the virtual machine's configuration, which moves ahead of the definition libvirt is running. |
-| cloud_init | [string](#string) |  | CloudInit identifies the seed status this domain has attached and must hold. |
-| observed_generation | [string](#string) |  | ObservedGeneration identifies the producer spec and power override used to render this definition. |
-| stop_mode | [string](#string) |  | StopMode selects whether a stop asks the guest to power off or destroys the domain.<br><br>Carried alongside PowerState rather than read off the virtual machine's configuration, so that the way a domain is taken down is the one which was declared for the definition that is running, and so that the controller which withdraws an unrenderable definition can demand a stop the guest cannot refuse. |
-| stop_request | [string](#string) |  | StopRequest identifies the immutable stop whose shutdown delivery is being tracked. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineDomainStatusSpec"></a>
-
-### VirtualMachineDomainStatusSpec
-VirtualMachineDomainStatusSpec describes a domain as observed in libvirt.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| uuid | [string](#string) |  |  |
-| power_state | [talos.resource.definitions.enums.HypervisorhelpersVirtualMachinePowerState](#talos.resource.definitions.enums.HypervisorhelpersVirtualMachinePowerState) |  |  |
-| error | [string](#string) |  |  |
-| state | [uint32](#uint32) |  |  |
-| max_memory_ki_b | [uint64](#uint64) |  |  |
-| memory_ki_b | [uint64](#uint64) |  |  |
-| vcp_us | [uint32](#uint32) |  |  |
-| interfaces | [VirtualMachineGuestInterfaceSpec](#talos.resource.definitions.hypervisor.VirtualMachineGuestInterfaceSpec) | repeated |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineFirmwareSpec"></a>
-
-### VirtualMachineFirmwareSpec
-VirtualMachineFirmwareSpec describes firmware selection without host firmware paths.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| type | [string](#string) |  |  |
-| secure_boot | [bool](#bool) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineGuestInterfaceSpec"></a>
-
-### VirtualMachineGuestInterfaceSpec
-VirtualMachineGuestInterfaceSpec is one guest interface reported by the qemu-guest-agent.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  |  |
-| hardware_addr | [string](#string) |  |  |
-| ip_addresses | [common.NetIPPrefix](#common.NetIPPrefix) | repeated |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineGuestSpec"></a>
-
-### VirtualMachineGuestSpec
-VirtualMachineGuestSpec describes guest-side features that need host-side plumbing.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| agent | [VirtualMachineAgentSpec](#talos.resource.definitions.hypervisor.VirtualMachineAgentSpec) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineInterfaceSpec"></a>
-
-### VirtualMachineInterfaceSpec
-VirtualMachineInterfaceSpec describes a network interface attached to a host link.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  | Name of the virtual machine interface config (not reflected in the guest) |
-| link | [string](#string) |  | Link identifier, as seen from the host |
-| hardware_addr | [string](#string) |  | HardwareAddr is the address presented to the guest.<br><br>Empty when it is to be derived from the virtual machine and interface names. |
-| trust_guest_rx_filters | [bool](#bool) |  | TrustGuestRxFilters applies the guest's receive filter updates to the host-side macvtap device, so IPv6 multicast (NDP, DHCPv6) can reach the guest. The guest can then also set the device's MAC to any address and turn on promiscuous or all-multicast mode, which propagates to the host link. |
-| attachment | [string](#string) |  | Attachment is how the interface is attached to the host link: macvtap or bridge. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineLifecycleSpec"></a>
-
-### VirtualMachineLifecycleSpec
-VirtualMachineLifecycleSpec is the spec for VirtualMachineLifecycle.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| shutdown_deadline | [google.protobuf.Timestamp](#google.protobuf.Timestamp) |  | ShutdownDeadline is set when the resource is torn down: all virtual machines have to be stopped by then. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineMemoryBallooningSpec"></a>
-
-### VirtualMachineMemoryBallooningSpec
-VirtualMachineMemoryBallooningSpec describes the desired memory ballooning state.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| enabled | [bool](#bool) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineMemoryNUMASpec"></a>
-
-### VirtualMachineMemoryNUMASpec
-VirtualMachineMemoryNUMASpec places the guest memory on host NUMA nodes.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| mode | [string](#string) |  |  |
-| nodes | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineMemorySpec"></a>
-
-### VirtualMachineMemorySpec
-VirtualMachineMemorySpec describes the desired guest memory.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| size | [uint64](#uint64) |  | Size is the guest memory size in bytes. |
-| ballooning | [VirtualMachineMemoryBallooningSpec](#talos.resource.definitions.hypervisor.VirtualMachineMemoryBallooningSpec) |  |  |
-| numa | [VirtualMachineMemoryNUMASpec](#talos.resource.definitions.hypervisor.VirtualMachineMemoryNUMASpec) |  | NUMA is the host NUMA placement of the guest memory; nil leaves placement to the host. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachinePowerOverrideSpec"></a>
-
-### VirtualMachinePowerOverrideSpec
-VirtualMachinePowerOverrideSpec describes the power state a virtual machine is driven towards.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| power_state | [string](#string) |  | PowerState overrides the configured power state. |
-| stop_request | [string](#string) |  | StopRequest is the stop asked for, encoded as "<mode>/<id>"; empty unless stopped. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineProfileCPUFeatureSpec"></a>
-
-### VirtualMachineProfileCPUFeatureSpec
-VirtualMachineProfileCPUFeatureSpec defines a guest CPU feature policy.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  |  |
-| policy | [talos.resource.definitions.enums.HypervisorhelpersVirtualMachineProfileCPUFeaturePolicy](#talos.resource.definitions.enums.HypervisorhelpersVirtualMachineProfileCPUFeaturePolicy) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineProfileCPUSpec"></a>
-
-### VirtualMachineProfileCPUSpec
-VirtualMachineProfileCPUSpec defines a guest-visible CPU model.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| mode | [talos.resource.definitions.enums.HypervisorhelpersVirtualMachineProfileCPUMode](#talos.resource.definitions.enums.HypervisorhelpersVirtualMachineProfileCPUMode) |  |  |
-| model | [string](#string) |  |  |
-| fallback | [string](#string) |  |  |
-| features | [VirtualMachineProfileCPUFeatureSpec](#talos.resource.definitions.hypervisor.VirtualMachineProfileCPUFeatureSpec) | repeated |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineProfileSpecSpec"></a>
-
-### VirtualMachineProfileSpecSpec
-VirtualMachineProfileSpecSpec is the spec for VirtualMachineProfileSpec.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| builtin | [bool](#bool) |  |  |
-| machine | [string](#string) |  |  |
-| cpu | [VirtualMachineProfileCPUSpec](#talos.resource.definitions.hypervisor.VirtualMachineProfileCPUSpec) |  |  |
-| timers | [VirtualMachineProfileTimersSpec](#talos.resource.definitions.hypervisor.VirtualMachineProfileTimersSpec) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineProfileTimersSpec"></a>
-
-### VirtualMachineProfileTimersSpec
-VirtualMachineProfileTimersSpec defines the guest-visible platform timers.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| hpet | [bool](#bool) |  |  |
-| rtc_tick_policy | [talos.resource.definitions.enums.HypervisorhelpersVirtualMachineProfileRTCTickPolicy](#talos.resource.definitions.enums.HypervisorhelpersVirtualMachineProfileRTCTickPolicy) |  |  |
-| pit_tick_policy | [talos.resource.definitions.enums.HypervisorhelpersVirtualMachineProfilePITTickPolicy](#talos.resource.definitions.enums.HypervisorhelpersVirtualMachineProfilePITTickPolicy) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineSpecSpec"></a>
-
-### VirtualMachineSpecSpec
-VirtualMachineSpecSpec is the spec for VirtualMachineSpec.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| cpu | [VirtualMachineCPUSpec](#talos.resource.definitions.hypervisor.VirtualMachineCPUSpec) |  |  |
-| memory | [VirtualMachineMemorySpec](#talos.resource.definitions.hypervisor.VirtualMachineMemorySpec) |  |  |
-| power_state | [string](#string) |  | PowerState is the producer's intent, before temporary power overrides. |
-| firmware | [VirtualMachineFirmwareSpec](#talos.resource.definitions.hypervisor.VirtualMachineFirmwareSpec) |  |  |
-| console | [VirtualMachineConsoleSpec](#talos.resource.definitions.hypervisor.VirtualMachineConsoleSpec) |  |  |
-| disks | [VirtualMachineDiskSpec](#talos.resource.definitions.hypervisor.VirtualMachineDiskSpec) | repeated |  |
-| interfaces | [VirtualMachineInterfaceSpec](#talos.resource.definitions.hypervisor.VirtualMachineInterfaceSpec) | repeated |  |
-| cloud_init | [VirtualMachineCloudInitSpec](#talos.resource.definitions.hypervisor.VirtualMachineCloudInitSpec) |  |  |
-| guest | [VirtualMachineGuestSpec](#talos.resource.definitions.hypervisor.VirtualMachineGuestSpec) |  |  |
-| video | [VirtualMachineVideoSpec](#talos.resource.definitions.hypervisor.VirtualMachineVideoSpec) |  | Video is the graphics device presented to the guest. |
-| profile | [string](#string) |  | Profile names the guest hardware profile; empty selects the builtin host profile. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineStatusSpec"></a>
-
-### VirtualMachineStatusSpec
-VirtualMachineStatusSpec describes observed power state and reconciliation stage.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| power_state | [talos.resource.definitions.enums.HypervisorhelpersVirtualMachinePowerState](#talos.resource.definitions.enums.HypervisorhelpersVirtualMachinePowerState) |  | PowerState is the matched domain's observed power, or unknown when no domain was observed. |
-| stage | [talos.resource.definitions.enums.HypervisorhelpersVirtualMachineStage](#talos.resource.definitions.enums.HypervisorhelpersVirtualMachineStage) |  | Stage distinguishes unknown observation, convergence, readiness, and observed obstacles. |
-| error | [string](#string) |  | Error describes an observation failure or obstacle, when known. |
-| addresses | [string](#string) | repeated | Addresses is the flat list of guest IP addresses in CIDR form, as reported by qemu-guest-agent. |
-| interfaces | [VirtualMachineGuestInterfaceSpec](#talos.resource.definitions.hypervisor.VirtualMachineGuestInterfaceSpec) | repeated | Interfaces is the per-interface view returned by qemu-guest-agent. |
-| observed_generation | [string](#string) |  | ObservedGeneration identifies the effective intent and exact domain incarnation and version this status was composed from. |
-| state_since | [google.protobuf.Timestamp](#google.protobuf.Timestamp) |  | StateSince is when PowerState or Stage last changed: how long the VM has been in its current state. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineVCPUPinSpec"></a>
-
-### VirtualMachineVCPUPinSpec
-VirtualMachineVCPUPinSpec pins one guest vCPU to a host CPU list.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| vcpu | [uint32](#uint32) |  |  |
-| cp_us | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="talos.resource.definitions.hypervisor.VirtualMachineVideoSpec"></a>
-
-### VirtualMachineVideoSpec
-VirtualMachineVideoSpec describes the virtual graphics device.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| model | [string](#string) |  |  |
-| vram_mi_b | [uint32](#uint32) |  |  |
-| enabled | [bool](#bool) |  | Enabled is resolved from the configuration: a VNC console always enables it. |
 
 
 

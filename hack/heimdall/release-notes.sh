@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Writes the release notes of a HeimdallOS release in Markdown to stdout.
+#
+# The change list covers the commits since the previous HeimdallOS release,
+# or since the fork from Talos Linux for the first release, grouped by the
+# Conventional Commit type of their subject.
+#
+# Usage: hack/heimdall/release-notes.sh <version> <commit> [images-file]
+#
+# images-file lists one published image reference with its digest per line;
+# the workflow writes it after pushing the images.
+
+set -euo pipefail
+
+# The last commit taken from siderolabs/talos before the fork.
+FORK_POINT="${FORK_POINT:-60990b12d8c5914b9ae0cdfd45632d81d3342342}"
+REPOSITORY="${GITHUB_REPOSITORY:-HeimdallOS/heimdall}"
+
+VERSION="${1:?usage: $0 <version> <commit> [images-file]}"
+COMMIT="${2:?usage: $0 <version> <commit> [images-file]}"
+IMAGES_FILE="${3:-}"
+
+# Talos release tags are not reachable from our main branch, so the closest
+# reachable v* tag, if any, is a previous HeimdallOS release.
+PREVIOUS="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${COMMIT}^" 2>/dev/null || true)"
+
+if [[ -n "${PREVIOUS}" ]]; then
+  RANGE="${PREVIOUS}..${COMMIT}"
+  SINCE="since ${PREVIOUS}"
+else
+  RANGE="${FORK_POINT}..${COMMIT}"
+  SINCE="since the fork from Talos Linux"
+fi
+
+# Major and minor version of the Talos release this one is compatible with.
+COMPAT="$(sed -E 's/^v([0-9]+)\.([0-9]+)\..*/\1.\2/' <<< "${VERSION}")"
+
+INSTALLER="ghcr.io/heimdallos/installer:${VERSION}"
+
+cat <<EOF
+HeimdallOS ${VERSION} is built from commit \`${COMMIT:0:12}\`. HeimdallOS is a community fork of Talos Linux and keeps its API and machine configuration format, so this release works with configurations written for Talos ${COMPAT} and is managed with the same tools.
+
+## Install and upgrade
+
+HeimdallOS does not ship its own command-line client. Use \`talosctl\` ${COMPAT} from the Talos Linux releases: it talks to HeimdallOS nodes through the same API.
+
+To install a new node, boot it from \`metal-amd64.iso\` or write \`metal-amd64.raw.zst\` to its disk, then apply a machine configuration that sets the installer image:
+
+\`\`\`yaml
+machine:
+  install:
+    image: ${INSTALLER}
+\`\`\`
+
+A node that runs Talos Linux or an earlier HeimdallOS release moves to this one with an ordinary upgrade, following the same rules for version steps as a Talos upgrade:
+
+\`\`\`bash
+talosctl upgrade --nodes <node> --image ${INSTALLER}
+\`\`\`
+
+The discovery service registry is off by default in HeimdallOS, so a new cluster does not send its member list to a hosted service. Set \`cluster.discovery.registries.service.endpoint\` or add a \`DiscoveryServiceConfig\` document to use a discovery service you run.
+
+## Container images
+
+EOF
+
+if [[ -n "${IMAGES_FILE}" && -s "${IMAGES_FILE}" ]]; then
+  echo '```text'
+  cat "${IMAGES_FILE}"
+  echo '```'
+else
+  echo "The images are published under \`ghcr.io/heimdallos\` with the tag \`${VERSION}\`."
+fi
+
+cat <<EOF
+
+## Verify the release
+
+Every image and every file of this release is signed with Sigstore keyless signing from the release workflow of \`${REPOSITORY}\`. The installer image also carries its SPDX software bill of materials as a signed attestation.
+
+\`\`\`bash
+cosign verify ${INSTALLER} \\
+  --certificate-identity-regexp '^https://github.com/${REPOSITORY}/\.github/workflows/heimdall-release\.yaml@' \\
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify-blob sha256sum.txt --bundle sha256sum.txt.bundle \\
+  --certificate-identity-regexp '^https://github.com/${REPOSITORY}/\.github/workflows/heimdall-release\.yaml@' \\
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum --check --ignore-missing sha256sum.txt
+\`\`\`
+
+## Changes ${SINCE}
+
+EOF
+
+declare -A TITLES=(
+  [feat]="New features"
+  [fix]="Bug fixes"
+  [perf]="Performance"
+  [docs]="Documentation"
+  [ci]="Build and release"
+  [build]="Build and release"
+  [other]="Other changes"
+)
+
+ORDER=(feat fix perf docs ci other)
+
+declare -A SECTIONS=()
+
+while IFS= read -r subject; do
+  type="$(sed -nE 's/^([a-z]+)(\([^)]*\))?!?:.*/\1/p' <<< "${subject}")"
+
+  case "${type}" in
+    feat|fix|perf|docs|ci) ;;
+    build) type=ci ;;
+    *) type=other ;;
+  esac
+
+  SECTIONS[${type}]+="- ${subject}"$'\n'
+done < <(git log --no-merges --format='%s' "${RANGE}")
+
+for type in "${ORDER[@]}"; do
+  if [[ -n "${SECTIONS[${type}]:-}" ]]; then
+    printf '### %s\n\n%s\n' "${TITLES[${type}]}" "${SECTIONS[${type}]}"
+  fi
+done

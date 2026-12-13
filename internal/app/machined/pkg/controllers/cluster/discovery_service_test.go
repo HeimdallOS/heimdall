@@ -36,12 +36,19 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/runtime"
 )
 
+// testDiscoveryServiceEndpoint is a public discovery service the tests register against. HeimdallOS
+// has no default endpoint (constants.DefaultDiscoveryServiceEndpoint is empty), so the tests name one.
+//
+// TODO: switch to a HeimdallOS discovery service once one is deployed, see
+// https://github.com/HeimdallOS/heimdall/issues/19.
+const testDiscoveryServiceEndpoint = "https://discovery.talos.dev/"
+
 type DiscoveryServiceSuite struct {
 	ctest.DefaultSuite
 }
 
 func (suite *DiscoveryServiceSuite) TestReconcile() {
-	normalizedEndpoint, isInsecure, err := clustertypes.NormalizeEndpoint(constants.DefaultDiscoveryServiceEndpoint)
+	normalizedEndpoint, isInsecure, err := clustertypes.NormalizeEndpoint(testDiscoveryServiceEndpoint)
 	suite.Require().NoError(err)
 
 	clusterIDRaw := make([]byte, constants.DefaultClusterIDSize)
@@ -285,7 +292,7 @@ func (suite *DiscoveryServiceSuite) TestReconcile() {
 }
 
 func (suite *DiscoveryServiceSuite) TestDisable() {
-	normalizedEndpoint, isInsecure, err := clustertypes.NormalizeEndpoint(constants.DefaultDiscoveryServiceEndpoint)
+	normalizedEndpoint, isInsecure, err := clustertypes.NormalizeEndpoint(testDiscoveryServiceEndpoint)
 	suite.Require().NoError(err)
 
 	clusterIDRaw := make([]byte, constants.DefaultClusterIDSize)
@@ -382,7 +389,7 @@ func (suite *DiscoveryServiceSuite) TestDisable() {
 // service, and we assert the affiliate shows up — which only happens if the recreated client
 // connected to the new endpoint.
 func (suite *DiscoveryServiceSuite) TestEndpointChange() {
-	normalizedEndpoint, isInsecure, err := clustertypes.NormalizeEndpoint(constants.DefaultDiscoveryServiceEndpoint)
+	normalizedEndpoint, isInsecure, err := clustertypes.NormalizeEndpoint(testDiscoveryServiceEndpoint)
 	suite.Require().NoError(err)
 
 	clusterIDRaw := make([]byte, constants.DefaultClusterIDSize)

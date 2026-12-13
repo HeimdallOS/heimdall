@@ -4,5 +4,8 @@ contact_links:
     url: https://github.com/HeimdallOS/heimdall/discussions
     about: Ask a question or propose a change to HeimdallOS.
   - name: Community meeting
-    url: https://heimdallos.github.io/#community
-    about: Join the weekly community meeting, where we discuss the roadmap, issues and tasks.
+    url: https://heimdallos.github.io/meeting/
+    about: Every Tuesday at 20:00 Almaty time (15:00 UTC). We discuss the roadmap, issues and tasks.
+  - name: Telegram chat
+    url: https://t.me/heimdallOS
+    about: Chat with the HeimdallOS community.

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Lets the QEMU test cluster pull images from the plain-HTTP registry that
+# the CI runner starts on the cluster bridge.
+machine:
+  registries:
+    mirrors:
+      172.20.1.1:5005:
+        endpoints:
+          - http://172.20.1.1:5005

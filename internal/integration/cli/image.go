@@ -62,6 +62,13 @@ var (
 
 // TestTalosBundle verifies talos-bundle Talos list of images.
 func (suite *ImageSuite) TestTalosBundle() {
+	// The expected lists are Sidero's images, and talos-bundle reads the extensions and overlays
+	// catalogues of the image owner of the build. HeimdallOS does not publish those catalogues
+	// yet, see HeimdallOS/heimdall#34.
+	if images.Username != "siderolabs" {
+		suite.T().Skipf("the build publishes its images as %s, which has no extensions and overlays catalogues (HeimdallOS/heimdall#34)", images.Username)
+	}
+
 	for rawTag, out := range map[string]string{
 		"v1.11.2":         bundle1_11_2,
 		"v1.14.0-alpha.1": bundle1_14_0Alpha1,

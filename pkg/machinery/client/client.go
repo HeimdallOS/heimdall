@@ -59,12 +59,8 @@ type Client struct {
 	ImageClient machineapi.ImageServiceClient
 	// Deprecated: use DebugService instead.
 	DebugClient machineapi.DebugServiceClient
-	// Deprecated: use HypervisorService instead.
-	HypervisorClient machineapi.HypervisorServiceClient
 	// Deprecated: use LifecycleService instead.
 	LifecycleClient machineapi.LifecycleServiceClient
-	// Deprecated: use ContentLibraryService instead.
-	ContentLibraryClient machineapi.ContentLibraryServiceClient
 
 	// Deprecated: use State instead.
 	COSI state.State
@@ -128,19 +124,9 @@ func (c *Client) DebugService() machineapi.DebugServiceClient {
 	return c.DebugClient
 }
 
-// HypervisorService returns the client of the hypervisor service.
-func (c *Client) HypervisorService() machineapi.HypervisorServiceClient {
-	return c.HypervisorClient
-}
-
 // LifecycleService returns the client of the lifecycle service.
 func (c *Client) LifecycleService() machineapi.LifecycleServiceClient {
 	return c.LifecycleClient
-}
-
-// ContentLibraryService returns the client of the content library service.
-func (c *Client) ContentLibraryService() machineapi.ContentLibraryServiceClient {
-	return c.ContentLibraryClient
 }
 
 func (c *Client) resolveConfigContext() error {
@@ -267,9 +253,7 @@ func New(_ context.Context, opts ...OptionFunc) (c *Client, err error) {
 	c.InspectClient = inspectapi.NewInspectServiceClient(c.conn)
 	c.ImageClient = machineapi.NewImageServiceClient(c.conn)
 	c.DebugClient = machineapi.NewDebugServiceClient(c.conn)
-	c.HypervisorClient = machineapi.NewHypervisorServiceClient(c.conn)
 	c.LifecycleClient = machineapi.NewLifecycleServiceClient(c.conn)
-	c.ContentLibraryClient = machineapi.NewContentLibraryServiceClient(c.conn)
 
 	c.Inspect = &InspectClient{c.InspectClient}
 	c.COSI = state.WrapCore(client.NewAdapter(cosiv1alpha1.NewStateClient(c.conn), c.options.stateOptions...))

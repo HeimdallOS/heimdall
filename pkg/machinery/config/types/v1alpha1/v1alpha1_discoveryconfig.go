@@ -70,8 +70,11 @@ func (c RegistryKubernetesConfig) Enabled() bool {
 }
 
 // Enabled implements the config.ServiceRegistry interface.
+//
+// The registry is off when it has no endpoint: neither the configuration nor
+// constants.DefaultDiscoveryServiceEndpoint sets one.
 func (c RegistryServiceConfig) Enabled() bool {
-	return !pointer.SafeDeref(c.RegistryDisabled)
+	return !pointer.SafeDeref(c.RegistryDisabled) && c.Endpoint() != ""
 }
 
 // Endpoint implements the config.ServiceRegistry interface.

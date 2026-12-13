@@ -82,9 +82,12 @@ var resetCmdFlags struct {
 // resetCmd represents the reset command.
 var resetCmd = &cobra.Command{
 	Use:   "reset",
-	Short: "Reset a node",
-	Long:  ``,
-	Args:  cobra.NoArgs,
+	Short: "Reset a node: wipe its disks and remove it from the cluster",
+	Long: `Reset a node: drain it, leave etcd, wipe the system disk or the selected
+partitions and disks, then shut the node down or reboot it.
+
+` + resetConfirmHelp,
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if resetCmdFlags.debug {
 			resetCmdFlags.wait = true
@@ -100,6 +103,10 @@ var resetCmd = &cobra.Command{
 		}
 
 		defer clientFactory.Close() //nolint:errcheck
+
+		if proceed, err := confirmReset(ctx, clientFactory, resetRequest); err != nil || !proceed {
+			return err
+		}
 
 		if !resetCmdFlags.wait {
 			if err := helpers.ClientVersionCheck(ctx, clientFactory); err != nil {

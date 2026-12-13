@@ -81,7 +81,7 @@ func TestDiscoveryServiceConfigsLegacyAdapter(t *testing.T) {
 			expectedEndpoint: "https://custom.discovery.test/",
 		},
 		{
-			name: "discovery enabled, empty endpoint falls back to default",
+			name: "discovery enabled, empty endpoint falls back to the default, which is empty in HeimdallOS",
 			cfg: &v1alpha1.Config{
 				ClusterConfig: &v1alpha1.ClusterConfig{
 					ClusterDiscoveryConfig: &v1alpha1.ClusterDiscoveryConfig{ //nolint:staticcheck // testing legacy config
@@ -106,6 +106,44 @@ func TestDiscoveryServiceConfigsLegacyAdapter(t *testing.T) {
 			assert.Len(t, got, 1)
 			assert.Equal(t, "legacy", got[0].Name())
 			assert.Equal(t, test.expectedEndpoint, got[0].Endpoint().String())
+		})
+	}
+}
+
+// TestRegistryServiceConfigEnabled verifies that the discovery service registry is on only when it is not
+// disabled and has an endpoint, either set in the configuration or taken from the default.
+func TestRegistryServiceConfigEnabled(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name string
+		cfg  v1alpha1.RegistryServiceConfig //nolint:staticcheck // testing legacy config
+
+		expectedEnabled bool
+	}{
+		{
+			name:            "no endpoint",
+			cfg:             v1alpha1.RegistryServiceConfig{}, //nolint:staticcheck // testing legacy config
+			expectedEnabled: constants.DefaultDiscoveryServiceEndpoint != "",
+		},
+		{
+			name:            "endpoint set",
+			cfg:             v1alpha1.RegistryServiceConfig{RegistryEndpoint: "https://discovery.example.com/"}, //nolint:staticcheck // testing legacy config
+			expectedEnabled: true,
+		},
+		{
+			name: "endpoint set, registry disabled",
+			cfg: v1alpha1.RegistryServiceConfig{ //nolint:staticcheck // testing legacy config
+				RegistryEndpoint: "https://discovery.example.com/",
+				RegistryDisabled: new(true),
+			},
+			expectedEnabled: false,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, test.expectedEnabled, test.cfg.Enabled())
 		})
 	}
 }

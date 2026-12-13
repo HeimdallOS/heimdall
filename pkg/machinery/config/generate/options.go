@@ -304,6 +304,7 @@ type Options struct {
 	LocalAPIServerPort             int
 	AdditionalSubjectAltNames      []string
 	DiscoveryEnabled               *bool
+	InClusterDiscovery             bool
 
 	KubePrismPort optional.Optional[int]
 

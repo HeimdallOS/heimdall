@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Configuration of GitVote (https://github.com/cncf/gitvote), which runs
+# binding votes of the maintainers in issues and pull requests.
+#
+# GOVERNANCE.md asks for a two-thirds majority of all maintainers for
+# governance changes, changes to the owners of the GitHub organization, and
+# the addition or removal of a maintainer. The default and governance
+# profiles therefore divide the votes in favour by the number of all
+# maintainers, so a maintainer who does not vote counts as a vote against.
+# Ordinary decisions, such as a technical design that lazy consensus did not
+# settle, need a simple majority of the votes cast: the majority profile.
+#
+# GitVote cannot apply the rule that maintainers with one employer have at
+# most one third of the votes. While no employer has more than one
+# maintainer, the rule does not change the result; once one does, the
+# maintainers check the tally by hand before they merge.
+#
+# The list of voters repeats MAINTAINERS.md; change both in one pull request.
+# docs/development-process.md describes how to install the app and vote.
+
+audit:
+  enabled: true
+
+# Votes are not started automatically: GOVERNANCE.md asks for a governance
+# change to be announced two weeks before the vote, and an automatic vote
+# would open together with the pull request.
+automation:
+  enabled: false
+
+profiles:
+  # "/vote" in an issue or a pull request. Used for decisions that need two
+  # thirds of all maintainers but no advance announcement, such as a new
+  # maintainer.
+  default:
+    duration: 2 weeks
+    pass_threshold: 66.67
+    pass_threshold_base: allowed_voters
+    allowed_voters:
+      users:
+        - gecube
+        - tym83
+    periodic_status_check: "1 week"
+    close_on_passing: false
+    announcements:
+      discussions:
+        category: announcements
+
+  # "/vote-governance", for a change to GOVERNANCE.md, LICENSING.md, this
+  # file or the owners of the organization. Open the pull
+  # request, post it in the Announcements discussion, and comment
+  # "/vote-governance" when two weeks have passed.
+  governance:
+    duration: 2 weeks
+    pass_threshold: 66.67
+    pass_threshold_base: allowed_voters
+    allowed_voters:
+      users:
+        - gecube
+        - tym83
+    periodic_status_check: "1 week"
+    close_on_passing: false
+    announcements:
+      discussions:
+        category: announcements
+
+  # "/vote-majority", for an ordinary decision: more votes in favour than
+  # against among the maintainers who voted. Abstentions do not count.
+  majority:
+    duration: 1 week
+    pass_threshold: 50.01
+    pass_threshold_base:
+      votes_cast:
+        exclude_abstentions: true
+    allowed_voters:
+      users:
+        - gecube
+        - tym83
+    close_on_passing: false

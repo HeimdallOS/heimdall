@@ -44,7 +44,7 @@ A maintainer who has not taken part in the project for six months becomes an eme
 
 Most decisions are made by lazy consensus.
 A proposal is posted in an issue, a pull request or GitHub Discussions, and it is accepted if no maintainer objects within one week.
-The weekly community meeting discusses proposals, but it does not decide anything that has not also been posted in writing, so that people who could not attend have a say.
+The weekly community meeting ([calendar](https://heimdallos.github.io/meeting/)) discusses proposals, but it does not decide anything that has not also been posted in writing, so that people who could not attend have a say.
 
 If a maintainer objects and the discussion does not resolve the objection, the maintainers vote:
 

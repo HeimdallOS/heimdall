@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Frees disk space on our self-hosted runners every six hours. A job that
+# fails or is cancelled can leave a QEMU cluster with preallocated disks, and
+# the build cache grows with every build; once the root filesystem is full,
+# the runner goes offline. The workflow jobs clean up after themselves, and
+# this workflow catches what they miss.
+#
+# A runner takes one job at a time, so a cleanup job only starts on a runner
+# that is idle, and --all-clusters cannot touch a running job. Runners have
+# no labels of their own, so each label set gets several cleanup jobs at
+# once, one per runner that carries it; the idle runners take them in
+# parallel. A runner that is busy for the whole window is cleaned by the
+# pre-job check of the next workflow that runs on it.
+#
+# The workflow also runs on pull requests that change it or the cleanup
+# script, so a change is tested on real runners before it lands.
+name: runner-hygiene
+"on":
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - .github/workflows/heimdall-runner-hygiene.yaml
+      - hack/heimdall/runner-cleanup.sh
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    strategy:
+      fail-fast: false
+      matrix:
+        # labels: the label set as a JSON list; slot: one entry per runner
+        # that carries it. Add a slot when a runner joins the set.
+        labels:
+          - '["self-hosted", "heimdall", "kvm"]'
+        slot: [1, 2, 3, 4]
+    runs-on: ${{ fromJSON(matrix.labels) }}
+    timeout-minutes: 30
+    steps:
+      - name: remove the build output of an earlier run
+        # The QEMU tests run as root, so a failed run can leave root-owned
+        # files in the workspace that a checkout cannot delete.
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" "${GITHUB_WORKSPACE}/release-files"
+      - name: check out the runner cleanup script
+        uses: actions/checkout@v4
+        with:
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: clean up the runner
+        run: |
+          echo "runner ${RUNNER_NAME}"
+          runner-tools/hack/heimdall/runner-cleanup.sh --all-clusters

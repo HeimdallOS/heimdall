@@ -1258,6 +1258,248 @@ talosctl debug [<image-tar-path|image ref>] [flags]
 
 * [talosctl](#talosctl)	 - A CLI for out-of-band management of Kubernetes nodes created by Talos
 
+## talosctl diag http
+
+Check an HTTP, TLS or TCP endpoint from the node
+
+### Synopsis
+
+Connect from the node to an endpoint and print how long every step took: the name lookup,
+the TCP connect, the TLS handshake with the certificates the server sent, the time to the
+first byte of the response and the reading of the body.
+
+The URL is http:// or https:// for a GET request, tls://host:port for the TCP connect and the
+TLS handshake only, or tcp://host:port for the TCP connect only. The check speaks HTTP/1.1,
+does not follow redirects, and discards the body after 1 MiB. Certificates are verified
+against the root certificates of the node; --insecure completes the handshake with a
+certificate that does not verify, and still prints why it does not.
+
+The command fails when a step fails. An HTTP error status, such as 503, is not a failure,
+because the server answered.
+
+```
+talosctl diag http <url> [flags]
+```
+
+### Examples
+
+```
+  talosctl -n 172.20.0.2 diag http https://registry.k8s.io/v2/
+  talosctl -n 172.20.0.2 diag http tls://172.20.0.1:6443 --server-name kubernetes
+  talosctl -n 172.20.0.2 diag http tcp://172.20.0.3:2379
+```
+
+### Options
+
+```
+  -h, --help[=true|false]       help for http
+  -k, --insecure[=true|false]   complete the TLS handshake even if the certificate does not verify
+  -4, --ipv4[=true|false]       use IPv4 when the target is a host name
+  -6, --ipv6[=true|false]       use IPv6 when the target is a host name
+      --server-name string      server name for TLS (SNI) and certificate verification
+      --source string           connect from this address of the node
+      --timeout duration        time for the whole check (at most 1m) (default 10s)
+```
+
+### Options inherited from parent commands
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+## talosctl diag ping
+
+Send ICMP echo requests from the node
+
+### Synopsis
+
+Send ICMP echo requests from the node to a host and print every reply, as ping does.
+The host is resolved on the node. The command fails when no reply arrives.
+
+```
+talosctl diag ping <host> [flags]
+```
+
+### Examples
+
+```
+  talosctl -n 172.20.0.2 diag ping 172.20.0.1
+  talosctl -n 172.20.0.2 diag ping --count 10 --interval 200ms --interface eth0 example.com
+```
+
+### Options
+
+```
+      --count uint32        number of echo requests to send (at most 1000) (default 4)
+  -h, --help[=true|false]   help for ping
+  -I, --interface string    send from this network interface of the node
+  -i, --interval duration   time between echo requests (at least 200ms) (default 1s)
+  -4, --ipv4[=true|false]   use IPv4 when the target is a host name
+  -6, --ipv6[=true|false]   use IPv6 when the target is a host name
+  -s, --size uint32         payload size in bytes (default 56)
+      --source string       send from this address of the node
+  -W, --timeout duration    time to wait for each reply (at most 10s) (default 1s)
+      --ttl uint32          TTL or hop limit of the echo requests (0 keeps the default)
+```
+
+### Options inherited from parent commands
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+## talosctl diag resolve
+
+Look a name up through the DNS servers of the node
+
+### Synopsis
+
+Look a name up through the DNS servers configured on the node and print the answer of every
+server asked. The servers are asked in the order the node asks them, and the command stops at
+the first answer the node would use, marked "used by the node"; --all asks every server, so
+you can compare their answers. --server asks one server instead of the configured ones.
+
+The name is queried as given: search domains are not applied. An IP address is looked up as
+a PTR record. The command fails when no server gives an answer.
+
+```
+talosctl diag resolve <name> [flags]
+```
+
+### Examples
+
+```
+  talosctl -n 172.20.0.2 diag resolve example.com
+  talosctl -n 172.20.0.2 diag resolve --type MX --all example.com
+  talosctl -n 172.20.0.2 diag resolve --server 1.1.1.1 example.com
+```
+
+### Options
+
+```
+      --all[=true|false]    ask every resolver, not only until one answers
+  -h, --help[=true|false]   help for resolve
+      --server string       ask this DNS server (address or address:port) instead of the node's resolvers
+      --timeout duration    time to wait for each server (at most 10s) (default 2s)
+  -t, --type strings        record types to query, such as A, AAAA, MX or TXT (default A and AAAA)
+```
+
+### Options inherited from parent commands
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+## talosctl diag traceroute
+
+Trace the route from the node to a host
+
+### Synopsis
+
+Send probes with a growing TTL from the node and print the router that answers at every hop,
+as traceroute does. The probes are UDP datagrams to high ports by default; --icmp sends ICMP
+echo requests, which pass firewalls that drop UDP. A hop where no router answers prints "*".
+
+```
+talosctl diag traceroute <host> [flags]
+```
+
+### Examples
+
+```
+  talosctl -n 172.20.0.2 diag traceroute 1.1.1.1
+  talosctl -n 172.20.0.2 diag traceroute --icmp --max-hops 15 example.com
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for traceroute
+      --icmp[=true|false]   send ICMP echo requests instead of UDP datagrams
+  -i, --interface string    send from this network interface of the node
+  -4, --ipv4[=true|false]   use IPv4 when the target is a host name
+  -6, --ipv6[=true|false]   use IPv6 when the target is a host name
+  -m, --max-hops uint32     largest TTL to try (at most 64) (default 30)
+  -p, --port uint32         first destination port of the UDP probes (default 33434)
+  -q, --queries uint32      probes for every hop (at most 10) (default 3)
+      --source string       send from this address of the node
+  -w, --timeout duration    time to wait for the answer to a probe (at most 10s) (default 1s)
+```
+
+### Options inherited from parent commands
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+## talosctl diag
+
+Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+### Synopsis
+
+The diag commands run network checks on the node itself, through the node API,
+so you do not need to start a debug pod or a privileged container to find out
+what the node sees. Every command talks to one node, given with --nodes.
+
+The checks need the os:operator or os:admin role.
+
+### Options
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -h, --help[=true|false]          help for diag
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl](#talosctl)	 - A CLI for out-of-band management of Kubernetes nodes created by Talos
+* [talosctl diag http](#talosctl-diag-http)	 - Check an HTTP, TLS or TCP endpoint from the node
+* [talosctl diag ping](#talosctl-diag-ping)	 - Send ICMP echo requests from the node
+* [talosctl diag resolve](#talosctl-diag-resolve)	 - Look a name up through the DNS servers of the node
+* [talosctl diag traceroute](#talosctl-diag-traceroute)	 - Trace the route from the node to a host
+
 ## talosctl diskfree
 
 Retrieve disk usage information for mounted volumes
@@ -1863,6 +2105,7 @@ talosctl gen config <cluster name> [<cluster endpoint>] [flags]
       --config-patch-worker stringArray          patch generated machineconfigs (applied to 'worker' type)
       --dns-domain string                        the dns domain to use for cluster (default "cluster.local")
   -h, --help[=true|false]                        help for config
+      --in-cluster-discovery[=true|false]        point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000) instead of the hosted service
       --install-disk string                      the disk to install to (default "/dev/sda")
       --install-image string                     the image used to perform an installation (default "factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest")
       --kubernetes-version string                desired kubernetes version to run (default "1.38.0-rc.1")
@@ -2109,387 +2352,6 @@ talosctl health [flags]
 ### SEE ALSO
 
 * [talosctl](#talosctl)	 - A CLI for out-of-band management of Kubernetes nodes created by Talos
-
-## talosctl hypervisor console
-
-Attach to a virtual machine's live serial console
-
-### Synopsis
-
-Attach to a VM's live serial console from a Unix client (Windows is not supported). Requires Admin access and exactly one target node. Press Ctrl-] to detach without stopping the VM. Ctrl-C is forwarded to the guest. This does not replay previous console output.
-
-```
-talosctl hypervisor console <vm-name> [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for console
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor](#talosctl-hypervisor)	 - Manage the Talos hypervisor
-
-## talosctl hypervisor content-library delete
-
-Delete an alias or a SHA-256 object from a content library
-
-### Synopsis
-
-A filename removes only that alias and retains the immutable object.
-A sha256:<hex> target explicitly removes the stored object. If any symlinks refer
-to it, deletion fails without changing them. Use --force to remove all of those
-symlinks before removing the object. Pool-owned copies are not affected.
-
-```
-talosctl hypervisor content-library delete <library_id> <name|sha256:digest> [flags]
-```
-
-### Options
-
-```
-      --force[=true|false]   remove all symlinks to the selected SHA-256 object before deleting it
-  -h, --help[=true|false]    help for delete
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor content-library](#talosctl-hypervisor-content-library)	 - Manage the contents of content libraries
-
-## talosctl hypervisor content-library list
-
-List SHA256 objects and their attached names
-
-```
-talosctl hypervisor content-library list <library_id> [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for list
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor content-library](#talosctl-hypervisor-content-library)	 - Manage the contents of content libraries
-
-## talosctl hypervisor content-library upload
-
-Upload a file to a content library
-
-### Synopsis
-
-Uploads a local file as an immutable SHA-256 object and creates a name for it.
-An existing name is never overwritten, even when its contents are identical.
-Choose a new name, or explicitly delete an unused name before reusing it.
-
-If '-' is given for <filename>, the contents are read from stdin, and --name is required
-to say what the file should be called within the library.
-
-With --digest, the node verifies what it received before storing it, and refuses the
-upload unless the contents hash to the digest given.
-
-```
-talosctl hypervisor content-library upload <library_id> <filename> [flags]
-```
-
-### Options
-
-```
-      --digest string       expected digest of the contents as sha256:<hex>; the upload is refused unless the contents match it
-  -h, --help[=true|false]   help for upload
-      --name string         new name within the library (defaults to the base name of <filename>)
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor content-library](#talosctl-hypervisor-content-library)	 - Manage the contents of content libraries
-
-## talosctl hypervisor content-library
-
-Manage the contents of content libraries
-
-### Synopsis
-
-Content libraries store immutable SHA-256 objects under objects/sha256/<hex>.
-Names at the library root are create-only symlinks. Identical uploads share one object.
-Libraries are declared with ContentLibraryConfig.
-
-Deleting a name retains its object, including retired cloud-init seed contents.
-There is no automatic garbage collection.
-
-### Options
-
-```
-  -h, --help[=true|false]   help for content-library
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor](#talosctl-hypervisor)	 - Manage the Talos hypervisor
-* [talosctl hypervisor content-library delete](#talosctl-hypervisor-content-library-delete)	 - Delete an alias or a SHA-256 object from a content library
-* [talosctl hypervisor content-library list](#talosctl-hypervisor-content-library-list)	 - List SHA256 objects and their attached names
-* [talosctl hypervisor content-library upload](#talosctl-hypervisor-content-library-upload)	 - Upload a file to a content library
-
-## talosctl hypervisor reboot
-
-Reboot a running virtual machine
-
-### Synopsis
-
-Restarts the guest of a running virtual machine. The machine configuration is not affected.
-
-```
-talosctl hypervisor reboot <vm-name> [flags]
-```
-
-### Options
-
-```
-      --graceful[=true|false]   ask the guest to restart itself; --graceful=false destroys the domain instead (default true)
-  -h, --help[=true|false]       help for reboot
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor](#talosctl-hypervisor)	 - Manage the Talos hypervisor
-
-## talosctl hypervisor screenshot
-
-Capture the display of a virtual machine
-
-### Synopsis
-
-Captures the current display of a running virtual machine and writes it as a PNG image.
-
-The image is at the guest's native resolution, unless --max-width or --max-height is set:
-then it is scaled down on the node to fit, keeping its aspect ratio. It is never enlarged.
-
-```
-talosctl hypervisor screenshot <vm-name> [flags]
-```
-
-### Options
-
-```
-  -f, --force[=true|false]   overwrite the output file if it already exists
-  -h, --help[=true|false]    help for screenshot
-      --max-height uint32    scale the image down to at most this height in pixels, keeping its aspect ratio (0 for no bound)
-      --max-width uint32     scale the image down to at most this width in pixels, keeping its aspect ratio (0 for no bound)
-  -o, --output string        output file path (defaults to <vm-name>.png)
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor](#talosctl-hypervisor)	 - Manage the Talos hypervisor
-
-## talosctl hypervisor start
-
-Start a virtual machine
-
-### Synopsis
-
-Overrides the power state of the virtual machine to running until the node reboots. The machine configuration is not affected.
-
-```
-talosctl hypervisor start <vm-name> [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for start
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor](#talosctl-hypervisor)	 - Manage the Talos hypervisor
-
-## talosctl hypervisor stop
-
-Stop a virtual machine
-
-### Synopsis
-
-Overrides the power state of the virtual machine to stopped until the node reboots. The machine configuration is not affected.
-
-```
-talosctl hypervisor stop <vm-name> [flags]
-```
-
-### Options
-
-```
-      --graceful[=true|false]   ask the guest to power itself off; --graceful=false destroys the domain instead (default true)
-  -h, --help[=true|false]       help for stop
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor](#talosctl-hypervisor)	 - Manage the Talos hypervisor
-
-## talosctl hypervisor vnc
-
-Expose a virtual machine's VNC console on a local TCP port
-
-### Synopsis
-
-Expose a VM's VNC console on IPv4 loopback. Requires Admin access and exactly one target node. Connect your VNC viewer to the printed TCP endpoint (not a VNC display number). Local processes that can connect to this port gain access to the guest console. Only one viewer may connect at a time. The listener stays open for reconnects until Ctrl-C; no viewer is launched automatically.
-
-```
-talosctl hypervisor vnc <vm-name> [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for vnc
-      --port int            Local loopback TCP port (0 selects an available port)
-```
-
-### Options inherited from parent commands
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl hypervisor](#talosctl-hypervisor)	 - Manage the Talos hypervisor
-
-## talosctl hypervisor
-
-Manage the Talos hypervisor
-
-### Options
-
-```
-  -c, --cluster string             cluster to connect to if a proxy endpoint is used
-      --context string             context to be used in command
-  -e, --endpoints strings          override default endpoints in Talos configuration
-  -h, --help[=true|false]          help for hypervisor
-  -n, --nodes strings              target the specified nodes
-      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-```
-
-### SEE ALSO
-
-* [talosctl](#talosctl)	 - A CLI for out-of-band management of Kubernetes nodes created by Talos
-* [talosctl hypervisor console](#talosctl-hypervisor-console)	 - Attach to a virtual machine's live serial console
-* [talosctl hypervisor content-library](#talosctl-hypervisor-content-library)	 - Manage the contents of content libraries
-* [talosctl hypervisor reboot](#talosctl-hypervisor-reboot)	 - Reboot a running virtual machine
-* [talosctl hypervisor screenshot](#talosctl-hypervisor-screenshot)	 - Capture the display of a virtual machine
-* [talosctl hypervisor start](#talosctl-hypervisor-start)	 - Start a virtual machine
-* [talosctl hypervisor stop](#talosctl-hypervisor-stop)	 - Stop a virtual machine
-* [talosctl hypervisor vnc](#talosctl-hypervisor-vnc)	 - Expose a virtual machine's VNC console on a local TCP port
 
 ## talosctl image cache-cert-gen
 
@@ -2982,11 +2844,11 @@ talosctl list [path] [flags]
 
 ## talosctl logs
 
-Retrieve service, container, or VM serial logs
+Retrieve service or container logs
 
 ### Synopsis
 
-Select container, VM, or service logs with --kind. Omitting --kind preserves legacy service/container routing. VM serial history uses --kind=vm with a raw VM name and requires Admin access and one target node. Tail reads only the active file; follow drains it and follows replacements after rotation. VM output is safely rendered as a byte stream, including unterminated prompts; it does not attach to the live console.
+Select container or service logs with --kind. Omitting --kind preserves legacy service/container routing.
 
 ```
 talosctl logs <name> [flags]
@@ -3002,7 +2864,7 @@ talosctl logs <name> [flags]
   -f, --follow[=true|false]        specify if the logs should be streamed
   -h, --help[=true|false]          help for logs
   -i, --insecure[=true|false]      use the insecure (encrypted with no auth) maintenance service
-      --kind string                log source kind: container, vm, or service (default: legacy routing)
+      --kind string                log source kind: container or service (default: legacy routing)
       --namespace string           namespace to use: "system" (default, Talos service containers), "cri" for Kubernetes workloads, "taloscontainers" for containers declared via ContainerConfig (default "system")
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
@@ -3043,6 +2905,7 @@ talosctl machineconfig gen <cluster name> [<cluster endpoint>] [flags]
       --dns-domain string                        the dns domain to use for cluster (default "cluster.local")
   -f, --force[=true|false]                       will overwrite existing files
   -h, --help[=true|false]                        help for gen
+      --in-cluster-discovery[=true|false]        point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000) instead of the hosted service
       --install-disk string                      the disk to install to (default "/dev/sda")
       --install-image string                     the image used to perform an installation (default "factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest")
       --kubernetes-version string                desired kubernetes version to run (default "1.38.0-rc.1")
@@ -3494,7 +3357,26 @@ talosctl remote-provision-launch [flags]
 
 ## talosctl reset
 
-Reset a node
+Reset a node: wipe its disks and remove it from the cluster
+
+### Synopsis
+
+Reset a node: drain it, leave etcd, wipe the system disk or the selected
+partitions and disks, then shut the node down or reboot it.
+
+Before anything is wiped, talosctl reads each target node through its API and
+prints what the reset will do: the node name, its role, whether it is an etcd
+member, what is wiped and what happens to the node afterwards. It then asks you
+to type the node name (or "reset N nodes" for several nodes) to confirm.
+
+When standard input is not a terminal, talosctl does not ask: pass --yes to
+reset without confirmation, for example in a script. Pass --dry-run to print
+the summary and exit without resetting anything.
+
+talosctl refuses a reset that would leave etcd without quorum, for example
+resetting two of three control plane nodes at once, or the only control plane
+node of a cluster which has other nodes. Pass --force-quorum-loss to reset
+anyway.
 
 ```
 talosctl reset [flags]
@@ -3506,7 +3388,9 @@ talosctl reset [flags]
   -c, --cluster string                           cluster to connect to if a proxy endpoint is used
       --context string                           context to be used in command
       --debug[=true|false]                       debug operation from kernel logs. --wait is set to true when this flag is set
+      --dry-run[=true|false]                     print the summary and exit without resetting anything
   -e, --endpoints strings                        override default endpoints in Talos configuration
+      --force-quorum-loss[=true|false]           reset even if etcd is left without quorum, or every etcd member of a cluster with other nodes is reset
       --graceful[=true|false]                    if true, attempt to cordon/drain node and leave etcd (if applicable) (default true)
   -h, --help[=true|false]                        help for reset
   -n, --nodes strings                            target the specified nodes
@@ -3518,6 +3402,7 @@ talosctl reset [flags]
       --user-disks-to-wipe strings               if set, wipes defined devices in the list
       --wait[=true|false]                        wait for the operation to complete, tracking its progress. always set to true when --debug is set (default true)
       --wipe-mode all, system-disk, user-disks   disk reset mode (default all)
+  -y, --yes[=true|false]                         reset the nodes without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -3994,6 +3879,11 @@ Wipe a block device (disk or partition) which is not used as a volume.
 
 Use device names as arguments, for example: vda or sda5.
 
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
+
 ```
 talosctl wipe disk <device names>... [flags]
 ```
@@ -4013,10 +3903,12 @@ talosctl wipe disk <device names>... [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -4032,6 +3924,11 @@ Remove an LVM logical volume
 Remove an LVM logical volume.
 
 The argument is the qualified logical-volume name, e.g. vg0/lv0.
+
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
 
 ```
 talosctl wipe lv <vg/lv> [flags]
@@ -4050,10 +3947,12 @@ talosctl wipe lv <vg/lv> [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -4072,6 +3971,11 @@ WARNING: this is destructive. The array must not be in use (mounted or claimed
 by another device). The argument is the full array device path, e.g.
 /dev/disk/by-id/md-name-data.
 
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
+
 ```
 talosctl wipe md <device> [flags]
 ```
@@ -4089,10 +3993,12 @@ talosctl wipe md <device> [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -4111,6 +4017,11 @@ The PV must not be part of an active volume group; remove the VG first with "tal
 
 The argument is a full device path, e.g. /dev/sda1.
 
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
+
 ```
 talosctl wipe pv <device> [flags]
 ```
@@ -4128,10 +4039,12 @@ talosctl wipe pv <device> [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -4147,9 +4060,14 @@ Remove an LVM volume group (cascades to its LVs)
 Remove an LVM volume group.
 
 WARNING: this is destructive. Every logical volume inside the group is
-removed first, then the volume group itself. There is no separate
-confirmation per LV. The underlying physical volumes keep their LVM
+removed first, then the volume group itself. The command asks for one
+confirmation for the whole group, not one per LV. The underlying physical volumes keep their LVM
 labels and remain claimable until you run "talosctl wipe pv".
+
+Before wiping, talosctl prints what will be wiped on which nodes and asks you to
+type the name of the target (or "wipe N <kind>" for several) to confirm. When
+standard input is not a terminal, pass --yes to wipe without confirmation.
+Pass --dry-run to print the summary and exit without wiping anything.
 
 ```
 talosctl wipe vg <name> [flags]
@@ -4168,10 +4086,12 @@ talosctl wipe vg <name> [flags]
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -4187,11 +4107,13 @@ Wipe block device or volumes
 ```
   -c, --cluster string             cluster to connect to if a proxy endpoint is used
       --context string             context to be used in command
+      --dry-run[=true|false]       print the summary and exit without wiping anything
   -e, --endpoints strings          override default endpoints in Talos configuration
   -h, --help[=true|false]          help for wipe
   -n, --nodes strings              target the specified nodes
       --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+  -y, --yes[=true|false]           wipe without asking for confirmation; required when standard input is not a terminal
 ```
 
 ### SEE ALSO
@@ -4226,6 +4148,7 @@ A CLI for out-of-band management of Kubernetes nodes created by Talos
 * [talosctl copy](#talosctl-copy)	 - Copy data out from the node
 * [talosctl dashboard](#talosctl-dashboard)	 - Cluster dashboard with node overview, containers, logs and real-time metrics
 * [talosctl debug](#talosctl-debug)	 - Run a debug container from an image archive or reference
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
 * [talosctl diskfree](#talosctl-diskfree)	 - Retrieve disk usage information for mounted volumes
 * [talosctl dmesg](#talosctl-dmesg)	 - Retrieve kernel logs
 * [talosctl edit](#talosctl-edit)	 - Edit Talos node machine configuration with the default editor.
@@ -4234,13 +4157,12 @@ A CLI for out-of-band management of Kubernetes nodes created by Talos
 * [talosctl gen](#talosctl-gen)	 - Generate base secrets, machine configuration, and other files.
 * [talosctl get](#talosctl-get)	 - Get a specific resource or list of resources (use 'talosctl get rd' to see all available resource types).
 * [talosctl health](#talosctl-health)	 - Check cluster health
-* [talosctl hypervisor](#talosctl-hypervisor)	 - Manage the Talos hypervisor
 * [talosctl image](#talosctl-image)	 - Manage container images
 * [talosctl inject](#talosctl-inject)	 - Inject Talos API resources into Kubernetes manifests
 * [talosctl inspect](#talosctl-inspect)	 - Inspect internals of Talos
 * [talosctl kubeconfig](#talosctl-kubeconfig)	 - Download the admin kubeconfig from the node
 * [talosctl list](#talosctl-list)	 - Retrieve a directory listing
-* [talosctl logs](#talosctl-logs)	 - Retrieve service, container, or VM serial logs
+* [talosctl logs](#talosctl-logs)	 - Retrieve service or container logs
 * [talosctl machineconfig](#talosctl-machineconfig)	 - Machine config related commands
 * [talosctl memory](#talosctl-memory)	 - Show memory usage
 * [talosctl meta](#talosctl-meta)	 - Write and delete keys in the META partition
@@ -4252,7 +4174,7 @@ A CLI for out-of-band management of Kubernetes nodes created by Talos
 * [talosctl read](#talosctl-read)	 - Read a file on the machine
 * [talosctl reboot](#talosctl-reboot)	 - Reboot a node
 * [talosctl remote-provision-launch](#talosctl-remote-provision-launch)	 - Run the remote QEMU provisioner gRPC server
-* [talosctl reset](#talosctl-reset)	 - Reset a node
+* [talosctl reset](#talosctl-reset)	 - Reset a node: wipe its disks and remove it from the cluster
 * [talosctl restart](#talosctl-restart)	 - Restart a process
 * [talosctl rollback](#talosctl-rollback)	 - Rollback a node to the previous installation
 * [talosctl rotate-ca](#talosctl-rotate-ca)	 - Rotate cluster CAs (Talos API, Kubernetes API and etcd).

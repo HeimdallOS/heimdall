@@ -2,6 +2,7 @@
 
 Thank you for helping with HeimdallOS.
 Bug reports, documentation, reviews, tests and code are all welcome, and so is your time at the weekly community meeting.
+The community meeting runs every Tuesday at 20:00 Almaty time (15:00 UTC) on [Google Meet](https://meet.google.com/fzo-kznk-eap); the [community calendar](https://heimdallos.github.io/meeting/) shows it in your time zone.
 
 ## Developer Certificate of Origin
 
@@ -27,6 +28,7 @@ Run `hack/heimdall/check-licenses.sh` before you push to check the sign-off and 
 You can write code with any tools you like, including AI assistants.
 You are responsible for what you submit: you must understand every line, have tested it, and answer review comments yourself.
 The DCO sign-off is your statement that you have the right to submit the contribution.
+[docs/development-process.md](docs/development-process.md) describes the agent skills, the tracker bot, QA verdicts, the weekly edge release and votes.
 
 ## Your first contribution
 

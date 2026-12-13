@@ -325,10 +325,12 @@ func (suite *TalosconfigSuite) TestNew() {
 			},
 		},
 		{
-			args: []string{"reset", "--wait=false"},
+			// talosctl prints what the reset will do and refuses to reset the only etcd member
+			// before it calls the API, so the flags make it go ahead and reach the RBAC check
+			args: []string{"reset", "--wait=false", "--yes", "--force-quorum-loss"},
 			readerOpts: []base.RunOption{
 				base.ShouldFail(),
-				base.StdoutEmpty(),
+				base.StdoutShouldMatch(regexp.MustCompile(`You are about to RESET`)),
 				base.StderrShouldMatch(regexp.MustCompile(`\Qrpc error: code = PermissionDenied desc = not authorized`)),
 			},
 		},

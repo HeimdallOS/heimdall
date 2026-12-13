@@ -20,14 +20,14 @@ type product struct {
 }
 
 var talos = product{
-	Vendor:           "Sidero Labs",
-	Name:             "Talos Linux",
+	Vendor:           "The HeimdallOS Authors",
+	Name:             "HeimdallOS",
 	Version:          version.Tag,
-	WebsiteURL:       "https://www.siderolabs.com/",
-	RepoURL:          "https://github.com/siderolabs/talos",
-	DocumentationURL: "https://www.talos.dev",
-	ProductLogoURL:   "https://www.talos.dev/images/Sidero_stacked_darkbkgd_RGB.svg",
+	WebsiteURL:       "https://heimdallos.github.io/",
+	RepoURL:          "https://github.com/HeimdallOS/heimdall",
+	DocumentationURL: "https://heimdallos.github.io/docs/",
+	ProductLogoURL:   "https://raw.githubusercontent.com/HeimdallOS/heimdall/main/brand/heimdallos-logo-dark.svg",
 	Type:             "installer",
-	Description:      "Talos Linux is Linux designed for Kubernetes - secure, immutable, and minimal.",
-	ContactEmail:     "developers@siderolabs.com",
+	Description:      "HeimdallOS is a community fork of Talos Linux: an immutable operating system that runs Kubernetes and is managed through an API.",
+	ContactEmail:     "",
 }
