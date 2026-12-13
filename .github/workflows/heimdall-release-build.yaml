@@ -1,0 +1,378 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: isolated-release-builder
+"on":
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      dry-run:
+        type: boolean
+        default: false
+      platform:
+        type: string
+        default: linux/amd64
+      ref:
+        type: string
+        required: true
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      commit:
+        value: ${{ jobs.build.outputs.commit }}
+permissions:
+  contents: read
+env:
+  # The images are built into a plain HTTP registry on the runner and copied
+  # to ghcr.io only after the tests pass.
+  LOCAL_REGISTRY: 127.0.0.1:5005
+  # The QEMU cluster reaches the same registry through its bridge address.
+  CLUSTER_REGISTRY: 172.20.1.1:5005
+  REGISTRY: ghcr.io
+  USERNAME: heimdallos
+  PLATFORM: ${{ inputs.platform || 'linux/amd64' }}
+  BUILDER: heimdall-release
+  # The job stops early if less than this is free on / after the cleanup.
+  MIN_FREE_GB: "20"
+  SIGNING_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/heimdall-release-build.yaml@${{ github.ref }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - name: reserve disk space on the disposable hosted runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: remove files left by an earlier run
+        # The QEMU test runs as root, so a failed run can leave root-owned
+        # files that the checkout step cannot delete.
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: check out the runner tools
+        # The cleanup and builder scripts, from the commit of this workflow,
+        # not the commit under test: an older commit may lack them. A sparse
+        # checkout is small enough to succeed on a nearly full disk.
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - name: require the source commit named by the workflow
+        run: |
+          [[ "$(git rev-parse HEAD)" == "${GITHUB_SHA}" ]] || {
+            echo '::error::source ref must resolve to the workflow commit; dispatch the workflow on the intended source branch'
+            exit 1
+          }
+      - name: version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME}"
+          else
+            version="${INPUT_VERSION}"
+          fi
+
+          if [[ ! "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version ${version} is not a semantic version with a v prefix, such as v1.15.0-heimdall.1"
+            exit 1
+          fi
+
+          if [[ "${DRY_RUN}" == true && ! "${version}" =~ ^v0\.0\.0-test\.[0-9]+$ ]]; then
+            echo '::error::dry-run requires a unique v0.0.0-test.N version'
+            exit 1
+          fi
+
+          build_version="$(python3 hack/heimdall/supply-chain/build-version.py "${version}" "${DRY_RUN:-false}" "$(cat pkg/machinery/gendata/data/tag)")"
+          echo "Publication version: ${version}; OS build version: ${build_version}"
+          {
+            echo "version=${version}"
+            echo "commit=$(git rev-parse HEAD)"
+          } >> "${GITHUB_OUTPUT}"
+          {
+            echo "TAG=${build_version}"
+            echo "PUBLISH_VERSION=${version}"
+            echo "ABBREV_TAG=${build_version}"
+            echo "SHA=$(git rev-parse --short=8 HEAD)"
+          } >> "${GITHUB_ENV}"
+      - name: install crane and cosign
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: install QEMU if the runner lacks it
+        run: |
+          missing=()
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          [[ -e /usr/share/OVMF ]] || missing+=(ovmf)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+      - name: start the local registry
+        run: |
+          # A cancelled e2e-qemu run can leave its registry on the same port.
+          docker rm -f heimdall-release-registry heimdall-e2e-registry 2>/dev/null || true
+          docker run -d --name heimdall-release-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: set up the builder
+        # The builder is kept between runs and collects its own garbage after
+        # every build, so its cache cannot fill the disk while the job runs.
+        run: |
+          "${RUNNER_TEMP}/setup-builder.sh"
+      - name: build the kernel, initramfs and test tools
+        run: |
+          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle
+      - name: build the installer-base and imager images
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+          PUSH: "true"
+        run: |
+          make installer-base imager
+      - name: build the installer, ISO and disk image
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: |
+          make installer iso image-metal
+      - name: build the SBOM
+        run: |
+          for platform in ${PLATFORM//,/ }; do
+            make "local-sbom-${platform#linux/}" DEST=_out
+          done
+      - name: external test tools
+        run: make external-artifacts
+      - name: free the build cache before booting the cluster
+        # The images are already in the local registry, and the cluster
+        # disks grow while the tests run, so the cluster gets the space the
+        # cache no longer needs.
+        run: |
+          docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
+          df -h /
+      - name: boot a QEMU cluster and run the short integration tests
+        env:
+          IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
+          SHORT_INTEGRATION_TEST: "yes"
+          REGISTRY_MIRROR_FLAGS: "no"
+          WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
+          QEMU_CONTROLPLANES: "1"
+          QEMU_WORKERS: "1"
+          QEMU_CPUS: "4"
+          QEMU_MEMORY_CONTROLPLANES: "6144"
+          QEMU_MEMORY_WORKERS: "4096"
+          # Boot the nodes with SeaBIOS. On our runners, which are VMs with
+          # nested KVM, OVMF stops before printing anything in about half of
+          # the boots, and the cluster never comes up.
+          WITH_UEFI: "false"
+          # Leave the node disks sparse. Preallocated, they take about 30 GB
+          # of the runner disk at once, most of which the nodes never write.
+          WITH_DISK_PREALLOCATE: "false"
+          # A node booted by SeaBIOS does not start from a UKI, so the UKI
+          # check does not apply. Without fail-fast, one run reports every
+          # failing test instead of the first one.
+          EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
+        run: |
+          hack/heimdall/e2e-qemu.sh
+      - name: push the images to ghcr.io
+        id: push
+        env:
+          # The login lives in a directory of this job only. A login in the
+          # runner's own docker config would outlive a cancelled job and make
+          # later builds send this expired token for public images.
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
+          GH_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "${GITHUB_TOKEN}" | crane auth login ghcr.io --username "${GH_ACTOR}" --password-stdin
+          : > _out/images.txt
+          for image in installer installer-base imager; do
+            source="${LOCAL_REGISTRY}/${USERNAME}/${image}:${TAG}"
+            target="${REGISTRY}/${USERNAME}/${image}:${PUBLISH_VERSION}"
+            candidate="${target}-candidate.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+            crane copy "${source}" "${candidate}"
+            digest="$(crane digest "${candidate}")"
+            echo "${target}@${digest}" >> _out/images.txt
+            echo "${image//-/_}=${target}@${digest}" >> "${GITHUB_OUTPUT}"
+          done
+          cat _out/images.txt
+      - name: platform evidence for installer
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
+        with:
+          image: ${{ steps.push.outputs.installer }}
+          output-directory: _out/evidence
+          certificate-identity: ${{ env.SIGNING_IDENTITY }}
+      - name: platform evidence for installer-base
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
+        with:
+          image: ${{ steps.push.outputs.installer_base }}
+          output-directory: _out/evidence
+          certificate-identity: ${{ env.SIGNING_IDENTITY }}
+      - name: platform evidence for imager
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
+        with:
+          image: ${{ steps.push.outputs.imager }}
+          output-directory: _out/evidence
+          certificate-identity: ${{ env.SIGNING_IDENTITY }}
+      - name: sign the images and attach the SBOM
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
+          COSIGN_YES: "true"
+        run: |
+          while read -r image; do
+            hack/heimdall/retry.sh cosign sign "${image}" < /dev/null
+          done < _out/images.txt
+
+          installer="$(grep "/installer:" _out/images.txt)"
+          for sbom in _out/heimdall-*.spdx.json; do
+            hack/heimdall/retry.sh cosign attest --type spdxjson --predicate "${sbom}" "${installer}"
+          done
+      - name: prepare release VEX and scanner inputs
+        run: |
+          cp _out/evidence/*.spdx.json _out/evidence/*.cdx.json _out/
+          python3 hack/heimdall/supply-chain/release-vex.py security/vex/assessments.json "${TAG}" _out/release.openvex.json
+          hack/heimdall/supply-chain/install-scanners.sh "${RUNNER_TEMP}/scanner-bin"
+          echo "${RUNNER_TEMP}/scanner-bin" >> "${GITHUB_PATH}"
+      - name: gate fixable high and critical findings
+        run: hack/heimdall/supply-chain/scan-sboms.sh _out _out/release.openvex.json
+      - name: save scan evidence even when publication is blocked
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-security-evidence
+          path: |
+            _out/*.json
+            _out/evidence/platforms.tsv
+          retention-days: 30
+      - name: attest and verify release VEX
+        run: |
+          while read -r image; do
+            cosign attest --yes --type https://openvex.dev/ns/v0.2.0 --predicate _out/release.openvex.json "${image}"
+            cosign verify-attestation --type https://openvex.dev/ns/v0.2.0 \
+              --certificate-identity "${SIGNING_IDENTITY}" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "${image}" > /dev/null
+          done < _out/images.txt
+      - name: checksums and file signatures
+        env:
+          COSIGN_YES: "true"
+        run: |
+          cd _out
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst *.spdx.json *.cdx.json *.grype.json *.trivy.json release.openvex.json images.txt)
+          sha256sum "${files[@]}" > sha256sum.txt
+          sha512sum "${files[@]}" > sha512sum.txt
+          for file in "${files[@]}" sha256sum.txt sha512sum.txt; do
+            ../hack/heimdall/retry.sh cosign sign-blob --bundle "${file}.bundle" "${file}" > /dev/null
+          done
+          mkdir -p ../release-files
+          cp "${files[@]}" sha256sum.txt sha512sum.txt ./*.bundle ../release-files/
+          ls -la ../release-files
+      - name: enumerate provenance subjects
+        run: |
+          (cd release-files && sha256sum *) > provenance-subjects.txt
+          while read -r image; do
+            name="${image%@*}"
+            name="${name%%:*}"
+            printf '%s  %s\n' "${image##*@sha256:}" "${name}" >> provenance-subjects.txt
+          done < release-files/images.txt
+          while IFS=$'\t' read -r image platform name; do
+            printf '%s  %s\n' "${image##*@sha256:}" "${image%@*}" >> provenance-subjects.txt
+          done < _out/evidence/platforms.tsv
+          sort -u provenance-subjects.txt -o provenance-subjects.txt
+      - name: attest the isolated build
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-checksums: provenance-subjects.txt
+      - name: verify provenance before promotion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          signer="${GITHUB_REPOSITORY}/.github/workflows/heimdall-release-build.yaml"
+          for file in release-files/*; do
+            gh attestation verify "${file}" --repo "${GITHUB_REPOSITORY}" \
+              --bundle "${PROVENANCE_BUNDLE}" --signer-workflow "${signer}" \
+              --source-digest "${GITHUB_SHA}" --deny-self-hosted-runners
+          done
+          while read -r image; do
+            gh attestation verify "oci://${image}" --repo "${GITHUB_REPOSITORY}" \
+              --bundle "${PROVENANCE_BUNDLE}" --signer-workflow "${signer}" \
+              --source-digest "${GITHUB_SHA}" --deny-self-hosted-runners
+          done < release-files/images.txt
+          while IFS=$'\t' read -r image platform name; do
+            gh attestation verify "oci://${image}" --repo "${GITHUB_REPOSITORY}" \
+              --bundle "${PROVENANCE_BUNDLE}" --signer-workflow "${signer}" \
+              --source-digest "${GITHUB_SHA}" --deny-self-hosted-runners
+          done < _out/evidence/platforms.tsv
+          cp "${PROVENANCE_BUNDLE}" release-files/provenance.sigstore.json
+      - name: verify signatures and attestations before publication
+        run: hack/heimdall/verify-release.sh release-files "${SIGNING_IDENTITY}"
+      - name: promote verified image digests to release tags
+        if: ${{ !inputs.dry-run }}
+        run: |
+          while read -r image; do
+            crane tag "${image}" "${TAG}"
+          done < _out/images.txt
+      - name: upload the release files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-files
+          path: release-files
+          retention-days: 7
+          compression-level: 0
+      - name: collect the cluster logs
+        if: always()
+        run: |
+          mkdir -p logs
+          sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
+          sudo chown -R "$(id -u)" logs
+      - name: save the cluster logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: e2e-qemu-logs
+          path: logs
+          retention-days: 7
+      - name: clean up
+        if: always()
+        run: |
+          if [[ -x _out/talosctl-linux-amd64 ]]; then
+            sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+          fi
+          docker rm -f heimdall-release-registry || true
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz release-files
+          rm -rf "${RUNNER_TEMP}/registry-auth"
+          # Earlier runs logged in to the runner's own docker config.
+          crane auth logout ghcr.io 2>/dev/null || true
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --cluster e2e-qemu
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
