@@ -9,6 +9,9 @@
 #
 # The workflow runs after successful releases, weekly on edge, and by hand.
 name: compliance
+defaults:
+  run:
+    shell: bash
 "on":
   workflow_dispatch:
     inputs:
@@ -52,7 +55,20 @@ env:
   PLATFORM: linux/amd64
   RESULTS: ${{ github.workspace }}/compliance-results
 jobs:
+  check-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: install test dependency
+        run: python3 -m pip install PyYAML==6.0.3
+      - name: check evidence handling and shell syntax
+        run: |
+          python3 -m unittest discover -s tests/compliance
+          for file in hack/heimdall/compliance/*.sh; do bash -n "${file}"; done
   compliance:
+    needs: check-evidence
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 480
@@ -233,7 +249,7 @@ jobs:
         run: hack/heimdall/compliance/sonobuoy.sh "${RESULTS}/sonobuoy"
       - name: Pod Security Standards
         continue-on-error: true
-        run: asciinema rec --return --command 'python3 hack/heimdall/compliance/pss.py "${RESULTS}/pss"' "${RESULTS}/pss.cast"
+        run: asciinema rec --command 'python3 hack/heimdall/compliance/pss.py "${RESULTS}/pss"' "${RESULTS}/pss.cast"
       - name: CIS Kubernetes Benchmark (kube-bench)
         continue-on-error: true
         run: hack/heimdall/compliance/kube-bench.sh "${RESULTS}/kube-bench"
@@ -246,7 +262,7 @@ jobs:
         # no results. Benchmark findings are counted, not turned into a failure.
         run: |
           mkdir -p "${RESULTS}"
-          hack/heimdall/compliance/summary.py "${RESULTS}" | tee -a "${GITHUB_STEP_SUMMARY}"
+          python3 hack/heimdall/compliance/summary.py "${RESULTS}" | tee -a "${GITHUB_STEP_SUMMARY}"
       - name: save conformance test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -265,7 +281,7 @@ jobs:
         with:
           name: compliance-summary
           path: compliance-results/summary.json
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 90
       - name: save the results
         if: always()

@@ -33,7 +33,11 @@ esac
 # progress without filling up.
 deadline=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
 while true; do
-  status="$(sonobuoy status --json 2>/dev/null || echo '{}')"
+  # Before the aggregator starts, Sonobuoy may print a progress message
+  # instead of JSON. Keep waiting without feeding that message to jq.
+  if ! status="$(sonobuoy status --json 2>/dev/null)" || ! jq -e 'type == "object"' <<< "${status}" >/dev/null 2>&1; then
+    status='{"status":"starting"}'
+  fi
   state="$(jq -r '.status // "unknown"' <<< "${status}")"
   progress="$(jq -r '[.plugins[]? | select(.plugin == "e2e") | .progress | "\(.completed // 0) done, \(.failures // [] | length) failed of \(.total // 0)"] | first // ""' <<< "${status}")"
   echo "$(date -u +%H:%M:%S) sonobuoy ${state} ${progress}"
