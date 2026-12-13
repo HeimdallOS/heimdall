@@ -9,7 +9,8 @@ config="$(realpath "${1:?machine configuration is required}")"
 fixture="${2:?fixture name is required}"
 [[ "${fixture}" =~ ^[a-z0-9-]+$ ]] || exit 2
 work="$(mktemp -d "${TMPDIR:-/tmp}/heimdall-compat-node.XXXXXX")"
-name="compat-${fixture}"
+# QEMU Unix sockets include both the cluster and node names (108-byte limit).
+name="w3c-${fixture:0:12}"
 cleanup() {
   local result=$?
   trap - EXIT
@@ -29,7 +30,7 @@ cd "${work}"
   --state "${work}/state" --talosconfig "${work}/talosconfig" \
   --cni-bin-path "${work}/cni/bin" --cni-conf-dir "${work}/cni/conf" \
   --cni-cache-dir "${work}/cni/cache" \
-  --controlplanes 1 --workers 0 --cpus 2 --memory 2048 --disk 8192 \
+  --controlplanes 1 --workers 0 --cpus 2 --memory "${COMPAT_MEMORY:-2048}" --disk 8192 \
   --disk-preallocate=false --cidr 172.28.70.0/24 --with-uefi=false \
   --with-bootloader=false --with-cluster-discovery=false \
   --skip-injecting-config --with-apply-config=false --wait=false --skip-kubeconfig \
@@ -44,6 +45,15 @@ for ((attempt=0; attempt<60; attempt++)); do
   fi
   sleep 2
 done
-[[ "${ready}" == true ]] || { echo "Node did not enter maintenance mode" >&2; exit 1; }
-timeout 30 "${TALOSCTL}" --nodes 172.28.70.2 apply-config --insecure --file "${config}"
+if [[ "${ready}" != true ]]; then
+  echo "Node did not enter maintenance mode" >&2
+  # No machine configuration has been applied at this point.
+  tail -n 80 "${work}/state/${name}/${name}-controlplane-1.log" >&2 || true
+  exit 1
+fi
+if [[ -n "${COMPAT_NODE_ACTION:-}" ]]; then
+  "${COMPAT_NODE_ACTION}" "${config}" "${fixture}"
+else
+  timeout 30 "${TALOSCTL}" --nodes 172.28.70.2 apply-config --insecure --file "${config}"
+fi
 printf 'COMPAT_ACCEPTED %s\n' "${fixture}"
