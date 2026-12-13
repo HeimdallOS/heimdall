@@ -11,7 +11,7 @@ The nightly workflow `.github/workflows/heimdall-scenarios.yaml` runs every scen
    - `counter` is a stateful counter on a persistent volume. The pod writes each value to disk and flushes it before it publishes the value over HTTP, so a value lower than one the runner has already read means that acknowledged data was lost.
    - `web` is a stateless HTTP service with three replicas behind a NodePort service.
    - `echo` is an HTTP service pinned to one node; the runner requests it through the control plane nodes, so the request crosses the network to that node.
-   - `etcd-writer` creates a ConfigMap with a 1 KiB payload five times a second through the Kubernetes API and remembers every write the API acknowledged.
+   - `etcd-writer` creates a ConfigMap with a 1 KiB payload five times a second through the control plane APIs and remembers every write the API acknowledged. It retries the same object on another control plane when one API fails, so an old connection in the QEMU TCP proxy does not count as an etcd outage.
 3. While the steps run, the runner probes the cluster: `/readyz` of the API servers every second, the HTTP services every second, the counter every two seconds, and the boot ID and machine configuration version of every node every ten seconds.
 4. It runs the steps, then the success checks, watches the cluster for three more minutes and evaluates the invariants.
 5. It saves the state of the cluster and the node logs, removes the cluster or, on an attached cluster, only what it created, and writes the verdict.
@@ -84,6 +84,8 @@ Faults that act on the QEMU machines or the bridge need a cluster the runner cre
 ### Invariants
 
 Every scenario checks `nodes.untouched-no-reboot` (a node no step acted on never booted again), `nodes.no-reboot-loop`, `workloads.no-data-loss` (the counter never went back and every acknowledged write of the etcd-writer is still there, except those a restore from a snapshot was expected to drop) and `logs.no-panics`. A scenario adds `api.available`, `web.available`, `counter.available` or `echo.available` with a minimum share of successful probes outside the expected outages, and `etcd.writes-max-gap` with the longest time without an acknowledged write.
+
+For KubeSpan, set `HEIMDALL_SCENARIO_DISCOVERY_ENDPOINT` to a discovery service inside the test network. CI starts a digest-pinned HeimdallOS discovery container and removes it during cleanup. The legacy Kubernetes discovery registry is not used.
 
 ## Running it by hand
 

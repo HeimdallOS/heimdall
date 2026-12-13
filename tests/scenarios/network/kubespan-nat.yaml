@@ -4,8 +4,7 @@ id: network.kubespan-nat
 title: Join a worker behind NAT to the cluster through KubeSpan
 covers:
   - config.v1alpha1.machine.network.kubespan.enabled
-  - config.v1alpha1.cluster.discovery.enabled
-  - config.v1alpha1.cluster.discovery.registries.kubernetes.disabled
+  - config.DiscoveryServiceConfig.endpoint
   - controller.kubespan.*
   - resource.KubeSpanPeerStatuses.kubespan.talos.dev
   - resource.KubeSpanPeerSpecs.kubespan.talos.dev
@@ -18,16 +17,8 @@ attachable: false
 setup:
   version: latest
   kubespan: true
-  # HeimdallOS ships no default discovery service endpoint, so the nodes
-  # find each other through the Kubernetes registry.
-  patches:
-    - |
-      cluster:
-        discovery:
-          enabled: true
-          registries:
-            kubernetes:
-              disabled: false
+  # The workflow starts a pinned HeimdallOS discovery service in the test
+  # network; the runner adds its DiscoveryServiceConfig to every node.
   # worker-3 sits behind NAT from the first boot: it can open connections to
   # the other nodes, but none of them can open a connection to it.
   faults: [nat]

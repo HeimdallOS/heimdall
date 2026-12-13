@@ -443,15 +443,16 @@ func (r *Run) watchConfig(ctx context.Context, c *client.Client, n *Node, reboot
 // Writer is the etcd-heavy client: it creates a ConfigMap with a 1 KiB payload
 // five times a second and remembers every write the API acknowledged.
 type Writer struct {
-	r       *Run
-	mu      sync.Mutex
-	seq     int
-	acked   []writeRecord
-	failed  int
-	maxGap  time.Duration
-	lastOK  time.Time
-	marks   map[string]int
-	payload string
+	r         *Run
+	mu        sync.Mutex
+	seq       int
+	acked     []writeRecord
+	failed    int
+	maxGap    time.Duration
+	lastOK    time.Time
+	marks     map[string]int
+	payload   string
+	preferred int
 }
 
 type writeRecord struct {
@@ -488,13 +489,44 @@ func (w *Writer) run(ctx context.Context) {
 		}
 
 		wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		_, err := w.r.cl.kube.CoreV1().ConfigMaps(w.r.namespace).Create(wctx, cm, metav1.CreateOptions{})
+		err := w.create(wctx, cm)
 		cancel()
 
 		now := time.Now()
 
 		w.record(seq, now, err)
 	}
+}
+
+// create retries the same object through the control plane APIs. The QEMU
+// TCP proxy can retain an HTTP/2 connection to a powered-off backend for
+// the client's 30s idle plus 15s ping timeout; that is not an etcd outage.
+func (w *Writer) create(ctx context.Context, cm *corev1.ConfigMap) error {
+	nodes := w.r.cl.ControlPlanes()
+	lastErr := fmt.Errorf("no control plane API is configured")
+
+	for offset := range nodes {
+		index := (w.preferred + offset) % len(nodes)
+		node := nodes[index]
+		cs, err := w.r.cl.directClient(node)
+		if err != nil {
+			return err
+		}
+
+		_, err = cs.CoreV1().ConfigMaps(w.r.namespace).Create(ctx, cm, metav1.CreateOptions{})
+		if err == nil || apierrors.IsAlreadyExists(err) {
+			w.preferred = index
+			if err != nil {
+				return fmt.Errorf("object already written through %s: %w", node.Alias, err)
+			}
+
+			return nil
+		}
+
+		lastErr = fmt.Errorf("writing through %s: %w", node.Alias, err)
+	}
+
+	return lastErr
 }
 
 // record notes the result of one write. An existing object means an

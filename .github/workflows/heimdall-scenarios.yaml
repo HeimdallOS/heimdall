@@ -142,6 +142,7 @@ jobs:
       # runner-cleanup.sh removes a registry left by a cancelled job by this
       # exact name; a runner takes one job at a time.
       REGISTRY_CONTAINER: heimdall-scenario-registry
+      DISCOVERY_CONTAINER: heimdall-scenario-discovery-${{ github.run_id }}-${{ matrix.net }}
       OUT: ${{ github.workspace }}/_out/scenarios
     steps:
       - name: remove files left by an earlier run
@@ -187,6 +188,13 @@ jobs:
           port="$(docker port "${REGISTRY_CONTAINER}" 5000/tcp | head -n 1 | sed 's/.*://')"
           echo "REGISTRY_PORT=${port}" >> "${GITHUB_ENV}"
           echo "REGISTRY=${GATEWAY}:${port}" >> "${GITHUB_ENV}"
+      - name: start discovery for the KubeSpan scenario
+        if: matrix.id == 'network.kubespan-nat'
+        run: |
+          docker run -d --name "${DISCOVERY_CONTAINER}" -p "0.0.0.0::3000" \
+            ghcr.io/heimdallos/discovery-service@sha256:69c3c3102b5df57333f24039093c251e3605d57102cb72582d914b6ab27c38fd
+          port="$(docker port "${DISCOVERY_CONTAINER}" 3000/tcp | head -n 1 | sed 's/.*://')"
+          echo "HEIMDALL_SCENARIO_DISCOVERY_ENDPOINT=http://${GATEWAY}:${port}/" >> "${GITHUB_ENV}"
       - name: copy the installer images and extract their kernels
         env:
           GH_ACTOR: ${{ github.actor }}
@@ -209,7 +217,7 @@ jobs:
           crane auth logout ghcr.io || true
       - name: run ${{ matrix.id }}
         run: |
-          sudo env "PATH=${PATH}" HOME=/root _out/scenario-runner run \
+          sudo env "PATH=${PATH}" "HEIMDALL_SCENARIO_DISCOVERY_ENDPOINT=${HEIMDALL_SCENARIO_DISCOVERY_ENDPOINT:-}" HOME=/root _out/scenario-runner run \
             -scenario "${{ matrix.path }}" \
             -talosctl "${PWD}/_out/talosctl-linux-amd64" \
             -cni-bundle "${PWD}/_out/talosctl-cni-bundle-amd64.tar.gz" \
@@ -274,6 +282,7 @@ jobs:
             sudo nft delete table bridge "${table}" || true
           done
           docker rm -f "${REGISTRY_CONTAINER}" || true
+          docker rm -f "${DISCOVERY_CONTAINER}" 2>/dev/null || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out"
       - name: free disk space on the runner
         if: always()

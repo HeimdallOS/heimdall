@@ -464,27 +464,10 @@ func Create(ctx context.Context, rec *Recorder, o CreateOptions) (*Cluster, erro
 		args = append(args, "--config-patch", `[{"op":"add","path":"/cluster/allowSchedulingOnControlPlanes","value":true}]`)
 	}
 
-	if o.Setup.KubeSpan {
-		args = append(args, "--with-kubespan")
-	}
-
-	patches := slices.Clone(o.Setup.Patches)
-
-	if o.Registry != "" {
-		patches = append(patches, fmt.Sprintf("machine:\n  registries:\n    mirrors:\n      %[1]s:\n        endpoints:\n          - http://%[1]s\n", o.Registry))
-	}
-
-	for i, groups := range [][]string{patches, o.Setup.ControlPlanePatches, o.Setup.WorkerPatches} {
-		flag := []string{"--config-patch", "--config-patch-control-plane", "--config-patch-worker"}[i]
-
-		for j, p := range groups {
-			file := filepath.Join(o.WorkDir, fmt.Sprintf("patch-%d-%d.yaml", i, j))
-			if err := os.WriteFile(file, []byte(p), 0o600); err != nil {
-				return c, fmt.Errorf("writing the config patch: %w", err)
-			}
-
-			args = append(args, flag, "@"+file)
-		}
+	var err error
+	args, err = appendSetupPatches(args, o)
+	if err != nil {
+		return c, err
 	}
 
 	if _, err := rec.Run(ctx, 45*time.Minute, o.Talosctl, args...); err != nil {
@@ -507,6 +490,40 @@ func Create(ctx context.Context, rec *Recorder, o CreateOptions) (*Cluster, erro
 	}
 
 	return c, nil
+}
+
+// appendSetupPatches writes setup documents before starting any node.
+func appendSetupPatches(args []string, o CreateOptions) ([]string, error) {
+	patches := slices.Clone(o.Setup.Patches)
+
+	if o.Setup.KubeSpan {
+		endpoint := os.Getenv("HEIMDALL_SCENARIO_DISCOVERY_ENDPOINT")
+		if endpoint == "" {
+			return nil, errors.New("KubeSpan scenario requires HEIMDALL_SCENARIO_DISCOVERY_ENDPOINT pointing to a discovery service in the test network")
+		}
+
+		args = append(args, "--with-kubespan")
+		patches = append(patches, fmt.Sprintf("apiVersion: v1alpha1\nkind: DiscoveryServiceConfig\nname: scenario\nendpoint: %q\n", endpoint))
+	}
+
+	if o.Registry != "" {
+		patches = append(patches, fmt.Sprintf("machine:\n  registries:\n    mirrors:\n      %[1]s:\n        endpoints:\n          - http://%[1]s\n", o.Registry))
+	}
+
+	for i, groups := range [][]string{patches, o.Setup.ControlPlanePatches, o.Setup.WorkerPatches} {
+		flag := []string{"--config-patch", "--config-patch-control-plane", "--config-patch-worker"}[i]
+
+		for j, p := range groups {
+			file := filepath.Join(o.WorkDir, fmt.Sprintf("patch-%d-%d.yaml", i, j))
+			if err := os.WriteFile(file, []byte(p), 0o600); err != nil {
+				return nil, fmt.Errorf("writing the config patch: %w", err)
+			}
+
+			args = append(args, flag, "@"+file)
+		}
+	}
+
+	return args, nil
 }
 
 // Destroy saves the logs of an owned cluster and removes it.

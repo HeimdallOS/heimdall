@@ -15,6 +15,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 )
 
 // TestScenariosInRepository loads every scenario file, so a broken scenario
@@ -248,5 +254,51 @@ func TestViaNodesReachesWorkerWhenControlPlanesAreDown(t *testing.T) {
 	body, err := viaNodes(ctx, nodes, 0, port, "/")
 	if err != nil || body != "healthy" {
 		t.Fatalf("probe never reached the healthy worker: body=%q, error=%v", body, err)
+	}
+}
+
+func TestWriterFailsOverWithoutDuplicatingAnUnacknowledgedWrite(t *testing.T) {
+	for _, duplicate := range []bool{false, true} {
+		t.Run(strconv.FormatBool(duplicate), func(t *testing.T) {
+			requests := 0
+			dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests++
+				http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			}))
+			defer dead.Close()
+			healthy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				var cm corev1.ConfigMap
+				if err := json.NewDecoder(req.Body).Decode(&cm); err != nil {
+					t.Error(err)
+				}
+				if cm.Name != "w-0000001" {
+					t.Errorf("retried a different object: %s", cm.Name)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				if duplicate {
+					w.WriteHeader(http.StatusConflict)
+					_ = json.NewEncoder(w).Encode(&metav1.Status{Status: "Failure", Reason: metav1.StatusReasonAlreadyExists, Code: http.StatusConflict})
+				} else {
+					_ = json.NewEncoder(w).Encode(&cm)
+				}
+			}))
+			defer healthy.Close()
+			cl := &Cluster{Nodes: []*Node{{IP: "dead", Role: "controlplane"}, {IP: "healthy", Role: "controlplane"}}, direct: map[string]*kubernetes.Clientset{}}
+			for name, address := range map[string]string{"dead": dead.URL, "healthy": healthy.URL} {
+				cs, err := kubernetes.NewForConfig(&rest.Config{Host: address, ContentConfig: rest.ContentConfig{ContentType: "application/json"}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				cl.direct[name] = cs
+			}
+			writer := newWriter(&Run{cl: cl, namespace: "test"})
+			err := writer.create(t.Context(), &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "w-0000001"}})
+			if duplicate && !apierrors.IsAlreadyExists(err) || !duplicate && err != nil {
+				t.Fatalf("unexpected result: %v", err)
+			}
+			if requests != 1 || writer.preferred != 1 {
+				t.Fatalf("failed API was not replaced: requests=%d, preferred=%d", requests, writer.preferred)
+			}
+		})
 	}
 }
