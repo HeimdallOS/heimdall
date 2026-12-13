@@ -57,7 +57,7 @@ func InClusterDiscoveryEndpoint(controlPlaneEndpoint string) (*url.URL, error) {
 
 // discoveryServiceEndpoint returns the discovery service endpoint written to generated configs.
 func (in *Input) discoveryServiceEndpoint() (*url.URL, error) {
-	if in.Options.InClusterDiscovery {
+	if in.useInClusterDiscovery() {
 		return InClusterDiscoveryEndpoint(in.ControlPlaneEndpoint)
 	}
 
@@ -67,4 +67,10 @@ func (in *Input) discoveryServiceEndpoint() (*url.URL, error) {
 	}
 
 	return endpoint, nil
+}
+
+// useInClusterDiscovery requires a Kubernetes control plane endpoint. A node
+// without Kubernetes has no endpoint on which to discover the service.
+func (in *Input) useInClusterDiscovery() bool {
+	return in.Options.InClusterDiscovery && !in.Options.VersionContract.KubernetesDisabled()
 }

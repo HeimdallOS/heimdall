@@ -117,7 +117,6 @@ func (suite *SELinuxSuite) TestFileMountLabels() {
 		// Directories
 		"/var/lib/containerd":           selabel.ContainerdState(),
 		"/var/lib/cni":                  selabel.CNIState(),
-		constants.DiscoverydDataPath:    selabel.DiscoverydData(),
 		"/var/lib/kubelet":              selabel.KubeletState(),
 		"/var/lib/kubelet/seccomp":      selabel.SeccompProfile(),
 		constants.LogMountPoint:         selabel.VarLog(),
@@ -134,6 +133,7 @@ func (suite *SELinuxSuite) TestFileMountLabels() {
 
 	// Only running on controlplane
 	expectedLabelsControlPlane := map[string]string{
+		constants.DiscoverydDataPath: selabel.DiscoverydData(),
 		constants.EtcdPKIPath:                           selabel.EtcdPKI(),
 		constants.EtcdDataPath:                          selabel.EtcdData(),
 		constants.KubernetesAPIServerConfigDir:          selabel.KubeAPIServerConfig(),
