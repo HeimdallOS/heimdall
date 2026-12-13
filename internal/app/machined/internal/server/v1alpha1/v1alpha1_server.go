@@ -378,7 +378,7 @@ func (s *Server) Reboot(ctx context.Context, in *machine.RebootRequest) (reply *
 }
 
 // Rollback implements the machine.MachineServer interface.
-func (s *Server) Rollback(ctx context.Context, in *machine.RollbackRequest) (*machine.RollbackResponse, error) {
+func (s *Server) Rollback(ctx context.Context, _ *machine.RollbackRequest) (*machine.RollbackResponse, error) {
 	log.Printf("rollback via API received")
 
 	if err := s.checkSupported(runtime.Rollback); err != nil {
@@ -406,7 +406,10 @@ func (s *Server) Rollback(ctx context.Context, in *machine.RollbackRequest) (*ma
 	}
 
 	go func() {
-		if err := s.Controller.Run(context.Background(), runtime.SequenceReboot, in, runtime.WithTakeover()); err != nil {
+		// the reboot sequence reads its options from a RebootRequest; the default
+		// one reboots the way a rollback always did, and the sequence no longer
+		// logs that the request is missing
+		if err := s.Controller.Run(context.Background(), runtime.SequenceReboot, &machine.RebootRequest{}, runtime.WithTakeover()); err != nil {
 			if !runtime.IsRebootError(err) {
 				log.Println("reboot failed:", err)
 			}
@@ -532,7 +535,7 @@ func (s *Server) Upgrade(ctx context.Context, in *machine.UpgradeRequest) (*mach
 	}
 
 	if !s.Controller.Runtime().State().Machine().Installed() {
-		return nil, status.Errorf(codes.FailedPrecondition, "Talos is not installed")
+		return nil, status.Errorf(codes.FailedPrecondition, "%s is not installed on a disk", version.Name)
 	}
 
 	log.Printf("upgrade request received: staged %v, force %v, reboot mode %v", in.GetStage(), in.GetForce(), in.GetRebootMode().String())
@@ -1471,7 +1474,7 @@ func validateLogKind(req *machine.LogsRequest) error {
 		return nil
 	case machine.LogKind_LOG_KIND_VM:
 		return status.Error(codes.Unimplemented,
-			"virtual machine logs are not supported by HeimdallOS: the Talos hypervisor feature was removed; see https://github.com/HeimdallOS/heimdall/blob/main/ROADMAP.md")
+			"virtual machine logs are not supported by HeimdallOS: the embedded hypervisor was removed to keep VM lifecycle management outside the OS; use KubeVirt or Cozystack; see https://github.com/HeimdallOS/heimdall/blob/main/ROADMAP.md")
 	case machine.LogKind_LOG_KIND_SERVICE:
 		if req.Namespace != constants.SystemContainerdNamespace {
 			return status.Errorf(codes.InvalidArgument, "log kind %s requires the system namespace", req.Kind)

@@ -34,7 +34,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 )
 
-// EndpointController manages Kubernetes endpoints resource for Talos API endpoints.
+// EndpointController manages Kubernetes endpoints resource for node API endpoints.
 type EndpointController struct{}
 
 // Name implements controller.Controller interface.
@@ -147,17 +147,17 @@ func (ctrl *EndpointController) manageEndpoints(ctx context.Context, logger *zap
 
 	// create the Service before creating the Endpoints, as Kubernetes EndpointController will clean up orphaned Endpoints
 	if err = ctrl.ensureTalosService(ctx, client); err != nil {
-		return fmt.Errorf("error ensuring Talos API service: %w", err)
+		return fmt.Errorf("error ensuring node API service: %w", err)
 	}
 
 	// now create or update the EndpointSlices resource
 	if err = ctrl.ensureTalosEndpointSlices(ctx, logger, client, endpointAddrs); err != nil {
-		return fmt.Errorf("error ensuring Talos API endpoint slices: %w", err)
+		return fmt.Errorf("error ensuring node API endpoint slices: %w", err)
 	}
 
 	// clean-up deprecated endpoints
 	if err = ctrl.cleanupTalosEndpoints(ctx, logger, client); err != nil {
-		return fmt.Errorf("error cleaning up dangling Talos API endpoints: %w", err)
+		return fmt.Errorf("error cleaning up dangling node API endpoints: %w", err)
 	}
 
 	return nil
@@ -171,7 +171,7 @@ func (ctrl *EndpointController) ensureTalosService(ctx context.Context, client *
 	}
 
 	if !apierrors.IsNotFound(err) {
-		return fmt.Errorf("error getting Talos API service: %w", err)
+		return fmt.Errorf("error getting node API service: %w", err)
 	}
 
 	// create the service if it does not exist
@@ -196,7 +196,7 @@ func (ctrl *EndpointController) ensureTalosService(ctx context.Context, client *
 
 	_, err = client.CoreV1().Services(constants.KubernetesTalosAPIServiceNamespace).Create(ctx, newService, metav1.CreateOptions{})
 	if err != nil && !apierrors.IsAlreadyExists(err) {
-		return fmt.Errorf("error creating Talos API service: %w", err)
+		return fmt.Errorf("error creating node API service: %w", err)
 	}
 
 	return nil
@@ -224,21 +224,21 @@ func (ctrl *EndpointController) ensureTalosEndpointSlices(ctx context.Context, l
 
 	if len(addrsIPv4.Addresses) == 0 {
 		if err := ctrl.deleteTalosEndpointSlicesTyped(ctx, logger, client, discoveryv1.AddressTypeIPv4); err != nil {
-			return fmt.Errorf("error deleting Talos API endpoint slices for IPv4: %w", err)
+			return fmt.Errorf("error deleting node API endpoint slices for IPv4: %w", err)
 		}
 	} else {
 		if err := ctrl.ensureTalosEndpointSlicesTyped(ctx, logger, client, addrsIPv4, discoveryv1.AddressTypeIPv4); err != nil {
-			return fmt.Errorf("error ensuring Talos API endpoint slices for IPv4: %w", err)
+			return fmt.Errorf("error ensuring node API endpoint slices for IPv4: %w", err)
 		}
 	}
 
 	if len(addrsIPv6.Addresses) == 0 {
 		if err := ctrl.deleteTalosEndpointSlicesTyped(ctx, logger, client, discoveryv1.AddressTypeIPv6); err != nil {
-			return fmt.Errorf("error deleting Talos API endpoint slices for IPv6: %w", err)
+			return fmt.Errorf("error deleting node API endpoint slices for IPv6: %w", err)
 		}
 	} else {
 		if err := ctrl.ensureTalosEndpointSlicesTyped(ctx, logger, client, addrsIPv6, discoveryv1.AddressTypeIPv6); err != nil {
-			return fmt.Errorf("error ensuring Talos API endpoint slices for IPv6: %w", err)
+			return fmt.Errorf("error ensuring node API endpoint slices for IPv6: %w", err)
 		}
 	}
 
@@ -250,10 +250,10 @@ func (ctrl *EndpointController) deleteTalosEndpointSlicesTyped(ctx context.Conte
 
 	err := client.DiscoveryV1().EndpointSlices(constants.KubernetesTalosAPIServiceNamespace).Delete(ctx, endpointSliceName, metav1.DeleteOptions{})
 	if err != nil && !apierrors.IsNotFound(err) {
-		return fmt.Errorf("error deleting Talos API endpoint slices: %w", err)
+		return fmt.Errorf("error deleting node API endpoint slices: %w", err)
 	}
 
-	logger.Info("deleted Talos API endpoint slices in Kubernetes", zap.String("addressType", string(addressType)))
+	logger.Info("deleted node API endpoint slices in Kubernetes", zap.String("addressType", string(addressType)))
 
 	return nil
 }
@@ -310,13 +310,13 @@ func (ctrl *EndpointController) ensureTalosEndpointSlicesTyped(
 
 		switch {
 		case err == nil:
-			logger.Info("updated Talos API endpoint slices in Kubernetes", zap.Strings("endpoints", endpointAddrs.Strings()))
+			logger.Info("updated node API endpoint slices in Kubernetes", zap.Strings("endpoints", endpointAddrs.Strings()))
 
 			return nil
 		case apierrors.IsConflict(err) || apierrors.IsAlreadyExists(err):
 			// retry
 		default:
-			return fmt.Errorf("error updating Kubernetes Talos API endpoint slices: %w", err)
+			return fmt.Errorf("error updating Kubernetes node API endpoint slices: %w", err)
 		}
 	}
 }
@@ -364,16 +364,16 @@ func (ctrl *EndpointController) cleanupTalosEndpoints(ctx context.Context, logge
 
 		switch {
 		case err == nil:
-			logger.Info("deleted dangling Talos API endpoints in Kubernetes")
+			logger.Info("deleted dangling node API endpoints in Kubernetes")
 
 			return nil
 		case apierrors.IsNotFound(err):
-			logger.Info("no dangling Talos API endpoints in Kubernetes")
+			logger.Info("no dangling node API endpoints in Kubernetes")
 
 			return nil
 
 		default:
-			return fmt.Errorf("error deleting dangling Kubernetes Talos API endpoints: %w", err)
+			return fmt.Errorf("error deleting dangling Kubernetes node API endpoints: %w", err)
 		}
 	}
 }
