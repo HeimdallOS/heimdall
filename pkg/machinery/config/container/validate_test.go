@@ -783,7 +783,7 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 
 	configDirKubelet := newKubelet(nil, meta.Args{"config_dir": meta.NewArgValue("/etc/kubernetes/kubelet.conf.d", nil)})
 
-	talosRootMemoryError := `kubelet enforces the "systemReserved.memory" reservation on the cgroup the node manages "/taloscontainers" through "enforceNodeAllocatable" "system-reserved"`
+	talosRootMemoryError := `kubelet enforces the "systemReserved.memory" reservation on the cgroup "/taloscontainers", which the node manages, through "enforceNodeAllocatable" "system-reserved"`
 	talosRootError := `kubelet configuration field "systemReservedCgroup" "/taloscontainers" is a cgroup the node manages: it cannot be enforced with "enforceNodeAllocatable" "system-reserved"`
 
 	conflictingKubelet := &v1alpha1.KubeletConfig{ //nolint:staticcheck // testing legacy features
@@ -852,7 +852,7 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 				"systemReservedCgroup":   "/virtualmachines.partition",
 				"enforceNodeAllocatable": []any{"pods", "system-reserved"},
 			}, nil), true)},
-			expectedErrors: []string{`"systemReserved.memory" reservation on the cgroup the node manages "/virtualmachines.partition"`},
+			expectedErrors: []string{`"systemReserved.memory" reservation on the cgroup "/virtualmachines.partition", which the node manages,`},
 		},
 		{
 			name: "no document rejects kube memory on containers root",
@@ -861,12 +861,12 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 				"kubeReservedCgroup":     "/taloscontainers",
 				"enforceNodeAllocatable": []any{"pods", "kube-reserved"},
 			}, nil), true)},
-			expectedErrors: []string{`"kubeReserved.memory" reservation on the cgroup the node manages "/taloscontainers"`},
+			expectedErrors: []string{`"kubeReserved.memory" reservation on the cgroup "/taloscontainers", which the node manages,`},
 		},
 		{
 			name:           "no document rejects kube memory on VM root via aliases",
 			documents:      []config.Document{newV1Alpha1(talosRootArgsKubelet, true)},
-			expectedErrors: []string{`"kubeReserved.memory" reservation on the cgroup the node manages "virtualmachines.partition"`},
+			expectedErrors: []string{`"kubeReserved.memory" reservation on the cgroup "virtualmachines.partition", which the node manages,`},
 		},
 		{
 			name:           "no document rejects default system memory on containers root",
@@ -879,7 +879,7 @@ func TestWorkloadResourceKubeletConflict(t *testing.T) {
 				"system_reserved_cgroup":   meta.NewArgValue("/virtualmachines.partition", nil),
 				"enforce_node_allocatable": meta.NewArgValue("pods,system-reserved", nil),
 			}), true)},
-			expectedErrors: []string{`"systemReserved.memory" reservation on the cgroup the node manages "/virtualmachines.partition"`},
+			expectedErrors: []string{`"systemReserved.memory" reservation on the cgroup "/virtualmachines.partition", which the node manages,`},
 		},
 		{
 			name:      "no document allows compressible enforcement",
