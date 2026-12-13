@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright The HeimdallOS Authors.
 
-"""Exercise provenance decisions against real Git objects in isolated repositories."""
+"""Exercise provenance decisions against real Git objects in isolated repositories.
+
+The fixture pins a genuine ancestor as upstream and removes its source in a fork.
+Each test then adds a file and invokes the production checker as a subprocess.
+Mutable refs and replacement objects are deliberately untrusted inputs.
+"""
 
 import os
 from pathlib import Path
