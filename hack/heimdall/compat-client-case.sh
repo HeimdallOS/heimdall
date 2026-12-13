@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+set -euo pipefail
+
+: "${COMPAT_CLIENT:?Set the client under test}"
+: "${COMPAT_INSTALLER:?Set the target OS installer image}"
+config="${1:?configuration path is required}"
+label="${2:?matrix label is required}"
+directory="$(dirname "${config}")"
+node="${COMPAT_NODE_IP:-172.28.70.2}"
+client=("${COMPAT_CLIENT}" --talosconfig "${directory}/talosconfig" --nodes "${node}" --endpoints "${node}")
+step() {
+  local command=$1
+  shift
+  printf '\nCOMPAT_START %s %s\n' "${label}" "${command}"
+  "$@"
+  printf 'COMPAT_PASS %s %s\n' "${label}" "${command}"
+}
+capture() {
+  local output=$1
+  shift
+  "$@" > "${output}"
+  test -s "${output}"
+}
+step apply-config timeout 30 "${COMPAT_CLIENT}" --nodes "${node}" apply-config --insecure --file "${config}"
+ready=false
+for ((attempt=0; attempt<120; attempt++)); do
+  if timeout 5 "${client[@]}" version >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
+  sleep 5
+done
+[[ "${ready}" == true ]] || { echo 'Authenticated API did not become ready' >&2; exit 1; }
+step bootstrap timeout 60 "${client[@]}" bootstrap
+step health timeout 900 "${client[@]}" health --control-plane-nodes "${node}" --wait-timeout 14m
+step version timeout 30 "${client[@]}" version
+step etcd-snapshot timeout 120 "${client[@]}" etcd snapshot "${directory}/etcd.snapshot"
+test -s "${directory}/etcd.snapshot"
+step logs capture "${directory}/logs.txt" timeout 30 "${client[@]}" logs kubelet
+step dmesg capture "${directory}/dmesg.txt" timeout 30 "${client[@]}" dmesg
+# A dry-run flag is a client capability. Never fall back to a destructive reset.
+if "${COMPAT_CLIENT}" reset --help | grep -q -- --dry-run; then
+  step reset-dry-run timeout 30 "${client[@]}" reset --dry-run
+else
+  printf 'COMPAT_UNSUPPORTED %s reset-dry-run\n' "${label}"
+fi
+step upgrade-k8s timeout 1200 "${client[@]}" upgrade-k8s --to "${COMPAT_K8S_TO:-1.36.1}"
+step health-after-k8s timeout 900 "${client[@]}" health --control-plane-nodes "${node}" --wait-timeout 14m
+# Reinstall the pinned target release. This exercises the upgrade API, but does
+# not claim a version transition; the node still boots its pinned QEMU kernel.
+step upgrade-reinstall timeout 900 "${client[@]}" upgrade --image "${COMPAT_INSTALLER}" --wait --timeout 14m
+step health-after-upgrade timeout 900 "${client[@]}" health --control-plane-nodes "${node}" --wait-timeout 14m
