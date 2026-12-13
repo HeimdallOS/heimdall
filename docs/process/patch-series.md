@@ -31,17 +31,20 @@ merge history can count a change again. The cost column sums path edits for each
 patch: high at 30 or more, medium at 1–29, low at zero. These are prioritization
 proxies, not observed conflict counts or estimates of engineering hours.
 
-The supplied series report contains no per-patch replay/conflict history.
+The supplied series report initially contained no per-patch replay/conflict history.
 A live check in pod dev on 13 December ran `git merge-tree --write-tree` between
 the audited source and the upstream main revision above. It exited 0 with tree
 `12c62f33b57c43f0daaec74a4c07dd8d29a87876`: the combined series has no textual
-merge conflicts against that main snapshot. This does not prove individual
-patch replay, compilation or runtime compatibility. [Superseded sync proposal #109](https://github.com/HeimdallOS/heimdall/pull/109)
+merge conflicts against that main snapshot. A second pod check initialized a separate Git index from that upstream revision
+and applied each first-parent delta in order with `git apply --3way --cached`.
+All 48 applications exited 0 and produced the same final tree. Every patch
+therefore has one observed clean replay against this main snapshot. Neither
+check proves compilation or runtime compatibility. [Superseded sync proposal #109](https://github.com/HeimdallOS/heimdall/pull/109)
 reported a policy stop on the upstream release commit, including workflow files,
 `.kres.yaml`, `go.mod`, the version files and generated CLI reference. It explicitly
 said “not applied”; it does not prove a Git conflict in any of these 48 patches.
-The sync owner must record actual replay conflicts against the selected release
-tag before using them as a cost metric. No patch here is claimed to have been
+The sync owner must still record replay conflicts against the selected release
+tag before using them as a release cost metric. No patch here is claimed to have been
 fixed upstream without an identified upstream change.
 
 The decisions below describe target placement. “Keep” means that today's overlay
@@ -129,6 +132,17 @@ VM API responses, verify no hypervisor service/socket is started, exercise reboo
 and compare image contents and dependencies. Retain existing regression tests.
 No such build switch or successful boot is claimed by this audit.
 
+### Prerequisite: restore inherited licenses without relicensing
+
+The current license checker treats every added source path as new Apache-2.0
+code. A pod probe restored `api/machine/hypervisor.proto` byte-for-byte from
+`315f195d0ff8^`, keeping its upstream MPL notice. The signed-off probe commit
+failed `check-licenses.sh HEAD^ HEAD` with the added-file Apache requirement.
+Restoring dormant upstream source therefore needs provenance-aware handling in
+the compliance checker first. Keep MPL notices; do not add Apache notices to
+inherited files or bypass the check. This change belongs to the compliance owner,
+and the isolated probe branch was deleted after recording the failure.
+
 ### Node API service
 
 `internal/app/machined/pkg/system/services/nodeapi.go` currently injects direct
@@ -183,7 +197,7 @@ docs: introduce HeimdallOS as a community fork of Talos Linux (#1)
 
 Upstream hot paths: `SECURITY.md` (1); `README.md` (1); `CONTRIBUTING.md` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -212,7 +226,7 @@ docs: add the roadmap and the community meeting schedule (#2)
 
 Upstream hot paths: `README.md` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -227,7 +241,7 @@ docs: add governance rules that keep the project community-owned (#3)
 
 Upstream hot paths: `README.md` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -243,7 +257,7 @@ docs: add the HeimdallOS logo (#4)
 
 Upstream hot paths: `README.md` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -270,7 +284,7 @@ docs: link the community calendar from the contributing guide and governance (#6
 
 Upstream hot paths: `CONTRIBUTING.md` (1); `.github/ISSUE_TEMPLATE/config.yml` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -286,7 +300,7 @@ docs: link the community Telegram chat (#8)
 
 Upstream hot paths: `README.md` (1); `.github/ISSUE_TEMPLATE/config.yml` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -301,7 +315,7 @@ docs: point calendar links to the meeting page (#9)
 
 Upstream hot paths: `README.md` (1); `CONTRIBUTING.md` (1); `.github/ISSUE_TEMPLATE/config.yml` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -318,7 +332,7 @@ docs(agents): add AGENTS.md and ask contributors to disclose AI use (#11)
 
 Upstream hot paths: `AI_POLICY.md` (1); `.github/PULL_REQUEST_TEMPLATE.md` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -337,7 +351,7 @@ docs(roadmap): describe full-distribution testing, compliance and installation w
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -351,7 +365,7 @@ docs(design): manage nodes with kubectl, without talosctl (#14)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -366,7 +380,7 @@ docs(design): plan the retirement of talosctl (#16)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -380,7 +394,7 @@ docs(design): drop the kubectl plugin, extend the API only (#18)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -394,7 +408,7 @@ ci: scan code and dependencies for known vulnerabilities (#13)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -408,7 +422,7 @@ docs(design): drop the talosctl alias (#22)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -423,7 +437,7 @@ feat(test): generate a feature inventory and report scenario coverage (#27)
 
 Upstream hot paths: `Makefile` (56)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -453,7 +467,7 @@ feat(talosctl): confirm reset and wipe, refuse resets which break etcd quorum (#
 
 Upstream hot paths: `website/content/v1.15/reference/cli.md` (48); `cmd/talosctl/cmd/talos/wipe.go` (3); `cmd/talosctl/cmd/talos/reset.go` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -478,7 +492,7 @@ feat: design in-cluster discovery and issue its certificate from the machine CA 
 
 Upstream hot paths: `website/content/v1.15/reference/cli.md` (48); `internal/app/machined/pkg/runtime/v1alpha2/v1alpha2_controller.go` (38); `pkg/machinery/resources/resources.go` (14)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -513,7 +527,7 @@ fix: stop contacting Sidero services and linking to Sidero sites by default (#28
 
 Upstream hot paths: `pkg/machinery/constants/constants.go` (60); `pkg/machinery/config/types/runtime/runtime_doc.go` (10); `pkg/machinery/config/types/v1alpha1/testdata/stability/v1.15/overrides-worker.yaml` (6)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -552,7 +566,7 @@ ci(security): scan with the Go release the images use (#30)
 
 Upstream hot paths: `tools/sbom-builder/go.sum` (7); `tools/sbom-builder/go.mod` (7)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -569,7 +583,7 @@ ci: build, test, sign and publish releases on our own runners (#35)
 
 Upstream hot paths: `pkg/machinery/constants/constants.go` (60); `Makefile` (56); `Dockerfile` (12)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -597,7 +611,7 @@ docs(design): keep talosctl as a thin alias (#36)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -612,7 +626,7 @@ feat!: remove the Talos hypervisor (#29)
 
 Upstream hot paths: `website/content/v1.15/schemas/config.schema.json` (86); `pkg/machinery/config/schemas/config.schema.json` (86); `pkg/machinery/constants/constants.go` (60)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1051,7 +1065,7 @@ ci: add the AI-assisted development process: bot, QA verdicts, edge releases, vo
 
 Upstream hot paths: `.github/ISSUE_TEMPLATE/BUG_REPORT.md` (2); `CONTRIBUTING.md` (1); `.github/PULL_REQUEST_TEMPLATE.md` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1083,7 +1097,7 @@ ci(licenses): require the Apache-2.0 header on test, CI and AI tooling (#46)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1099,7 +1113,7 @@ fix(ci): collect QA verdicts on comments only
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1114,7 +1128,7 @@ docs: publish the test strategy, scenario catalog and release process
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1131,7 +1145,7 @@ ci: clean up self-hosted runners after every job and every six hours
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1148,7 +1162,7 @@ ci(release): keep the ghcr.io login inside the job
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1162,7 +1176,7 @@ docs(process): set a Go code style and check it with a stricter lint
 
 Upstream hot paths: `.github/PULL_REQUEST_TEMPLATE.md` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1197,7 +1211,7 @@ docs(process): add code review rules and the evidence behind them
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1213,7 +1227,7 @@ test(verification): model-check the reset quorum check with TLA+ (#81)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1238,7 +1252,7 @@ docs(roadmap): describe what the removed hypervisor put in the base system
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1252,7 +1266,7 @@ ci: stop leftover talosctl helpers and keep less build cache on runners
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1266,7 +1280,7 @@ feat(test): security stand that attacks the release lines (#41)
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1309,7 +1323,7 @@ ci(kubelet): build ghcr.io/heimdallos/kubelet from signed upstream binaries (#86
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1329,7 +1343,7 @@ feat(nodeapi): manage nodes with kubectl through the node.heimdallos.dev API
 
 Upstream hot paths: `go.mod` (59); `internal/app/machined/pkg/runtime/v1alpha1/v1alpha1_sequencer_tasks.go` (10)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1362,7 +1376,7 @@ ci(e2e): remove root's leftover talosconfig before the QEMU test
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1376,7 +1390,7 @@ feat(api): run ping, traceroute, DNS and HTTP checks from the node
 
 Upstream hot paths: `website/content/v1.15/reference/api.md` (98); `website/content/v1.15/reference/cli.md` (48); `internal/app/machined/internal/server/v1alpha1/v1alpha1_server.go` (21)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1421,7 +1435,7 @@ ci: cap the build cache while e2e and release jobs run
 
 Upstream hot paths: `hack/test/e2e-qemu.sh` (10)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1439,7 +1453,7 @@ fix(support): write the bundle unencrypted unless the user names recipients
 
 Upstream hot paths: `go.mod` (59); `cmd/talosctl/cmd/talos/support.go` (3); `internal/integration/cli/support.go` (2)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1460,7 +1474,7 @@ fix(rotate-ca): print CA fingerprints instead of private keys
 
 Upstream hot paths: `pkg/rotate/pki/talos/talos.go` (4); `pkg/rotate/pki/kubernetes/kubernetes.go` (3); `pkg/rotate/pki/etcd/etcd.go` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1478,7 +1492,7 @@ fix(patch): report success only after the node accepts the configuration
 
 Upstream hot paths: `cmd/talosctl/cmd/talos/patch.go` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1495,7 +1509,7 @@ fix(wipe): check that the device exists, in a dry run too
 
 Upstream hot paths: `cmd/talosctl/cmd/talos/wipe.go` (3)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1515,7 +1529,7 @@ fix(k8s): apply node labels when a worker cannot change its taints
 
 Upstream hot paths: `internal/app/machined/internal/server/v1alpha1/v1alpha1_server.go` (21); `internal/app/machined/pkg/controllers/k8s/node_apply.go` (1)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1536,7 +1550,7 @@ feat(imager): build from an image recipe
 
 Upstream hot paths: `go.mod` (59); `go.sum` (50); `Dockerfile` (12)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1555,7 +1569,7 @@ test(redteam): encrypt the private stand results to a maintainer
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1569,7 +1583,7 @@ test(redteam): attack the v1.15.0-heimdall.1 release
 
 Upstream hot paths: No touched path changed in the measured window.
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
@@ -1583,7 +1597,7 @@ fix(upgrade): return when the node is ready; drain and report progress on rollba
 
 Upstream hot paths: `internal/app/machined/internal/server/v1alpha1/v1alpha1_server.go` (21); `cmd/talosctl/cmd/talos/upgrade.go` (7); `cmd/talosctl/cmd/talos/reboot.go` (2)
 
-Conflict evidence: the complete audited series merges textually with the recorded upstream main (pod dev, exit 0); isolated replay history for this patch is unavailable.
+Conflict evidence: this patch applied cleanly in the sequential three-way replay onto the recorded upstream main (pod dev, 13 December, exit 0). No earlier per-patch replay history was supplied.
 
 Files and line counts (`added removed path`; `-` means binary):
 
