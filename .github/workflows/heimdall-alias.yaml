@@ -114,6 +114,16 @@ jobs:
       - name: Remove task resources
         if: always()
         run: |
+          task="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"
+          if [[ -d "${task}/state/w3-alias-${GITHUB_RUN_ID}" ]]; then
+            if ! sudo env TALOSCONFIG="${task}/talosconfig" KUBECONFIG="${task}/kubeconfig" \
+              timeout 120 "${task}/bin/heimdall-qemu" cluster destroy \
+              --name "w3-alias-${GITHUB_RUN_ID}" --state "${task}/state" --provisioner qemu; then
+              sudo touch "${task}/cleanup-failed"
+            else
+              sudo rm -f "${task}/cleanup-failed"
+            fi
+          fi
           docker buildx rm --force "w3-alias-${GITHUB_RUN_ID}" || true
           docker rm -f "w3-alias-registry-${GITHUB_RUN_ID}" || true
           if [[ -f "${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}/cleanup-failed" ]]; then
