@@ -347,13 +347,25 @@ func (f factsClient) EtcdMembers(ctx context.Context) ([]destructive.EtcdMember,
 
 	for _, m := range members {
 		result = append(result, destructive.EtcdMember{
-			ID:       etcd.FormatMemberID(m.GetId()),
-			Hostname: m.GetHostname(),
-			Learner:  m.GetIsLearner(),
+			ID:        etcd.FormatMemberID(m.GetId()),
+			Hostname:  m.GetHostname(),
+			ClientURL: destructive.FirstURL(m.GetClientUrls()),
+			Learner:   m.GetIsLearner(),
 		})
 	}
 
 	return result, nil
+}
+
+// EtcdMemberHealth asks another etcd member for its status over etcd's client
+// API, with the credentials of the member on this node. A member that does not
+// answer counts as lost for the quorum check, as in talosctl.
+func (f factsClient) EtcdMemberHealth(ctx context.Context, member destructive.EtcdMember) error {
+	if member.ClientURL == "" {
+		return errors.New("the member has no client URL")
+	}
+
+	return f.l.machine.EtcdMemberStatus(ctx, member.ClientURL)
 }
 
 // ClusterMembers returns the hostnames of the cluster members that discovery knows.

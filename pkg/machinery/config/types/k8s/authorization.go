@@ -247,7 +247,7 @@ func (s *KubeAuthorizerConfigV1Alpha1) validateWebhook() error {
 
 	if s.AuthorizerWebhookKubeconfig != "" {
 		if hasConnectionInfo {
-			return errors.New("authorizer webhook connectionInfo should not be set when kubeconfig is set, Talos fills it in")
+			return errors.New("authorizer webhook connectionInfo should not be set when kubeconfig is set, the node fills it in")
 		}
 
 		if err := validateWebhookKubeconfig(s.AuthorizerWebhookKubeconfig); err != nil {

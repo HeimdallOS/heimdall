@@ -59,7 +59,7 @@ func (WorkloadMemorySpecExtension) ResourceDefinition() meta.ResourceDefinitionS
 		DefaultNamespace: NamespaceName,
 		PrintColumns: []meta.PrintColumn{
 			{
-				Name:     "Talos Containers",
+				Name:     "System Containers",
 				JSONPath: `{.talosContainersLimit}`,
 			},
 			{

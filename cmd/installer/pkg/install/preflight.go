@@ -43,7 +43,7 @@ type PreflightChecks struct {
 // NewPreflightChecks initializes and returns the installation PreflightChecks.
 func NewPreflightChecks(ctx context.Context) (*PreflightChecks, error) {
 	if _, err := os.Stat(constants.MachineSocketPath); err != nil {
-		log.Printf("pre-flight checks disabled, as host Talos version is too old")
+		log.Printf("pre-flight checks disabled, as the host version is too old")
 
 		return &PreflightChecks{disabled: true}, nil //nolint:nilerr
 	}
@@ -100,21 +100,21 @@ func (checks *PreflightChecks) Run(ctx context.Context) error {
 func (checks *PreflightChecks) talosVersion(ctx context.Context) error {
 	resp, err := checks.client.Version(ctx)
 	if err != nil {
-		return xerrors.NewTaggedf[EnvironmentTag]("error getting Talos version: %w", err)
+		return xerrors.NewTaggedf[EnvironmentTag]("error getting the host version: %w", err)
 	}
 
 	hostVersion := unpack(resp.Messages)
 
-	log.Printf("host Talos version: %s", hostVersion.Version.Tag)
+	log.Printf("host version: %s", hostVersion.Version.Tag)
 
 	checks.hostTalosVersion, err = compatibility.ParseTalosVersion(hostVersion.Version)
 	if err != nil {
-		return xerrors.NewTaggedf[EnvironmentTag]("error parsing host Talos version: %w", err)
+		return xerrors.NewTaggedf[EnvironmentTag]("error parsing the host version: %w", err)
 	}
 
 	checks.installerTalosVersion, err = compatibility.ParseTalosVersion(version.NewVersion())
 	if err != nil {
-		return xerrors.NewTaggedf[EnvironmentTag]("error parsing installer Talos version: %w", err)
+		return xerrors.NewTaggedf[EnvironmentTag]("error parsing the installer version: %w", err)
 	}
 
 	if err := checks.installerTalosVersion.UpgradeableFrom(checks.hostTalosVersion); err != nil {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/pkg/efivarfs"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 // TalosBootEntryDescription is the description of the Talos Linux UKI UEFI boot entry.
@@ -143,7 +144,7 @@ func CreateBootEntry(rw efivarfs.ReadWriter, blkidInfo *blkid.Info, printf func(
 
 	bootEntries, err := efivarfs.ListBootEntries(rw)
 	if err != nil {
-		return fmt.Errorf("failed to list existing Talos boot entries: %w", err)
+		return fmt.Errorf("failed to list existing OS boot entries: %w", err)
 	}
 
 	printf("Existing boot entries: %v", slices.Collect(maps.Keys(bootEntries)))
@@ -159,7 +160,7 @@ func CreateBootEntry(rw efivarfs.ReadWriter, blkidInfo *blkid.Info, printf func(
 			continue
 		}
 
-		if entry.Option.Description == TalosBootEntryDescription {
+		if entry.Option.Description == TalosBootEntryDescription || entry.Option.Description == version.Name+" UKI" {
 			existingTalosBootEntryIndexes = append(existingTalosBootEntryIndexes, idx)
 		}
 	}
@@ -168,7 +169,7 @@ func CreateBootEntry(rw efivarfs.ReadWriter, blkidInfo *blkid.Info, printf func(
 	// when removing duplicate Talos Linux UKI boot entries
 	slices.Sort(existingTalosBootEntryIndexes)
 
-	printf("Found existing Talos Linux UKI boot entries: %v", existingTalosBootEntryIndexes)
+	printf("Found existing OS UKI boot entries: %v", existingTalosBootEntryIndexes)
 
 	// Remove any existing Talos Linux UKI boot entries from the BootOrder.
 	// We need to do this since Talos 1.11.x release assumed that the boot order set by the code stays even after a reboot,
@@ -200,15 +201,15 @@ func CreateBootEntry(rw efivarfs.ReadWriter, blkidInfo *blkid.Info, printf func(
 			continue
 		}
 
-		printf("Removing existing Talos Linux UKI boot entry at index %d", idx)
+		printf("Removing existing OS UKI boot entry at index %d", idx)
 
 		if err := efivarfs.DeleteBootEntry(rw, idx); err != nil {
-			return fmt.Errorf("failed to delete existing Talos boot entry at index %d: %w", idx, err)
+			return fmt.Errorf("failed to delete existing OS boot entry at index %d: %w", idx, err)
 		}
 	}
 
 	if err := efivarfs.SetBootEntry(rw, nextMinimalIndex, &efivarfs.LoadOption{
-		Description: TalosBootEntryDescription,
+		Description: version.Name + " UKI",
 		FilePath: efivarfs.DevicePath{
 			&efivarfs.HardDrivePath{
 				PartitionNumber:     uint32(efiPart.PartitionIndex),
@@ -221,10 +222,10 @@ func CreateBootEntry(rw efivarfs.ReadWriter, blkidInfo *blkid.Info, printf func(
 			efivarfs.FilePath("/" + sdBootFilePath),
 		},
 	}); err != nil {
-		return fmt.Errorf("failed to create Talos Linux UKI boot entry at index %d: %w", nextMinimalIndex, err)
+		return fmt.Errorf("failed to create OS UKI boot entry at index %d: %w", nextMinimalIndex, err)
 	}
 
-	printf("created Talos Linux UKI boot entry at index %d", nextMinimalIndex)
+	printf("created OS UKI boot entry at index %d", nextMinimalIndex)
 
 	return nil
 }
