@@ -113,7 +113,7 @@ restored_upstream_commit() {
     return 0
   fi
 
-  candidates="$(git log --format=%H --find-object="${blob}" "${UPSTREAM_BASE}" --)" || return 1
+  candidates="$(git log -m --full-history --format=%H --find-object="${blob}" "${UPSTREAM_BASE}" --)" || return 1
   while read -r commit; do
     [ -n "${commit}" ] || continue
     if tree_has_blob "${commit}" "${blob}"; then
@@ -155,8 +155,10 @@ while IFS=$'\t' read -r status src dst; do
         if is_source "${dst}" && ! has_mpl "${HEAD}" "${dst}"; then
           fail "${dst}: copied or renamed from the MPL-2.0 file ${src}, so it must keep the MPL-2.0 notice (see LICENSING.md)"
         fi
-      elif [[ "${status}" == C* ]] && needs_header "${dst}"; then
-        # A copy of a file that is not MPL-2.0 is a new file like any other.
+      fi
+      if [[ "${status}" == C* ]] && needs_header "${dst}"; then
+        # Copies are additions too. Similarity to existing MPL code does not
+        # establish that the new file is an unchanged upstream restoration.
         check_new "${dst}"
       fi
       ;;

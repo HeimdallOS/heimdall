@@ -86,6 +86,45 @@ class LicenseProvenanceTest(unittest.TestCase):
         self.commit("restore at a new path")
         self.assertIn(self.anchor, self.check(True))
 
+    def test_merge_only_ancestor_file_is_verified(self):
+        self.git("checkout", "--detach", self.old)
+        self.write("left.txt", "left\n")
+        left = self.commit("left parent")
+        self.git("checkout", "--detach", self.old)
+        self.write("right.txt", "right\n")
+        self.commit("right parent")
+        self.git("merge", "--no-ff", "--no-commit", left)
+        content = "// SPDX-License-Identifier: MPL-2.0\n" + "".join(
+            f"message MergeOnly{i} {{}}\n" for i in range(100))
+        self.write("merged.proto", content)
+        merged = self.commit("merge introduces upstream file")
+        self.git("rm", "merged.proto")
+        anchor = self.commit("upstream removes merge file")
+        self.base = anchor
+        self.script.write_text(self.script.read_text().replace(self.anchor, anchor))
+        self.write("merged.proto", content)
+        self.commit("restore merge-only upstream bytes")
+        self.assertIn("byte-identical upstream file in commit " + merged,
+                      self.check(True))
+
+    def test_changed_mpl_copy_fails_despite_git_similarity(self):
+        self.write("upstream.proto", self.current)
+        self.base = self.commit("restore existing upstream source")
+        self.write("copy.proto", self.current + "// Local code.\n")
+        self.commit("copy and change inherited source")
+        status = self.git("diff", "--name-status", "-C", "--find-copies-harder",
+                          self.base, "HEAD")
+        self.assertTrue(status.startswith("C"), status)
+        self.assertIn("does not match verified upstream history", self.check(False))
+
+    def test_exact_mpl_copy_names_verified_commit(self):
+        self.write("upstream.proto", self.current)
+        self.base = self.commit("restore existing upstream source")
+        self.write("copy.proto", self.current)
+        self.commit("copy exact upstream source")
+        self.assertIn("byte-identical upstream file in commit " + self.anchor,
+                      self.check(True))
+
     def test_modified_restoration_fails(self):
         self.write("upstream.proto", self.current + "message LocalAddition {}\n")
         self.commit("alter inherited bytes during restoration")
