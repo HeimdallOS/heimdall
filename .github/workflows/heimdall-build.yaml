@@ -19,27 +19,34 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - name: build client
         run: make talosctl
-      - name: install recording tool
+      - name: install QEMU and recording tools
         run: |
-          if ! command -v asciinema >/dev/null; then
+          missing=()
+          command -v asciinema >/dev/null || missing+=(asciinema)
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          if (( ${#missing[@]} )); then
             sudo apt-get update
-            sudo apt-get install -y asciinema
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
           fi
       - name: fetch release assets
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           assets="${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"
           mkdir -p "${assets}"
-          gh release download v1.15.0-heimdall.1 -R HeimdallOS/heimdall \
-            -p vmlinuz-amd64 -p initramfs-amd64.xz -p sha256sum.txt -D "${assets}"
+          for file in vmlinuz-amd64 initramfs-amd64.xz sha256sum.txt; do
+            curl -fL --retry 3 --connect-timeout 15 --max-time 300 \
+              "https://github.com/HeimdallOS/heimdall/releases/download/v1.15.0-heimdall.1/${file}" \
+              -o "${assets}/${file}"
+          done
           cd "${assets}"
           grep -E '  (vmlinuz-amd64|initramfs-amd64.xz)$' sha256sum.txt > selected.sha256
           test "$(wc -l < selected.sha256)" -eq 2
           sha256sum -c selected.sha256
           mkdir cni
-          gh release download v1.14.8 -R siderolabs/talos \
-            -p talosctl-cni-bundle-amd64.tar.gz -p sha256sum.txt -D cni
+          for file in talosctl-cni-bundle-amd64.tar.gz sha256sum.txt; do
+            curl -fL --retry 3 --connect-timeout 15 --max-time 300 \
+              "https://github.com/siderolabs/talos/releases/download/v1.14.8/${file}" -o "cni/${file}"
+          done
           cd cni
           grep -E '  talosctl-cni-bundle-amd64.tar.gz$' sha256sum.txt > selected.sha256
           test "$(wc -l < selected.sha256)" -eq 1
