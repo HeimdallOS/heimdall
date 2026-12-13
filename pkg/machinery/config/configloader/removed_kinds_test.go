@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright The HeimdallOS Authors.
 
+//go:build heimdall_no_hypervisor
+
 package configloader_test
 
 import (

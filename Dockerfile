@@ -365,6 +365,7 @@ COPY --link --from=proto-format-build /src/pkg/provision/api/ /pkg/provision/api
 
 # run docgen for machinery config
 FROM build-go AS go-generate
+ENV GOFLAGS=-tags=heimdall_no_hypervisor
 COPY ./pkg ./pkg
 COPY ./hack/boilerplate.txt ./hack/boilerplate.txt
 COPY --link --from=embed-target / ./
@@ -1311,6 +1312,9 @@ ARG GO_LDFLAGS
 RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache go test \
     -ldflags "${GO_LDFLAGS}" \
     -covermode=atomic -coverprofile=coverage.txt -coverpkg=${TESTPKGS} -p ${UNITTEST_PARALLELISM} ${TESTPKGS}
+RUN --mount=type=cache,target=/.cache,id=talos/.cache go test -tags heimdall_no_hypervisor \
+    ./pkg/machinery/config/configloader -run '^TestRemovedHypervisorKinds$'
+
 FROM scratch AS unit-tests
 COPY --link --from=unit-tests-runner /src/coverage.txt /coverage.txt
 

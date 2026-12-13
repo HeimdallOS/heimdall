@@ -58,6 +58,12 @@ func Kinds() []string {
 
 // Register registers a document kind with the registry.
 func (r *Registry) Register(kind string, f NewDocumentFunc) {
+	// Keep upstream definitions available to library tests without accepting
+	// unsupported workloads in distribution binaries.
+	if !hypervisorEnabled && checkRemoved(kind) != nil {
+		return
+	}
+
 	r.m.Lock()
 	defer r.m.Unlock()
 

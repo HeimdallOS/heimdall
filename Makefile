@@ -138,6 +138,9 @@ CGO_ENABLED ?= 0
 GO_BUILDFLAGS ?=
 GO_BUILDTAGS ?= tcell_minimal,grpcnotrace,no_siderov1_auth
 GO_BUILDTAGS_TALOSCTL ?= grpcnotrace
+# Retain upstream libraries, but never accept unsupported VM workloads in shipped binaries.
+override GO_BUILDTAGS := $(GO_BUILDTAGS),heimdall_no_hypervisor
+override GO_BUILDTAGS_TALOSCTL := $(GO_BUILDTAGS_TALOSCTL),heimdall_no_hypervisor
 GO_LDFLAGS ?=
 GO_MACHINED_LDFLAGS ?= -X golang.zx2c4.com/wireguard/ipc.socketDirectory=/system/wireguard-sock # see https://github.com/siderolabs/talos/issues/8514
 GOAMD64 ?= v2
@@ -363,7 +366,7 @@ INVENTORY_FORMAT ?= markdown
 
 .PHONY: inventory
 inventory: ## Regenerates the feature inventory in tests/inventory/inventory.yaml from the source tree.
-	CGO_ENABLED=0 go run ./tests/inventory/generate -root . -output tests/inventory/inventory.yaml
+	CGO_ENABLED=0 go run -tags heimdall_no_hypervisor ./tests/inventory/generate -root . -output tests/inventory/inventory.yaml
 
 .PHONY: inventory-coverage
 inventory-coverage: ## Reports which inventory elements the scenarios in tests/scenarios cover (INVENTORY_FORMAT=markdown|json).

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+ "github.com/siderolabs/talos/pkg/machinery/api"
 )
 
 var (
@@ -20,8 +22,8 @@ var (
 	protoRPCNameRe = regexp.MustCompile(`^\s*rpc\s+(\w+)`)
 )
 
-// collectAPI lists every gRPC service and method in api/**/*.proto, except the
-// vendored definitions of third-party APIs.
+// collectAPI lists served gRPC services and methods from the retained schemas.
+// Dormant upstream definitions and vendored third-party APIs are excluded.
 func collectAPI(root string) (services, methods []Item, err error) {
 	apiDir := filepath.Join(root, "api")
 
@@ -48,8 +50,16 @@ func collectAPI(root string) (services, methods []Item, err error) {
 		}
 
 		s, m, err := parseProto(path, filepath.ToSlash(rel))
-		services = append(services, s...)
-		methods = append(methods, m...)
+		for _, service := range s {
+			if registeredAPIItem(service) {
+				services = append(services, service)
+			}
+		}
+		for _, method := range m {
+			if registeredAPIItem(method) {
+				methods = append(methods, method)
+			}
+		}
 
 		return err
 	})
@@ -186,4 +196,18 @@ func streamingDirections(signature string) string {
 	}
 
 	return strings.Join(streaming, ",")
+}
+
+// registeredAPIItem excludes dormant schemas whose service is not served by the OS.
+func registeredAPIItem(item Item) bool {
+	for _, file := range api.AllAPIs() {
+		services := file.Services()
+		for i := range services.Len() {
+			name := string(services.Get(i).FullName())
+			if item.ID == "api."+name || strings.HasPrefix(item.ID, "api."+name+".") {
+				return true
+			}
+		}
+	}
+	return false
 }
