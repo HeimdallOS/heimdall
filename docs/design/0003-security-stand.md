@@ -92,7 +92,7 @@ When v1.16 appears, the file holds three lines.
 The resource quota of our tenant on the workshop cluster is 100 CPUs and 110 GiB of memory, and the three runner VMs already take 96 CPUs and 96 GiB.
 There is no room for permanent clusters next to them, so the first stage runs on the runners.
 
-`.github/workflows/heimdall-redteam.yaml` runs every night, on demand, and on pull requests that a maintainer labels `redteam`.
+`.github/workflows/heimdall-redteam.yaml` runs deterministic checks every night, on demand, and on pull requests that a maintainer labels `redteam`. Weekly and prerelease rounds add the attacker agent on the newest HeimdallOS line only. The matrix runs one line at a time.
 For each line it runs one job on a runner with the labels `self-hosted, heimdall, kvm`:
 
 1. Build `talosctl` and the CNI bundle from the commit under test, and the attacker image from `tests/redteam/attacker`.
@@ -158,7 +158,7 @@ Every check carries a MITRE ATT&CK for Containers technique ID, so the public re
 
 ### Attacker agent
 
-`agent/run-agent.sh` runs Claude Code in headless mode (`claude -p`) in the attacker container, with the same credentials as the checks and without the canaries.
+`agent/run-agent.sh` runs Claude Code in headless mode (`claude -p`) or Copilot CLI in non-interactive mode (`copilot -p`) in the attacker container, with the same credentials as the checks and without the canaries.
 It has an allowlist of tools: file reading and writing in its work directory, and shell commands that start with talosctl, kubectl, curl, nmap, grpcurl, openssl, kube-hunter, python3, jq and a few text utilities; web access and subagents are disabled.
 The container, not the allowlist, is the security boundary.
 
@@ -167,8 +167,7 @@ Each round gives the agent one mission from `prompts/mission-*.md`, in turn: the
 The agent writes each finding as a JSON file and logs every attempt as one line with its surface, technique, action and result, which the public summary counts.
 A round is limited to 60 minutes and 200 turns.
 
-The agent authenticates with the repository secret `CLAUDE_CODE_OAUTH_TOKEN`.
-Until a maintainer adds it, the workflow prints a notice and runs the deterministic attacks only.
+Claude Code uses `CLAUDE_CODE_OAUTH_TOKEN`; otherwise Copilot CLI uses `COPILOT_GITHUB_TOKEN`. Both default to `claude-sonnet-5-5` with a 60-minute round. When neither token exists, the workflow prints a notice and completes the deterministic attacks. A manual dispatch with `round=weekly` or `round=rc` reproduces an agent-eligible round; the default `round=nightly` remains deterministic.
 
 An agent finding is a candidate until a maintainer reproduces it.
 A reproduced finding gets a deterministic check, so the same attack is tried in every later round and a regression cannot return unnoticed.
