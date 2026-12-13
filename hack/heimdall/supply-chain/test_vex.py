@@ -30,6 +30,7 @@ class VexAssessment(unittest.TestCase):
     def test_rejects_unsupported_exemptions(self):
         statement = self.catalog["statements"][0]
         statement["status"] = "not_affected"
+        statement.pop("justification", None)
         with self.assertRaises(ValueError):
             vex.release_document(self.catalog, "v0.0.0-test.1")
 
@@ -37,6 +38,18 @@ class VexAssessment(unittest.TestCase):
         self.catalog["statements"][0]["products"] = [{"@id": "pkg:oci/imager@latest"}]
         with self.assertRaises(ValueError):
             vex.release_document(self.catalog, "v0.0.0-test.1")
+
+
+    def test_only_identical_kernel_bytes_extend_an_assessment(self):
+        evidence = json.loads((ROOT / "security/vex/kernel-7.3.8-evidence.json").read_text())
+        product = evidence["image"].replace("9bd2dc37b0adfc2a3312b13a76d182b24f669b40485468b41187388f2cda9433", "a" * 64)
+        inventory = {"image": product, "kernels": dict(evidence["kernels"])}
+        bound = vex.bind_identical_kernels(self.catalog, evidence, [inventory])
+        self.assertEqual(bound["statements"][0]["products"][-1]["@id"], product)
+        inventory["kernels"]["usr/install/amd64/vmlinuz"] = "b" * 64
+        self.assertEqual(vex.bind_identical_kernels(self.catalog, evidence, [inventory]), self.catalog)
+        inventory["kernels"] = {}
+        self.assertEqual(vex.bind_identical_kernels(self.catalog, evidence, [inventory]), self.catalog)
 
 
 class ScannerGate(unittest.TestCase):

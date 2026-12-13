@@ -11,9 +11,7 @@
 # v1.15.0-edge.20261214, is published at once as a prerelease and gets its
 # tag: heimdall-edge.yaml starts such runs every week for a chosen commit.
 #
-# Every step that needs the build output runs in one job, because the
-# images and the QEMU cluster live on the runner that built them. Any runner
-# with the heimdall labels can take the job.
+# Build, test and attest on a disposable hosted runner in the reusable builder.
 name: release
 "on":
   push:
@@ -32,7 +30,7 @@ name: release
         description: Target platforms, comma separated
         default: linux/amd64
       ref:
-        description: Commit to build; empty means the branch the workflow runs on
+        description: Ref must resolve to this workflow commit; empty uses its SHA
         default: ""
 permissions:
   contents: read

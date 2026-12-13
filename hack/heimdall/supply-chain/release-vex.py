@@ -3,6 +3,7 @@
 # Copyright The HeimdallOS Authors.
 """Create a release document without broadening maintained VEX assessments."""
 
+import copy
 import datetime
 import json
 from pathlib import Path
@@ -14,6 +15,26 @@ JUSTIFICATIONS = {
     "vulnerable_code_not_in_execute_path", "vulnerable_code_cannot_be_controlled_by_adversary",
     "inline_mitigations_already_exist",
 }
+
+
+def bind_identical_kernels(catalog, evidence, inventories):
+    """Extend reviewed assessments only when every embedded kernel byte matches."""
+    result = copy.deepcopy(catalog)
+    for inventory in inventories:
+        if inventory.get("kernels") != evidence["kernels"]:
+            continue
+        product = inventory["image"]
+        if not re.fullmatch(r"pkg:oci/imager@sha256:[0-9a-f]{64}\?repository_url=ghcr.io%2Fheimdallos%2Fimager", product):
+            raise ValueError("kernel evidence must name an exact HeimdallOS imager digest")
+        for statement in result["statements"]:
+            if statement["vulnerability"]["name"] not in {record["cve"] for record in evidence["records"]}:
+                continue
+            for baseline in list(statement["products"]):
+                if baseline["@id"] == evidence["image"] and product != baseline["@id"]:
+                    bound = copy.deepcopy(baseline)
+                    bound["@id"] = product
+                    statement["products"].append(bound)
+    return result
 
 
 def release_document(catalog, version):
@@ -44,10 +65,14 @@ def release_document(catalog, version):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        raise SystemExit("usage: release-vex.py <assessments.json> <release-version> <output.json>")
+    if len(sys.argv) not in {4, 6}:
+        raise SystemExit("usage: release-vex.py <assessments.json> <release-version> <output.json> [kernel-evidence.json inventories.jsonl]")
     try:
-        document = release_document(json.loads(Path(sys.argv[1]).read_text()), sys.argv[2])
+        catalog = json.loads(Path(sys.argv[1]).read_text())
+        if len(sys.argv) == 6:
+            catalog = bind_identical_kernels(catalog, json.loads(Path(sys.argv[4]).read_text()),
+                                            [json.loads(line) for line in Path(sys.argv[5]).read_text().splitlines()])
+        document = release_document(catalog, sys.argv[2])
     except (ValueError, OSError) as error:
         raise SystemExit(f"cannot generate release VEX: {error}") from error
     Path(sys.argv[3]).write_text(json.dumps(document, indent=2) + "\n")
