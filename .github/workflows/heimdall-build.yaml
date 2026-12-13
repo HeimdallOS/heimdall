@@ -2,10 +2,7 @@
 # Copyright The HeimdallOS Authors.
 name: build-and-test
 "on":
-  pull_request:
-    branches:
-      - main
-      - release-*
+  pull_request: {}
   push:
     branches:
       - main
