@@ -8,6 +8,9 @@ on:
         description: Original arm64 candidate extension digest
         type: string
         required: true
+defaults:
+  run:
+    shell: bash
 permissions:
   contents: read
   packages: write

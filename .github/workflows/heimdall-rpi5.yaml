@@ -18,6 +18,9 @@ on:
         description: Optional matching v4l2loopback extension by immutable digest
         type: string
         default: ''
+defaults:
+  run:
+    shell: bash
 permissions:
   contents: read
   packages: read

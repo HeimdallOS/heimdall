@@ -19,6 +19,9 @@ on:
         description: Matching v4l2loopback extension by immutable sha256 digest
         type: string
         required: true
+defaults:
+  run:
+    shell: bash
 permissions:
   contents: read
   packages: read
