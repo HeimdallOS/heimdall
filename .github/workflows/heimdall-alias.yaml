@@ -27,7 +27,7 @@ name: talosctl-alias
 permissions:
   contents: read
 concurrency:
-  group: alias-${{ github.event.pull_request.number || github.ref }}
+  group: alias-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   translations:
@@ -130,7 +130,8 @@ jobs:
             fi
           fi
           docker buildx rm --force "w3-alias-${GITHUB_RUN_ID}" || true
-          docker rm -f "w3-alias-registry-${GITHUB_RUN_ID}" || true
+          docker rm -fv "w3-alias-registry-${GITHUB_RUN_ID}" || true
+          if [[ -n "${TAG:-}" ]]; then docker image rm "127.0.0.1:5007/heimdallos/imager:${TAG}" || true; fi
           if [[ -f "${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}/cleanup-failed" ]]; then
             echo '::error::Cluster cleanup failed; preserving task state'
             exit 1
