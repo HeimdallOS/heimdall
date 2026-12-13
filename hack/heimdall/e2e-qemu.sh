@@ -43,4 +43,17 @@ if [[ "${CI:-false}" == "true" ]]; then
   sudo rm -f /root/.talos/config /root/.kube/config
 fi
 
-exec sudo env "${settings[@]}" make e2e-qemu
+if [[ "${CI:-false}" != "true" ]] || ! command -v asciinema >/dev/null; then
+  exec sudo env "${settings[@]}" make e2e-qemu
+fi
+
+# Keep live evidence of integration checks beside the cluster log archives.
+# The existing workflow collects /tmp/logs-*.tar.gz even when a test fails.
+record_dir="$(mktemp -d /tmp/heimdall-e2e-record.XXXXXX)"
+trap 'rm -rf "${record_dir}"' EXIT
+printf -v test_command '%q ' sudo env "${settings[@]}" make e2e-qemu
+result=0
+asciinema rec --quiet --return --cols 120 --rows 30 \
+  --command "${test_command}" "${record_dir}/integration.cast" || result=$?
+tar -czf /tmp/logs-integration-recording.tar.gz -C "${record_dir}" integration.cast
+exit "${result}"

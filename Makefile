@@ -138,9 +138,6 @@ CGO_ENABLED ?= 0
 GO_BUILDFLAGS ?=
 GO_BUILDTAGS ?= tcell_minimal,grpcnotrace,no_siderov1_auth
 GO_BUILDTAGS_TALOSCTL ?= grpcnotrace
-# Retain upstream libraries, but never accept unsupported VM workloads in shipped binaries.
-override GO_BUILDTAGS := $(GO_BUILDTAGS),heimdall_no_hypervisor
-override GO_BUILDTAGS_TALOSCTL := $(GO_BUILDTAGS_TALOSCTL),heimdall_no_hypervisor
 GO_LDFLAGS ?=
 GO_MACHINED_LDFLAGS ?= -X golang.zx2c4.com/wireguard/ipc.socketDirectory=/system/wireguard-sock # see https://github.com/siderolabs/talos/issues/8514
 GOAMD64 ?= v2
@@ -163,6 +160,9 @@ else
 GO_LDFLAGS += -s -w
 endif
 
+# Retain upstream libraries, but never accept unsupported VM workloads in shipped binaries.
+override GO_BUILDTAGS := $(GO_BUILDTAGS),heimdall_no_hypervisor
+override GO_BUILDTAGS_TALOSCTL := $(GO_BUILDTAGS_TALOSCTL),heimdall_no_hypervisor
 GO_BUILDFLAGS_TALOSCTL := $(GO_BUILDFLAGS) -tags "$(GO_BUILDTAGS_TALOSCTL)"
 GO_BUILDFLAGS += -tags "$(GO_BUILDTAGS)"
 

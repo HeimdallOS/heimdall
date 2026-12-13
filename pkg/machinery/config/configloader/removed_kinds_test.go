@@ -63,6 +63,7 @@ volume:
 	} {
 		t.Run(test.kind, func(t *testing.T) {
 			t.Parallel()
+			require.NotContains(t, configloader.RegisteredKinds(), test.kind)
 
 			// The removed document follows a supported one, so the error must come from the
 			// removed kind, not from an empty or malformed configuration.

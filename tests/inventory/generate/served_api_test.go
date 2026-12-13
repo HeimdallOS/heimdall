@@ -14,6 +14,7 @@ func TestInventoryExcludesUnservedSchemas(t *testing.T) {
 	}{
 		{"api.machine.MachineService", true},
 		{"api.machine.MachineService.Reboot", true},
+		{"api.signerapi.SignerService.Sign", true},
 		{"api.machine.HypervisorService", false},
 		{"api.machine.HypervisorService.Reboot", false},
 		{"api.machine.ContentLibraryService.List", false},

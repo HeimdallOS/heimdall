@@ -9,10 +9,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/siderolabs/talos/pkg/machinery/api"
+	"github.com/siderolabs/talos/pkg/machinery/api/signer"
 )
 
 var (
@@ -22,7 +24,7 @@ var (
 	protoRPCNameRe = regexp.MustCompile(`^\s*rpc\s+(\w+)`)
 )
 
-// collectAPI lists served gRPC services and methods from the retained schemas.
+// collectAPI lists node and external signing interfaces from the retained schemas.
 // Dormant upstream definitions and vendored third-party APIs are excluded.
 func collectAPI(root string) (services, methods []Item, err error) {
 	apiDir := filepath.Join(root, "api")
@@ -50,16 +52,8 @@ func collectAPI(root string) (services, methods []Item, err error) {
 		}
 
 		s, m, err := parseProto(path, filepath.ToSlash(rel))
-		for _, service := range s {
-			if registeredAPIItem(service) {
-				services = append(services, service)
-			}
-		}
-		for _, method := range m {
-			if registeredAPIItem(method) {
-				methods = append(methods, method)
-			}
-		}
+		services = append(services, s...)
+		methods = append(methods, m...)
 
 		return err
 	})
@@ -67,7 +61,9 @@ func collectAPI(root string) (services, methods []Item, err error) {
 		return nil, nil, fmt.Errorf("walking %s: %w", apiDir, err)
 	}
 
-	return services, methods, nil
+	unserved := func(item Item) bool { return !registeredAPIItem(item) }
+
+	return slices.DeleteFunc(services, unserved), slices.DeleteFunc(methods, unserved), nil
 }
 
 // parseProto extracts services and methods from one .proto file with their leading comments.
@@ -200,7 +196,8 @@ func streamingDirections(signature string) string {
 
 // registeredAPIItem excludes dormant schemas whose service is not served by the OS.
 func registeredAPIItem(item Item) bool {
-	for _, file := range api.AllAPIs() {
+	// The out-of-process image signer is supported but is not served by apid.
+	for _, file := range append(api.AllAPIs(), signer.File_signer_signer_proto) {
 		services := file.Services()
 		for i := range services.Len() {
 			name := string(services.Get(i).FullName())

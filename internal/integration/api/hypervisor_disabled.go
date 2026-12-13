@@ -7,7 +7,9 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -66,6 +68,31 @@ func (suite *HypervisorDisabledSuite) TestExcludedFeatures() {
 	}
 
 	suite.T().Log("no hypervisor, content library or libvirt service registered")
+}
+
+// TestNoLibvirtSockets verifies that dormant source has not started a daemon.
+func (suite *HypervisorDisabledSuite) TestNoLibvirtSockets() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	nodeCtx := client.WithNode(ctx, suite.RandomDiscoveredNodeInternalIP())
+	stream, err := suite.Client.LS(nodeCtx, &machine.ListRequest{
+		Root: "/run", Recurse: true, RecursionDepth: 2,
+	})
+	suite.Require().NoError(err)
+
+	for {
+		info, recvErr := stream.Recv()
+		if errors.Is(recvErr, io.EOF) {
+			break
+		}
+
+		suite.Require().NoError(recvErr)
+		suite.Require().Empty(info.Error)
+		suite.Require().NotContains(info.Name, "/libvirt/")
+	}
+
+	suite.T().Log("no libvirt socket below /run")
 }
 
 func init() {

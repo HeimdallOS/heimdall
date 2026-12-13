@@ -197,7 +197,13 @@ func loadableDocuments(ix *sourceIndex) ([]schemaDoc, error) {
 
 	isRegistered := map[string]bool{}
 
+	available := configloader.RegisteredKinds()
+
 	for _, kind := range registered {
+		if !slices.Contains(available, kind) {
+			continue
+		}
+
 		isRegistered[kind] = true
 
 		if !inSchema[kind] {
