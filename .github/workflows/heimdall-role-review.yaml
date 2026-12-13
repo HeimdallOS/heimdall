@@ -18,7 +18,7 @@ permissions:
   contents: read
   pull-requests: write
 concurrency:
-  group: role-review-${{ github.event.pull_request.number || inputs.pr }}
+  group: role-review-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr }}
   cancel-in-progress: true
 jobs:
   test:
