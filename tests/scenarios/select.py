@@ -11,6 +11,7 @@ import yaml
 
 root = Path("tests/scenarios")
 pattern = os.environ.get("PATTERN", "")
+quarantine = yaml.safe_load((root / "quarantine.yaml").read_text()) or {}
 selected = None
 if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
@@ -26,15 +27,14 @@ if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
         if "etcd" in path:
             selected.add("etcd.partition")
         if any(part in path for part in ("config/", "nodeapi/", "patch")):
-            selected.add("config.bad-patch-rollback")
+            selected.update(("config.bad-patch-rollback", "lifecycle.reboot-under-load"))
         if path.startswith(("api/", "pkg/machinery/api/", "internal/app/apid/")):
             selected.update(("config.bad-patch-rollback", "lifecycle.reboot-under-load"))
         if any(part in path for part in ("upgrade", "installer", "boot", "reset", "machined")):
             selected.add("lifecycle.reboot-under-load")
         if path.startswith(("tests/scenarios/", "hack/heimdall/")) or path == ".github/workflows/heimdall-scenarios.yaml":
             selected.update(("config.bad-patch-rollback", "lifecycle.reboot-under-load"))
-    selected = set(sorted(selected)[:2])
-quarantine = yaml.safe_load((root / "quarantine.yaml").read_text()) or {}
+    selected = set(sorted(selected - quarantine.keys())[:2])
 picked = []
 for path in sorted(root.rglob("*.yaml")):
     doc = yaml.safe_load(path.read_text()) or {}
