@@ -36,7 +36,9 @@ talosctl support --nodes <affected-node-IP>
 ```
 
 Collect it while the failure is happening and before rebooting, if possible.
-If you cannot collect a bundle, tell us why and attach whatever logs you have. Support bundles are encrypted.
+If you cannot collect a bundle, tell us why and attach whatever logs you have.
+The bundle is not encrypted, and it can include host names, IP addresses and other details of your infrastructure, so review it before you attach it to a public issue.
+If it must stay private, encrypt it to the SSH key of a maintainer, for example `--encrypt-to github-keys.txt` with the keys saved from `https://github.com/<maintainer>.keys`, and say whose key you used.
 
 For boot or shutdown failures, or when a node is unreachable, include console logs from serial, the hypervisor, or BMC/iDRAC/iLO.
 **Text logs are preferred.** If you cannot capture text, attach a readable video of the failure, or photos if the error stays on screen.

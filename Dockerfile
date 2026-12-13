@@ -1266,6 +1266,11 @@ COPY --link --from=imager-image / /
 FROM imager-image-squashed AS imager
 ARG TAG
 ENV VERSION=${TAG}
+# Every build with this imager uses the commit time of the release for its
+# timestamps, so the same inputs give the same bytes. docker run -e
+# SOURCE_DATE_EPOCH=... overrides it.
+ARG SOURCE_DATE_EPOCH
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 LABEL "alpha.talos.dev/version"="${VERSION}"
 LABEL org.opencontainers.image.source=https://github.com/HeimdallOS/heimdall
 ENTRYPOINT ["/bin/imager"]
