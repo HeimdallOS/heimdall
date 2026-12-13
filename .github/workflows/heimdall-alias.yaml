@@ -70,7 +70,7 @@ jobs:
           if [[ -d "${source}/cli-plugins" ]]; then cp -a "${source}/cli-plugins" "${task}/docker/"; fi
           {
             echo "ALIAS_WORK=${task}"
-            echo "ARTIFACTS=${task}/artifacts"
+            echo "ARTIFACTS=$(realpath -m --relative-to="${GITHUB_WORKSPACE}" "${task}/artifacts")"
             echo "DOCKER_CONFIG=${task}/docker"
             echo "BUILDER=w3-alias-${GITHUB_RUN_ID}"
             echo "TAG=v1.15.0-alias.${GITHUB_RUN_NUMBER}"
@@ -101,7 +101,7 @@ jobs:
         run: |
           sudo env PATH="${ALIAS_WORK}/bin:${PATH}" \
             PYTHONPATH="${ALIAS_WORK}/asciinema:${ALIAS_WORK}/python" \
-            ALIAS_WORK="${ALIAS_WORK}" ALIAS_ASSETS="${ARTIFACTS}" \
+            ALIAS_WORK="${ALIAS_WORK}" ALIAS_ASSETS="${ALIAS_WORK}/artifacts" \
             ALIAS_INSTALLER="172.28.81.1:5007/heimdallos/installer:${TAG}" \
             GITHUB_RUN_ID="${GITHUB_RUN_ID}" \
             bash hack/heimdall/alias-acceptance.sh
