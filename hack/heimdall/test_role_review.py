@@ -21,6 +21,7 @@ class ReviewTests(unittest.TestCase):
     def test_api_installer_and_boot_paths_get_security_and_sre(self):
         for path in ("pkg/machinery/api/machine/machine.pb.go", "internal/app/apid/backend.go",
                      "cmd/installer/cmd/imager/root.go", "pkg/installer/exitcode/exitcode.go",
+                     "pkg/imager/imager.go", "pkg/imager/profile/profile.go",
                      "internal/pkg/secureboot/tpm2/pcr.go", "internal/pkg/zboot/zboot.go",
                      "cmd/talosctl/cmd/talos/reboot.go"):
             with self.subTest(path=path):

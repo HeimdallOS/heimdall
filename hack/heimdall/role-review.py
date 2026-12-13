@@ -25,7 +25,7 @@ def api(path, method="GET", data=None):
 
 def sensitive_path(path):
     if path.startswith(("api/", "pkg/machinery/api/", "pkg/machinery/config/",
-                        "pkg/machinery/imager/", "internal/app/nodeapi/",
+                        "pkg/imager/", "internal/app/nodeapi/",
                         "internal/app/apid/", "internal/app/machined/")):
         return True
     if not path.startswith(("cmd/", "internal/", "pkg/", "hack/", ".github/")):
