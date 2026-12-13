@@ -3,7 +3,10 @@
 # Copyright The HeimdallOS Authors.
 set -euo pipefail
 export PLATFORM=linux/amd64 USERNAME=heimdallos
-export TAG="v0.0.0-test.${GITHUB_RUN_ID:?}" ABBREV_TAG="v0.0.0-test.${GITHUB_RUN_ID}"
+export TAG="$(cat pkg/machinery/gendata/data/tag)"
+export ABBREV_TAG="${TAG}"
+export DOCKER_CONFIG="${RUNNER_TEMP:?}/heimdall-repro-auth-${GITHUB_RUN_ID:?}"
+mkdir -p "${DOCKER_CONFIG}"
 export SHA="$(git rev-parse --short=8 HEAD)"
 export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
 registry="heimdall-repro-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -12,6 +15,7 @@ cleanup() {
   docker buildx rm "${BUILDER}" || true
   docker rm -f "${registry}" || true
   sudo rm -rf _out
+  rm -rf "${DOCKER_CONFIG}"
 }
 trap cleanup EXIT
 mkdir -p evidence
