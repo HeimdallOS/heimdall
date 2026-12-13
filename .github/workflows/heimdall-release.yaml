@@ -225,17 +225,17 @@ jobs:
           done
           cat _out/images.txt
       - name: platform evidence for installer
-        uses: HeimdallOS/.github/actions/image-evidence@36f965f35e05f5b04201b1a94265dd6c79cc1c3c
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
         with:
           image: ${{ steps.push.outputs.installer }}
           output-directory: _out/evidence
       - name: platform evidence for installer-base
-        uses: HeimdallOS/.github/actions/image-evidence@36f965f35e05f5b04201b1a94265dd6c79cc1c3c
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
         with:
           image: ${{ steps.push.outputs.installer_base }}
           output-directory: _out/evidence
       - name: platform evidence for imager
-        uses: HeimdallOS/.github/actions/image-evidence@36f965f35e05f5b04201b1a94265dd6c79cc1c3c
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
         with:
           image: ${{ steps.push.outputs.imager }}
           output-directory: _out/evidence
@@ -254,8 +254,15 @@ jobs:
           done
       - name: prepare release VEX and scanner inputs
         run: |
-          cp _out/evidence/*.spdx.json _out/evidence/*.cdx.json _out/
-          python3 hack/heimdall/supply-chain/release-vex.py security/vex/assessments.json "${TAG}" _out/release.openvex.json
+          cp _out/evidence/*.spdx.json _out/evidence/*.cdx.json _out/evidence/*.syft.json _out/
+          : > _out/kernel-inventory.jsonl
+          while IFS=$'\t' read -r subject platform name; do
+            if [[ "${subject}" == ghcr.io/heimdallos/imager@* ]]; then
+              crane export "${subject}" - | python3 hack/heimdall/supply-chain/kernel-inventory.py "${subject}" >> _out/kernel-inventory.jsonl
+            fi
+          done < _out/evidence/platforms.tsv
+          python3 hack/heimdall/supply-chain/release-vex.py security/vex/assessments.json "${PUBLISH_VERSION}" _out/release.openvex.json \
+            security/vex/kernel-7.3.8-evidence.json _out/kernel-inventory.jsonl
           hack/heimdall/supply-chain/install-scanners.sh "${RUNNER_TEMP}/scanner-bin"
           echo "${RUNNER_TEMP}/scanner-bin" >> "${GITHUB_PATH}"
       - name: gate fixable high and critical findings
@@ -282,7 +289,7 @@ jobs:
           COSIGN_YES: "true"
         run: |
           cd _out
-          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst *.spdx.json *.cdx.json *.grype.json *.trivy.json release.openvex.json images.txt)
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
           sha256sum "${files[@]}" > sha256sum.txt
           sha512sum "${files[@]}" > sha512sum.txt
           for file in "${files[@]}" sha256sum.txt sha512sum.txt; do

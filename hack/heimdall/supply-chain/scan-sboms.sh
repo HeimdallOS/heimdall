@@ -13,7 +13,9 @@ for sbom in "${sboms[@]}"; do
   output="${sbom%.spdx.json}"
   # Both scanners run for every image, including after an earlier finding or
   # scanner error. Any nonzero result prevents publication.
-  grype "sbom:${sbom}" --vex "${vex}" --only-fixed --fail-on high \
+  grype_input="${sbom}"
+  [[ ! -f "${output}.syft.json" ]] || grype_input="${output}.syft.json"
+  grype "sbom:${grype_input}" --vex "${vex}" --only-fixed --fail-on high \
     --output json --file "${output}.grype.json" || status=1
   trivy sbom --vex "${vex}" --ignore-unfixed --severity HIGH,CRITICAL \
     --exit-code 1 --format json --output "${output}.trivy.json" "${sbom}" || status=1
