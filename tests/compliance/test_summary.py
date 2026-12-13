@@ -63,6 +63,18 @@ class EvidenceTests(unittest.TestCase):
         (self.directory / "results.txt").write_text('Status: passed\nPassed: 0\nFailed: 0\nSkipped: 0\n')
         self.assertEqual(summary.conformance(self.directory)["status"], "failed")
 
+    def test_full_sonobuoy_requires_raw_evidence(self):
+        (self.directory / "results.txt").write_text('Status: passed\nPassed: 1\nFailed: 0\nSkipped: 0\n')
+        self.assertEqual(summary.conformance(self.directory)["status"], "failed")
+        raw = self.directory / "plugin/plugins/e2e/results/global"
+        raw.mkdir(parents=True)
+        (raw / "e2e.log").write_text("test output")
+        junit = raw / "junit_01.xml"
+        junit.write_text('<testsuite><testcase name="[Conformance] selected"/></testsuite>')
+        self.assertEqual(summary.conformance(self.directory)["status"], "passed")
+        junit.write_text('<testsuite><testcase name="[Conformance] selected"><skipped/></testcase></testsuite>')
+        self.assertEqual(summary.conformance(self.directory)["status"], "failed")
+
     def test_partial_pss_evidence_fails(self):
         (self.directory / "results.json").write_text(json.dumps([{"passed": True}]))
         self.assertEqual(summary.pss(self.directory)["status"], "failed")
