@@ -12,6 +12,10 @@ on:
         description: Exact contents of the kernel.release artifact
         type: string
         required: true
+      extension:
+        description: Optional matching v4l2loopback extension by immutable digest
+        type: string
+        default: ''
 permissions:
   contents: read
   packages: read
@@ -25,6 +29,7 @@ jobs:
     env:
       KERNEL_IMAGE: ${{ inputs.kernel }}
       KERNEL_RELEASE: ${{ inputs.kernel_release }}
+      EXTENSION_IMAGE: ${{ inputs.extension }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,22 +44,39 @@ jobs:
         run: |
           [[ "$KERNEL_IMAGE" =~ ^ghcr.io/heimdallos/kernel@sha256:[a-f0-9]{64}$ ]]
           [[ "$KERNEL_RELEASE" =~ ^[0-9][0-9A-Za-z.+_-]*-heimdall$ ]]
+          [[ -z "$EXTENSION_IMAGE" || "$EXTENSION_IMAGE" =~ ^ghcr.io/heimdallos/extensions/v4l2loopback@sha256:[a-f0-9]{64}$ ]]
           hack/heimdall/lint-heimdall.sh origin/main HEAD
           hack/heimdall/check-licenses.sh origin/main HEAD
           sudo apt-get update -qq
-          sudo apt-get install -y qemu-system-arm qemu-utils qemu-efi-aarch64 device-tree-compiler asciinema
-          mkdir -p evidence "$RUNNER_TEMP/rpi-image" "$RUNNER_TEMP/virt-image"
+          sudo apt-get install -y qemu-system-arm qemu-utils qemu-efi-aarch64 device-tree-compiler asciinema python3-yaml
+          mkdir -p evidence "$RUNNER_TEMP/rpi-image" "$RUNNER_TEMP/virt-image" "$RUNNER_TEMP/board-inputs"
           printf '%s\n' "$KERNEL_IMAGE" > evidence/kernel-image.txt
           printf '%s\n' "$KERNEL_RELEASE" > evidence/kernel.release
       - name: Build the native imager with our kernel
         run: |
           make docker-imager DEST="$RUNNER_TEMP" PKG_KERNEL="$KERNEL_IMAGE" PLATFORM=linux/arm64 INSTALLER_ARCH=targetarch TAG="v1.15.0-kernel.${GITHUB_RUN_ID}" IMAGE_TAG_OUT="kernel-${GITHUB_RUN_ID}" REGISTRY_AND_USERNAME=ghcr.io/heimdallos
           docker load -i "$RUNNER_TEMP/imager.tar"
+      - name: Fetch the optional extension by digest
+        if: inputs.extension != ''
+        run: |
+          docker pull "$EXTENSION_IMAGE"
+          docker save "$EXTENSION_IMAGE" -o "$RUNNER_TEMP/board-inputs/extension.tar"
+          printf '%s\n' "$EXTENSION_IMAGE" > evidence/extension-image.txt
       - name: Assemble Raspberry Pi and generic virt images
         run: |
           for board in raspberrypi-5 virt-arm64; do
             case "$board" in raspberrypi-5) out="$RUNNER_TEMP/rpi-image";; virt-arm64) out="$RUNNER_TEMP/virt-image";; esac
-            docker run --rm -i --privileged -v /dev:/dev -v "$out:/out" "ghcr.io/heimdallos/imager:kernel-${GITHUB_RUN_ID}" - < "kernel/boards/${board}.yaml"
+            python3 - "$board" > "evidence/${board}-profile.yaml" <<'PYPROFILE'
+          import os, pathlib, sys, yaml
+          profile = yaml.safe_load((pathlib.Path('kernel/boards') / (sys.argv[1] + '.yaml')).read_text())
+          if os.environ['EXTENSION_IMAGE']:
+              profile.setdefault('input', {})['systemExtensions'] = [{
+                  'imageRef': os.environ['EXTENSION_IMAGE'],
+                  'tarballPath': '/inputs/extension.tar',
+              }]
+          print(yaml.safe_dump(profile, sort_keys=False))
+          PYPROFILE
+            docker run --rm -i --privileged -v /dev:/dev -v "$out:/out" -v "$RUNNER_TEMP/board-inputs:/inputs:ro" "ghcr.io/heimdallos/imager:kernel-${GITHUB_RUN_ID}" - < "evidence/${board}-profile.yaml"
           done
       - name: Check the Pi image structure
         run: |
@@ -96,4 +118,4 @@ jobs:
           path: evidence/
       - name: Remove job outputs
         if: always()
-        run: rm -rf "$RUNNER_TEMP/rpi-image" "$RUNNER_TEMP/virt-image" "$RUNNER_TEMP/imager.tar" "$RUNNER_TEMP/board-artifacts"
+        run: rm -rf "$RUNNER_TEMP/rpi-image" "$RUNNER_TEMP/virt-image" "$RUNNER_TEMP/imager.tar" "$RUNNER_TEMP/board-artifacts" "$RUNNER_TEMP/board-inputs"
