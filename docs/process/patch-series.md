@@ -134,14 +134,18 @@ No such build switch or successful boot is claimed by this audit.
 
 ### Prerequisite: restore inherited licenses without relicensing
 
-The current license checker treats every added source path as new Apache-2.0
-code. A pod probe restored `api/machine/hypervisor.proto` byte-for-byte from
-`315f195d0ff8^`, keeping its upstream MPL notice. The signed-off probe commit
-failed `check-licenses.sh HEAD^ HEAD` with the added-file Apache requirement.
-Restoring dormant upstream source therefore needs provenance-aware handling in
-the compliance checker first. Keep MPL notices; do not add Apache notices to
-inherited files or bypass the check. This change belongs to the compliance owner,
-and the isolated probe branch was deleted after recording the failure.
+The provenance check in [#128](https://github.com/HeimdallOS/heimdall/pull/128)
+accepts a restored file only when its bytes occur as a regular file in the pinned
+upstream fork point or an ancestor, and prints the matching commit. Other new
+source files still require Apache-2.0. Fourteen real-Git regression tests include
+unrelated MPL rejection, changed bytes, symlinks and forged references.
+
+A recorded dev2 probe restored `internal/pkg/libvirt/client.go` (MPL notice) and
+`api/machine/hypervisor.proto` (no per-file header) from upstream commit
+`60990b12d8c5914b9ae0cdfd45632d81d3342342`; both passed without modification.
+The initial audit incorrectly described the proto as carrying an MPL notice.
+Its provenance is established by the upstream object. Preserve original bytes
+and notices rather than adding Apache notices to inherited files.
 
 ### Node API service
 
