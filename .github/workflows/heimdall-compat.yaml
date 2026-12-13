@@ -89,7 +89,6 @@ jobs:
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 180
     env:
-      DOCKER_CONFIG: ${{ runner.temp }}/compat-docker-${{ github.run_id }}-${{ github.run_attempt }}
       COMPAT_SUITE: ${{ needs.select.outputs.suite }}
       COMPAT_OS_VERSION: ${{ needs.select.outputs.version }}
     steps:
@@ -113,8 +112,10 @@ jobs:
           PYTHON
       - name: isolate Docker credentials
         run: |
-          install -d -m 0700 "${DOCKER_CONFIG}"
-          printf '{"auths":{}}\n' > "${DOCKER_CONFIG}/config.json"
+          job_docker_config="${RUNNER_TEMP}/compat-docker-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          install -d -m 0700 "${job_docker_config}"
+          printf '{"auths":{}}\n' > "${job_docker_config}/config.json"
+          printf 'DOCKER_CONFIG=%s\n' "${job_docker_config}" >> "${GITHUB_ENV}"
       - uses: docker/setup-buildx-action@v3
       - name: build client
         run: make talosctl
