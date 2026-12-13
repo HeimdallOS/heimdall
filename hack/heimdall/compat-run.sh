@@ -16,9 +16,13 @@ case "${COMPAT_SUITE:-corpus}" in
   ecosystem) "${root}/hack/heimdall/compat-ecosystem.sh" ;;
   capi) "${root}/hack/heimdall/compat-capi.sh" ;;
   full)
+    result=0
     for suite in corpus clients ecosystem capi; do
-      COMPAT_SUITE="${suite}" "${root}/hack/heimdall/compat-run.sh"
+      if ! COMPAT_SUITE="${suite}" "${root}/hack/heimdall/compat-run.sh"; then
+        result=1
+      fi
     done
+    exit "${result}"
     ;;
   *) echo "Unknown compatibility suite: ${COMPAT_SUITE}" >&2; exit 2 ;;
 esac
