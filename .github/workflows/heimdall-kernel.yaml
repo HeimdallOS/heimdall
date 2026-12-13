@@ -40,6 +40,8 @@ jobs:
           certificate=$(docker image inspect --format '{{index .Config.Labels "org.heimdallos.kernel.certificate-sha256"}}' "$ORIGINAL")
           [[ "$certificate" =~ ^[a-f0-9]{64}$ ]]
           cat > "$RUNNER_TEMP/repack/Dockerfile" <<'DOCKERFILE'
+          # SPDX-License-Identifier: Apache-2.0
+          # Copyright The HeimdallOS Authors.
           ARG ORIGINAL
           FROM ${ORIGINAL} AS original
           FROM scratch
