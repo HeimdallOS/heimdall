@@ -85,7 +85,7 @@ def conformance(directory):
                 failed_tests.append(item.get("name", "?"))
 
     passed = plugin_status.group(1) == "passed" and counts.get("failed", 0) == 0 and counts.get("passed", 0) > 0
-    notes = (f"{counts.get('passed', 0)} of the tests selected by the {mode} mode passed. "
+    notes = (f"Sonobuoy reports {counts.get('passed', 0)} passed cases for {mode} mode. "
              "Skipped tests are the ones outside the conformance suite.")
     if mode == "quick":
         notes = "Quick mode runs a single e2e test to check that the harness can run; it is not a full conformance result."
