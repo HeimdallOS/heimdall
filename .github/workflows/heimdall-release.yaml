@@ -321,10 +321,17 @@ jobs:
           hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/conformance-bin"
           test -n "$(find conformance-results -type f -name e2e.log -size +0c -print -quit)"
           test -n "$(find conformance-results -type f -name 'junit*.xml' -size +0c -print -quit)"
-          archive="release-files/heimdallos-conformance-${VERSION}.tar.gz"
-          tar -czf "${archive}" -C conformance-results .
-          hack/heimdall/retry.sh "${RUNNER_TEMP}/conformance-bin/cosign" sign-blob \
-            --bundle "${archive}.bundle" "${archive}" > /dev/null
+          archive="heimdallos-conformance-${VERSION}.tar.gz"
+          tar -czf "release-files/${archive}" -C conformance-results .
+          (
+            cd release-files
+            sha256sum "${archive}" >> sha256sum.txt
+            sha512sum "${archive}" >> sha512sum.txt
+            for file in "${archive}" sha256sum.txt sha512sum.txt; do
+              "${GITHUB_WORKSPACE}/hack/heimdall/retry.sh" "${RUNNER_TEMP}/conformance-bin/cosign" sign-blob \
+                --bundle "${file}.bundle" "${file}" > /dev/null
+            done
+          )
       - name: write the release notes
         env:
           VERSION: ${{ needs.build-test-publish.outputs.version }}
@@ -337,7 +344,7 @@ jobs:
           Full conformance must pass before this release is created. The
           \`heimdallos-conformance-${VERSION}.tar.gz\` asset contains the e2e log
           and JUnit results, with its verification bundle alongside it.
-          [Test report index](https://heimdallos.github.io/reports/) is updated
+          [Test reports for this version](https://heimdallos.github.io/reports/#v-${VERSION}) is updated
           through a report pull request after the workflow completes.
           [Workflow logs](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})
           remain available while that report is being published.
