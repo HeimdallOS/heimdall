@@ -16,6 +16,11 @@ boot_id() {
 
 exercise() {
   cd "${ALIAS_WORK}"
+  socket="${ALIAS_WORK}/state/${ALIAS_CLUSTER}/${ALIAS_CLUSTER}-controlplane-1.sock"
+  if (( ${#socket} >= 108 )); then
+    echo "QEMU socket path is too long; use a shorter ALIAS_WORK: ${socket}" >&2
+    return 1
+  fi
   set -x
   talosctl cluster create dev --name "${ALIAS_CLUSTER}" \
     --state "${ALIAS_WORK}/state" --talosconfig "${TALOSCONFIG}" \
@@ -114,6 +119,12 @@ EOF
 cleanup() {
   result=$?
   trap - EXIT
+  if [[ "${result}" -ne 0 ]]; then
+    for log in "${ALIAS_WORK}/state/${ALIAS_CLUSTER}"/*.log; do
+      [[ -f "${log}" ]] || continue
+      tail -n 300 "${log}" > "${ALIAS_WORK}/recordings/$(basename "${log}")"
+    done
+  fi
   if [[ -d "${ALIAS_WORK}/state/${ALIAS_CLUSTER}" ]]; then
     if ! timeout 120 heimdall-qemu cluster destroy --name "${ALIAS_CLUSTER}" --state "${ALIAS_WORK}/state" --provisioner qemu; then
       touch "${ALIAS_WORK}/cleanup-failed"
