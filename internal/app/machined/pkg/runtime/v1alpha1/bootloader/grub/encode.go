@@ -7,10 +7,10 @@ package grub
 import (
 	"bytes"
 	"fmt"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 	"io"
 	"os"
 	"path/filepath"
-	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 // Write the grub configuration to the given file.
