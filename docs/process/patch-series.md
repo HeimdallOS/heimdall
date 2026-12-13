@@ -137,8 +137,9 @@ No such build switch or successful boot is claimed by this audit.
 The provenance check in [#128](https://github.com/HeimdallOS/heimdall/pull/128)
 accepts a restored file only when its bytes occur as a regular file in the pinned
 upstream fork point or an ancestor, and prints the matching commit. Other new
-source files still require Apache-2.0. Fourteen real-Git regression tests include
-unrelated MPL rejection, changed bytes, symlinks and forged references.
+source files still require Apache-2.0. Seventeen real-Git regression tests include
+unrelated MPL rejection, changed copies, merge-only ancestor files, symlinks and
+forged references. Git copy similarity alone is not provenance.
 
 A recorded dev2 probe restored `internal/pkg/libvirt/client.go` (MPL notice) and
 `api/machine/hypervisor.proto` (no per-file header) from upstream commit
