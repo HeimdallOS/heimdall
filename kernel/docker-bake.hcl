@@ -24,3 +24,10 @@ target "sdk" {
   inherits = ["kernel"]
   target = "sdk"
 }
+target "extension" {
+  context = "extension"
+  dockerfile = "Dockerfile"
+  contexts = { sdk = "target:sdk" }
+  args = { MODULE_CERT_SHA256 = MODULE_CERT_SHA256 }
+  secret = ["id=kernel_key,src=${KERNEL_KEY_FILE}"]
+}

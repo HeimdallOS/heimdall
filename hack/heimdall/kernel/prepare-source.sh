@@ -19,3 +19,11 @@ cp "$root/kernel/Dockerfile" "$root/kernel/docker-bake.hcl" "$root/kernel/config
 cp -R "$root/kernel/patches" "$work/patches"
 python3 "$root/hack/heimdall/kernel/render-recipe.py" "$work" "$arch"
 git -C "$work/upstream" show -s --format=%ct HEAD > "$work/source-date-epoch"
+mkdir "$work/extension"
+cp "$root/kernel/extensions/v4l2loopback/"{Dockerfile,manifest.yaml} "$work/extension/"
+cp "$root/hack/heimdall/kernel/verify-module.py" "$work/extension/"
+git -C "$work/extension" init -q v4l2loopback
+git -C "$work/extension/v4l2loopback" remote add origin https://github.com/v4l2loopback/v4l2loopback.git
+git -C "$work/extension/v4l2loopback" fetch --depth=1 origin "$V4L2LOOPBACK_COMMIT"
+git -C "$work/extension/v4l2loopback" checkout --detach FETCH_HEAD
+test "$(git -C "$work/extension/v4l2loopback" rev-parse HEAD)" = "$V4L2LOOPBACK_COMMIT"

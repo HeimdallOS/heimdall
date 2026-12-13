@@ -47,6 +47,7 @@ jobs:
           hack/heimdall/check-licenses.sh origin/main HEAD
           asciinema rec --overwrite --command 'hack/heimdall/kernel/test-signing-key.sh; echo $? > evidence/signing-key.exit' evidence/signing-key.cast
           test "$(cat evidence/signing-key.exit)" = 0
+          python3 hack/heimdall/kernel/test-verify-module.py
       - name: Generate a temporary signing identity
         # Persistent signing must use the protected environment described in the procedure.
         # This experimental workflow deliberately has no access to that environment.
@@ -64,14 +65,21 @@ jobs:
       - name: Build kernel package
         working-directory: ${{ runner.temp }}/kernel-context
         run: |
-          docker buildx bake kernel --progress=plain --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-first"
+          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --progress=plain --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-first"
           cp "$RUNNER_TEMP/kernel-first/boot/"{config,kernel.release,Module.symvers} "$GITHUB_WORKSPACE/evidence/"
       - name: Rebuild without cache and compare installed files
         working-directory: ${{ runner.temp }}/kernel-context
         run: |
-          docker buildx bake kernel --progress=plain --no-cache --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-second"
+          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --progress=plain --no-cache --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-second" "$RUNNER_TEMP/kernel-extension"
           diff -qr "$RUNNER_TEMP/kernel-first" "$RUNNER_TEMP/kernel-second" | tee "$GITHUB_WORKSPACE/evidence/reproducibility.txt"
           echo 'Two clean builds with one ephemeral signing identity have identical file contents.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and verify the example module extension
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" extension --progress=plain --set extension.output=type=local,dest="$RUNNER_TEMP/kernel-extension"
+          module=$(find "$RUNNER_TEMP/kernel-extension/rootfs/usr/lib/modules" -name v4l2loopback.ko -print -quit)
+          python3 "$GITHUB_WORKSPACE/hack/heimdall/kernel/verify-module.py" "$module" "$RUNNER_TEMP/kernel-key/certificate.pem" | tee "$GITHUB_WORKSPACE/evidence/module-signature.txt"
+          cp "$RUNNER_TEMP/kernel-extension/manifest.yaml" "$GITHUB_WORKSPACE/evidence/extension-manifest.yaml"
       - name: Authenticate candidate publication
         if: inputs.publish
         uses: docker/login-action@v3
@@ -84,7 +92,7 @@ jobs:
         working-directory: ${{ runner.temp }}/kernel-context
         run: |
           image="ghcr.io/heimdallos/kernel:edge-${GITHUB_SHA}-${ARCH}-${GITHUB_RUN_ID}"
-          docker buildx bake kernel --set "kernel.tags=$image" --set kernel.output=type=registry --metadata-file "$GITHUB_WORKSPACE/evidence/image.json"
+          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --set "kernel.tags=$image" --set kernel.output=type=registry --metadata-file "$GITHUB_WORKSPACE/evidence/image.json"
           echo "KERNEL_IMAGE=$image" >> "$GITHUB_ENV"
       - uses: sigstore/cosign-installer@v3
         if: inputs.publish
@@ -104,4 +112,4 @@ jobs:
       - name: Remove private key and build outputs
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/kernel-key" "$RUNNER_TEMP/kernel-context" "$RUNNER_TEMP/kernel-first" "$RUNNER_TEMP/kernel-second"
+          rm -rf "$RUNNER_TEMP/kernel-key" "$RUNNER_TEMP/kernel-context" "$RUNNER_TEMP/kernel-first" "$RUNNER_TEMP/kernel-second" "$RUNNER_TEMP/kernel-extension"
