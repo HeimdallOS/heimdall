@@ -46,13 +46,13 @@ jobs:
             if (context.eventName === 'workflow_run') {
               const run = context.payload.workflow_run;
               if (run.conclusion !== 'success') return;
-              if (run.name === 'release') {
+              if (run.path === '.github/workflows/heimdall-release.yaml') {
                 // Wait for the tagged release to finish so its jobs and assets take priority.
                 if (run.event !== 'push' || !releaseTag.test(run.head_branch)) return;
                 version = run.head_branch;
                 ref = run.head_sha;
               } else {
-                if (run.event !== 'pull_request') return;
+                if (run.path !== '.github/workflows/heimdall-build.yaml' || run.event !== 'pull_request') return;
                 const prs = run.pull_requests.length ? run.pull_requests :
                   (await github.rest.repos.listPullRequestsAssociatedWithCommit({
                     ...context.repo, commit_sha: run.head_sha
@@ -63,7 +63,7 @@ jobs:
                 const files = await github.paginate(github.rest.pulls.listFiles, {
                   ...context.repo, pull_number: pr.number, per_page: 100
                 });
-                const relevant = /^(pkg\/machinery\/config\/|internal\/app\/machined\/pkg\/runtime\/|cmd\/talosctl\/cmd\/mgmt\/gen\/|cmd\/talosctl\/cmd\/talos\/apply-config|tests\/compat\/|hack\/heimdall\/compat-|\.github\/workflows\/heimdall-compat\.yaml$)/;
+                const relevant = /^(pkg\/machinery\/config\/|internal\/app\/machined\/pkg\/(runtime|controllers\/config)\/|cmd\/talosctl\/cmd\/mgmt\/(gen|machineconfig)\/|cmd\/talosctl\/cmd\/talos\/apply-config|tests\/compat\/|hack\/heimdall\/compat-|\.github\/workflows\/heimdall-compat\.yaml$)/;
                 if (!files.some(file => relevant.test(file.filename))) return;
                 ref = pr.merge_commit_sha;
                 if (!ref) throw new Error('The pull request has no test merge commit');
