@@ -49,6 +49,8 @@ def hydrophone(directory):
         return missing(name, "tests", "Hydrophone left no valid JUnit results.")
     if not (directory / "exit-code").is_file() or (directory / "exit-code").read_text().strip() != "0":
         return missing(name, "tests", "Hydrophone did not finish successfully; retain its JUnit and log for diagnosis.")
+    if not (directory / "e2e.log").is_file() or not (directory / "e2e.log").stat().st_size:
+        return missing(name, "tests", "Hydrophone left no e2e log.")
     cases = list(root.iter("testcase"))
     selected = [case for case in cases if "[Conformance]" in case.get("name", "")]
     if not selected:
@@ -152,8 +154,9 @@ def control_status(control):
     return status or "unknown"
 
 
-def kubescape(path):
-    framework = path.stem
+def kubescape(path, framework=None):
+    combined = framework is not None
+    framework = framework or path.stem
     data = read_json(path)
     name = KUBESCAPE_NAMES.get(framework, f"Kubescape: CIS Kubernetes Benchmark ({framework})"
                                if framework.startswith("cis-") else f"Kubescape: {framework}")
@@ -162,9 +165,11 @@ def kubescape(path):
 
     details = data.get("summaryDetails") or {}
     frameworks = details.get("frameworks") or []
-    entry = frameworks[0] if frameworks else {}
+    entry = next((f for f in frameworks if f.get("name", "").lower() == framework.lower()), {})
+    if combined and not entry:
+        return missing(name, "controls", "The requested framework is absent from Kubescape results.")
     score = entry.get("complianceScore", entry.get("score", details.get("complianceScore", details.get("score"))))
-    controls = details.get("controls") or entry.get("controls") or {}
+    controls = entry.get("controls") or ({} if combined else details.get("controls")) or {}
     if not controls:
         return missing(name, "controls", "Kubescape JSON contained no control results.")
     statuses = [control_status(c) for c in controls.values()]
@@ -173,7 +178,7 @@ def kubescape(path):
     notes = (f"Compliance score {score:.1f}%, as Kubescape computes it from the resources that pass each control. "
              if isinstance(score, (int, float)) else "")
     notes += ("Counts are controls. A control is skipped when it needs a manual review or "
-              "applies to nothing in the cluster.")
+              "applies to nothing in the cluster, or lacks required host sensor data.")
     return {"name": name, "status": "failed" if failed else "passed",
             "passed": passed, "failed": failed, "skipped": skipped, "unit": "controls",
             "score": round(score, 1) if isinstance(score, (int, float)) else None, "notes": notes}
@@ -208,11 +213,22 @@ def main():
     conformance_suite = hydrophone(results / "hydrophone") if context.get("backend") == "hydrophone" else conformance(results / "sonobuoy")
     suites = [conformance_suite, pss(results / "pss"), kube_bench(results / "kube-bench")]
     kubescape_dir = results / "kubescape"
-    frameworks = sorted(kubescape_dir.glob("*.json")) if kubescape_dir.exists() else []
-    if frameworks:
-        suites += [kubescape(path) for path in frameworks]
-    else:
-        suites.append(missing("Kubescape", "controls", "Kubescape left no results; the job log shows why."))
+    expected_file = kubescape_dir / "frameworks"
+    frameworks = expected_file.read_text().strip().split(",") if expected_file.exists() else ["nsa", "mitre", "cis-v1.12.0"]
+    combined = kubescape_dir / "results.json"
+    suites += [kubescape(combined, framework) if combined.exists() else kubescape(kubescape_dir / f"{framework}.json")
+               for framework in frameworks]
+    if combined.exists() and (not (kubescape_dir / "exit-code").exists()
+                              or (kubescape_dir / "exit-code").read_text().strip() != "0"):
+        suites.append(missing("Kubescape execution", "controls", "The combined scan did not finish successfully."))
+    required_suites = list(suites)
+    for name, why in (
+        ("DISA STIG", "Not run: the pinned Kubescape tool's framework catalog has no DISA STIG policy. A reviewed policy source is required."),
+        ("FIPS 140-3 userspace", "Not run: optional builds and booted per-service mode checks remain in docs/design/fips-userspace.md."),
+    ):
+        gap = missing(name, "checks", why)
+        gap["status"] = "not-run"
+        suites.append(gap)
 
     summary = {
         "format": FORMAT,
@@ -226,7 +242,7 @@ def main():
     sys.stdout.write(markdown(summary))
 
     conformance_passed = suites[0]["status"] == "passed"
-    tools_reported = all(s["passed"] is not None or s["failed"] is not None for s in suites)
+    tools_reported = all(s["passed"] is not None or s["failed"] is not None for s in required_suites)
     return 0 if conformance_passed and suites[1]["status"] == "passed" and tools_reported else 1
 
 
