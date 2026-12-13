@@ -19,6 +19,7 @@ class EvidenceTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
+        (self.directory / "exit-code").write_text("0\n")
 
     def test_missing_junit_fails(self):
         self.assertEqual(summary.hydrophone(self.directory)["status"], "failed")

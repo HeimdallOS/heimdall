@@ -7,8 +7,7 @@
 # The results are saved as JSON artifacts and summarised on the job page; the
 # website imports them into a report at https://heimdallos.github.io/reports/.
 #
-# The workflow runs after every successful release run, every night against
-# the newest release, and by hand for any installer image.
+# The workflow runs after successful releases, weekly on edge, and by hand.
 name: compliance
 "on":
   workflow_dispatch:
@@ -130,8 +129,11 @@ jobs:
             commit="$(git rev-parse "${version}^{commit}")"
           fi
           if [[ -z "${commit}" ]]; then
-            echo "::warning::no tag ${version} and no commit given; talosctl is built from ${GITHUB_SHA} and the report names that commit"
-            commit="${GITHUB_SHA}"
+            commit="$(crane config "${installer}" | jq -r '.config.Labels["org.opencontainers.image.revision"] // ""')"
+          fi
+          if [[ ! "${commit}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "No source commit could be established for ${installer}; provide the commit input" >&2
+            exit 1
           fi
 
           {
@@ -227,6 +229,9 @@ jobs:
         run: |
           mkdir -p "${RESULTS}"
           hack/heimdall/compliance/summary.py "${RESULTS}" | tee -a "${GITHUB_STEP_SUMMARY}"
+      - name: prepare CNCF evidence for maintainer review
+        if: success() && steps.target.outputs.mode == 'certified-conformance'
+        run: python3 hack/heimdall/compliance/submission.py "${RESULTS}"
       - name: save the summary
         if: always()
         uses: actions/upload-artifact@v4

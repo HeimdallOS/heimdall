@@ -47,6 +47,8 @@ def hydrophone(directory):
         root = ET.parse(directory / "junit_01.xml").getroot()
     except (OSError, ET.ParseError):
         return missing(name, "tests", "Hydrophone left no valid JUnit results.")
+    if not (directory / "exit-code").is_file() or (directory / "exit-code").read_text().strip() != "0":
+        return missing(name, "tests", "Hydrophone did not finish successfully; retain its JUnit and log for diagnosis.")
     cases = list(root.iter("testcase"))
     selected = [case for case in cases if "[Conformance]" in case.get("name", "")]
     if not selected:
