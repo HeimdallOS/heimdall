@@ -1,94 +1,47 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright The HeimdallOS Authors.
-name: compat-corpus
+name: build-and-test
 "on":
+  pull_request:
+    branches:
+      - main
+      - release-*
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
-      suite:
-        description: Compatibility suite to run
-        type: choice
-        options: [corpus, clients, ecosystem, capi, full]
-        default: corpus
-      os-version:
-        description: Published HeimdallOS release under test
-        default: v1.15.0-heimdall.1
+      testpkgs:
+        description: Go packages to test
+        default: github.com/siderolabs/talos/...
+      parallelism:
+        description: Number of test packages to run in parallel
+        default: "4"
 permissions:
   contents: read
 concurrency:
-  group: heimdall-compat
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
-  corpus:
+  build:
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 180
-    env:
-      COMPAT_SUITE: ${{ inputs.suite || 'corpus' }}
-      COMPAT_OS_VERSION: ${{ inputs.os-version || 'v1.15.0-heimdall.1' }}
     steps:
-      - uses: actions/checkout@v4
+      - name: checkout
+        uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: record test target
-        run: |
-          python3 - <<'PYTHON'
-          import json, os, pathlib, subprocess
-          metadata = {
-              "$comment": "SPDX-License-Identifier: Apache-2.0; Copyright The HeimdallOS Authors.",
-              "schema": 1,
-              "version": os.environ["COMPAT_OS_VERSION"],
-              "suite": os.environ["COMPAT_SUITE"],
-              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-          }
-          path = pathlib.Path(os.environ["RUNNER_TEMP"]) / ("compat-" + os.environ["GITHUB_RUN_ID"] + ".json")
-          path.write_text(json.dumps(metadata) + "\n", encoding="utf-8")
-          PYTHON
-      - uses: docker/setup-buildx-action@v3
-      - name: build client
+      - name: set up buildx
+        uses: docker/setup-buildx-action@v3
+      - name: build talosctl
         run: make talosctl
-      - name: install QEMU and recording tools
-        run: |
-          missing=()
-          command -v asciinema >/dev/null || missing+=(asciinema)
-          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
-          command -v qemu-img >/dev/null || missing+=(qemu-utils)
-          if (( ${#missing[@]} )); then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends "${missing[@]}"
-          fi
-      - name: fetch verified release assets and tools
-        run: |
-          export COMPAT_RELEASE_DIR="${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"
-          echo "COMPAT_RELEASE_DIR=${COMPAT_RELEASE_DIR}" >> "${GITHUB_ENV}"
-          echo "TALOSCTL=${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" >> "${GITHUB_ENV}"
-          if [[ "${COMPAT_SUITE}" == corpus ]]; then
-            bash hack/heimdall/compat-fetch.sh
-          else
-            COMPAT_SUITE=full bash hack/heimdall/compat-fetch.sh
-          fi
-      - name: run compatibility checks
-        run: |
-          export COMPAT_EXIT="${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.exit"
-          asciinema rec --overwrite --command \
-            'sudo --preserve-env=TALOSCTL,COMPAT_RELEASE_DIR,COMPAT_SUITE,COMPAT_OS_VERSION bash hack/heimdall/compat-run.sh; result=$?; printf "%s\n" "$result" > "$COMPAT_EXIT"; exit "$result"' \
-            "${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.cast"
-          asciinema cat "${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.cast"
-          result="$(cat "${COMPAT_EXIT}")"
-          rm "${COMPAT_EXIT}"
-          exit "${result}"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: compatibility-recording
-          path: |
-            ${{ runner.temp }}/compat-${{ github.run_id }}.cast
-            ${{ runner.temp }}/compat-${{ github.run_id }}.json
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: compatibility-client
-          path: _out/talosctl-linux-amd64
-          if-no-files-found: warn
-      - name: remove downloaded assets
-        if: always()
-        run: rm -rf "${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"
+      - name: unit tests
+        env:
+          TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
+          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
+        run: make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
+      - name: registry resolver race test
+        run: make unit-tests-race TESTPKGS=github.com/siderolabs/talos/internal/pkg/containers/image UNITTEST_PARALLELISM=2
+      - name: show artifacts
+        run: ls -la _out/
