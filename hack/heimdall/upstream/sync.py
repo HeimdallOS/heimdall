@@ -122,7 +122,7 @@ def publish(directory, report, branch):
 
 def ensure_proposal(report, branch):
     existing = json.loads(run('gh', 'pr', 'list', '-R', 'HeimdallOS/heimdall',
-                              '--head', branch, '--state', 'all', '--json', 'number,state').stdout)
+                              '--head', branch, '--state', 'all', '--json', 'number,state,isDraft').stdout)
     if existing:
         return existing[0]
     with tempfile.NamedTemporaryFile(mode='w', suffix='.md') as description:
@@ -132,7 +132,7 @@ def ensure_proposal(report, branch):
             '--head', branch, '--title', 'chore(upstream): replay patches on ' + report['target_tag'],
             '--body-file', description.name, '--draft')
     return json.loads(run('gh', 'pr', 'list', '-R', 'HeimdallOS/heimdall',
-                         '--head', branch, '--json', 'number,state').stdout)[0]
+                         '--head', branch, '--json', 'number,state,isDraft').stdout)[0]
 
 
 def candidate_license_check(sha, base):
@@ -158,7 +158,8 @@ def validate_proposal(report, branch):
     report['validation'] = [candidate_license_check(sha, report['target_commit'])]
     if report['validation'][0]['conclusion'] == 'success':
         report['validation'].extend(validate(branch, sha))
-    if len(report['validation']) == 3 and all(r['conclusion'] == 'success' for r in report['validation']):
+    if (proposal.get('isDraft', True) and len(report['validation']) == 3
+            and all(r['conclusion'] == 'success' for r in report['validation'])):
         run('gh', 'pr', 'ready', str(proposal['number']), '-R', 'HeimdallOS/heimdall')
     with tempfile.NamedTemporaryFile(mode='w', suffix='.md') as description:
         description.write(body(report))
