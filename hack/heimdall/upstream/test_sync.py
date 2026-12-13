@@ -106,6 +106,26 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(report['files_touched_count'], 2)
         self.assertEqual(sum(p['file_count'] for p in report['patches']), 2)
 
+    def test_publication_records_new_base_without_changing_main(self):
+        self.commit('local', 'fix', 'Our fix')
+        source = series.git('rev-parse', 'HEAD')
+        report = series.inventory(self.fork, source)
+        self.target()
+        target = self.commit('upstream-file', 'new', 'Stable base')
+        report.update(target_tag='v1.15.0', target_commit=target, trial=False)
+        sync.replay('.', report, target, {})
+        with tempfile.TemporaryDirectory() as remote:
+            series.git('init', '--bare', remote)
+            series.git('remote', 'add', 'origin', remote)
+            with patch.object(sync, 'ensure_proposal') as proposal:
+                sync.publish('.', report, 'heimdall/v1.15.0')
+                proposal.assert_called_once()
+            self.assertEqual(series.git('rev-parse', 'main'), source)
+            base = __import__('json').loads(series.git('show', 'HEAD:hack/heimdall/upstream/base.json'))
+            self.assertEqual(base['commit'], target)
+            self.assertEqual(base['tag'], 'v1.15.0')
+            self.assertIn('refs/heads/heimdall/v1.15.0', series.git('ls-remote', 'origin'))
+
 
 class ValidationTest(unittest.TestCase):
     def test_failed_build_prevents_queuing_qemu(self):

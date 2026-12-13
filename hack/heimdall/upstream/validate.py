@@ -38,7 +38,7 @@ def check(workflow, branch, sha):
     before = {r['databaseId'] for r in previous}
     if not active:
         gh('workflow', 'run', workflow, '-R', REPOSITORY, '--ref', branch)
-    deadline = time.monotonic() + 5 * 3600
+    deadline = time.monotonic() + 150 * 60
     while time.monotonic() < deadline:
         candidates = active or [r for r in runs(workflow=workflow, branch=branch)
                                 if r['databaseId'] not in before and r['headSha'] == sha]

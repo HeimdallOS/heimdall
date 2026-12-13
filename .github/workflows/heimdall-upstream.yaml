@@ -52,9 +52,9 @@ jobs:
           options=()
           if [[ "${DRY_RUN}" == true ]]; then options+=(--dry-run); fi
           if [[ "${SOURCE_BRANCH}" == main ]]; then options+=(--dry-run); fi
-          python3 hack/heimdall/upstream/sync.py --branch "${SOURCE_BRANCH}" "${options[@]}" --output upstream-series.json
+          python3 hack/heimdall/upstream/sync.py --branch main --dry-run --output upstream-trial.json
           if [[ "${SOURCE_BRANCH}" != main ]]; then
-            python3 hack/heimdall/upstream/sync.py --branch main --dry-run --output upstream-trial.json
+            python3 hack/heimdall/upstream/sync.py --branch "${SOURCE_BRANCH}" "${options[@]}" --output upstream-series.json
           fi
       - name: Publish patch report in the run summary
         if: always() && github.event_name != 'pull_request'
