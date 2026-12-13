@@ -55,7 +55,7 @@ def generate():
             entry["hidden"] = True
         if path not in SUPPORTED:
             entry["reject"] = REJECT
-        if path in {"cluster create", "cluster create dev", "cluster create qemu", "cluster destroy", "cluster show"}:
+        if path in {"cluster", "cluster create", "cluster create dev", "cluster create qemu", "cluster destroy", "cluster show"}:
             entry.pop("reject", None)
             entry["delegate"] = "heimdall-qemu"
             entry["flags"] = {flag: "" for flag in flags}

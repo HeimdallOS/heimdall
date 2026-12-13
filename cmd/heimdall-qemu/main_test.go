@@ -9,7 +9,7 @@ func TestDeveloperToolSurface(t *testing.T) {
 	root := command()
 	for _, name := range []string{"create", "destroy", "show"} {
 		cmd, _, err := root.Find([]string{"cluster", name})
-		if err != nil || cmd.Name() != name {
+		if err != nil || cmd.Name() != name || cmd.Hidden {
 			t.Fatalf("missing cluster %s: %v", name, err)
 		}
 		if flag := cmd.Flags().Lookup("provisioner"); flag != nil && flag.Value.String() != "qemu" {
@@ -24,5 +24,13 @@ func TestDeveloperToolSurface(t *testing.T) {
 	cmd, _, err := root.Find([]string{"qemu-launch"})
 	if err != nil || cmd.Name() != "qemu-launch" || !cmd.Hidden {
 		t.Fatal("the provisioner cannot launch its subprocess")
+	}
+}
+
+func TestDeveloperToolRejectsOtherProvisioners(t *testing.T) {
+	root := command()
+	root.SetArgs([]string{"cluster", "create", "--provisioner", "docker"})
+	if err := root.Execute(); err == nil {
+		t.Fatal("non-QEMU provisioner accepted")
 	}
 }
