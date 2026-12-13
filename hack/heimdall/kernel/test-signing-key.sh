@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export GITHUB_STEP_SUMMARY="$tmp/summary"
+unset KERNEL_MODULE_SIGNING_PEM
+
+"$root/signing-key.sh" "$tmp/first"
+test "$(cat "$tmp/first/mode")" = ephemeral
+grep -q 'ephemeral' "$tmp/summary"
+test "$(stat -c %a "$tmp/first/signing.pem")" = 600
+if "$root/signing-key.sh" "$tmp/first"; then
+  echo 'existing key directory was overwritten' >&2
+  exit 1
+fi
+export KERNEL_MODULE_SIGNING_PEM
+KERNEL_MODULE_SIGNING_PEM=$(cat "$tmp/first/signing.pem")
+"$root/signing-key.sh" "$tmp/reused"
+test "$(cat "$tmp/reused/mode")" = persistent
+cmp "$tmp/first/certificate.der" "$tmp/reused/certificate.der"
+unset KERNEL_MODULE_SIGNING_PEM
+"$root/signing-key.sh" "$tmp/second"
+KERNEL_MODULE_SIGNING_PEM="$(openssl pkey -in "$tmp/first/signing.pem")
+$(cat "$tmp/second/certificate.pem")"
+export KERNEL_MODULE_SIGNING_PEM
+if "$root/signing-key.sh" "$tmp/mismatch"; then
+  echo 'mismatched key and certificate were accepted' >&2
+  exit 1
+fi
+export KERNEL_MODULE_SIGNING_PEM='invalid PEM'
+if "$root/signing-key.sh" "$tmp/invalid"; then
+  echo 'invalid secret silently fell back to ephemeral mode' >&2
+  exit 1
+fi
+if grep -q 'PRIVATE KEY' "$tmp/summary" "$tmp/first/certificate.pem"; then
+  echo 'private key was included in public output' >&2
+  exit 1
+fi
+echo 'PASS: ephemeral, reuse, permissions, overwrite refusal, mismatch and invalid-secret rejection'
