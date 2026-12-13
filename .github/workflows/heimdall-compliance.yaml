@@ -31,9 +31,9 @@ name: compliance
       mode:
         description: Sonobuoy mode
         type: choice
-        default: certified-conformance
+        default: full
         options:
-          - certified-conformance
+          - full
           - quick
   workflow_run:
     workflows:
@@ -96,7 +96,7 @@ jobs:
         run: |
           version="${INPUT_VERSION}"
           commit="${INPUT_COMMIT}"
-          mode="${INPUT_MODE:-certified-conformance}"
+          mode="${INPUT_MODE:-full}"
           backend="${INPUT_BACKEND:-hydrophone}"
           [[ "${mode}" != quick ]] || backend=sonobuoy
 
@@ -247,9 +247,18 @@ jobs:
         run: |
           mkdir -p "${RESULTS}"
           hack/heimdall/compliance/summary.py "${RESULTS}" | tee -a "${GITHUB_STEP_SUMMARY}"
-      - name: prepare CNCF evidence for maintainer review
-        if: success() && steps.target.outputs.mode == 'certified-conformance'
-        run: python3 hack/heimdall/compliance/submission.py "${RESULTS}"
+      - name: save conformance test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kubernetes-conformance-results
+          path: |
+            compliance-results/hydrophone/e2e.log
+            compliance-results/hydrophone/junit*.xml
+            compliance-results/sonobuoy/plugin/plugins/e2e/results/global/e2e.log
+            compliance-results/sonobuoy/plugin/plugins/e2e/results/global/junit*.xml
+          if-no-files-found: ignore
+          retention-days: 90
       - name: save the summary
         if: always()
         uses: actions/upload-artifact@v4

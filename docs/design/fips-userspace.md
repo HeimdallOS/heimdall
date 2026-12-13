@@ -22,7 +22,7 @@ moving `latest` selection as evidence of a validated module.
 The native Go module is described in the
 [Go FIPS documentation](https://go.dev/doc/security/fips140). Module selection,
 runtime activation and applicability of the module's validated operating
-environments must all be checked. These are separate from certifying the OS.
+environments must all be checked. These checks cover the Go module, not every cryptographic operation in the OS.
 
 ## Remaining implementation
 
@@ -51,5 +51,4 @@ environments must all be checked. These are separate from certifying the OS.
 A release may list the optional variant only when the image was booted, each
 in-scope binary reported enabled FIPS mode, and the functional checks passed.
 Failure must withhold the optional artefacts without changing the meaning of
-an ordinary release. No claim of FIPS 140-3 certification follows from this
-proposal.
+an ordinary release. This proposal does not establish that the OS meets FIPS 140-3 requirements.

@@ -10,20 +10,24 @@
 #
 # Settings, from the environment:
 #   KUBECONFIG     the cluster to test
-#   SONOBUOY_MODE  certified-conformance (default) or quick
+#   SONOBUOY_MODE  full (default) or quick
 #   SONOBUOY_TIMEOUT_MINUTES  how long to wait for the tests, 300 by default
 
 set -euo pipefail
 
 RESULTS_DIR="${1:?usage: $0 <results-dir>}"
-MODE="${SONOBUOY_MODE:-certified-conformance}"
+MODE="${SONOBUOY_MODE:-full}"
 TIMEOUT_MINUTES="${SONOBUOY_TIMEOUT_MINUTES:-300}"
 
 mkdir -p "${RESULTS_DIR}"
 echo "${MODE}" > "${RESULTS_DIR}/mode"
 
 sonobuoy delete --wait >/dev/null 2>&1 || true
-sonobuoy run --plugin e2e --mode "${MODE}"
+case "${MODE}" in
+  full) sonobuoy run --plugin e2e --e2e-focus '\[Conformance\]' --e2e-skip '' ;;
+  quick) sonobuoy run --plugin e2e --mode quick ;;
+  *) echo "sonobuoy: mode must be full or quick" >&2; exit 2 ;;
+esac
 
 # Print one status line a minute instead of a spinner, so the job log shows
 # progress without filling up.

@@ -62,7 +62,7 @@ def hydrophone(directory):
 
 
 def conformance(directory):
-    mode = (directory / "mode").read_text().strip() if (directory / "mode").exists() else "certified-conformance"
+    mode = (directory / "mode").read_text().strip() if (directory / "mode").exists() else "full"
     name = f"Kubernetes conformance (Sonobuoy, {mode} mode)"
     text = (directory / "results.txt").read_text() if (directory / "results.txt").exists() else ""
     counts = {key.lower(): int(value) for key, value in re.findall(r"^(Passed|Failed|Skipped|Total):\s*(\d+)", text, re.M)}
