@@ -52,8 +52,18 @@ fi
 record_dir="$(mktemp -d /tmp/heimdall-e2e-record.XXXXXX)"
 trap 'rm -rf "${record_dir}"' EXIT
 printf -v test_command '%q ' sudo env "${settings[@]}" make e2e-qemu
+# asciinema 2 does not return the child's status. Keep it explicitly so a
+# recording can never turn a failed integration run into a successful job.
+printf -v capture_command '%s; result=$?; printf "%%s\\n" "$result" > %q; exit "$result"' \
+  "${test_command}" "${record_dir}/exit-status"
 result=0
-asciinema rec --quiet --return --cols 120 --rows 30 \
-  --command "${test_command}" "${record_dir}/integration.cast" || result=$?
+asciinema rec --quiet --cols 120 --rows 30 \
+  --command "${capture_command}" "${record_dir}/integration.cast" || result=$?
+if (( result == 0 )); then
+  result=1
+  if [[ -s "${record_dir}/exit-status" ]]; then
+    read -r result < "${record_dir}/exit-status"
+  fi
+fi
 tar -czf /tmp/logs-integration-recording.tar.gz -C "${record_dir}" integration.cast
 exit "${result}"
