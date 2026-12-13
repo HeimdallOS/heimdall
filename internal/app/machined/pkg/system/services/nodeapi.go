@@ -189,7 +189,7 @@ func (m *nodeAPIMachine) EtcdMemberStatus(ctx context.Context, clientURL string)
 
 	resp, err := client.Status(ctx, clientURL)
 	if err != nil {
-		return err
+		return fmt.Errorf("reading etcd member status at %s: %w", clientURL, err)
 	}
 
 	if len(resp.Errors) > 0 {
