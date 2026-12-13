@@ -16,6 +16,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/bootloader/sdboot"
 	"github.com/siderolabs/talos/internal/pkg/efivarfs"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 type mockLogger struct {
@@ -79,7 +80,7 @@ func TestSetBootEntry(t *testing.T) {
 			efivarfsMock: &efivarfs.Mock{},
 
 			expectedEntries: map[int]string{
-				0: sdboot.TalosBootEntryDescription,
+				0: version.Name + " UKI",
 			},
 		},
 		{
@@ -97,7 +98,7 @@ func TestSetBootEntry(t *testing.T) {
 
 			expectedEntries: map[int]string{
 				0: "Default Boot Entry",
-				1: sdboot.TalosBootEntryDescription,
+				1: version.Name + " UKI",
 			},
 		},
 		{
@@ -114,7 +115,7 @@ func TestSetBootEntry(t *testing.T) {
 			},
 
 			expectedEntries: map[int]string{
-				0: sdboot.TalosBootEntryDescription,
+				0: version.Name + " UKI",
 			},
 		},
 		{
@@ -136,7 +137,7 @@ func TestSetBootEntry(t *testing.T) {
 
 			expectedEntries: map[int]string{
 				0: "Default Boot Entry",
-				1: sdboot.TalosBootEntryDescription,
+				1: version.Name + " UKI",
 			},
 		},
 		{
@@ -158,7 +159,7 @@ func TestSetBootEntry(t *testing.T) {
 
 			expectedEntries: map[int]string{
 				0: "Default Boot Entry",
-				1: sdboot.TalosBootEntryDescription,
+				1: version.Name + " UKI",
 			},
 		},
 		{
@@ -184,7 +185,7 @@ func TestSetBootEntry(t *testing.T) {
 
 			expectedEntries: map[int]string{
 				0: "Default Boot Entry",
-				1: sdboot.TalosBootEntryDescription,
+				1: version.Name + " UKI",
 				2: "Default Boot Entry",
 			},
 		},
@@ -211,7 +212,7 @@ func TestSetBootEntry(t *testing.T) {
 
 			expectedEntries: map[int]string{
 				0: "Default Boot Entry",
-				1: sdboot.TalosBootEntryDescription,
+				1: version.Name + " UKI",
 				3: "Default Boot Entry",
 			},
 		},
@@ -229,7 +230,7 @@ func TestSetBootEntry(t *testing.T) {
 			},
 
 			expectedEntries: map[int]string{
-				0: sdboot.TalosBootEntryDescription,
+				0: version.Name + " UKI",
 			},
 		},
 		{
@@ -259,7 +260,7 @@ func TestSetBootEntry(t *testing.T) {
 
 			expectedEntries: map[int]string{
 				0: "Default Boot Entry",
-				1: sdboot.TalosBootEntryDescription,
+				1: version.Name + " UKI",
 			},
 		},
 		{
@@ -289,7 +290,7 @@ func TestSetBootEntry(t *testing.T) {
 
 			expectedEntries: map[int]string{
 				0: "Default Boot Entry",
-				1: sdboot.TalosBootEntryDescription,
+				1: version.Name + " UKI",
 			},
 		},
 		{
@@ -324,7 +325,7 @@ func TestSetBootEntry(t *testing.T) {
 			expectedEntries: map[int]string{
 				0:  "Default Boot Entry",
 				1:  "Default Boot Entry",
-				2:  sdboot.TalosBootEntryDescription,
+				2:  version.Name + " UKI",
 				3:  "Default Boot Entry",
 				42: "Default Boot Entry",
 			},
@@ -347,7 +348,7 @@ func TestSetBootEntry(t *testing.T) {
 			},
 
 			expectedEntries: map[int]string{
-				1: sdboot.TalosBootEntryDescription,
+				1: version.Name + " UKI",
 			},
 			expectedBroken: []int{0},
 		},
@@ -373,7 +374,7 @@ func TestSetBootEntry(t *testing.T) {
 			},
 
 			expectedEntries: map[int]string{
-				2: sdboot.TalosBootEntryDescription,
+				2: version.Name + " UKI",
 			},
 			expectedBroken: []int{0},
 		},
@@ -387,6 +388,9 @@ func TestSetBootEntry(t *testing.T) {
 
 			logger := &mockLogger{}
 
+			require.NoError(t, sdboot.CreateBootEntry(testData.efivarfsMock, blkidInfo, logger.Printf, "test-entry"))
+
+			// Reusing the renamed entry must not create duplicates.
 			require.NoError(t, sdboot.CreateBootEntry(testData.efivarfsMock, blkidInfo, logger.Printf, "test-entry"))
 
 			bootEntries, err := efivarfs.ListBootEntries(testData.efivarfsMock)

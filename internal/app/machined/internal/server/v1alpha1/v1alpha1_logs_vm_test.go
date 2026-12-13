@@ -29,5 +29,6 @@ func TestLogsVirtualMachineKindUnsupported(t *testing.T) {
 	require.Error(t, err)
 
 	assert.Equal(t, codes.Unimplemented, status.Code(err))
-	assert.Contains(t, status.Convert(err).Message(), "the Talos hypervisor feature was removed")
+	assert.Contains(t, status.Convert(err).Message(), "the embedded hypervisor was removed")
+	assert.Contains(t, status.Convert(err).Message(), "use KubeVirt or Cozystack")
 }
