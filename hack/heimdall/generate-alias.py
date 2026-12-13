@@ -59,6 +59,9 @@ def generate():
             entry.pop("reject", None)
             entry["delegate"] = "heimdall-qemu"
             entry["flags"] = {flag: "" for flag in flags}
+            for flag in flags:
+                if flag.startswith("--image-cache-"):
+                    entry["flags"][flag] = "Use upstream-talosctl cluster create for image cache serving."
             if "--remote-endpoint" in flags:
                 entry["flags"]["--remote-endpoint"] = "Run heimdall-qemu locally; a remote provisioning service is not supported."
         entries.append(entry)
