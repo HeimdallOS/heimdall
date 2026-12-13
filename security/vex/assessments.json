@@ -1,0 +1,15 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/HeimdallOS/heimdall/security/vex/assessments/1",
+  "author": "HeimdallOS",
+  "timestamp": "2026-12-13T03:15:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {"name": "CVE-2026-143522"},
+      "products": [{"@id": "pkg:oci/imager@sha256:9bd2dc37b0adfc2a3312b13a76d182b24f669b40485468b41187388f2cda9433?repository_url=ghcr.io%2Fheimdallos%2Fimager"}],
+      "status": "under_investigation",
+      "status_notes": "Grype 0.122.1 reported linux-kernel 7.3.8-talos and lists 7.3.8 among fixed versions. Source-level verification is required before treating the suffix as a false positive. This statement grants no exemption."
+    }
+  ]
+}

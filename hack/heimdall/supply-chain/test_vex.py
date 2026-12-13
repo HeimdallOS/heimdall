@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+import copy
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("release_vex", HERE / "release-vex.py")
+vex = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vex)
+
+
+class VexAssessment(unittest.TestCase):
+    def setUp(self):
+        self.catalog = json.loads((ROOT / "security/vex/assessments.json").read_text())
+
+    def test_keeps_the_assessed_digest_and_status(self):
+        before = copy.deepcopy(self.catalog)
+        result = vex.release_document(self.catalog, "v0.0.0-test.1")
+        self.assertEqual(result["statements"], before["statements"])
+        self.assertEqual(self.catalog, before)
+        self.assertIn("v0.0.0-test.1", result["@id"])
+
+    def test_rejects_unsupported_exemptions(self):
+        statement = self.catalog["statements"][0]
+        statement["status"] = "not_affected"
+        with self.assertRaises(ValueError):
+            vex.release_document(self.catalog, "v0.0.0-test.1")
+
+    def test_rejects_a_tag_wide_assessment(self):
+        self.catalog["statements"][0]["products"] = [{"@id": "pkg:oci/imager@latest"}]
+        with self.assertRaises(ValueError):
+            vex.release_document(self.catalog, "v0.0.0-test.1")
+
+
+class ScannerGate(unittest.TestCase):
+    def test_runs_both_scanners_for_every_sbom_after_a_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "assessment.json").write_text("{}")
+            for image in ("installer", "imager"):
+                (root / f"{image}.spdx.json").write_text("{}")
+            for tool in ("grype", "trivy"):
+                executable = root / tool
+                executable.write_text('#!/bin/sh\nprintf "%s\\n" "$0 $*" >> "$CALLS"\nexit 2\n')
+                executable.chmod(0o755)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", CALLS=str(root / "calls"))
+            result = subprocess.run(["bash", str(HERE / "scan-sboms.sh"), str(root), str(root / "assessment.json")], env=env, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(len((root / "calls").read_text().splitlines()), 4)
+
+    def test_rejects_missing_scan_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "assessment.json").write_text("{}")
+            result = subprocess.run(["bash", str(HERE / "scan-sboms.sh"), str(root), str(root / "assessment.json")], capture_output=True, check=False)
+            self.assertNotEqual(result.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

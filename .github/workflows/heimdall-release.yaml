@@ -216,9 +216,26 @@ jobs:
             target="${REGISTRY}/${USERNAME}/${image}:${TAG}"
             candidate="${target}-candidate.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
             crane copy "${source}" "${candidate}"
-            echo "${target}@$(crane digest "${candidate}")" >> _out/images.txt
+            digest="$(crane digest "${candidate}")"
+            echo "${target}@${digest}" >> _out/images.txt
+            echo "${image//-/_}=${target}@${digest}" >> "${GITHUB_OUTPUT}"
           done
           cat _out/images.txt
+      - name: platform evidence for installer
+        uses: HeimdallOS/.github/actions/image-evidence@36f965f35e05f5b04201b1a94265dd6c79cc1c3c
+        with:
+          image: ${{ steps.push.outputs.installer }}
+          output-directory: _out/evidence
+      - name: platform evidence for installer-base
+        uses: HeimdallOS/.github/actions/image-evidence@36f965f35e05f5b04201b1a94265dd6c79cc1c3c
+        with:
+          image: ${{ steps.push.outputs.installer_base }}
+          output-directory: _out/evidence
+      - name: platform evidence for imager
+        uses: HeimdallOS/.github/actions/image-evidence@36f965f35e05f5b04201b1a94265dd6c79cc1c3c
+        with:
+          image: ${{ steps.push.outputs.imager }}
+          output-directory: _out/evidence
       - name: sign the images and attach the SBOM
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
@@ -229,15 +246,40 @@ jobs:
           done < _out/images.txt
 
           installer="$(grep "/installer:" _out/images.txt)"
-          for sbom in _out/heimdall-amd64.spdx.json; do
+          for sbom in _out/heimdall-*.spdx.json; do
             hack/heimdall/retry.sh cosign attest --type spdxjson --predicate "${sbom}" "${installer}"
           done
+      - name: prepare release VEX and scanner inputs
+        run: |
+          cp _out/evidence/*.spdx.json _out/evidence/*.cdx.json _out/
+          python3 hack/heimdall/supply-chain/release-vex.py security/vex/assessments.json "${TAG}" _out/release.openvex.json
+          hack/heimdall/supply-chain/install-scanners.sh "${RUNNER_TEMP}/scanner-bin"
+          echo "${RUNNER_TEMP}/scanner-bin" >> "${GITHUB_PATH}"
+      - name: gate fixable high and critical findings
+        run: hack/heimdall/supply-chain/scan-sboms.sh _out _out/release.openvex.json
+      - name: save scan evidence even when publication is blocked
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-security-evidence
+          path: |
+            _out/*.json
+            _out/evidence/platforms.tsv
+          retention-days: 30
+      - name: attest and verify release VEX
+        run: |
+          while read -r image; do
+            cosign attest --yes --type https://openvex.dev/ns/v0.2.0 --predicate _out/release.openvex.json "${image}"
+            cosign verify-attestation --type https://openvex.dev/ns/v0.2.0 \
+              --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "${image}" > /dev/null
+          done < _out/images.txt
       - name: checksums and file signatures
         env:
           COSIGN_YES: "true"
         run: |
           cd _out
-          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst heimdall-*.spdx.json images.txt)
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst *.spdx.json *.cdx.json *.grype.json *.trivy.json release.openvex.json images.txt)
           sha256sum "${files[@]}" > sha256sum.txt
           sha512sum "${files[@]}" > sha512sum.txt
           for file in "${files[@]}" sha256sum.txt sha512sum.txt; do
