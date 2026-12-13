@@ -116,6 +116,7 @@ jobs:
             echo "commit=$(git rev-parse HEAD)"
           } >> "${GITHUB_OUTPUT}"
           {
+            echo "DOCKER_CONFIG=${RUNNER_TEMP}/registry-auth"
             echo "TAG=${build_version}"
             echo "PUBLISH_VERSION=${version}"
             echo "ABBREV_TAG=${build_version}"
@@ -141,11 +142,21 @@ jobs:
           # A cancelled e2e-qemu run can leave its registry on the same port.
           docker rm -f heimdall-release-registry heimdall-e2e-registry 2>/dev/null || true
           docker run -d --name heimdall-release-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
-      - name: set up the builder
-        # The builder is kept between runs and collects its own garbage after
-        # every build, so its cache cannot fill the disk while the job runs.
+      - name: create a fresh isolated builder
         run: |
-          "${RUNNER_TEMP}/setup-builder.sh"
+          cat > "${RUNNER_TEMP}/isolated-buildkit.toml" <<CONFIG
+          [registry."${LOCAL_REGISTRY}"]
+            http = true
+            insecure = true
+          [worker.oci]
+            gc = true
+            reservedSpace = "5GB"
+            maxUsedSpace = "15GB"
+            minFreeSpace = "25GB"
+          CONFIG
+          docker buildx create --name "${BUILDER}" --driver docker-container \
+            --driver-opt network=host --buildkitd-config "${RUNNER_TEMP}/isolated-buildkit.toml" --use
+          docker buildx inspect --bootstrap "${BUILDER}"
       - name: build the kernel, initramfs and test tools
         run: |
           make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle
