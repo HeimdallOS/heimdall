@@ -57,9 +57,13 @@ jobs:
           export TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64"
           export COMPAT_ASSETS="${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"
           export COMPAT_ACCEPTOR="${GITHUB_WORKSPACE}/hack/heimdall/compat-accept.sh"
-          asciinema rec --return --overwrite --command \
-            'sudo --preserve-env=TALOSCTL,COMPAT_ASSETS,COMPAT_ACCEPTOR bash hack/heimdall/compat-corpus.sh' \
+          export COMPAT_EXIT="${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.exit"
+          asciinema rec --overwrite --command \
+            'sudo --preserve-env=TALOSCTL,COMPAT_ASSETS,COMPAT_ACCEPTOR bash hack/heimdall/compat-corpus.sh; result=$?; printf "%s\n" "$result" > "$COMPAT_EXIT"; exit "$result"' \
             "${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.cast"
+          result="$(cat "${COMPAT_EXIT}")"
+          rm "${COMPAT_EXIT}"
+          exit "${result}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
