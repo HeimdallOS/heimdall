@@ -15,6 +15,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class WorkflowGateTests(unittest.TestCase):
+    def test_release_call_requires_explicit_image_identity(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/heimdall-compliance.yaml").read_text())
+        events = workflow["on"]
+        self.assertNotIn("workflow_run", events)
+        inputs = events["workflow_call"]["inputs"]
+        self.assertTrue(inputs["version"]["required"])
+        self.assertTrue(inputs["commit"]["required"])
+        self.assertNotIn("github.workflow", workflow["concurrency"]["group"])
+
     def test_missing_evidence_fails_the_workflow_shell(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/heimdall-compliance.yaml").read_text())
         step = next(item for item in workflow["jobs"]["compliance"]["steps"]
