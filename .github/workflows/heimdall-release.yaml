@@ -3,7 +3,8 @@
 #
 # Builds a HeimdallOS release, boots it in QEMU and runs the short
 # integration tests, then publishes the images to ghcr.io/heimdallos, signs
-# them and creates a GitHub release. Nothing is published if the tests fail.
+# them, then checks full conformance before creating a GitHub release.
+# Conformance gates GitHub release publication; the image push has already completed.
 #
 # A pushed v* tag publishes the release. A manual run builds the version
 # given as input and creates a draft release, which a maintainer can delete
