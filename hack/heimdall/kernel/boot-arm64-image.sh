@@ -14,6 +14,7 @@ firmware=${AAVMF_CODE:-/usr/share/AAVMF/AAVMF_CODE.fd}
 test -f "$firmware"
 # The temporary overlay contains all guest writes; the input image stays unchanged.
 qemu-img create -f qcow2 -F raw -b "$raw" "$evidence/guest.qcow2"
+: > "$evidence/serial.log"
 qemu-system-aarch64 -machine virt,accel=tcg -cpu cortex-a72 -smp 2 -m 3072 \
   -bios "$firmware" -display none -monitor none -serial "file:$evidence/serial.log" -no-reboot \
   -drive "if=none,file=$evidence/guest.qcow2,format=qcow2,id=os" \
