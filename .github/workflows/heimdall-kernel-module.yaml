@@ -2,6 +2,8 @@
 # Copyright The HeimdallOS Authors.
 name: kernel-module-candidate
 on:
+  push:
+    branches: [ci/w3-kernel-dispatch]
   workflow_dispatch:
     inputs:
       architecture:
@@ -25,6 +27,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   boot:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ inputs.architecture == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 40
     env:
