@@ -1,9 +1,9 @@
 ---
 title: Introduce naming modes with a reversible cluster migration
-status: in-review
+status: accepted
 tier: 2
 authors: [w3-dualmode]
-reviewers: {buyer: coordinator, security: unassigned, maintainer: coordinator, sre: unassigned, ux: unassigned, newcomer: unassigned, red-team: unassigned}
+reviewers: {buyer: independent-agent, security: independent-agent, maintainer: independent-agent, sre: independent-agent}
 review-closes: 2026-12-20
 supersedes: none
 superseded-by: none
@@ -13,9 +13,9 @@ superseded-by: none
 
 # Summary
 
-A fresh HeimdallOS cluster should use HeimdallOS names in its configuration and interfaces. A cluster upgraded from Talos should keep its existing names until its operator chooses to migrate. This proposal adds a checked, reversible migration and preserves access through existing node clients. It also identifies limits: accepting old API names cannot make an arbitrary application understand changed Kubernetes labels, and an unchanged upstream kernel still exposes its old release suffix. These limits need explicit decisions before implementation.
+A fresh HeimdallOS cluster should use HeimdallOS names in its configuration and interfaces. A cluster upgraded from Talos should keep its existing names until its operator chooses to migrate. This proposal adds a checked, reversible migration and preserves access through existing node clients. It also identifies limits: accepting old API names cannot make an arbitrary application understand changed Kubernetes labels, and an unchanged upstream kernel still exposes its old release suffix. The coordinator accepted documented compatibility exceptions and a migration guarantee limited to supported adapters and operator-declared sources. Full clean mode requires the HeimdallOS kernel supplied by w3-kernel.
 
-This is a phase 1 design, not a released feature. No mode, migration command, or compatibility result below is implemented by this PR. Command examples describe the proposed interface, not a live run.
+The coordinator accepted the policy on 13 December 2026. Independent security, SRE, maintainer and buyer reviews accepted the design after the SRE correction recorded below. No mode, migration command, or compatibility result below is implemented by this PR. Command examples describe the proposed interface, not a live run.
 
 # Glossary
 
@@ -62,7 +62,7 @@ External source evidence, checked 2026-12-13, narrows several dependencies witho
 - The [talm contract](https://github.com/cozystack/talm/blob/main/README.md) exposes `--talosconfig` and compatibility with upstream configuration. Its local file handling cannot be redirected by changing a node mode.
 - Talhelper and Omni-as-client remain candidate dependencies here; pin and inspect their permitted public interfaces before implementation. No Omni server source was inspected.
 
-External runtime coverage belongs to w3-compat. The inventory intentionally retains imports, comments, test fixtures, and strings rather than claiming that every match is a runtime rename. Implementation must give every runtime mapping an explicit disposition: translate, migrate, preserve, or block. A new unclassified runtime identifier blocks clean-mode release.
+External runtime coverage belongs to w3-compat. The inventory intentionally retains imports, comments, test fixtures, and strings rather than claiming that every match is a runtime rename. Implementation must give every runtime mapping an explicit disposition: translate, migrate, preserve, or block. A new unclassified runtime identifier blocks clean-mode release. Internal storage keys, legacy-shaped responses to legacy clients, historical managedFields and logs, and user-chosen external artifacts are approved exceptions. Each exception must appear in the naming audit with its scope and reason; it must not excuse a new default emitting an old name.
 
 # Goals and non-goals
 
@@ -80,7 +80,7 @@ Non-goals:
 2. Implement the node API parity, alias command, or client compatibility matrix in this PR; those are separate workstreams.
 3. Rewrite opaque application strings, encrypted Helm releases, inaccessible repositories, or third-party services automatically.
 4. Promise zero downtime for immutable workload changes, node renaming, certificate rotation, or arbitrary NetworkPolicy transitions.
-5. Replace the upstream package base. The kernel naming conflict below needs maintainer resolution before the full clean-mode claim can ship.
+5. Replace the upstream package base. The kernel is the approved exception: w3-kernel owns its build and extension ABI; full clean mode requires that verified kernel.
 
 # User stories
 
@@ -94,7 +94,7 @@ Non-goals:
 
 ## User-facing view
 
-The proposed plugin is `kubectl heimdall migrate-names`; the existing compatibility alias would expose `talosctl migrate-names` through the same implementation. This is an extension request to w3-alias, not a new alias implementation here. The migration plugin is a narrow exception to design 0001's no-plugin goal: plain kubectl can manage individual node actions, but cannot safely plan cross-object and local-file edits on its own.
+The proposed plugin is `kubectl heimdall migrate-names`; the existing compatibility alias would expose `talosctl migrate-names` through the same implementation. The coordinator approved this entry point; coordinate its registration with w3-alias and keep migration logic in the shared migration package, not in two CLI implementations. The migration plugin is a narrow exception to design 0001's no-plugin goal: plain kubectl can manage individual node actions, but cannot safely plan cross-object and local-file edits on its own.
 
 Proposed UX examples, **illustrative and not terminal evidence**:
 
@@ -154,7 +154,7 @@ flowchart LR
   N -->|atomic persisted epoch| D[STATE naming-mode.yaml]
 ```
 
-These are proposed packages. CLI frontends depend on `internal/app/namingmigration`, which depends on concrete Kubernetes/node adapters and `internal/pkg/naming`; nodeapi depends on naming, never on migration or the CLI. Naming must not import controllers, nodeapi, or Kubernetes clients. A dependency check in the implementation PR must forbid those reverse imports using `go list` import edges; no new pass-through abstraction or single-implementation interface is needed. Shared public capability types belong in `pkg/machinery`.
+These are proposed packages. Apply the **outside by default** rule: put aliases in nodeapi, client-facing extensions, and serializers outside upstream Talos code wherever possible. An unavoidable upstream reader hook must be small and explained in its PR; do not distribute a mode branch across every upstream controller. Each implementation PR reports actual inherited/new file counts, conflict risk and the corresponding row of the cost table. CLI frontends depend on `internal/app/namingmigration`, which depends on concrete Kubernetes/node adapters and `internal/pkg/naming`; nodeapi depends on naming, never on migration or the CLI. Naming must not import controllers, nodeapi, or Kubernetes clients. A dependency check in the implementation PR must forbid those reverse imports using `go list` import edges; no new pass-through abstraction or single-implementation interface is needed. Shared public capability types belong in `pkg/machinery`.
 
 ### One identity, two accepted names
 
@@ -193,10 +193,12 @@ The state machine is `Planned -> Prepared -> Applying -> Committing -> Verifying
 2. **Plan.** Produce exact JSON pointers, before/after hashes, object UIDs/resourceVersions, source provenance, ordering, inverse patches, semantic checks, and immutable-object replacement requirements. Redact secrets in the printable plan; keep necessary originals in an encrypted journal. Machine references include boot scripts, URLs, files, embedded configuration, and external variables. Never replace arbitrary text inside Secrets or Helm release storage.
 3. **Prepare.** Acquire a renewable cluster Lease; verify plan digest and cluster identity; re-read all preconditions. Suspend or coordinate each external writer using its documented mechanism and record how to resume it. Refuse if its source of truth cannot be updated. Prepare every node durably at one epoch without changing its active mode.
 4. **Apply.** Update sources of truth, then reconcile dependents in their approved order. Re-list to detect new references. Use conditional patches and per-object receipts. Edits to runtime objects owned by Helm are temporary only if the approved chart/values update recreates them. Do not modify Helm release Secrets. GitOps and CAPI changes require their source to converge before commit.
-5. **Commit.** Revalidate complete membership and capability, then commit the epoch node by node. All nodes already accept both names. Migration-owned bridge keys may coexist temporarily; they are not the steady-state clean output. Keep their owner separate from node-owned keys so normal reconciliation does not remove them early. Loss of a node blocks completion. The lease fences concurrent writers; node actions reject stale epochs and receipts from another cluster.
+5. **Commit.** Revalidate complete membership and capability, then commit the epoch node by node. All nodes already accept both names. Migration-owned bridge keys may coexist temporarily; they are not the steady-state clean output. Keep their owner separate from node-owned keys so normal reconciliation does not remove them early. Loss of a node blocks completion. The Lease coordinates ownership but does not itself fence writes. Node actions reject stale naming epochs, stale executor generations, and receipts from another cluster; takeover follows the protocol below.
 6. **Verify and finish.** Require every node's durable acknowledgement, no unresolved old references in the declared scope, healthy control plane, workload readiness, and application-specific probes. Remove only migration-owned bridge data after its consumers no longer need it. Restore external writers and verify another reconciliation cycle before declaring completion.
 
-Migration does not own existing applications: no new ownerReferences are attached to them. The transaction owns only its Lease and non-secret receipts. No finalizer should trap an application deletion; the transaction finalizer only prevents discarding an incomplete recovery record until it has been exported. Forced deletion cannot erase the local or node journal. Controllers reconcile actual state against each checkpoint, re-read after conflicts, and update status only when it changes. ResourceVersion/UID mismatches require replan, not force ownership. Expired leases allow resume after proving the same transaction's durable state; they do not authorize a second migration.
+Migration does not own existing applications: no new ownerReferences are attached to them. The transaction owns only its Lease and non-secret receipts. No finalizer should trap an application deletion; the transaction finalizer only prevents discarding an incomplete recovery record until it has been exported. Forced deletion cannot erase the local or node journal. Controllers reconcile actual state against each checkpoint, re-read after conflicts, and update status only when it changes. ResourceVersion/UID mismatches require replan, not force ownership. Lease expiry alone never authorizes resume or rollback by another executor. Each ownership acquisition increments a durable `executorGeneration`, separate from the naming epoch, using compare-and-swap on the transaction. Every node mutation carries this generation; nodeapi persists the highest generation and rejects older generations before enqueueing and again before applying a side effect. A new owner first completes a fencing barrier on every node; an unreachable node blocks takeover. Per-node mutation queues are serialized so acknowledging a new generation also proves all earlier operations have finished or been rejected.
+
+Kubernetes objects, arbitrary source servers and local files do not natively validate this generation. Their adapters must declare how they exclude the previous writer and establish that every in-flight operation has settled. Automatic takeover is permitted only for adapters with a receiver-enforced generation and acknowledgement barrier. Other adapters require the original executor to stop and durably acknowledge quiescence, or a recovery procedure that proves its process is terminated, its mutation access is revoked, and all accepted operations have reached authoritative completion. A timeout, expired Lease, successful CAS on one object, or a snapshot read does not prove quiescence. If the adapter cannot establish it, the transaction remains Blocked; neither forward edits nor rollback may continue. Local files additionally require an exclusive OS lock held for the entire transaction. Re-read every recorded postcondition after the barrier and replan conflicts before any next mutation. No takeover creates a second transaction implicitly.
 
 ### Selector and object hazards
 
@@ -212,7 +214,7 @@ Do not rename live Kubernetes Nodes or etcd members as a cosmetic edit. Existing
 
 For LUKS `talos-tpm2`, add a reader for the new token type first. Back up headers securely, add a verified new unlock path, reboot-test unlock, and only then retire the old token. Rollback restores a tested legacy unlock path before booting Talos. TPM measurements and signed boot artifacts can invalidate keys; spelling changes are not sufficient proof. Cgroups/containerd namespaces and mount paths migrate during drained reboot, not by moving running workloads.
 
-The upstream kernel's `-talos` release suffix is visible in `uname` and `/lib/modules`. Changing only the display breaks module/extension ABI matching; hiding it does not satisfy the requirement. Full clean mode therefore requires either a matched rebuilt kernel and extension set (a package-policy exception) or an explicit maintainer exception to the zero-Talos claim. This PR does not replace the kernel and does not claim that this conflict is solved.
+The upstream kernel's `-talos` release suffix is visible in `uname` and `/lib/modules`. Changing only the display breaks module/extension ABI matching; hiding it does not satisfy the requirement. The coordinator assigned the matched HeimdallOS kernel and extension set to w3-kernel. Full clean mode requires its verified kernel capability; the upstream suffix is not an approved clean-mode exception. Earlier reader-only PRs can land with compatible writes before that kernel is ready. This design does not replace kernel build work or claim that its acceptance tests have passed.
 
 ## API
 
@@ -289,7 +291,7 @@ Downgrade to Talos requires rollback to compatible **while naming-capable Heimda
 
 ## Threat model
 
-Feature: naming migration, design 0005, authored 2026-12-13 by w3-dualmode. Independent security review is pending; review again at each new adapter/boundary and by 2027-12-13. Actors are operators, namespace users, reconciling controllers, node administrators, and an attacker able to edit a scanned object. Assets are cluster availability, credentials, disk unlock material, workload policy, and the integrity of approved changes. Protection against a malicious cluster administrator is outside scope.
+Feature: naming migration, design 0005, authored 2026-12-13 by w3-dualmode. Independent security design review accepted the proposal on 2026-12-13; implementation security review is still required; review again at each new adapter/boundary and by 2027-12-13. Actors are operators, namespace users, reconciling controllers, node administrators, and an attacker able to edit a scanned object. Assets are cluster availability, credentials, disk unlock material, workload policy, and the integrity of approved changes. Protection against a malicious cluster administrator is outside scope.
 
 The diagrams above show the boundaries: operator filesystem to executor, executor to Kubernetes, executor to node API, and external source owners to live objects. Inputs are data, never shell or template code. No AI agent is required for scanning or applying a plan; the tool is deterministic and uses no agent tokens. No new listening port, service account, privileged pod, or downloaded binary is needed by the plugin.
 
@@ -313,7 +315,7 @@ Worst-outcome attack paths: credential theft through a journal/report or symlink
 1. **Enable/disable.** Introduce dual readers behind a disabled clean-write feature gate first. Clean installation requires installer intent and the reviewed capability set. Switching an existing cluster requires this transaction; editing a mode file by hand is unsupported. Disabling clean writers requires completed rollback, not deleting the state record.
 2. **Rollback/re-enable.** Use inverse operations and epochs as above; re-enable with a fresh plan over current state. No upgrade/downgrade cycle has been run in phase 1. Successful cycle tests are mandatory before the gate becomes a default.
 3. **Observe.** Propose `heimdall_naming_mode{mode}`, `heimdall_naming_migration_phase`, duration/error counters, and structured events with transaction ID, epoch, phase, node and reason. Avoid object names as metric labels. The completion SLI is acknowledged nodes / inventoried nodes and verified operations / planned operations; both must be 100%. No wall-clock SLO is promised for operator-controlled source edits.
-4. **Outages.** Kubernetes/etcd outage pauses discovery and patches; nodes retain their durable mode. Node API loss blocks prepare/commit acknowledgement. PXE/source unavailability blocks source verification. Lost local journal prevents apply/resume until recovered; a non-secret receipt alone cannot restore secrets. Stop new mutations after loss of the lease, and reconcile any in-flight operation before resume.
+4. **Outages.** Kubernetes/etcd outage pauses discovery and patches; nodes retain their durable mode. Node API loss blocks prepare/commit acknowledgement. PXE/source unavailability blocks source verification. Lost local journal prevents apply/resume until recovered; a non-secret receipt alone cannot restore secrets. Stop new mutations after loss of the lease; before resume establish the executor-generation/quiescence barriers described above and reconcile every in-flight operation. Never start rollback while a previous writer may still mutate an unfenced source.
 5. **Cost.** Scan is O(objects + inspected bytes), with paginated lists (proposed page size 200), bounded concurrency (2), request timeouts (30 seconds), and a configurable total deadline. Plans exceeding 100,000 objects or 100 MiB of plaintext backup data block pending an explicit higher budget. Stream backups to encrypted storage. Kubernetes status is bounded to 256 KiB and uses external receipt digests for larger plans; do not store one giant transaction in etcd. These are initial budgets to measure, not benchmarks.
 6. **Failure handling.** Stale UID/digest, incomplete RBAC, conflicting aliases, immutable fields, failed probes, unreachable nodes and source drift are explicit blockers. Recovery instructions accompany the implementation's live-run site pages: inspect receipt, restore connectivity/source, replan conflicts, resume by transaction ID, or roll back. Never advise deleting the journal to clear an error.
 
@@ -330,7 +332,7 @@ The only checks executable in this PR are inventory fixture/reproducibility chec
 | Integration | `naming-alias-equivalence` | Stories 2/5 | CRUD/watch/definitions through both names share versions, identity, errors and authorization |
 | Integration (envtest plus nodeapi harness) | `naming-auth-fencing` | Stories 3/4/5, T1/T2/T5 | RBAC denial, stale plan, UID reuse, concurrent transactions and stale epoch cause zero unauthorized writes |
 | Integration | `naming-secret-hygiene`, `naming-hostile-input` | T1/T3 | No plaintext secret in plan/status/logs; symlink/path injection rejected; recovery key tested |
-| Integration | `naming-crash-resume` | Story 4 | Fault after every durable step resumes or reverses without losing concurrent changes |
+| Integration | `naming-crash-resume` | Story 4 | Fault after every durable step resumes or reverses without losing concurrent changes; pause executor A before send, let B attempt takeover/rollback, then deliver A: old generation rejected on nodes and unfenced adapters remain Blocked until proven quiescent |
 | Cluster/QEMU | `naming-fresh-clean` | Story 1 | Boot, config, labels, discovery and emitted artifacts pass approved naming audit; both clients work |
 | Cluster/QEMU | `naming-mixed-upgrade` | Story 2 | Previous HeimdallOS and Talos upgrades preserve legacy writes; one Talos/unreachable node prevents switch |
 | Cluster/QEMU | `naming-source-convergence` | Story 3, T6 | Helm/GitOps/CAPI fixtures converge after source changes; no old refs after another reconcile |
@@ -355,7 +357,7 @@ Phase 1 adds a design and developer inventory, with no new node/CLI behaviour an
 | Split mode after outage | Power fails between node commits | Durable prepare/epoch, both readers first, resumable commit and inverse journal |
 | Unbootable rollback | New boot keys or token type are unknown to Talos | Restore and boot-test legacy paths before image downgrade |
 | Growing patch burden | Every upstream resource edit produces conflicts | Generated boundary map, no proto renames, per-tag conflict audit |
-| Kernel/package contradiction | uname still exposes Talos despite a “clean” badge | Block the badge until a kernel exception or matched rebuild policy is accepted |
+| Kernel/package contradiction | uname still exposes Talos despite a “clean” badge | Block full clean mode until w3-kernel provides the verified kernel and matching extension set |
 | Node identity loss | Cosmetic rename detaches volumes or changes etcd membership | Explicit drained replacement plan; retain identity until approved replacement |
 | Incomplete scanning | RBAC or opaque CRD hides a reference | Coverage manifest and blocker; no universal completeness claim |
 
@@ -363,9 +365,9 @@ Key assumptions are authenticated capability discovery on every node, access to 
 
 # Rollout plan
 
-1. Coordinator reviews this design and resolves the kernel/strict-clean and integration guarantees. No implementation is authorized by merging an unaccepted design.
-2. Add mapping inventory enforcement and dual readers with compatible writes only. Run alias/auth/watch tests before any clean-write path.
-3. Add persisted mode and fresh-install capability behind an opt-in gate. Run clean and mixed-cluster QEMU acceptance with recorded site docs.
+1. Record the coordinator decisions below, resolve independent security/SRE/maintainer/buyer review findings, then merge the design.
+2. Start with client configuration readers, then kernel-argument aliases, one PR per category. Keep compatible writes unchanged; put new behaviour outside upstream code where possible. Each PR includes tests and a linked site PR from a recorded live run. Add mapping inventory enforcement and alias/auth/watch tests before clean writers.
+3. Add persisted mode and capability in a separate PR, then mode-aware writers by category. Clean defaults apply only to a new cluster declared by installer intent, with the required HeimdallOS kernel. Existing and unknown-cluster joins remain compatible. Run clean and mixed-cluster QEMU acceptance with recorded site docs.
 4. Add read-only migration planning and supported source adapters. Publish explicit coverage gaps; unsupported objects stay blockers.
 5. Add journaled apply/rollback for a controlled test cluster. Expand to volunteer clusters only after outage/downgrade tests and independent security review.
 6. Make clean new-cluster installs default only when all agreed clean surfaces and pinned clients pass. Application probe regression, failed unlock, or mixed acknowledgement triggers a pause and journaled rollback.
@@ -388,23 +390,28 @@ Rough total is 37–74 existing-file touches before the separately gated kernel/
 
 # Decisions
 
-Proposed decision records below use explicit confirmation criteria. They remain proposed until maintainer review; no accepted ADR is claimed.
+The coordinator accepted the decision records below on 2026-12-13; independent role reviews accepted the revised design. Confirmation criteria remain mandatory implementation evidence, not claims of passed runtime tests.
 
 - **D1: one canonical resource identity, boundary aliases.** Replaces a tree-wide rename to preserve upstream compatibility. Confirmation: alias CRUD/watch/auth equivalence passes without duplicate storage/controllers or generated proto edits.
 - **D2: persisted node epoch and journaled cluster transaction.** Replaces an untracked mode flag because partial failure spans several stores. Confirmation: fault injection after every checkpoint and full downgrade/re-upgrade pass.
-- **D3: explicit coverage and blockers for external sources.** Replaces a promise to rewrite arbitrary applications because some references are opaque or inaccessible. Confirmation: source drift and incomplete-RBAC fixtures block completion. Coordinator must accept the scoped guarantee.
+- **D3: explicit coverage and blockers for external sources.** Replaces a promise to rewrite arbitrary applications because some references are opaque or inaccessible. Confirmation: source drift and incomplete-RBAC fixtures block completion. The coordinator accepted this scoped guarantee on 2026-12-13.
 
-Promote these records to standalone ADRs with the same Confirmation criteria when accepted; avoid inventing acceptance in phase 1.
+D1–D3 are recorded inline to keep the reviewed decisions and their Confirmation criteria together. Acceptance authorizes implementation in the order above; it does not waive any runtime release gate.
+
+# Coordinator decisions
+
+The coordinator accepted the following on 2026-12-13:
+
+1. Documented exceptions are allowed for internal storage keys, legacy-shaped responses to legacy clients, historical managedFields and logs, and user-chosen external artifacts. The naming audit lists each exception; new default output still uses HeimdallOS names.
+2. Full clean mode requires the own kernel built by w3-kernel and its matching extension ABI. No kernel suffix exception is permitted for full clean status.
+3. Migration guarantees cover supported adapters and operator-declared sources. Unknown or inaccessible declared sources remain blockers; no universal claim is made about arbitrary applications.
+4. The narrow kubectl migration plugin exception is approved. The alias entry point shares the same implementation and is coordinated with w3-alias.
+5. Clean mode is the default only for a new cluster explicitly declared by installer intent. Existing or unknown clusters remain compatible.
+6. Outside by default: prefer nodeapi/extension alias boundaries, minimize inherited Talos changes, and measure each implementation PR against the cost table. Implementation order is client config readers, kernel-argument aliases, persisted mode/capability, writers, migration plugin. Each category gets its own tested PR and live-run documentation.
 
 # Open questions
 
-All are assigned to the coordinator for the design review by 2026-12-20; implementation of the affected path waits for the answer.
-
-1. Does strict clean output permit internal storage keys, explicit legacy API responses, historical managedFields/logs, and user-chosen external artifacts? This proposal requires documented exceptions or replacement procedures, never silent exceptions.
-2. Will the kernel/extension policy permit a matched rebuild, or explicitly exempt the upstream kernel release suffix? Without one, the literal zero-Talos requirement is infeasible.
-3. Is the supported-adapter/declared-source migration guarantee acceptable instead of “every possible reference in any application”? A universal guarantee cannot be implemented from Kubernetes discovery.
-4. Approve the narrow plugin exception to design 0001 and coordinate the alias entry point with w3-alias; agree pinned consumer coverage with w3-compat.
-5. Assign independent tier-2 reviewers before acceptance; confirm whether new-cluster installer intent is the acceptable default discriminator.
+None at the policy level. Kernel readiness and the acceptance tests are implementation gates, not unanswered policy questions. Adapter coverage is declared per implementation PR; unsupported cases remain blockers rather than receiving speculative automatic rewrites.
 
 # Review log
 
@@ -414,21 +421,34 @@ Author self-review, 2026-12-13: maintainer pass identified the kernel/package co
 
 | Item | Answer and evidence |
 |---|---|
-| 1. Buyer restated value | No; Summary is ready for coordinator review |
+| 1. Buyer restated value | Yes; independent buyer restated the value: new clusters use HeimdallOS names while existing clusters retain behaviour until checked, reversible migration |
 | 2. Problem and terms clear | Yes in author review; Context and Glossary |
 | 3. Plausible non-goals | Yes; Goals and non-goals |
 | 4. Alternatives and trade-offs | Yes; four alternatives tied to compatibility and patch cost |
 | 5. Measured quality goals | Yes; five planned test criteria, no fabricated benchmark |
-| 6. API conventions and sample | Yes in proposal; API sample, enums/conditions/validation; independent review pending |
+| 6. API conventions and sample | Yes in proposal; API sample, enums/conditions/validation; independent design review accepted |
 | 7. Reconciliation and ownership | Yes in design; phases specify CAS, lease, receipts, ownerReferences and finalizer limits |
 | 8. Upgrade/downgrade/mixed versions | Yes in design; Compatibility and upgrade; tests not yet run |
 | 9. Operational readiness | Yes in design; six answers with limits and failure actions |
-| 10. Security and threat model | Yes in design; independent security review remains pending |
+| 10. Security and threat model | Yes in design; independent security design review accepted; implementation review remains required |
 | 11. Chart schema and immutable fields | No chart introduced; immutable workload replacement is explicitly gated |
 | 12. Package direction and enforcement | Direction specified; enforcement deferred to implementation, no Go package added here |
 | 13. Unnecessary abstractions avoided | Yes; concrete adapters, no speculative interface layer |
 | 14. Tests cover stories/failures | Yes as a plan; unit, harness/envtest and QEMU acceptance listed |
 | 15. Pre-mortem and assumptions | Yes; Risks and required preflight assumptions |
-| 16. Expensive decisions confirmed | No; proposed D1–D3 have Confirmation criteria but are not accepted |
-| 17. Open questions assigned | Yes; coordinator, 2026-12-20, before affected implementation |
-| 18. Major findings resolved | No; strict-clean kernel and completeness guarantees require maintainer decisions |
+| 16. Expensive decisions confirmed | Yes; D1–D3 accepted with explicit implementation Confirmation criteria |
+| 17. Open questions assigned | Yes; coordinator answered all five questions on 2026-12-13 |
+| 18. Major findings resolved | Yes; policy resolved by coordinator decisions and SRE-1 accepted after control pass |
+
+## Independent role review, 2026-12-13
+
+Each reviewer started in a fresh context with this design and the coordinator requirements, without conversation history or other reviewers' output. The roles followed agent-proof role-review. Raw JSON and the original reviewed snapshot are retained in the workspace at `ci/agent-briefs/reviews/w3-dualmode/`; the official merge-findings script validates source evidence against that snapshot. Runtime compatibility, kernel readiness and adapter coverage remain implementation gates, as buyer noted.
+
+| Role | Initial verdict | Findings raised / accepted | Final verdict |
+|---|---|---:|---|
+| Security | accept | 0 / 0 | accept |
+| SRE | accept-with-changes | 1 major / 1 | accept after control pass |
+| Maintainer | accept | 0 / 0 | accept |
+| Buyer | accept | 0 / 0 | accept |
+
+**SRE-1: lease expiry is not fencing.** Accepted. A delayed request from executor A could previously retain valid transaction identity after executor B resumed or rolled back. Migration phases now define a monotonic executorGeneration, serialized receiver-side mutation queues and an acknowledgement barrier. Adapters that cannot enforce generations must prove previous-writer quiescence and completion of accepted operations before takeover; otherwise they remain Blocked. Operational readiness and fault-injection criteria now cover paused A, B takeover/rollback, and delayed delivery from A. The SRE control pass accepted this correction; no runtime test is claimed by this design review.
