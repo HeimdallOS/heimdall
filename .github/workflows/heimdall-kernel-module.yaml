@@ -23,7 +23,7 @@ permissions:
   contents: read
   packages: read
 concurrency:
-  group: kernel-candidate
+  group: ${{ github.event_name == 'workflow_dispatch' && 'kernel-candidate' || github.workflow }}
   cancel-in-progress: false
 jobs:
   boot:
