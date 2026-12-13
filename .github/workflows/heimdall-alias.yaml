@@ -5,12 +5,16 @@ name: talosctl-alias
   push:
     paths:
       - cmd/heimdall-talosctl/**
+      - cmd/heimdall-qemu/**
+      - hack/heimdall/alias-*.sh
       - tests/inventory/**
       - hack/heimdall/generate-alias.py
       - .github/workflows/heimdall-alias.yaml
   pull_request:
     paths:
       - cmd/heimdall-talosctl/**
+      - cmd/heimdall-qemu/**
+      - hack/heimdall/alias-*.sh
       - tests/inventory/**
       - hack/heimdall/generate-alias.py
       - .github/workflows/heimdall-alias.yaml
@@ -42,44 +46,78 @@ jobs:
           /tmp/alias-inventory/bin/pip install PyYAML==6.0.3
           /tmp/alias-inventory/bin/python hack/heimdall/generate-alias.py --check
       - name: Test translation and rejection before execution
-        run: go test -race ./cmd/heimdall-talosctl
+        run: go test -race ./cmd/heimdall-talosctl ./cmd/heimdall-qemu
   live:
     if: github.event_name == 'workflow_dispatch' && inputs.live
     needs: translations
     runs-on: [self-hosted, heimdall, kvm]
-    timeout-minutes: 40
+    timeout-minutes: 180
+    env:
+      LOCAL_REGISTRY: 127.0.0.1:5007
+      USERNAME: heimdallos
+      PLATFORM: linux/amd64
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: Build the alias and download verified public assets
+      - name: Set isolated paths and candidate version
         run: |
-          export ALIAS_WORK="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"
-          mkdir -p "${ALIAS_WORK}/bin" "${ALIAS_WORK}/assets" "${ALIAS_WORK}/recordings"
-          echo "ALIAS_WORK=${ALIAS_WORK}" >> "$GITHUB_ENV"
-          GOFLAGS=-p=2 nice go build -o "${ALIAS_WORK}/bin/talosctl" ./cmd/heimdall-talosctl
+          task="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"
+          mkdir -p "${task}/bin" "${task}/recordings" "${task}/docker"
+          echo '{}' > "${task}/docker/config.json"
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          if [[ -d "${source}/cli-plugins" ]]; then cp -a "${source}/cli-plugins" "${task}/docker/"; fi
+          {
+            echo "ALIAS_WORK=${task}"
+            echo "ARTIFACTS=${task}/artifacts"
+            echo "DOCKER_CONFIG=${task}/docker"
+            echo "BUILDER=w3-alias-${GITHUB_RUN_ID}"
+            echo "TAG=v1.15.0-alias.${GITHUB_RUN_NUMBER}"
+            echo "ABBREV_TAG=v1.15.0-alias.${GITHUB_RUN_NUMBER}"
+            echo "SHA=$(git rev-parse --short=8 HEAD)"
+          } >> "$GITHUB_ENV"
+      - name: Prepare builder and verified client tools
+        run: |
+          available=$(df --output=avail -BG / | tail -1 | tr -dc '0-9')
+          test "${available}" -ge 20
+          command -v qemu-system-x86_64
+          test -e /dev/kvm
+          python3 -c 'import yaml' || { sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-yaml; }
+          hack/heimdall/install-ci-tools.sh "${ALIAS_WORK}/bin"
+          echo "${ALIAS_WORK}/bin" >> "$GITHUB_PATH"
           bash hack/heimdall/alias-assets.sh "${ALIAS_WORK}"
-      - name: Record supported operations and gRPC compatibility
+          docker run -d --name "w3-alias-registry-${GITHUB_RUN_ID}" -p 0.0.0.0:5007:5000 registry:2
+          bash hack/heimdall/setup-builder.sh
+      - name: Build candidate node image and both clients
         run: |
-          sudo env \
-            PATH="${ALIAS_WORK}/bin:${PATH}" \
-            PYTHONPATH="${ALIAS_WORK}/asciinema" \
-            ALIAS="${ALIAS_WORK}/bin/talosctl" \
-            UPSTREAM_TALOSCTL="${ALIAS_WORK}/bin/upstream-talosctl" \
-            ALIAS_ASSETS="${ALIAS_WORK}/assets" \
-            ALIAS_LIVE_OUT="${ALIAS_WORK}/recordings" \
+          make kernel initramfs talosctl-alias-linux-amd64 heimdall-qemu-linux-amd64 talosctl-cni-bundle ARTIFACTS="${ARTIFACTS}"
+          make installer-base imager PUSH=true IMAGE_REGISTRY="${LOCAL_REGISTRY}" ARTIFACTS="${ARTIFACTS}"
+          make installer IMAGE_REGISTRY="${LOCAL_REGISTRY}" ARTIFACTS="${ARTIFACTS}"
+          install -m 0755 "${ARTIFACTS}/alias/talosctl-linux-amd64" "${ALIAS_WORK}/bin/talosctl"
+          install -m 0755 "${ARTIFACTS}/heimdall-qemu-linux-amd64" "${ALIAS_WORK}/bin/heimdall-qemu"
+          docker buildx prune --builder "${BUILDER}" --force --keep-storage 5gb
+      - name: Record alias-only first-cluster acceptance and upstream compatibility
+        run: |
+          sudo env PATH="${ALIAS_WORK}/bin:${PATH}" \
+            PYTHONPATH="${ALIAS_WORK}/asciinema:${ALIAS_WORK}/python" \
+            ALIAS_WORK="${ALIAS_WORK}" ALIAS_ASSETS="${ARTIFACTS}" \
+            ALIAS_INSTALLER="172.28.81.1:5007/heimdallos/installer:${TAG}" \
             GITHUB_RUN_ID="${GITHUB_RUN_ID}" \
-            bash hack/heimdall/alias-live.sh
+            bash hack/heimdall/alias-acceptance.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: alias-live-recording
+          name: alias-acceptance
           path: ${{ runner.temp }}/w3-alias-${{ github.run_id }}/recordings/
           retention-days: 14
-      - name: Remove downloaded assets
+      - name: Remove task resources
         if: always()
-        run: sudo rm -rf "${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"
+        run: |
+          docker buildx rm --force "w3-alias-${GITHUB_RUN_ID}" || true
+          docker rm -f "w3-alias-registry-${GITHUB_RUN_ID}" || true
+          if [[ -f "${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}/cleanup-failed" ]]; then
+            echo '::error::Cluster cleanup failed; preserving task state'
+            exit 1
+          fi
+          sudo rm -rf "${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}" "${RUNNER_TEMP}/buildkitd-w3-alias-${GITHUB_RUN_ID}.toml"

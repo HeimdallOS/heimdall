@@ -17,12 +17,12 @@ import (
 var translations []byte
 
 type entry struct {
-	Path    string            `json:"path"`
-	Aliases []string          `json:"aliases,omitempty"`
-	Reject  string            `json:"reject,omitempty"`
-	Hidden  bool              `json:"hidden,omitempty"`
-	Delegate string           `json:"delegate,omitempty"`
-	Flags   map[string]string `json:"flags"`
+	Path     string            `json:"path"`
+	Aliases  []string          `json:"aliases,omitempty"`
+	Reject   string            `json:"reject,omitempty"`
+	Hidden   bool              `json:"hidden,omitempty"`
+	Delegate string            `json:"delegate,omitempty"`
+	Flags    map[string]string `json:"flags"`
 }
 
 type handler func(*cobra.Command, string, *options, []string) error

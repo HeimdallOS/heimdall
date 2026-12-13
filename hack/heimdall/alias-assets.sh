@@ -3,26 +3,18 @@
 # Copyright The HeimdallOS Authors.
 set -euo pipefail
 work="$(realpath "${1:?asset directory is required}")"
-mkdir -p "${work}/upstream" "${work}/assets" "${work}/bin"
+mkdir -p "${work}/upstream" "${work}/bin"
 
 fetch() {
   curl --fail --location --retry 3 --connect-timeout 20 --max-time 600 "$1" -o "$2"
 }
 
 upstream=https://github.com/siderolabs/talos/releases/download/v1.15.0-rc.0
-for asset in talosctl-linux-amd64 talosctl-cni-bundle-amd64.tar.gz sha256sum.txt; do
+for asset in talosctl-linux-amd64 sha256sum.txt; do
   fetch "${upstream}/${asset}" "${work}/upstream/${asset}"
 done
 (cd "${work}/upstream" && sha256sum --check --ignore-missing sha256sum.txt)
 cp "${work}/upstream/talosctl-linux-amd64" "${work}/bin/upstream-talosctl"
-cp "${work}/upstream/talosctl-cni-bundle-amd64.tar.gz" "${work}/assets/"
-
-release=https://github.com/HeimdallOS/heimdall/releases/download/v1.15.0-heimdall.1
-for asset in vmlinuz-amd64 initramfs-amd64.xz sha256sum.txt; do
-  fetch "${release}/${asset}" "${work}/assets/${asset}"
-done
-(cd "${work}/assets" && sha256sum --check --ignore-missing sha256sum.txt)
-
 fetch https://dl.k8s.io/release/v1.38.0-rc.0/bin/linux/amd64/kubectl "${work}/bin/kubectl"
 fetch https://dl.k8s.io/release/v1.38.0-rc.0/bin/linux/amd64/kubectl.sha256 "${work}/kubectl.sha256"
 printf '%s  %s\n' "$(cat "${work}/kubectl.sha256")" "${work}/bin/kubectl" | sha256sum --check -

@@ -69,7 +69,10 @@ func configureQEMU(cmd *cobra.Command) {
 		flag.DefValue = "qemu"
 	}
 	for _, child := range cmd.Commands() {
-		if child.Name() == "docker" { cmd.RemoveCommand(child); continue }
+		if child.Name() == "docker" {
+			cmd.RemoveCommand(child)
+			continue
+		}
 		configureQEMU(child)
 	}
 }
