@@ -535,7 +535,7 @@ func (s *Server) Upgrade(ctx context.Context, in *machine.UpgradeRequest) (*mach
 	}
 
 	if !s.Controller.Runtime().State().Machine().Installed() {
-		return nil, status.Errorf(codes.FailedPrecondition, "Talos is not installed")
+		return nil, status.Errorf(codes.FailedPrecondition, "%s is not installed on a disk", version.Name)
 	}
 
 	log.Printf("upgrade request received: staged %v, force %v, reboot mode %v", in.GetStage(), in.GetForce(), in.GetRebootMode().String())
@@ -1474,7 +1474,7 @@ func validateLogKind(req *machine.LogsRequest) error {
 		return nil
 	case machine.LogKind_LOG_KIND_VM:
 		return status.Error(codes.Unimplemented,
-			"virtual machine logs are not supported by HeimdallOS: the Talos hypervisor feature was removed; see https://github.com/HeimdallOS/heimdall/blob/main/ROADMAP.md")
+			"virtual machine logs are not supported by HeimdallOS: the embedded hypervisor was removed to keep VM lifecycle management outside the OS; use KubeVirt or Cozystack; see https://github.com/HeimdallOS/heimdall/blob/main/ROADMAP.md")
 	case machine.LogKind_LOG_KIND_SERVICE:
 		if req.Namespace != constants.SystemContainerdNamespace {
 			return status.Errorf(codes.InvalidArgument, "log kind %s requires the system namespace", req.Kind)
