@@ -28,6 +28,20 @@ LABEL org.opencontainers.image.source="https://github.com/HeimdallOS/heimdall"
 LABEL org.heimdallos.kernel.certificate-sha256="${MODULE_CERT_SHA256}"
 COPY --from=compiled /rootfs/ /
 
+FROM compiled AS boot-test-files
+ARG TARGETARCH
+RUN mkdir /boot-test && \
+    case "$TARGETARCH" in \
+      arm64) cp /src/arch/arm64/boot/Image /boot-test/qemu-kernel;; \
+      amd64) cp /rootfs/boot/vmlinuz /boot-test/qemu-kernel;; \
+      *) exit 2;; \
+    esac
+FROM scratch AS boot-test
+COPY --from=boot-test-files /boot-test/ /
+COPY --from=compiled /rootfs/usr/lib/modules/ /modules/
+COPY --from=compiled /rootfs/boot/kernel.release /kernel.release
+COPY --from=compiled /rootfs/certs/module-signing.pem /module-signing.pem
+
 FROM compiled AS sdk
 LABEL org.opencontainers.image.source="https://github.com/HeimdallOS/heimdall"
 WORKDIR /src

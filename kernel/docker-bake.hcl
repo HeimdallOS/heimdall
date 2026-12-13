@@ -31,3 +31,7 @@ target "extension" {
   args = { MODULE_CERT_SHA256 = MODULE_CERT_SHA256 }
   secret = ["id=kernel_key,src=${KERNEL_KEY_FILE}"]
 }
+target "boot-test" {
+  inherits = ["kernel"]
+  target = "boot-test"
+}
