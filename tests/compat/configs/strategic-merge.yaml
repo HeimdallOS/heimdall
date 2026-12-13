@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+machine:
+  kubelet:
+    extraArgs:
+      max-pods: "100"
+  nodeLabels:
+    compatibility.heimdallos.org/fixture: strategic-merge
