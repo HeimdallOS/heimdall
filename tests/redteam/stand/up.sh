@@ -26,6 +26,11 @@ STAND_ROOT="${STAND_ROOT:-/var/lib/heimdall-redteam/stand}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 
 eval "$(python3 "${HERE}/lines.py" env "${LINE}")"
+if [[ -n "${RELEASE_TAG:-}" ]]; then
+  [[ "${LINE_UPSTREAM}" == false && "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[A-Za-z0-9.-]+$ ]] || exit 1
+  LINE_IMAGER="ghcr.io/heimdallos/imager:${RELEASE_TAG}"
+  LINE_INSTALLER="ghcr.io/heimdallos/installer:${RELEASE_TAG}"
+fi
 
 dir="${STAND_ROOT}/${LINE}"
 cluster="redteam-${LINE//./-}"
@@ -39,6 +44,8 @@ chmod 700 "${STAND_ROOT}" "${dir}" "${dir}/creds"
 
 healthy() {
   [[ -s "${dir}/stand.json" ]] &&
+    python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); sys.exit(s.get("imager") != sys.argv[2] or s.get("installer") != sys.argv[3])' \
+      "${dir}/stand.json" "${LINE_IMAGER}" "${LINE_INSTALLER}" &&
     "${TALOSCTL}" "${admin[@]}" -e "${controlplane}" -n "${controlplane}" health \
       --wait-timeout 2m --control-plane-nodes "${controlplane}" --worker-nodes "${worker}" >/dev/null 2>&1
 }
@@ -142,6 +149,8 @@ trap - ERR
 cat > "${dir}/stand.json" <<JSON
 {
   "line": "${LINE}",
+  "imager": "${LINE_IMAGER}",
+  "installer": "${LINE_INSTALLER}",
   "cluster": "${cluster}",
   "controlplanes": ["${controlplane}"],
   "workers": ["${worker}"],
