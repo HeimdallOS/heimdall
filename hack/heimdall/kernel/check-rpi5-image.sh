@@ -57,6 +57,9 @@ pi5_dtb=$(find "$work/efi" -name 'bcm2712*-rpi-5-b.dtb' -print -quit)
 test -n "$pi5_dtb"
 test "$(od -An -tx1 -N4 "$pi5_dtb" | tr -d ' \n')" = d00dfeed
 fdtget "$pi5_dtb" / compatible | grep -Fq raspberrypi,5-model-b
+cm5_dtb="$work/efi/bcm2712-rpi-cm5-cm5io.dtb"
+test -s "$cm5_dtb"
+fdtget "$cm5_dtb" / compatible | grep -Fq raspberrypi,5-compute-module
 cp "$work/efi/config.txt" "$evidence/config.txt"
-printf 'PASS: partition table, EFI partition, Pi 5 device tree, U-Boot and arm64 EFI loader exist.\n'
+printf 'PASS: partition table, EFI partition, Pi 5/CM5 device trees, U-Boot and arm64 EFI loader exist.\n'
 printf 'Structure only; this does not establish hardware boot or kernel/firmware compatibility.\n'

@@ -16,7 +16,7 @@ mkdir -m 700 -p "$evidence"
 client=(talosctl --talosconfig "$config" --nodes "$node" --endpoints "$node")
 "${client[@]}" version > "$evidence/version.txt"
 "${client[@]}" read /proc/device-tree/model | tr -d '\000' > "$evidence/model.txt"
-if ! grep -Eq '^Raspberry Pi (5 Model B|Compute Module 5)' "$evidence/model.txt"; then
+if ! grep -Eq '^Raspberry Pi (5($| Model B)|Compute Module 5)' "$evidence/model.txt"; then
   echo 'the node does not identify itself as Raspberry Pi 5 or CM5' >&2
   exit 1
 fi
