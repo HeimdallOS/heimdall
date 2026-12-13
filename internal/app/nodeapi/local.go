@@ -54,6 +54,8 @@ type Machine interface {
 	Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error)
 	// Upgrade starts an OS upgrade and returns the actor ID of the request.
 	Upgrade(ctx context.Context, req *machineapi.UpgradeRequest) (string, error)
+	// ApplyConfiguration validates and applies the configuration, or validates only in dry-run mode.
+	ApplyConfiguration(ctx context.Context, req *machineapi.ApplyConfigurationRequest) (*machineapi.ApplyConfiguration, error)
 }
 
 // object is an API object as JSON-compatible values.

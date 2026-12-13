@@ -11,7 +11,7 @@ counts:
   config_field: 1267
   controller: 270
   kernel_arg: 34
-  nodeapi_resource: 6
+  nodeapi_resource: 7
   resource: 228
   talosctl_command: 134
   talosctl_flag: 957
@@ -10568,6 +10568,10 @@ categories:
     - id: nodeapi.etcdmembers
       name: etcdmembers
       source: internal/app/nodeapi/kinds.go:32
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.machineconfigs
+      name: machineconfigs
+      source: internal/app/nodeapi/kinds.go:36
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.nodeinfos
       name: nodeinfos

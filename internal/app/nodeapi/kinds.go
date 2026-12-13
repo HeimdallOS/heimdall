@@ -27,12 +27,13 @@ const (
 
 // Names of the resources written by hand.
 const (
-	resourceNodeInfos    = "nodeinfos"
-	resourceNodeServices = "nodeservices"
-	resourceEtcdMembers  = "etcdmembers"
-	resourceReboots      = "reboots"
-	resourceResets       = "resets"
-	resourceUpgrades     = "upgrades"
+	resourceNodeInfos      = "nodeinfos"
+	resourceNodeServices   = "nodeservices"
+	resourceEtcdMembers    = "etcdmembers"
+	resourceReboots        = "reboots"
+	resourceResets         = "resets"
+	resourceUpgrades       = "upgrades"
+	resourceMachineConfigs = "machineconfigs"
 
 	subresourceLog = "log"
 )
@@ -75,7 +76,7 @@ func (k *kind) nodeRole(verb string) role.Role {
 	switch {
 	case verb != verbCreate:
 		return role.Reader
-	case k.Plural == resourceResets || k.Plural == resourceUpgrades:
+	case k.Plural == resourceResets || k.Plural == resourceUpgrades || k.Plural == resourceMachineConfigs:
 		return role.Admin
 	default:
 		return role.Operator
@@ -99,6 +100,7 @@ var readVerbs = []string{verbGet, verbList}
 // handwrittenKinds are served by code in this package; generated kinds never take their names.
 func handwrittenKinds() []*kind {
 	return []*kind{
+		{Plural: resourceMachineConfigs, Singular: "machineconfig", Kind: "MachineConfig", Verbs: []string{verbCreate}},
 		{Plural: resourceUpgrades, Singular: "upgrade", Kind: "Upgrade", Verbs: []string{verbCreate}},
 		{
 			Plural:   resourceNodeInfos,

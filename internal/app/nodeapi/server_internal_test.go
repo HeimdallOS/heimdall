@@ -53,6 +53,7 @@ type fakeMachine struct {
 	reboots  []*machineapi.RebootRequest
 	resets   []*machineapi.ResetRequest
 	upgrades []*machineapi.UpgradeRequest
+	configs  []*machineapi.ApplyConfigurationRequest
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
