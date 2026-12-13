@@ -165,6 +165,8 @@ def kubescape(path):
     entry = frameworks[0] if frameworks else {}
     score = entry.get("complianceScore", entry.get("score", details.get("complianceScore", details.get("score"))))
     controls = details.get("controls") or entry.get("controls") or {}
+    if not controls:
+        return missing(name, "controls", "Kubescape JSON contained no control results.")
     statuses = [control_status(c) for c in controls.values()]
     passed, failed = statuses.count("passed"), statuses.count("failed")
     skipped = len(statuses) - passed - failed

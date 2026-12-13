@@ -144,6 +144,18 @@ jobs:
             echo "mode=${mode}"
             echo "backend=${backend}"
           } | tee -a "${GITHUB_OUTPUT}"
+      - name: preserve target metadata before building
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          COMMIT: ${{ steps.target.outputs.commit }}
+          MODE: ${{ steps.target.outputs.mode }}
+          BACKEND: ${{ steps.target.outputs.backend }}
+        run: |
+          mkdir -p "${RESULTS}"
+          jq -n --arg version "${VERSION}" --arg commit "${COMMIT}" \
+            --arg mode "${MODE}" --arg backend "${BACKEND}" \
+            --arg run_url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            '$ARGS.named' > "${RESULTS}/context.json"
       - name: checkout the commit the images were built from
         uses: actions/checkout@v4
         with:
@@ -186,6 +198,12 @@ jobs:
           mkdir -p "${RESULTS}"
           cp "${STATE_DIR}/cluster.json" "${RESULTS}/cluster.json"
           kubectl get nodes -o wide
+      - name: install terminal recorder
+        run: |
+          if ! command -v asciinema >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends asciinema
+          fi
       - name: record what is checked
         env:
           VERSION: ${{ steps.target.outputs.version }}
@@ -215,7 +233,7 @@ jobs:
         run: hack/heimdall/compliance/sonobuoy.sh "${RESULTS}/sonobuoy"
       - name: Pod Security Standards
         continue-on-error: true
-        run: python3 hack/heimdall/compliance/pss.py "${RESULTS}/pss"
+        run: asciinema rec --return --command 'python3 hack/heimdall/compliance/pss.py "${RESULTS}/pss"' "${RESULTS}/pss.cast"
       - name: CIS Kubernetes Benchmark (kube-bench)
         continue-on-error: true
         run: hack/heimdall/compliance/kube-bench.sh "${RESULTS}/kube-bench"
