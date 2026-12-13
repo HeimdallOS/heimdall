@@ -65,8 +65,15 @@ jobs:
       - name: Fetch the optional extension by digest
         if: inputs.extension != ''
         run: |
-          docker pull "$EXTENSION_IMAGE"
-          docker save "$EXTENSION_IMAGE" -o "$RUNNER_TEMP/board-inputs/extension.tar"
+          # Imager tarballPath expects filesystem contents, not an OCI/Docker archive.
+          docker buildx build --platform linux/arm64 \
+            --build-arg EXTENSION_IMAGE="$EXTENSION_IMAGE" \
+            --output "type=tar,dest=$RUNNER_TEMP/board-inputs/extension.tar" - <<'DOCKERFILE'
+          # SPDX-License-Identifier: Apache-2.0
+          # Copyright The HeimdallOS Authors.
+          ARG EXTENSION_IMAGE
+          FROM ${EXTENSION_IMAGE}
+          DOCKERFILE
           printf '%s\n' "$EXTENSION_IMAGE" > evidence/extension-image.txt
       - name: Assemble Raspberry Pi and generic virt images
         run: |
