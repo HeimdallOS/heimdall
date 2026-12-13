@@ -106,6 +106,16 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(report['files_touched_count'], 2)
         self.assertEqual(sum(p['file_count'] for p in report['patches']), 2)
 
+    def test_reverted_upstream_fix_is_not_dropped(self):
+        self.commit('fix', 'fixed', 'Local fix')
+        report = series.inventory(self.fork, 'HEAD')
+        self.target()
+        upstream_fix = self.commit('fix', 'fixed', 'Upstream equivalent')
+        series.git('revert', '--no-edit', upstream_fix)
+        sync.replay('.', report, series.git('rev-parse', 'HEAD'), {})
+        self.assertEqual(report['patches'][0]['status'], 'clean')
+        self.assertTrue(Path('fix').exists())
+
     def test_publication_records_new_base_without_changing_main(self):
         self.commit('local', 'fix', 'Our fix')
         source = series.git('rev-parse', 'HEAD')

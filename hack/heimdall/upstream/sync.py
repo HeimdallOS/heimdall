@@ -40,6 +40,14 @@ def upstream_patches(fork, target):
     return result
 
 
+def present_in_tree(row, directory):
+    # History can contain a fix followed by its revert. Require evidence in
+    # the candidate tree as well before declaring a local patch unnecessary.
+    diff = run('git', 'diff', '--binary', row['parent'], row['commit']).stdout
+    return subprocess.run(['git', 'apply', '--reverse', '--check'], input=diff,
+                          text=True, capture_output=True, cwd=directory).returncode == 0
+
+
 def replay(directory, report, target, skips, trial=False):
     run('git', 'checkout', '--detach', target, cwd=directory)
     known = upstream_patches(report['fork_point'], target)
@@ -50,7 +58,7 @@ def replay(directory, report, target, skips, trial=False):
             row.update(status='dropped-by-policy', detail=skips[sha])
             continue
         identity = patch_id(row['parent'], sha)
-        if identity and identity in known:
+        if identity and identity in known and present_in_tree(row, directory):
             row.update(status='dropped-upstream-equivalent', detail='Identical stable patch ID in upstream tag history')
             continue
         if blocked and not trial:
@@ -178,6 +186,8 @@ def main():
         tag = 'main-' + target[:12]
     else:
         tags = stable_tags(git('ls-remote', '--tags', UPSTREAM, 'refs/tags/v1.15.*'))
+        if state['tag'] is None and 'v1.15.0' not in tags:
+            tags = []
         tags = [tag for tag in tags if state['tag'] is None or
                 int(tag.rsplit('.', 1)[1]) > int(state['tag'].rsplit('.', 1)[1])]
         if not tags:
