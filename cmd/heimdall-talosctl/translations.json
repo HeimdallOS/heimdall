@@ -75,13 +75,13 @@
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
   {
+    "delegate": "heimdall-qemu",
     "flags": {
-      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
-      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
-      "--state": "This option has no translation; use the upstream talosctl when this option is required."
+      "--name": "",
+      "--remote-endpoint": "Run heimdall-qemu locally; a remote provisioning service is not supported.",
+      "--state": ""
     },
-    "path": "cluster",
-    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+    "path": "cluster"
   },
   {
     "delegate": "heimdall-qemu",

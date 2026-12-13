@@ -15,12 +15,14 @@ boot_id() {
 }
 
 exercise() {
+  cd "${ALIAS_WORK}"
   set -x
   talosctl cluster create dev --name "${ALIAS_CLUSTER}" \
     --state "${ALIAS_WORK}/state" --talosconfig "${TALOSCONFIG}" \
     --controlplanes 1 --workers 1 --cpus 2 --cpus-workers 2 \
     --memory 4096 --memory-workers 2048 --disk 8192 --disk-preallocate=false \
     --cidr 172.28.81.0/24 --with-uefi=false \
+    --skip-injecting-config --with-apply-config \
     --cni-bin-path "${ALIAS_WORK}/cni/bin" --cni-conf-dir "${ALIAS_WORK}/cni/conf" \
     --cni-cache-dir "${ALIAS_WORK}/cni/cache" \
     --cni-bundle-url "${ALIAS_ASSETS}/talosctl-cni-bundle-amd64.tar.gz" \
@@ -44,11 +46,9 @@ exercise() {
   talosctl etcd members
   set +x
   python3 - "${ALIAS_WORK}" "${worker}" <<'PY'
-import glob, json, os, sys, yaml
+import os, sys, yaml
 work, worker = sys.argv[1:]
-paths = glob.glob(work + '/state/**/' + worker + '.config', recursive=True)
-assert len(paths) == 1, paths
-docs = list(yaml.safe_load_all(json.load(open(paths[0]))['Config']))
+docs = list(yaml.safe_load_all(open(work + '/worker.yaml')))
 config = next(doc for doc in docs if isinstance(doc, dict) and 'machine' in doc)
 config['machine'].setdefault('nodeLabels', {})['alias.heimdallos.dev/acceptance'] = 'verified'
 with open(work + '/worker.yaml', 'w') as out:

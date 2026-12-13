@@ -31,11 +31,12 @@ func main() {
 }
 
 func command() *cobra.Command {
-	root := &cobra.Command{Use: "heimdall-qemu", Short: "Create and manage local QEMU development clusters", SilenceUsage: true, SilenceErrors: true}
+	root := &cobra.Command{CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true}, Use: "heimdall-qemu", Short: "Create and manage local QEMU development clusters", SilenceUsage: true, SilenceErrors: true}
 	cluster.Cmd.Short = "Manage local QEMU development clusters"
 	for _, child := range cluster.Cmd.Commands() {
 		switch child.Name() {
 		case "create", "destroy", "show":
+			child.Hidden = false
 			configureQEMU(child)
 		default:
 			cluster.Cmd.RemoveCommand(child)

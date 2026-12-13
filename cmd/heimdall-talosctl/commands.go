@@ -32,7 +32,7 @@ func commandTree(handle handler) (*cobra.Command, error) {
 	if err := json.Unmarshal(translations, &entries); err != nil {
 		return nil, fmt.Errorf("reading embedded translation table: %w", err)
 	}
-	root := &cobra.Command{Use: "talosctl", Short: "Translate legacy commands into the HeimdallOS node API", SilenceUsage: true, SilenceErrors: true}
+	root := &cobra.Command{CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true}, Use: "talosctl", Short: "Translate legacy commands into the HeimdallOS node API", SilenceUsage: true, SilenceErrors: true}
 	commands := map[string]*cobra.Command{"": root}
 	for _, item := range entries {
 		if item.Path == "" || item.Path == "cluster" || strings.HasPrefix(item.Path, "cluster ") {
