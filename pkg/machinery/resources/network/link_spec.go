@@ -115,7 +115,13 @@ type VethSpec struct {
 func (spec *LinkSpecSpec) Merge(other *LinkSpecSpec) error {
 	// prefer Logical, as it is defined for bonds/vlans, etc.
 	updateIfNotZero(&spec.Logical, other.Logical)
-	updateIfNotZero(&spec.Up, other.Up)
+	// Machine configuration resolves the desired link state, including an
+	// explicit down state. Lower layers may contain only partial link settings.
+	if other.ConfigLayer == ConfigMachineConfiguration {
+		spec.Up = other.Up
+	} else {
+		updateIfNotZero(&spec.Up, other.Up)
+	}
 	updateIfNotZero(&spec.MTU, other.MTU)
 	updateIfNotZero(&spec.Kind, other.Kind)
 	updateIfNotZero(&spec.Type, other.Type)

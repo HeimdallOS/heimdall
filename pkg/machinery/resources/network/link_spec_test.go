@@ -161,6 +161,16 @@ layer: platform
 	assert.Equal(t, spec, spec2)
 }
 
+func TestLinkSpecMergePartialSettingsPreservesUp(t *testing.T) {
+	t.Parallel()
+
+	base := network.LinkSpecSpec{Name: "eth0", Up: true, ConfigLayer: network.ConfigDefault}
+	partial := network.LinkSpecSpec{Name: "eth0", MTU: 1400, ConfigLayer: network.ConfigOperator}
+	require.NoError(t, base.Merge(&partial))
+	assert.True(t, base.Up)
+	assert.EqualValues(t, 1400, base.MTU)
+}
+
 func TestLinkSpecMergeLogicalSpecs(t *testing.T) {
 	t.Parallel()
 

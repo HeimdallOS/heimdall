@@ -95,6 +95,32 @@ func (suite *LinkMergeSuite) TestMerge() {
 	suite.assertNoLinks("lo")
 }
 
+func (suite *LinkMergeSuite) TestMachineConfigurationTakesDHCPLinkDown() {
+	dhcp := network.NewLinkSpec(network.ConfigNamespaceName, "dhcp/eth0")
+	*dhcp.TypedSpec() = network.LinkSpecSpec{
+		Name: "eth0", Up: true, MTU: 1450, ConfigLayer: network.ConfigOperator,
+	}
+	suite.Create(dhcp)
+	suite.assertLinks([]string{"eth0"}, func(r *network.LinkSpec, asrt *assert.Assertions) {
+		asrt.True(r.TypedSpec().Up)
+	})
+
+	static := network.NewLinkSpec(network.ConfigNamespaceName, "configuration/eth0")
+	*static.TypedSpec() = network.LinkSpecSpec{
+		Name: "eth0", Up: false, ConfigLayer: network.ConfigMachineConfiguration,
+	}
+	suite.Create(static)
+	suite.assertLinks([]string{"eth0"}, func(r *network.LinkSpec, asrt *assert.Assertions) {
+		asrt.False(r.TypedSpec().Up)
+		asrt.EqualValues(1450, r.TypedSpec().MTU)
+	})
+
+	suite.Destroy(static)
+	suite.assertLinks([]string{"eth0"}, func(r *network.LinkSpec, asrt *assert.Assertions) {
+		asrt.True(r.TypedSpec().Up)
+	})
+}
+
 func (suite *LinkMergeSuite) TestMergeLogicalLink() {
 	bondPlatform := network.NewLinkSpec(network.ConfigNamespaceName, "platform/bond0")
 	*bondPlatform.TypedSpec() = network.LinkSpecSpec{
