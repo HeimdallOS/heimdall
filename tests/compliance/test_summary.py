@@ -38,6 +38,13 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["passed"], 1)
 
+    def test_failed_process_retains_recorded_test_counts(self):
+        (self.directory / "junit_01.xml").write_text('<testsuite><testcase name="[Conformance] selected"><failure/></testcase></testsuite>')
+        (self.directory / "exit-code").write_text("1")
+        result = summary.hydrophone(self.directory)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["failed"], 1)
+
     def test_missing_log_fails(self):
         (self.directory / "junit_01.xml").write_text('<testsuite><testcase name="[Conformance] selected"/></testsuite>')
         (self.directory / "e2e.log").unlink()

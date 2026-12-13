@@ -47,10 +47,11 @@ def hydrophone(directory):
         root = ET.parse(directory / "junit_01.xml").getroot()
     except (OSError, ET.ParseError):
         return missing(name, "tests", "Hydrophone left no valid JUnit results.")
+    diagnostics = []
     if not (directory / "exit-code").is_file() or (directory / "exit-code").read_text().strip() != "0":
-        return missing(name, "tests", "Hydrophone did not finish successfully; retain its JUnit and log for diagnosis.")
+        diagnostics.append("Hydrophone did not finish successfully.")
     if not (directory / "e2e.log").is_file() or not (directory / "e2e.log").stat().st_size:
-        return missing(name, "tests", "Hydrophone left no e2e log.")
+        diagnostics.append("Hydrophone left no e2e log.")
     cases = list(root.iter("testcase"))
     selected = [case for case in cases if "[Conformance]" in case.get("name", "")]
     if not selected:
@@ -58,9 +59,9 @@ def hydrophone(directory):
     failed = sum(case.find("failure") is not None or case.find("error") is not None for case in selected)
     skipped = sum(case.find("skipped") is not None for case in selected)
     passed = len(selected) - failed - skipped
-    return {"name": name, "status": "passed" if failed == 0 and skipped == 0 else "failed",
+    return {"name": name, "status": "passed" if failed == 0 and skipped == 0 and not diagnostics else "failed",
             "passed": passed, "failed": failed, "skipped": skipped, "unit": "tests", "score": None,
-            "notes": "Full [Conformance] selection without exclusions; a skipped selected test fails the gate."}
+            "notes": "Full [Conformance] selection without exclusions; a skipped selected test fails the gate. " + " ".join(diagnostics)}
 
 
 def conformance(directory):
@@ -127,6 +128,8 @@ def kube_bench(directory):
         if not data:
             return missing(name, "checks", f"kube-bench left no results on the {role} node; the job log shows why.")
         node_totals = kube_bench_totals(data)
+        if not sum(node_totals.values()):
+            return missing(name, "checks", f"kube-bench recorded no checks on the {role} node.")
         for key in totals:
             totals[key] += node_totals[key]
         nodes.append(f"{role} node {meta.get('node', '?')} ({meta.get('targets', '?')}): "
