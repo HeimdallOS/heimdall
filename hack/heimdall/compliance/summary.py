@@ -19,6 +19,7 @@ import json
 import pathlib
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 FORMAT = "heimdall-compliance/1"
 
@@ -38,6 +39,24 @@ def read_json(path):
 def missing(name, unit, why):
     return {"name": name, "status": "failed", "passed": None, "failed": None, "skipped": None,
             "unit": unit, "score": None, "notes": why}
+
+
+def hydrophone(directory):
+    name = "Kubernetes conformance (Hydrophone)"
+    try:
+        root = ET.parse(directory / "junit_01.xml").getroot()
+    except (OSError, ET.ParseError):
+        return missing(name, "tests", "Hydrophone left no valid JUnit results.")
+    cases = list(root.iter("testcase"))
+    selected = [case for case in cases if "[Conformance]" in case.get("name", "")]
+    if not selected:
+        return missing(name, "tests", "No conformance test cases were recorded.")
+    failed = sum(case.find("failure") is not None or case.find("error") is not None for case in selected)
+    skipped = sum(case.find("skipped") is not None for case in selected)
+    passed = len(selected) - failed - skipped
+    return {"name": name, "status": "passed" if failed == 0 and skipped == 0 else "failed",
+            "passed": passed, "failed": failed, "skipped": skipped, "unit": "tests", "score": None,
+            "notes": "Full [Conformance] selection without exclusions; a skipped selected test fails the gate."}
 
 
 def conformance(directory):
@@ -60,7 +79,7 @@ def conformance(directory):
             if item.get("status") == "failed":
                 failed_tests.append(item.get("name", "?"))
 
-    passed = plugin_status.group(1) == "passed" and counts.get("failed", 0) == 0
+    passed = plugin_status.group(1) == "passed" and counts.get("failed", 0) == 0 and counts.get("passed", 0) > 0
     notes = (f"{counts.get('passed', 0)} of the tests selected by the {mode} mode passed. "
              "Skipped tests are the ones outside the conformance suite.")
     if mode == "quick":
@@ -70,6 +89,17 @@ def conformance(directory):
     return {"name": name, "status": "passed" if passed else "failed",
             "passed": counts.get("passed"), "failed": counts.get("failed"), "skipped": counts.get("skipped"),
             "unit": "tests", "score": None, "notes": notes}
+
+
+def pss(directory):
+    data = read_json(directory / "results.json")
+    if not isinstance(data, list) or not data:
+        return missing("Pod Security Standards", "checks", "No admission results were recorded.")
+    passed = sum(item.get("passed") is True for item in data)
+    failed = len(data) - passed
+    return {"name": "Pod Security Standards", "status": "passed" if passed == 4 and failed == 0 else "failed",
+            "passed": passed, "failed": failed, "skipped": 0, "unit": "checks", "score": None,
+            "notes": "Checks baseline enforcement, restricted warnings and explicit restricted admission."}
 
 
 def kube_bench_totals(data):
@@ -171,7 +201,8 @@ def main():
     results = pathlib.Path(sys.argv[1])
     context = read_json(results / "context.json") or {}
 
-    suites = [conformance(results / "sonobuoy"), kube_bench(results / "kube-bench")]
+    conformance_suite = hydrophone(results / "hydrophone") if context.get("backend") == "hydrophone" else conformance(results / "sonobuoy")
+    suites = [conformance_suite, pss(results / "pss"), kube_bench(results / "kube-bench")]
     kubescape_dir = results / "kubescape"
     frameworks = sorted(kubescape_dir.glob("*.json")) if kubescape_dir.exists() else []
     if frameworks:
@@ -192,7 +223,7 @@ def main():
 
     conformance_passed = suites[0]["status"] == "passed"
     tools_reported = all(s["passed"] is not None or s["failed"] is not None for s in suites)
-    return 0 if conformance_passed and tools_reported else 1
+    return 0 if conformance_passed and suites[1]["status"] == "passed" and tools_reported else 1
 
 
 if __name__ == "__main__":

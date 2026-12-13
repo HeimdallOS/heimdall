@@ -45,6 +45,9 @@ tar -xzf "$(download "https://github.com/vmware-tanzu/sonobuoy/releases/download
 
 install -m 0755 "$(download "https://github.com/kubescape/kubescape/releases/download/v${KUBESCAPE_VERSION}/kubescape_${KUBESCAPE_VERSION}_linux_amd64" "${KUBESCAPE_SHA256}")" "${BIN_DIR}/kubescape"
 
+tar -xzf "$(download "https://github.com/kubernetes-sigs/hydrophone/releases/download/v0.8.0/hydrophone_Linux_x86_64.tar.gz" "873f75a701d22f0f59c62fd0153101e7a37155984bf497ae035eab226949bdf4")" \
+  -C "${BIN_DIR}" hydrophone
+
 "${BIN_DIR}/kubectl" version --client
 "${BIN_DIR}/sonobuoy" version --short
 "${BIN_DIR}/kubescape" version

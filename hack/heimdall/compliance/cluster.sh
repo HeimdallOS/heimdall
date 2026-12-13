@@ -93,6 +93,14 @@ create() {
 
   mkdir -p "${STATE_DIR}"
   size_cluster
+  # Sparse VM disks avoid reserving 60--100 GiB on an 80 GiB runner.
+  # Still require room for the guest filesystems and extracted boot images.
+  local available_kb
+  available_kb="$(df -Pk "${STATE_DIR}" | awk 'END {print $4}')"
+  if (( available_kb < 25 * 1024 * 1024 )); then
+    echo "compliance: fewer than 25 GiB free before boot; free runner disk space before retrying" >&2
+    return 1
+  fi
   prepare_images
 
   # A cluster left by an interrupted run holds the network and the disks.
@@ -111,6 +119,7 @@ create() {
     --memory "${CONTROLPLANE_MEMORY}" \
     --memory-workers "${WORKER_MEMORY}" \
     --disk 20480 \
+    --disk-preallocate=false \
     --mtu 1430 \
     --cidr "${CLUSTER_CIDR}" \
     --with-uefi=false \

@@ -11,10 +11,6 @@
 # the newest release, and by hand for any installer image.
 name: compliance
 "on":
-  # TEMPORARY: run on pushes to the branch until the workflow is on main.
-  push:
-    branches:
-      - ci/compliance
   workflow_dispatch:
     inputs:
       version:
@@ -26,6 +22,13 @@ name: compliance
       commit:
         description: Commit the images were built from; empty means the commit of the version tag
         default: ""
+      backend:
+        description: Conformance runner; select Sonobuoy explicitly if Hydrophone cannot run
+        type: choice
+        default: hydrophone
+        options:
+          - hydrophone
+          - sonobuoy
       mode:
         description: Sonobuoy mode
         type: choice
@@ -39,7 +42,7 @@ name: compliance
     types:
       - completed
   schedule:
-    - cron: "0 1 * * *"
+    - cron: "0 1 * * 0"
 permissions:
   contents: read
 concurrency:
@@ -87,6 +90,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_INSTALLER: ${{ inputs.installer }}
           INPUT_COMMIT: ${{ inputs.commit }}
+          INPUT_BACKEND: ${{ inputs.backend }}
           INPUT_MODE: ${{ inputs.mode }}
           RELEASE_REF: ${{ github.event.workflow_run.head_branch }}
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -94,12 +98,10 @@ jobs:
           version="${INPUT_VERSION}"
           commit="${INPUT_COMMIT}"
           mode="${INPUT_MODE:-certified-conformance}"
+          backend="${INPUT_BACKEND:-hydrophone}"
+          [[ "${mode}" != quick ]] || backend=sonobuoy
 
           case "${GITHUB_EVENT_NAME}" in
-            push)
-              # TEMPORARY: test build v1.15.0-dev.8, built from 11b437f8.
-              version=v1.15.0-dev.8 commit=11b437f84167fa0a5ae7b957d68d5b38a73a14ff mode=quick
-              ;;
             workflow_run)
               # A tag push names the version; a manual release run does not,
               # and its images are the newest tag in the registry.
@@ -107,9 +109,8 @@ jobs:
               commit="${RELEASE_SHA}"
               ;;
             schedule)
-              # Nightly runs check the newest release in quick mode; the full
-              # conformance suite runs after each release and on demand.
-              mode=quick
+              version="$(crane ls ghcr.io/heimdallos/installer | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-edge\.' | sort -V | tail -n 1)"
+              [[ -n "${version}" ]] || { echo "No edge image found" >&2; exit 1; }
               ;;
           esac
 
@@ -139,6 +140,7 @@ jobs:
             echo "digest=${digest}"
             echo "commit=${commit}"
             echo "mode=${mode}"
+            echo "backend=${backend}"
           } | tee -a "${GITHUB_OUTPUT}"
       - name: checkout the commit the images were built from
         uses: actions/checkout@v4
@@ -189,20 +191,29 @@ jobs:
           DIGEST: ${{ steps.target.outputs.digest }}
           COMMIT: ${{ steps.target.outputs.commit }}
           MODE: ${{ steps.target.outputs.mode }}
+          BACKEND: ${{ steps.target.outputs.backend }}
         run: |
           kubernetes="$(kubectl version -o json | jq -r .serverVersion.gitVersion)"
           jq -n \
             --arg version "${VERSION}" --arg installer "${INSTALLER}@${DIGEST}" --arg commit "${COMMIT}" \
-            --arg mode "${MODE}" --arg kubernetes "${kubernetes}" --arg event "${GITHUB_EVENT_NAME}" \
+            --arg mode "${MODE}" --arg backend "${BACKEND}" --arg kubernetes "${kubernetes}" --arg event "${GITHUB_EVENT_NAME}" \
             --arg run_id "${GITHUB_RUN_ID}" --arg run_attempt "${GITHUB_RUN_ATTEMPT}" \
             --arg run_url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
             '$ARGS.named' > "${RESULTS}/context.json"
           cat "${RESULTS}/context.json"
+      - name: Kubernetes conformance (Hydrophone)
+        if: steps.target.outputs.backend == 'hydrophone'
+        continue-on-error: true
+        run: bash hack/heimdall/compliance/hydrophone.sh "${RESULTS}/hydrophone"
       - name: Kubernetes conformance (Sonobuoy)
+        if: steps.target.outputs.backend == 'sonobuoy'
         continue-on-error: true
         env:
           SONOBUOY_MODE: ${{ steps.target.outputs.mode }}
         run: hack/heimdall/compliance/sonobuoy.sh "${RESULTS}/sonobuoy"
+      - name: Pod Security Standards
+        continue-on-error: true
+        run: python3 hack/heimdall/compliance/pss.py "${RESULTS}/pss"
       - name: CIS Kubernetes Benchmark (kube-bench)
         continue-on-error: true
         run: hack/heimdall/compliance/kube-bench.sh "${RESULTS}/kube-bench"
@@ -210,9 +221,11 @@ jobs:
         continue-on-error: true
         run: hack/heimdall/compliance/kubescape.sh "${RESULTS}/kubescape"
       - name: summarise the results
+        if: always()
         # Fails the job when the conformance tests did not pass or a tool left
         # no results. Benchmark findings are counted, not turned into a failure.
         run: |
+          mkdir -p "${RESULTS}"
           hack/heimdall/compliance/summary.py "${RESULTS}" | tee -a "${GITHUB_STEP_SUMMARY}"
       - name: save the summary
         if: always()

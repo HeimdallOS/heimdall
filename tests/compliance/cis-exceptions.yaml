@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+# Exceptions annotate findings; they never change a raw FAIL into PASS.
+# No exception is approved until verified against a booted release image.
+schema: 1
+exceptions: []
+pending_review:
+  - area: kubelet configuration file permissions and ownership
+    reason: >-
+      The benchmark assumes kubeadm file locations. Check the actual immutable
+      node filesystem and effective kubelet configuration before assigning
+      benchmark check IDs or approving an exception. A missing file alone
+      does not demonstrate compliance.

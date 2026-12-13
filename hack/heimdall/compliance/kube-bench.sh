@@ -21,6 +21,7 @@ NAMESPACE="compliance-kube-bench"
 MARKER="=== kube-bench json ==="
 
 mkdir -p "${RESULTS_DIR}"
+cp tests/compliance/cis-exceptions.yaml "${RESULTS_DIR}/cis-exceptions.yaml"
 echo "${BENCHMARK}" > "${RESULTS_DIR}/benchmark"
 
 # kube-bench reads host files and processes, which the baseline Pod Security
