@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+baseProfileName: metal
+arch: arm64
+platform: metal
+name: HeimdallOS
+secureboot: false
+customization:
+  extraKernelArgs:
+    - console=ttyAMA0,115200
+output:
+  kind: image
+  outFormat: raw
