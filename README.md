@@ -9,6 +9,8 @@
 
 # HeimdallOS
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/HeimdallOS/heimdall/badge)](https://scorecard.dev/viewer/?uri=github.com/HeimdallOS/heimdall)
+
 HeimdallOS is a free, community-governed fork of [Talos Linux](https://github.com/siderolabs/talos), the immutable operating system for running Kubernetes.
 Our first goal is compatibility with the Talos API, so that existing machine configurations, `talosctl` and the tools built on the Talos API keep working with HeimdallOS.
 After that, we plan to develop the system in our own direction, and the people and organizations who run it will decide that direction together, in the open.

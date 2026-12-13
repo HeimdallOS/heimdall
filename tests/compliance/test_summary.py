@@ -20,6 +20,7 @@ class EvidenceTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
         (self.directory / "exit-code").write_text("0\n")
+        (self.directory / "e2e.log").write_text("test output\n")
 
     def test_missing_junit_fails(self):
         self.assertEqual(summary.hydrophone(self.directory)["status"], "failed")
@@ -36,6 +37,27 @@ class EvidenceTests(unittest.TestCase):
         result = summary.hydrophone(self.directory)
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["passed"], 1)
+
+    def test_failed_process_retains_recorded_test_counts(self):
+        (self.directory / "junit_01.xml").write_text('<testsuite><testcase name="[Conformance] selected"><failure/></testcase></testsuite>')
+        (self.directory / "exit-code").write_text("1")
+        result = summary.hydrophone(self.directory)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["failed"], 1)
+
+    def test_missing_log_fails(self):
+        (self.directory / "junit_01.xml").write_text('<testsuite><testcase name="[Conformance] selected"/></testsuite>')
+        (self.directory / "e2e.log").unlink()
+        self.assertEqual(summary.hydrophone(self.directory)["status"], "failed")
+
+    def test_combined_scan_counts_each_framework_separately(self):
+        path = self.directory / "results.json"
+        path.write_text(json.dumps({"summaryDetails": {"controls": {"aggregate": {"status": "failed"}},
+            "frameworks": [{"name": "NSA", "controls": {"one": {"status": "passed"}}},
+                           {"name": "MITRE", "controls": {"two": {"status": "failed"}}}]}}))
+        self.assertEqual(summary.kubescape(path, "nsa")["passed"], 1)
+        self.assertEqual(summary.kubescape(path, "mitre")["failed"], 1)
+        self.assertIsNone(summary.kubescape(path, "missing")["passed"])
 
     def test_empty_sonobuoy_run_fails(self):
         (self.directory / "results.txt").write_text('Status: passed\nPassed: 0\nFailed: 0\nSkipped: 0\n')
