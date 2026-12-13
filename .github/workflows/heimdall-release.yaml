@@ -275,11 +275,24 @@ jobs:
             echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
           fi
 
-  release:
+  compliance:
     needs: build-test-publish
+    uses: ./.github/workflows/heimdall-compliance.yaml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      version: ${{ needs.build-test-publish.outputs.version }}
+      commit: ${{ needs.build-test-publish.outputs.commit }}
+      backend: hydrophone
+      mode: full
+
+  release:
+    needs: [build-test-publish, compliance]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     env:
       COMMIT: ${{ needs.build-test-publish.outputs.commit }}
     steps:
@@ -294,11 +307,40 @@ jobs:
         with:
           name: release-files
           path: release-files
+      - name: download conformance test logs
+        uses: actions/download-artifact@v4
+        with:
+          name: kubernetes-conformance-results
+          path: conformance-results
+      - name: package and sign conformance test logs
+        env:
+          VERSION: ${{ needs.build-test-publish.outputs.version }}
+          COSIGN_YES: "true"
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/conformance-bin"
+          test -n "$(find conformance-results -type f -name e2e.log -size +0c -print -quit)"
+          test -n "$(find conformance-results -type f -name 'junit*.xml' -size +0c -print -quit)"
+          archive="release-files/heimdallos-conformance-${VERSION}.tar.gz"
+          tar -czf "${archive}" -C conformance-results .
+          hack/heimdall/retry.sh "${RUNNER_TEMP}/conformance-bin/cosign" sign-blob \
+            --bundle "${archive}.bundle" "${archive}" > /dev/null
       - name: write the release notes
         env:
           VERSION: ${{ needs.build-test-publish.outputs.version }}
         run: |
           hack/heimdall/release-notes.sh "${VERSION}" "${COMMIT}" release-files/images.txt > release-notes.md
+          cat >> release-notes.md <<EOF
+
+          ## Compliance test results
+
+          Full conformance must pass before this release is created. The
+          \`heimdallos-conformance-${VERSION}.tar.gz\` asset contains the e2e log
+          and JUnit results, with its verification bundle alongside it.
+          [Test report index](https://heimdallos.github.io/reports/) is updated
+          through a report pull request after the workflow completes.
+          [Workflow logs](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})
+          remain available while that report is being published.
+          EOF
           cat release-notes.md
       - name: create the release
         env:
