@@ -25,7 +25,7 @@ RUN --network=none --mount=type=secret,id=kernel_key,required=true \
     python3 /integration/verify-module.py v4l2loopback.ko /rootfs/certs/module-signing.pem && \
     release=$(cat /src/include/config/kernel.release) && \
     install -D -m 644 v4l2loopback.ko "/extension/rootfs/usr/lib/modules/$release/extra/v4l2loopback.ko" && \
-    install -D -m 644 COPYING /extension/rootfs/usr/share/licenses/v4l2loopback/COPYING && \
+    install -D -m 644 COPYING /extension/rootfs/usr/local/share/licenses/v4l2loopback/COPYING && \
     cp /rootfs/certs/module-signing.pem /extension/module-signing.pem && \
     printf '%s\n' "$release" > /extension/kernel.release && \
     rm /tmp/module-cert.der
