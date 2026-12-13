@@ -521,7 +521,7 @@ func upgradeLegacy(ctx context.Context, clientFactory *global.ClientFactory) err
 		func(ctx context.Context, c *client.Client) (string, error) {
 			return upgradeGetActorID(ctx, c, opts)
 		},
-		action.WithPostCheck(action.BootIDChangedPostCheckFn),
+		action.WithPostCheck(action.RebootedAndReadyPostCheckFn),
 		action.WithDebug(upgradeCmdFlags.debug),
 		action.WithTimeout(upgradeCmdFlags.timeout),
 	).Run(ctx)

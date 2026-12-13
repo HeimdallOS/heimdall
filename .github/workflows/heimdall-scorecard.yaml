@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: scorecard
+"on":
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/heimdall-scorecard.yaml
+  pull_request:
+    paths:
+      - .github/workflows/heimdall-scorecard.yaml
+  schedule:
+    - cron: "17 5 * * 0"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: scorecard
+  cancel-in-progress: false
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      id-token: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: assess repository practices
+        uses: ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e # v2.5.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      - name: save assessment
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: scorecard
+          path: scorecard.sarif
+          retention-days: 30
+      - name: upload code scanning results
+        uses: github/codeql-action/upload-sarif@61cd654b0ac758aa1152c5dc14394473d3a4dce9 # v3
+        with:
+          sarif_file: scorecard.sarif
+          category: openssf-scorecard

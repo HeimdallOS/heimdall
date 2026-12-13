@@ -86,7 +86,12 @@ func TestParseBootLabel(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, grub.BootB, label)
 
+	// A configuration written by Talos before the upgrade still parses.
 	label, err = grub.ParseBootLabel("Reset Talos installation and return to maintenance mode\n")
+	assert.NoError(t, err)
+	assert.Equal(t, grub.BootReset, label)
+
+	label, err = grub.ParseBootLabel("Reset HeimdallOS installation and return to maintenance mode\n")
 	assert.NoError(t, err)
 	assert.Equal(t, grub.BootReset, label)
 
