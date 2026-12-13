@@ -194,7 +194,7 @@ func (r *Run) apiReady(ctx context.Context, tick int) error {
 func viaNodes(ctx context.Context, nodes []*Node, tick int, port int, path string) (string, error) {
 	var lastErr error
 
-	for i := 0; i < len(nodes) && i < 3; i++ {
+	for i := 0; i < len(nodes); i++ {
 		n := nodes[(tick+i)%len(nodes)]
 
 		body, err := httpGet(ctx, fmt.Sprintf("http://%s%s", hostPort(n.IP, port), path))

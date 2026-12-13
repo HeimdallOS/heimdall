@@ -20,6 +20,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 	"github.com/siderolabs/talos/pkg/machinery/resources/kubespan"
 )
 
@@ -65,6 +66,9 @@ var stepActions = map[string]stepAction{
 	},
 	"expect-node": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
 		return r.forNodes(ctx, st, func(n *Node) error { return r.expectNode(ctx, n, st.State, timeout) })
+	},
+	"expect-etcd-phase": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
+		return r.forNodes(ctx, st, func(n *Node) error { return r.expectEtcdPhase(ctx, n, st.State, timeout) })
 	},
 	"expect-service": func(r *Run, ctx context.Context, st Step, timeout time.Duration) error {
 		return r.forNodes(ctx, st, func(n *Node) error { return r.expectService(ctx, n, st.Service, st.State, timeout) })
@@ -411,7 +415,24 @@ func (r *Run) commandArgs(ctx context.Context, st Step) ([]string, error) {
 		}
 	}
 
-	return append([]string{"-e", nodes[0].IP, "-n", strings.Join(IPs(nodes), ",")}, args...), nil
+	return append([]string{"-e", r.endpoint(ctx, nodes[0]), "-n", strings.Join(IPs(nodes), ",")}, args...), nil
+}
+
+// endpoint returns the node API endpoint for a command about node n.
+// talosctl fetches the kubeconfig for a drain from the endpoint, and only
+// control plane nodes serve it, so a worker is reached through a control
+// plane node.
+func (r *Run) endpoint(ctx context.Context, n *Node) string {
+	if n.Role == "controlplane" {
+		return n.IP
+	}
+
+	cp, err := r.firstReachable(ctx, r.cl.ControlPlanes())
+	if err != nil {
+		return n.IP
+	}
+
+	return cp.IP
 }
 
 func checkOutput(st Step, out string) error {
@@ -511,7 +532,7 @@ func (r *Run) upgrade(ctx context.Context, st Step, timeout time.Duration) error
 		r.touch(n.Alias, "reboot")
 		r.rec.Say("Upgrading %s to %s", n.Alias, image)
 
-		if _, err := r.rec.Run(ctx, timeout+time.Minute, r.opts.Talosctl, "-e", n.IP, "-n", n.IP, "upgrade",
+		if _, err := r.rec.Run(ctx, timeout+time.Minute, r.opts.Talosctl, "-e", r.endpoint(ctx, n), "-n", n.IP, "upgrade",
 			"--image", image, "--wait", "--timeout", timeout.String()); err != nil {
 			return fmt.Errorf("upgrade of %s: %w", n.Alias, err)
 		}
@@ -554,7 +575,7 @@ func (r *Run) rollback(ctx context.Context, st Step, timeout time.Duration) erro
 			return fmt.Errorf("cannot read the boot ID of %s: %w", n.Alias, err)
 		}
 
-		if _, err := r.rec.Run(ctx, 2*time.Minute, r.opts.Talosctl, "-e", n.IP, "-n", n.IP, "rollback"); err != nil {
+		if _, err := r.rec.Run(ctx, 2*time.Minute, r.opts.Talosctl, "-e", r.endpoint(ctx, n), "-n", n.IP, "rollback"); err != nil {
 			return fmt.Errorf("rollback of %s: %w", n.Alias, err)
 		}
 
@@ -588,7 +609,7 @@ func (r *Run) reboot(ctx context.Context, st Step, timeout time.Duration) error 
 		r.touch(n.Alias, "reboot")
 		r.rec.Say("Rebooting %s", n.Alias)
 
-		args := []string{"-e", n.IP, "-n", n.IP, "reboot", "--wait", "--timeout", timeout.String()}
+		args := []string{"-e", r.endpoint(ctx, n), "-n", n.IP, "reboot", "--wait", "--timeout", timeout.String()}
 		args = append(args, st.Args...)
 
 		if _, err := r.rec.Run(ctx, timeout+time.Minute, r.opts.Talosctl, args...); err != nil {
@@ -770,6 +791,31 @@ func (r *Run) expectNode(ctx context.Context, n *Node, state string, timeout tim
 	}
 
 	return err
+}
+
+// expectEtcdPhase reads membership state even before the etcd service exists.
+func (r *Run) expectEtcdPhase(ctx context.Context, n *Node, phase string, timeout time.Duration) error {
+	return poll(ctx, timeout, 5*time.Second, func() error {
+		pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+
+		c, err := r.cl.Talos(pctx, n)
+		if err != nil {
+			return err
+		}
+
+		status, err := safe.StateGetByID[*etcd.MembershipStatus](pctx, c.COSI, etcd.MembershipStatusID)
+		if err != nil {
+			return fmt.Errorf("reading etcd membership on %s: %w", n.Alias, err)
+		}
+
+		got := status.TypedSpec().Phase.String()
+		if !strings.EqualFold(got, phase) {
+			return fmt.Errorf("etcd membership on %s is %s, expected %s", n.Alias, got, phase)
+		}
+
+		return nil
+	})
 }
 
 func (r *Run) expectService(ctx context.Context, n *Node, service, state string, timeout time.Duration) error {

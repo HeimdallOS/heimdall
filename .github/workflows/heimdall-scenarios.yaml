@@ -141,6 +141,7 @@ jobs:
     if: needs.plan.outputs.matrix != '{"include":[]}'
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: ${{ matrix.id }}
     runs-on: [self-hosted, heimdall, kvm]

@@ -139,6 +139,41 @@ func (r *Run) deployWorkload(ctx context.Context, w Workload) error {
 	return nil
 }
 
+// waitServing waits until every node answers on the NodePort of every
+// probed workload. A rollout is complete before the service rules reach all
+// nodes, and the probes must not count that delay against the product.
+func (r *Run) waitServing(ctx context.Context) error {
+	checks := map[string]struct {
+		port  int
+		path  string
+		nodes []*Node
+	}{
+		"web":     {r.ports.web, "/hostname", r.cl.Nodes},
+		"counter": {r.ports.counter, "/counter", r.cl.Nodes},
+		"echo":    {r.ports.echo, "/hostname", r.cl.ControlPlanes()},
+	}
+
+	for name, c := range checks {
+		if !r.hasWorkload(name) {
+			continue
+		}
+
+		for _, n := range c.nodes {
+			url := fmt.Sprintf("http://%s%s", hostPort(n.IP, c.port), c.path)
+
+			if err := poll(ctx, 3*time.Minute, 2*time.Second, func() error {
+				_, err := httpGet(ctx, url)
+
+				return err
+			}); err != nil {
+				return fmt.Errorf("the %s workload does not answer through %s: %w", name, n.Alias, err)
+			}
+		}
+	}
+
+	return nil
+}
+
 func (r *Run) defaultWorkloadNode() *Node {
 	if ws := r.cl.Workers(); len(ws) > 0 {
 		return ws[0]

@@ -61,6 +61,7 @@ A node is named by its alias (`cp-1`, `worker-2`), its host name or its address,
 | `wait` | Waits for `duration` |
 | `wait-healthy` | Runs `talosctl health`, waits for all nodes and workloads to be ready |
 | `expect-api`, `expect-etcd`, `expect-node`, `expect-service`, `expect-version` | Waits until the Kubernetes API is up or down, etcd has `count` healthy members and one leader, a node is `ready` or `not-ready`, a service of the node API is in `state`, or the nodes run `version` |
+| `expect-etcd-phase` | Waits for the etcd membership resource to reach `state`, including `joining` before the service starts |
 | `etcd-snapshot` | Takes an etcd snapshot into the output directory and remembers which writes it holds |
 | `wipe-disk` | Replaces the system disk of a switched-off QEMU node with an empty one |
 | `outage-begin`, `outage-end` | Marks an outage of the `probes` the scenario expects, such as the API during a loss of etcd quorum; the availability invariants skip it |

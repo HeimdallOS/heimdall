@@ -53,10 +53,9 @@ steps:
     args: [reset, --graceful=false, --reboot, --system-labels-to-wipe=EPHEMERAL, --yes, --force-quorum-loss]
     timeout: 20m
   - name: etcd on cp-1 waits to be bootstrapped
-    do: expect-service
+    do: expect-etcd-phase
     nodes: [cp-1]
-    service: etcd
-    state: Preparing
+    state: joining
     timeout: 15m
   - name: Bootstrap etcd on cp-1 from the snapshot
     do: talosctl

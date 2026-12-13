@@ -328,6 +328,10 @@ func (r *Run) execute(ctx context.Context, v *Verdict) error {
 		return fmt.Errorf("setup: %w", err)
 	}
 
+	if err := r.waitServing(ctx); err != nil {
+		return fmt.Errorf("setup: %w", err)
+	}
+
 	r.startMonitors(runCtx)
 
 	if !r.cl.Owned {

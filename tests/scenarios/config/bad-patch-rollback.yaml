@@ -10,7 +10,7 @@ covers:
   - talosctl.patch.--patch
   - talosctl.get
   - resource.MachineConfigs.config.talos.dev
-  - config.v1alpha1.machine.kubelet.extraArgs
+  - config.KubeletConfig.extraArgs
   - config.v1alpha1.machine.network.interfaces
 level: L1
 topology: ha-3cp-3w
@@ -46,10 +46,10 @@ steps:
     nodes: [worker-1]
     args: [patch, machineconfig, --mode=try, --timeout=3m, --patch, "@{{patch}}"]
     patch: |
-      machine:
-        kubelet:
-          extraArgs:
-            feature-gates: HeimdallScenarioNoSuchGate=true
+      apiVersion: v1alpha1
+      kind: KubeletConfig
+      extraArgs:
+        feature-gates: HeimdallScenarioNoSuchGate=true
     timeout: 2m
   - name: worker-1 stops being Ready
     do: expect-node
