@@ -93,9 +93,6 @@ spec:
     integration/embedded: "Run embedded integration tests"
     integration/extensions: "Run extensions integration tests"
     integration/gcp: "Run GCP integration tests"
-    integration/hypervisor: "Run hypervisor integration tests (all variants)"
-    integration/hypervisor-aws-arm64: "Run hypervisor integration tests on AWS ARM64 bare-metal instances"
-    integration/hypervisor-qemu: "Run hypervisor integration tests on a QEMU cluster"
     integration/image-cache: "Run image-cache integration tests"
     integration/image-factory: "Run image-factory integration tests"
     integration/images: "Run images integration tests"
@@ -418,63 +415,6 @@ spec:
           artifactStep:
             type: upload
             artifactName: talos-logs-e2e-qemu-short
-            disableExecutableListGeneration: true
-            artifactPath: /tmp/logs-*.tar.gz
-            additionalArtifacts:
-              - "/tmp/support-*.zip"
-    - name: e2e-hypervisor-short
-      buildxOptions:
-        enabled: true
-      depends:
-        - default
-      runnerGroup: large
-      steps:
-        - name: download-artifacts
-          artifactStep:
-            type: download
-            artifactName: talos-artifacts
-            artifactPath: _out
-        - name: ci-temp-release-tag
-        - name: checkout extensions
-          checkoutStep:
-            repository: siderolabs/extensions
-            ref: main
-            path: _out/extensions
-        - name: set variables
-          nonMakeStep: true
-          command: cat _out/talos-metadata >> "$GITHUB_ENV"
-        - name: extensions metadata
-          nonMakeStep: true
-          command: hack/test/extensions-metadata.sh
-        - name: installer extensions
-          command: installer-with-extensions
-          environment:
-            EXTENSIONS_FILTER_COMMAND: "grep -E '/libvirtd:'"
-            IMAGE_REGISTRY: registry.dev.siderolabs.io
-        - name: download writable guest disk
-          command: download-openwrt-disk
-        - name: e2e-hypervisor-short
-          command: e2e-qemu
-          withSudo: true
-          environment:
-            GITHUB_STEP_NAME: ${{ github.job}}-e2e-hypervisor-short
-            SHORT_INTEGRATION_TEST: yes
-            QEMU_CONTROLPLANES: 2
-            QEMU_WORKERS: 0
-            QEMU_NUMA_NODES: 2
-            QEMU_EXTRA_DISKS: 1
-            QEMU_EXTRA_DISKS_ON_CONTROLPLANES: true
-            WITH_SKIP_ETCD_K8S: true
-            EXTRA_TEST_ARGS: -talos.extensions.libvirt -talos.hypervisor.disk-image=$(OPENWRT_AMD64_DISK)
-            TEST_MODE: skip-etcd-k8s
-            WITH_CONFIG_PATCH: "@_out/installer-extensions-patch.yaml:@hack/test/patches/extensions-libvirt.yaml:@hack/test/patches/content-library.yaml:@hack/test/patches/workload-resources.yaml"
-            IMAGE_REGISTRY: registry.dev.siderolabs.io
-        - name: save-talos-logs
-          conditions:
-            - always
-          artifactStep:
-            type: upload
-            artifactName: talos-logs-e2e-hypervisor-short
             disableExecutableListGeneration: true
             artifactPath: /tmp/logs-*.tar.gz
             additionalArtifacts:
@@ -1564,82 +1504,6 @@ spec:
             artifactPath: /tmp/logs-*.tar.gz
             additionalArtifacts:
               - "/tmp/support-*.zip"
-    - name: integration-hypervisor-qemu
-      buildxOptions:
-        enabled: true
-      depends:
-        - default
-      runnerGroup: large
-      onWorkflowRun:
-        workflows: [artifacts-cron]
-        types: [completed]
-      triggerLabels:
-        - integration/hypervisor
-        - integration/hypervisor-qemu
-        - integration/release-gate
-      steps:
-        - name: download-artifacts
-          artifactStep:
-            type: download
-            artifactName: talos-artifacts
-            artifactPath: _out
-        - name: ci-temp-release-tag
-        - name: checkout extensions
-          checkoutStep:
-            repository: siderolabs/extensions
-            ref: main
-            path: _out/extensions
-        - name: set variables
-          nonMakeStep: true
-          command: cat _out/talos-metadata >> "$GITHUB_ENV"
-        - name: extensions metadata
-          nonMakeStep: true
-          command: hack/test/extensions-metadata.sh
-        - name: installer extensions
-          command: installer-with-extensions
-          environment:
-            EXTENSIONS_FILTER_COMMAND: "grep -E '/libvirtd:'"
-            IMAGE_REGISTRY: registry.dev.siderolabs.io
-        - name: download Alpine ISO
-          command: download-alpine-iso
-        - name: download writable guest disk
-          command: download-openwrt-disk
-        - name: e2e-hypervisor
-          command: e2e-qemu
-          withSudo: true
-          environment:
-            GITHUB_STEP_NAME: ${{ github.job}}-e2e-hypervisor
-            # The hypervisor APIs need neither etcd nor Kubernetes, so the cluster runs without
-            # them: two control planes and no workers, a worker being a Kubernetes concept which
-            # means nothing here. We use two nodes, as some tests need more than one node.
-            # Extra disks go to workers by default, so with no workers they are attached to the
-            # control planes instead.
-            # Every integration suite runs; those needing etcd, Kubernetes or worker nodes skip
-            # themselves on this cluster.
-            QEMU_CONTROLPLANES: 2
-            QEMU_WORKERS: 0
-            QEMU_NUMA_NODES: 2
-            # Double the default, so a node can hold a nested Talos guest of its own: one runs a
-            # virtual machine booting a real ISO, which needs a couple of gigabytes to itself on
-            # top of what the node already uses.
-            QEMU_MEMORY_CONTROLPLANES: 8192
-            QEMU_EXTRA_DISKS: 1
-            QEMU_EXTRA_DISKS_ON_CONTROLPLANES: true
-            WITH_SKIP_ETCD_K8S: true
-            EXTRA_TEST_ARGS: -talos.extensions.libvirt -talos.hypervisor.talos-iso=_out/metal-amd64.iso -talos.hypervisor.alpine-iso=$(ALPINE_AMD64_ISO) -talos.hypervisor.disk-image=$(OPENWRT_AMD64_DISK)
-            TEST_MODE: skip-etcd-k8s
-            WITH_CONFIG_PATCH: "@_out/installer-extensions-patch.yaml:@hack/test/patches/extensions-libvirt.yaml:@hack/test/patches/content-library.yaml:@hack/test/patches/workload-resources.yaml"
-            IMAGE_REGISTRY: registry.dev.siderolabs.io
-        - name: save-talos-logs
-          conditions:
-            - always
-          artifactStep:
-            type: upload
-            artifactName: talos-logs-integration-hypervisor-qemu
-            disableExecutableListGeneration: true
-            artifactPath: /tmp/logs-*.tar.gz
-            additionalArtifacts:
-              - "/tmp/support-*.zip"
     - name: integration-extensions
       buildxOptions:
         enabled: true
@@ -2329,8 +2193,6 @@ spec:
         - integration/aws-nvidia-nonfree-production
         - integration/aws-nvidia-nonfree-production-amd64
         - integration/aws-nvidia-nonfree-production-arm64
-        - integration/hypervisor
-        - integration/hypervisor-aws-arm64
         - integration/release-gate
       steps:
         - name: download-artifacts
@@ -2583,77 +2445,6 @@ spec:
           environment:
             EXTRA_TEST_ARGS: ${{ matrix.extraTestArgs }}
             INTEGRATION_TEST_RUN: TestIntegration/api.ExtensionsSuiteNVIDIA
-        - name: tf destroy
-          command: e2e-cloud-tf
-          conditions:
-            - always
-          environment:
-            TF_SCRIPT_DIR: _out/contrib
-            TF_E2E_TEST_TYPE: aws
-            TF_E2E_ACTION: destroy
-            TF_E2E_REFRESH_ON_DESTROY: false
-    - name: integration-hypervisor-aws-arm64
-      buildxOptions:
-        enabled: true
-      sops: true
-      depends:
-        - default
-        - integration-build-aws-image
-      runnerGroup: generic # we can use generic here since the tests run against a remote talos cluster
-      onWorkflowRun:
-        workflows: [integration-build-aws-image-triggered]
-        types: [completed]
-      triggerLabels:
-        - integration/hypervisor
-        - integration/hypervisor-aws-arm64
-      steps:
-        - name: download-artifacts
-          artifactStep:
-            type: download
-            artifactName: talos-aws-artifacts
-            artifactPath: _out
-        - name: ci-temp-release-tag
-        - name: checkout extensions
-          checkoutStep:
-            repository: siderolabs/extensions
-            ref: main
-            path: _out/extensions
-        - name: set variables
-          nonMakeStep: true
-          command: cat _out/talos-metadata >> "$GITHUB_ENV"
-        - name: extensions metadata
-          nonMakeStep: true
-          command: hack/test/extensions-metadata.sh
-        - name: e2e-aws-prepare
-          environment:
-            EXTENSIONS_METADATA_FILE: _out/extensions/_out/extensions-metadata
-            E2E_AWS_TARGET: hypervisor
-            IMAGE_REGISTRY: registry.dev.siderolabs.io
-            TARGET_ARCH: arm64
-        - name: checkout contrib
-          checkoutStep:
-            repository: siderolabs/contrib
-            ref: main
-            path: _out/contrib
-        - name: setup tf
-          terraformStep: true
-        - name: tf apply
-          command: e2e-cloud-tf
-          environment:
-            TF_SCRIPT_DIR: _out/contrib
-            TF_E2E_TEST_TYPE: aws
-            TF_E2E_ACTION: apply
-        - name: download Alpine ISO
-          command: download-alpine-iso
-        - name: download writable guest disk
-          command: download-openwrt-disk
-        - name: e2e-hypervisor
-          command: e2e-aws
-          environment:
-            EXTRA_TEST_ARGS: -talos.extensions.libvirt -talos.hypervisor.talos-iso=_out/metal-amd64.iso -talos.hypervisor.alpine-iso=$(ALPINE_ARM64_ISO) -talos.hypervisor.disk-image=$(OPENWRT_ARM64_DISK)
-            INTEGRATION_TEST_RUN: TestIntegration/hypervisor.
-            E2E_AWS_CONFIG_PATCH: "@hack/test/patches/content-library.yaml"
-            SKIP_KUBERNETES_INTEGRATION_TEST: true
         - name: tf destroy
           command: e2e-cloud-tf
           conditions:

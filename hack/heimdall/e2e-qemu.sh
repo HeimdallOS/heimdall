@@ -28,9 +28,19 @@ settings=("PATH=${PATH}" "HOME=/root" "PWD=${PWD}")
 
 while IFS= read -r setting; do
   settings+=("${setting}")
-done < <(env | grep -E '^(TAG|ABBREV_TAG|SHA|USERNAME|IMAGE_REGISTRY|SHORT_INTEGRATION_TEST|REGISTRY_MIRROR_FLAGS|EXTRA_TEST_ARGS|INTEGRATION_TEST_RUN|CI|GITHUB_STEP_NAME|WITH_[A-Z0-9_]+|QEMU_[A-Z0-9_]+)=' || true)
+done < <(env | grep -E '^(TAG|ABBREV_TAG|SHA|USERNAME|IMAGE_REGISTRY|SHORT_INTEGRATION_TEST|REGISTRY_MIRROR_FLAGS|EXTRA_TEST_ARGS|INTEGRATION_TEST_RUN|CI|GITHUB_STEP_NAME|WITH_[A-Z0-9_]+|QEMU_[A-Z0-9_]+|NODEAPI_[A-Z0-9_]+)=' || true)
 
 # A cluster left by an interrupted run holds the network and the disks.
 sudo env "${settings[@]}" "${TALOSCTL}" cluster destroy --provisioner qemu --name e2e-qemu >/dev/null 2>&1 || true
+
+# talosctl writes to the first talosconfig that exists: $TALOSCONFIG, then
+# ~/.talos/config. hack/test/e2e.sh points TALOSCONFIG at a file it has not
+# created yet, so a /root/.talos/config left by an earlier job takes the new
+# cluster's context, while the integration tests read $TALOSCONFIG, find no
+# endpoints and fail with "failed to determine endpoints". On a CI runner,
+# root's own talosconfig and kubeconfig can only be such leftovers.
+if [[ "${CI:-false}" == "true" ]]; then
+  sudo rm -f /root/.talos/config /root/.kube/config
+fi
 
 exec sudo env "${settings[@]}" make e2e-qemu

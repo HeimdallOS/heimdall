@@ -5,6 +5,8 @@
 # Checks the commits between BASE and HEAD:
 #   - every commit carries a DCO Signed-off-by line for its author;
 #   - every new source file has the Apache-2.0 SPDX header;
+#   - every new file of our test, CI and AI tooling has it as well: our
+#     workflows, scenario and security stand data, and attack prompts;
 #   - files copied or renamed from MPL-2.0 files keep the MPL-2.0 notice;
 #   - modified MPL-2.0 files keep the MPL-2.0 notice.
 #
@@ -40,6 +42,22 @@ is_source() {
   return 1
 }
 
+# Test, CI and AI tooling that HeimdallOS writes: Apache-2.0 like the code.
+# JSON has no comments, so a JSON file carries the header in a "$comment"
+# key or in a sidecar file named <file>.license.
+is_tooling() {
+  local path="$1"
+  case "${path}" in
+    .github/workflows/heimdall-*.yaml|.github/workflows/heimdall-*.yml) return 0 ;;
+    tests/scenarios/*.yaml|tests/scenarios/*.yml|tests/scenarios/*.json) return 0 ;;
+    tests/redteam/*.yaml|tests/redteam/*.yml|tests/redteam/*.json) return 0 ;;
+    tests/redteam/prompts/*.md|tests/redteam/prompts/*.txt) return 0 ;;
+  esac
+  return 1
+}
+
+needs_header() { is_source "$1" || is_tooling "$1"; }
+
 header_at() {
   # header_at <rev> <path>
   # head exits after the header, so git show of a long file ends with SIGPIPE; with pipefail
@@ -48,7 +66,10 @@ header_at() {
 }
 
 has_mpl() { header_at "$1" "$2" | grep -Eq "${MPL_RE}"; }
-has_apache() { header_at "$1" "$2" | grep -Eq "${APACHE_RE}"; }
+has_apache() {
+  header_at "$1" "$2" | grep -Eq "${APACHE_RE}" ||
+    header_at "$1" "$2.license" | grep -Eq "${APACHE_RE}"
+}
 
 echo "Checking DCO sign-off for ${MERGE_BASE}..${HEAD}"
 while read -r sha; do
@@ -59,21 +80,33 @@ while read -r sha; do
   fi
 done < <(git rev-list --no-merges "${MERGE_BASE}..${HEAD}")
 
+# check_new <path>: a new file needs the Apache-2.0 header and no MPL notice.
+check_new() {
+  local path="$1" hint=""
+  case "${path}" in
+    *.json) hint="; JSON has no comments, so put it in a \"\$comment\" key or in ${path}.license" ;;
+  esac
+  if ! has_apache "${HEAD}" "${path}"; then
+    fail "${path}: new files must carry 'SPDX-License-Identifier: Apache-2.0' in their first ${HEADER_LINES} lines${hint} (see LICENSING.md)"
+  elif has_mpl "${HEAD}" "${path}"; then
+    fail "${path}: a file cannot carry both the Apache-2.0 header and the MPL-2.0 notice"
+  fi
+}
+
 echo "Checking license headers for ${MERGE_BASE}..${HEAD}"
 while IFS=$'\t' read -r status src dst; do
   case "${status}" in
     A)
-      is_source "${src}" || continue
-      if ! has_apache "${HEAD}" "${src}"; then
-        fail "${src}: new files must start with 'SPDX-License-Identifier: Apache-2.0' (see LICENSING.md)"
-      elif has_mpl "${HEAD}" "${src}"; then
-        fail "${src}: a file cannot carry both the Apache-2.0 header and the MPL-2.0 notice"
-      fi
+      needs_header "${src}" && check_new "${src}"
       ;;
     C*|R*)
-      is_source "${dst}" || continue
-      if has_mpl "${MERGE_BASE}" "${src}" && ! has_mpl "${HEAD}" "${dst}"; then
-        fail "${dst}: copied or renamed from the MPL-2.0 file ${src}, so it must keep the MPL-2.0 notice (see LICENSING.md)"
+      if has_mpl "${MERGE_BASE}" "${src}"; then
+        if is_source "${dst}" && ! has_mpl "${HEAD}" "${dst}"; then
+          fail "${dst}: copied or renamed from the MPL-2.0 file ${src}, so it must keep the MPL-2.0 notice (see LICENSING.md)"
+        fi
+      elif [[ "${status}" == C* ]] && needs_header "${dst}"; then
+        # A copy of a file that is not MPL-2.0 is a new file like any other.
+        check_new "${dst}"
       fi
       ;;
     M)

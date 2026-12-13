@@ -48,18 +48,8 @@ type TalosSuite struct {
 	KubeStrPath string
 	// ExtensionsQEMU runs tests with qemu and extensions enabled
 	ExtensionsQEMU bool
-	// ExtensionsLibvirt runs tests with libvirt extensions enabled
-	ExtensionsLibvirt bool
 	// ExtensionsNvidia runs tests with nvidia extensions enabled
 	ExtensionsNvidia bool
-	// HypervisorTalosISOPath is a path on the machine running the tests to a Talos ISO the hypervisor
-	// tests upload into a content library. Empty skips the tests needing a real image.
-	HypervisorTalosISOPath string
-	// HypervisorAlpineISOPath is a path on the test runner to a stock Alpine virt ISO.
-	// Empty skips the serial-console test needing the image.
-	HypervisorAlpineISOPath string
-	// HypervisorDiskImagePath is the stock OpenWrt boot disk, decompressed from a checksum-pinned archive.
-	HypervisorDiskImagePath string
 	// NUMANodes is the topology requested with the QEMU provisioner's --numa-nodes flag.
 	NUMANodes int
 	// LLDPEnabled runs tests against a cluster created with --with-lldp.

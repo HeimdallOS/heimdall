@@ -97,7 +97,6 @@ kubepods:
 		constants.CgroupKubepods:       "2-7",
 	}, partition.Roots())
 	assert.Empty(t, partition.Slices())
-	assert.Empty(t, provider.VirtualMachineConfigs())
 }
 
 func TestCPUPartitionConfigLoadedValidation(t *testing.T) {
@@ -461,4 +460,62 @@ func TestCPUPartitionConfigSingleton(t *testing.T) {
 	_, err := container.New(acceptedCPUPartitionConfig(), acceptedCPUPartitionConfig())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "duplicate document: CPUPartitionConfig")
+}
+
+func TestParseHostIDList(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name string
+
+		list  string
+		maxID int
+
+		expected      string
+		expectedError string
+	}{
+		{name: "empty", list: "", maxID: runtime.MaxHostCPUID, expected: ""},
+		{name: "single", list: "8", maxID: runtime.MaxHostCPUID, expected: "8"},
+		{name: "canonical", list: "10,9,1-3,2-4,+1", maxID: runtime.MaxHostCPUID, expected: "1-4,9-10"},
+		{name: "top CPU", list: "999", maxID: runtime.MaxHostCPUID, expected: "999"},
+		{
+			name: "past top CPU", list: "1000", maxID: runtime.MaxHostCPUID,
+			expectedError: "1000 is out of range, IDs must be between 0 and 999",
+		},
+		{
+			name: "range end past top", list: "0-1000", maxID: runtime.MaxHostCPUID,
+			expectedError: "1000 is out of range, IDs must be between 0 and 999",
+		},
+		{
+			// The bound must be checked before the range is expanded, or this would allocate a
+			// billion elements.
+			name: "huge range", list: "0-1000000000", maxID: runtime.MaxHostCPUID,
+			expectedError: "1000000000 is out of range, IDs must be between 0 and 999",
+		},
+		{
+			name: "huge range after a valid one", list: "1,0-1000000000", maxID: runtime.MaxHostCPUID,
+			expectedError: "1000000000 is out of range, IDs must be between 0 and 999",
+		},
+		{name: "negative", list: "-1", maxID: runtime.MaxHostCPUID, expectedError: "invalid syntax"},
+		{name: "reversed", list: "3-1", maxID: runtime.MaxHostCPUID, expectedError: "invalid range"},
+		{name: "letters", list: "a", maxID: runtime.MaxHostCPUID, expectedError: "invalid syntax"},
+		{name: "whitespace", list: "1, 2", maxID: runtime.MaxHostCPUID, expectedError: "invalid syntax"},
+		{name: "exclusion", list: "0-3,^1", maxID: runtime.MaxHostCPUID, expectedError: "invalid syntax"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			set, err := runtime.ParseHostIDList(test.list, test.maxID)
+
+			if test.expectedError != "" {
+				require.ErrorContains(t, err, test.expectedError)
+				assert.True(t, set.IsEmpty())
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, test.expected, set.String())
+		})
+	}
 }

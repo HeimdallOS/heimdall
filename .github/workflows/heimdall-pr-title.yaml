@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Checks that the pull request title is a Conventional Commit subject, such
+# as "fix(network): keep the VLAN on a bond after upgrade". The check is
+# informational: it always passes and reports a problem as a warning and in
+# the job summary, so that the author can rename the pull request.
+name: pr-title
+"on":
+  pull_request:
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+permissions:
+  contents: read
+jobs:
+  conventional-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+          pattern="^(${types})(\([a-z0-9._/-]+\))?!?: [^ ].*[^.]$"
+
+          if [[ "${TITLE}" =~ ${pattern} ]]; then
+            echo "The title is a Conventional Commit subject: ${TITLE}" | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          message="The pull request title \"${TITLE}\" is not a Conventional Commit subject. Write it as type(scope): description, where type is one of ${types//|/, }, the scope is optional and the description does not end with a full stop. For example: fix(network): keep the VLAN on a bond after upgrade. This check does not block the merge."
+          echo "::warning title=Pull request title::${message}"
+          {
+            echo "## Pull request title"
+            echo
+            echo "${message}"
+          } >> "${GITHUB_STEP_SUMMARY}"

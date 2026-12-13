@@ -22,9 +22,6 @@ function get_ami_id() {
 
 function cloud_image_upload_with_extensions() {
   case "${1}" in
-    hypervisor)
-      EXTENSIONS=$(jq -R < "${EXTENSIONS_METADATA_FILE}" | jq -rs 'map(select(. | contains("/libvirtd:"))) | .[] |= "--system-extension-image=" + . | join(" ")')
-      ;;
     nvidia-oss-lts)
       EXTENSIONS=$(jq -R < "${EXTENSIONS_METADATA_FILE}" | jq -rs 'map(select(. | (contains("nvidia-open-gpu-kernel-modules-lts") or contains("nvidia-container-toolkit-lts")) and (contains("nvidia-fabricmanager") or contains("nonfree-kmod-nvidia") | not))) | .[] |= "--system-extension-image=" + . | join(" ")')
       ;;
@@ -64,11 +61,6 @@ EXTENSIONS_AMI_ID=
 case "${E2E_AWS_TARGET:-default}" in
   default)
     ;;
-  hypervisor)
-    WORKER_GROUP="hypervisor"
-    cloud_image_upload_with_extensions "${E2E_AWS_TARGET}"
-    EXTENSIONS_AMI_ID=$(get_ami_id)
-    ;;
   *)
     WORKER_GROUP="nvidia"
     cloud_image_upload_with_extensions "${E2E_AWS_TARGET}"
@@ -101,4 +93,4 @@ jq --null-input \
     }' \
   | jq -f "hack/test/tfvars/${AWS_JQ_TEMPLATE}" > "${ARTIFACTS}/e2e-aws-generated/vars.json"
 
-cp hack/test/tfvars/*.yaml hack/test/patches/extensions-libvirt.yaml "${ARTIFACTS}/e2e-aws-generated"
+cp hack/test/tfvars/*.yaml "${ARTIFACTS}/e2e-aws-generated"

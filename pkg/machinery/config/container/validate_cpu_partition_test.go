@@ -14,7 +14,6 @@ import (
 
 	"github.com/siderolabs/talos/pkg/machinery/config/config"
 	"github.com/siderolabs/talos/pkg/machinery/config/container"
-	hypervisorcfg "github.com/siderolabs/talos/pkg/machinery/config/types/hypervisor"
 	"github.com/siderolabs/talos/pkg/machinery/config/types/runtime"
 	"github.com/siderolabs/talos/pkg/machinery/resources/hardware"
 	runtimeres "github.com/siderolabs/talos/pkg/machinery/resources/runtime"
@@ -103,89 +102,6 @@ func TestRuntimeValidateCPUPartition(t *testing.T) {
 			warnings, err := cfg.RuntimeValidate(ctx, st, validationMode{})
 			require.NoError(t, err)
 			assert.Equal(t, test.warnings, warnings)
-		})
-	}
-}
-
-func TestValidateVirtualMachineCPUSlice(t *testing.T) {
-	t.Parallel()
-
-	vm := func(slice string) *hypervisorcfg.VirtualMachineConfigV1Alpha1 {
-		doc := newBlankDiskVirtualMachineDoc("vm1")
-		doc.CPUConfig.CPUSlice = slice
-
-		return doc
-	}
-
-	pinned := func(slice, vcpu, emulator string) *hypervisorcfg.VirtualMachineConfigV1Alpha1 {
-		doc := vm(slice)
-		doc.CPUConfig.TopologyConfig.PinningConfig.EmulatorConfig = emulator
-
-		if vcpu != "" {
-			doc.CPUConfig.TopologyConfig.PinningConfig.VCPUsConfig = []hypervisorcfg.VirtualMachineVCPUPin{{PinVCPU: 0, PinCPUs: vcpu}}
-		}
-
-		return doc
-	}
-
-	database := runtime.CPUPartitionSlice{SliceName: "database", SliceCPUs: "6-7"}
-	batch := runtime.CPUPartitionSlice{SliceName: "batch", SliceCPUs: "4-5"}
-
-	for _, test := range []struct {
-		name string
-		docs []config.Document
-		err  string
-	}{
-		{name: "declared slice", docs: []config.Document{newCPUPartitionDocument("1-3", database), vm("database")}},
-		{name: "shared remainder", docs: []config.Document{newCPUPartitionDocument("1-3", database), vm("")}},
-		{name: "no policy", docs: []config.Document{pinned("", "0", "1")}},
-		{name: "pins within the slice", docs: []config.Document{newCPUPartitionDocument("1-3", database), pinned("database", "6", "7")}},
-		{
-			name: "slice without policy",
-			docs: []config.Document{vm("database")},
-			err:  `virtual machine "vm1": cpu.slice: CPUPartitionConfig does not bound the virtual machine root`,
-		},
-		{
-			name: "slice with virtual machine root unbounded",
-			docs: []config.Document{newCPUPartitionDocument("1-3"), vm("database")},
-			err:  `virtual machine "vm1": cpu.slice: CPUPartitionConfig does not bound the virtual machine root`,
-		},
-		{
-			name: "vCPU pin outside the slice",
-			docs: []config.Document{newCPUPartitionDocument("1-3", database), pinned("database", "2", "")},
-			err:  `virtual machine "vm1": vCPU 0 pin names host CPUs "2" outside the CPUs "6-7" of its pool`,
-		},
-		{
-			name: "emulator pin outside the shared remainder",
-			docs: []config.Document{newCPUPartitionDocument("1-3", database), pinned("", "", "6")},
-			err:  `virtual machine "vm1": emulator pin names host CPUs "6" outside the CPUs "4-5" of its pool`,
-		},
-		{
-			name: "undeclared slice",
-			docs: []config.Document{newCPUPartitionDocument("1-3", database), vm("databse")},
-			err:  `virtual machine "vm1": cpu.slice: CPUPartitionConfig declares no slice "databse"`,
-		},
-		{
-			name: "no shared remainder",
-			docs: []config.Document{newCPUPartitionDocument("1-3", database, batch), vm("")},
-			err:  `virtual machine "vm1": cpu.slice: the CPUPartitionConfig slices take every CPU of the virtual machine root`,
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
-			cfg, err := container.New(append(poolDocs(), test.docs...)...)
-			require.NoError(t, err)
-
-			_, err = cfg.ValidateAsClient(validationMode{})
-
-			if test.err == "" {
-				require.NoError(t, err)
-
-				return
-			}
-
-			assert.ErrorContains(t, err, test.err)
 		})
 	}
 }

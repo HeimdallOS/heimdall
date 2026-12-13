@@ -27,20 +27,61 @@ const (
 // returned by its Name method or set in its settings; constructors that compute
 // the name at run time get a name derived from the constructor.
 func collectControllers(ix *sourceIndex) ([]Item, error) {
-	reg := ix.dir(controllerRegistrationDir)
+	file, err := registrationFile(ix)
+	if err != nil {
+		return nil, err
+	}
 
-	var file *ast.File
+	imports := importAliases(file)
 
-	for _, f := range reg.files {
-		if path.Base(ix.fset.Position(f.Pos()).Filename) == controllerRegistrationFile {
-			file = f
+	var (
+		items []Item
+		index = map[string]int{}
+	)
+
+	for _, elt := range controllerSliceElements(file) {
+		item, ok := ix.resolveController(elt, imports)
+		if !ok {
+			continue
+		}
+
+		if i, ok := index[item.ID]; ok {
+			items[i].Instances++
+
+			continue
+		}
+
+		index[item.ID] = len(items)
+		items = append(items, item)
+	}
+
+	if len(items) == 0 {
+		return nil, fmt.Errorf("no controllers found in %s/%s", controllerRegistrationDir, controllerRegistrationFile)
+	}
+
+	// The inventory shows the number of instances only for controllers that run more than once.
+	for i := range items {
+		if items[i].Instances == 1 {
+			items[i].Instances = 0
 		}
 	}
 
-	if file == nil {
-		return nil, fmt.Errorf("cannot find %s/%s", controllerRegistrationDir, controllerRegistrationFile)
+	return items, nil
+}
+
+// registrationFile returns the parsed file that registers the controllers of machined.
+func registrationFile(ix *sourceIndex) (*ast.File, error) {
+	for _, f := range ix.dir(controllerRegistrationDir).files {
+		if path.Base(ix.fset.Position(f.Pos()).Filename) == controllerRegistrationFile {
+			return f, nil
+		}
 	}
 
+	return nil, fmt.Errorf("cannot find %s/%s", controllerRegistrationDir, controllerRegistrationFile)
+}
+
+// importAliases maps the name under which a file refers to each import to its path.
+func importAliases(file *ast.File) map[string]string {
 	imports := map[string]string{}
 
 	for _, imp := range file.Imports {
@@ -57,10 +98,13 @@ func collectControllers(ix *sourceIndex) ([]Item, error) {
 		imports[alias] = p
 	}
 
-	var (
-		items []Item
-		index = map[string]int{}
-	)
+	return imports
+}
+
+// controllerSliceElements returns the elements of every []controller.Controller and
+// []controller.QController literal in the file, in source order.
+func controllerSliceElements(file *ast.File) []ast.Expr {
+	var elts []ast.Expr
 
 	ast.Inspect(file, func(n ast.Node) bool {
 		lit, ok := n.(*ast.CompositeLit)
@@ -77,36 +121,12 @@ func collectControllers(ix *sourceIndex) ([]Item, error) {
 			return true
 		}
 
-		for _, elt := range lit.Elts {
-			item, ok := ix.resolveController(elt, imports)
-			if !ok {
-				continue
-			}
-
-			if i, ok := index[item.ID]; ok {
-				items[i].Instances++
-
-				continue
-			}
-
-			index[item.ID] = len(items)
-			items = append(items, item)
-		}
+		elts = append(elts, lit.Elts...)
 
 		return false
 	})
 
-	if len(items) == 0 {
-		return nil, fmt.Errorf("no controllers found in %s/%s", controllerRegistrationDir, controllerRegistrationFile)
-	}
-
-	for i := range items {
-		if items[i].Instances == 1 {
-			items[i].Instances = 0
-		}
-	}
-
-	return items, nil
+	return elts
 }
 
 // resolveController turns one element of a controller slice into an inventory item.
@@ -123,36 +143,13 @@ func (ix *sourceIndex) resolveController(elt ast.Expr, imports map[string]string
 
 	d := ix.dir(dir)
 	pkgName := path.Base(dir)
-	area := strings.TrimPrefix(strings.TrimPrefix(dir, controllersDir), "/")
 
-	var (
-		typeName string
-		fn       *ast.FuncDecl
-		name     string
-	)
-
+	typeName, fn := ident, (*ast.FuncDecl)(nil)
 	if isCtor {
-		if f, ok := d.funcs[ident]; ok {
-			fn, _ = f.node.(*ast.FuncDecl) //nolint:errcheck
-
-			if fn.Type.Results != nil && len(fn.Type.Results.List) > 0 {
-				if _, isSel := deStar(fn.Type.Results.List[0].Type).(*ast.SelectorExpr); !isSel {
-					typeName = receiverName(fn.Type.Results.List[0].Type)
-				}
-			}
-		}
-	} else {
-		typeName = ident
+		typeName, fn = constructedType(d, ident)
 	}
 
-	if typeName != "" {
-		name = ix.nameMethodValue(d, typeName)
-	}
-
-	if name == "" && fn != nil {
-		name = settingsName(fn)
-	}
-
+	name := ix.controllerName(d, typeName, fn)
 	if name == "" {
 		base := typeName
 		if base == "" || isCtor {
@@ -165,7 +162,7 @@ func (ix *sourceIndex) resolveController(elt ast.Expr, imports map[string]string
 	item := Item{
 		ID:        "controller." + name,
 		Name:      name,
-		Area:      area,
+		Area:      strings.TrimPrefix(strings.TrimPrefix(dir, controllersDir), "/"),
 		Instances: 1,
 	}
 
@@ -180,6 +177,43 @@ func (ix *sourceIndex) resolveController(elt ast.Expr, imports map[string]string
 	}
 
 	return item, true
+}
+
+// constructedType returns the constructor declaration and the name of the type it
+// returns, when that type is declared in the same package.
+func constructedType(d *dirIndex, ctor string) (string, *ast.FuncDecl) {
+	f, ok := d.funcs[ctor]
+	if !ok {
+		return "", nil
+	}
+
+	fn, ok := f.node.(*ast.FuncDecl)
+	if !ok || fn.Type.Results == nil || len(fn.Type.Results.List) == 0 {
+		return "", fn
+	}
+
+	result := fn.Type.Results.List[0].Type
+	if _, isSel := deStar(result).(*ast.SelectorExpr); isSel {
+		return "", fn
+	}
+
+	return receiverName(result), fn
+}
+
+// controllerName returns the name a controller reports: the value its Name method
+// returns or, for a transform controller, the name set in its settings.
+func (ix *sourceIndex) controllerName(d *dirIndex, typeName string, ctor *ast.FuncDecl) string {
+	if typeName != "" {
+		if name := ix.nameMethodValue(d, typeName); name != "" {
+			return name
+		}
+	}
+
+	if ctor != nil {
+		return settingsName(ctor)
+	}
+
+	return ""
 }
 
 // controllerRef returns the package alias and identifier of &pkg.Type{...},
@@ -248,10 +282,8 @@ func (ix *sourceIndex) nameMethodValue(d *dirIndex, typeName string) string {
 		}
 
 		if id, ok := ret.Results[0].(*ast.Ident); ok {
-			for _, c := range d.consts {
-				if c.name == id.Name {
-					return c.value
-				}
+			if value, ok := d.constValue(id.Name); ok {
+				return value
 			}
 		}
 	}

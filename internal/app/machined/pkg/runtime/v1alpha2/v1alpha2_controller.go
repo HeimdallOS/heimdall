@@ -28,7 +28,6 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/etcd"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/files"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/hardware"
-	hypervisorctrls "github.com/siderolabs/talos/internal/app/machined/pkg/controllers/hypervisor"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/k8s"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/kubeaccess"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/kubespan"
@@ -46,7 +45,6 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha2/internal/extconfigroot"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system"
 	"github.com/siderolabs/talos/internal/pkg/ctrltrace"
-	"github.com/siderolabs/talos/internal/pkg/libvirt"
 	"github.com/siderolabs/talos/internal/pkg/lvm"
 	"github.com/siderolabs/talos/internal/pkg/md"
 	mountv3 "github.com/siderolabs/talos/internal/pkg/mount/v3"
@@ -180,8 +178,6 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		return fmt.Errorf("failed to initialize MD: %w", err)
 	}
 
-	virtClient := libvirt.New()
-
 	for _, c := range []controller.Controller{
 		&block.DevicesController{
 			V1Alpha1Mode: ctrl.v1alpha1Runtime.State().Platform().Mode(),
@@ -221,13 +217,6 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		&storage.LVMLogicalVolumeReconcileController{
 			V1Alpha1Mode: ctrl.v1alpha1Runtime.State().Platform().Mode(),
 			LVM:          lvmProvisioner,
-		},
-		&storage.StoragePoolSpecController{},
-		&storage.StoragePoolController{
-			V1Alpha1Mode: ctrl.v1alpha1Runtime.State().Platform().Mode(),
-		},
-		&storage.StoragePoolVolumeController{
-			V1Alpha1Mode: ctrl.v1alpha1Runtime.State().Platform().Mode(),
 		},
 		&storage.LVMLogicalVolumeSpecController{},
 		&storage.LVMPhysicalVolumeSpecController{},
@@ -301,26 +290,6 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		},
 		&containerctrls.HealthController{},
 		&containerctrls.StatusController{},
-		&hypervisorctrls.ContentLibraryController{},
-		&hypervisorctrls.VirtualMachineSpecController{},
-		&hypervisorctrls.VirtualMachineProfileSpecController{},
-		&hypervisorctrls.CloudInitSpecController{},
-		&hypervisorctrls.CloudInitISOController{},
-		&hypervisorctrls.VirtualMachineDiskController{},
-		&hypervisorctrls.VirtualMachineDomainSpecController{},
-		&hypervisorctrls.VirtualMachineDomainStatusController{
-			V1Alpha1Mode: ctrl.v1alpha1Runtime.State().Platform().Mode(),
-			Open:         virtClient.DomainConnector().OpenPersistent,
-			OpenBounded:  virtClient.DomainConnector().Open,
-			Watch:        virtClient.DomainConnector().Watch,
-		},
-		&hypervisorctrls.VirtualMachineStatusController{
-			V1Alpha1Mode: ctrl.v1alpha1Runtime.State().Platform().Mode(),
-		},
-		&hypervisorctrls.VirtualMachineController{
-			V1Alpha1Mode: ctrl.v1alpha1Runtime.State().Platform().Mode(),
-			Open:         virtClient.DomainConnector().OpenLifecycle,
-		},
 		&cri.CustomizationConfigController{},
 		cri.NewImageGCController("containerd", constants.SystemContainerdNamespace, nil),
 		cri.NewImageGCController("cri", constants.SystemContainerdNamespace, cri.KubernetesRefsToRetain),
