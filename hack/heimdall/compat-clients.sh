@@ -38,7 +38,7 @@ for pair in upstream-same-heimdall upstream-previous-heimdall heimdall-upstream;
   if [[ "${target}" == heimdall ]]; then
     export COMPAT_INSTALLER="ghcr.io/heimdallos/installer:${COMPAT_OS_VERSION:-v1.15.0-heimdall.1}"
   else
-    export COMPAT_INSTALLER="ghcr.io/siderolabs/installer:${target}"
+    export COMPAT_INSTALLER="factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:${target}"
   fi
   directory="${work}/${pair}"
   mkdir "${directory}"

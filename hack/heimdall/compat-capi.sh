@@ -26,6 +26,7 @@ cleanup() {
 trap cleanup EXIT
 umask 077
 export PATH="${COMPAT_RELEASE_DIR}/capi:${PATH}"
+export XDG_CACHE_HOME="${work}/cache"
 export COMPAT_NODE_IP="${COMPAT_NODE_IP:-172.28.70.2}"
 export COMPAT_INSTALLER="ghcr.io/heimdallos/installer:${COMPAT_OS_VERSION:-v1.15.0-heimdall.1}"
 export KUBECONFIG="${COMPAT_MANAGEMENT_KUBECONFIG:-${work}/kubeconfig}"
