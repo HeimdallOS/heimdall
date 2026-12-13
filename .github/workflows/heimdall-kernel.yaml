@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: kernel-candidate
+on:
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: Native architecture to build
+        type: choice
+        options: [amd64, arm64]
+        default: arm64
+      publish:
+        description: Publish an ephemeral test candidate (never a release default)
+        type: boolean
+        default: false
+  push:
+    branches: [feat/w3-kernel]
+permissions:
+  contents: read
+concurrency:
+  group: kernel-candidate
+  cancel-in-progress: false
+jobs:
+  build:
+    # Hosted runners avoid occupying the release runners. One architecture per run.
+    runs-on: ${{ inputs.architecture == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      ARCH: ${{ inputs.architecture || 'arm64' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@v3
+      - name: Prepare native build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-yaml asciinema
+          mkdir -p evidence
+      - name: Validate signing fallback and repository checks
+        run: |
+          hack/heimdall/lint-heimdall.sh origin/main HEAD
+          hack/heimdall/check-licenses.sh origin/main HEAD
+          asciinema rec --overwrite --command 'hack/heimdall/kernel/test-signing-key.sh' evidence/signing-key.cast
+      - name: Generate a temporary signing identity
+        # Persistent signing must use the protected environment described in the procedure.
+        # This experimental workflow deliberately has no access to that environment.
+        run: |
+          hack/heimdall/kernel/signing-key.sh "$RUNNER_TEMP/kernel-key"
+          cp "$RUNNER_TEMP/kernel-key/certificate."{pem,der} evidence/
+          echo "KERNEL_KEY_FILE=$RUNNER_TEMP/kernel-key/signing.pem" >> "$GITHUB_ENV"
+          echo "MODULE_CERT_SHA256=$(sha256sum "$RUNNER_TEMP/kernel-key/certificate.der" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+      - name: Render the pinned upstream recipe
+        run: |
+          hack/heimdall/kernel/prepare-source.sh "$RUNNER_TEMP/kernel-context" "$ARCH"
+          echo "SOURCE_DATE_EPOCH=$(cat "$RUNNER_TEMP/kernel-context/source-date-epoch")" >> "$GITHUB_ENV"
+          cp "$RUNNER_TEMP/kernel-context/upstream/LICENSE" evidence/upstream-recipe-LICENSE
+          git -C "$RUNNER_TEMP/kernel-context/upstream" rev-parse HEAD > evidence/upstream-commit
+      - name: Build kernel package
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          docker buildx bake kernel --progress=plain --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-first"
+          cp "$RUNNER_TEMP/kernel-first/boot/"{config,kernel.release,Module.symvers} "$GITHUB_WORKSPACE/evidence/"
+      - name: Rebuild without cache and compare installed files
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          docker buildx bake kernel --progress=plain --no-cache --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-second"
+          diff -qr "$RUNNER_TEMP/kernel-first" "$RUNNER_TEMP/kernel-second" | tee "$GITHUB_WORKSPACE/evidence/reproducibility.txt"
+          echo 'Two clean builds with one ephemeral signing identity have identical file contents.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Authenticate candidate publication
+        if: inputs.publish
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish candidate
+        if: inputs.publish
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          image="ghcr.io/heimdallos/kernel:edge-${GITHUB_SHA}-${ARCH}-${GITHUB_RUN_ID}"
+          docker buildx bake kernel --set "kernel.tags=$image" --set kernel.output=type=registry --metadata-file "$GITHUB_WORKSPACE/evidence/image.json"
+          echo "KERNEL_IMAGE=$image" >> "$GITHUB_ENV"
+      - uses: sigstore/cosign-installer@v3
+        if: inputs.publish
+      - name: Sign the candidate digest
+        if: inputs.publish
+        run: |
+          digest=$(jq -r '.kernel["containerimage.digest"]' evidence/image.json)
+          test "${digest#sha256:}" != "$digest"
+          cosign sign --yes "${KERNEL_IMAGE}@${digest}"
+          printf '%s@%s\n' "$KERNEL_IMAGE" "$digest" > evidence/image-reference.txt
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-${{ env.ARCH }}-${{ github.run_id }}
+          path: evidence/
+      - name: Remove private key and build outputs
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/kernel-key" "$RUNNER_TEMP/kernel-context" "$RUNNER_TEMP/kernel-first" "$RUNNER_TEMP/kernel-second"
