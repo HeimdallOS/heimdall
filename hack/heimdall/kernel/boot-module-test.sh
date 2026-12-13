@@ -74,17 +74,19 @@ chmod 755 "$root/init"
 # Uncompressed cpio also works when CONFIG_RD_GZIP is disabled.
 (cd "$root" && find . -print0 | cpio --null -o -H newc) > "$work/initramfs.cpio"
 case "$arch" in
-  arm64) qemu=(qemu-system-aarch64 -machine virt,accel=tcg -cpu max); console=ttyAMA0;;
+  arm64) qemu=(qemu-system-aarch64 -machine virt,accel=tcg -cpu cortex-a72); console="ttyAMA0 earlycon=pl011,mmio32,0x09000000";;
   amd64) qemu=(qemu-system-x86_64 -machine q35,accel=tcg -cpu max); console=ttyS0;;
 esac
+"${qemu[0]}" --version > "$evidence/qemu-version.txt"
 set +e
 timeout --signal=TERM --kill-after=10s 10m "${qemu[@]}" -m 2048 -smp 2 \
-  -nographic -no-reboot -nic none -kernel "$assets/qemu-kernel" \
+  -display none -monitor none -serial "file:$evidence/serial.log" \
+  -no-reboot -nic none -kernel "$assets/qemu-kernel" \
   -initrd "$work/initramfs.cpio" -append "console=$console rdinit=/init panic=-1" \
-  > "$evidence/serial.log" 2>&1
+  < /dev/null > "$evidence/qemu.log" 2>&1
 result=$?
 set -e
-cat "$evidence/serial.log"
+cat "$evidence/qemu.log" "$evidence/serial.log"
 [[ $result = 0 ]] || { echo "QEMU returned $result" >&2; exit 1; }
 ! grep -Fq 'FAIL:' "$evidence/serial.log"
 grep -Fq 'PASS: kernel module enforcement smoke test' "$evidence/serial.log"
