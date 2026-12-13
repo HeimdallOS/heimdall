@@ -39,6 +39,14 @@ if "$root/signing-key.sh" "$tmp/mismatch"; then
   echo 'mismatched key and certificate were accepted' >&2
   exit 1
 fi
+openssl req -new -newkey rsa:2048 -nodes -x509 -sha256 -days 2 \
+  -subj '/CN=unsupported signing key/' -keyout "$tmp/small.key" -out "$tmp/small.pem" 2>/dev/null
+KERNEL_MODULE_SIGNING_PEM="$(cat "$tmp/small.key" "$tmp/small.pem")"
+export KERNEL_MODULE_CERTIFICATE="$tmp/small.pem"
+if "$root/signing-key.sh" "$tmp/unsupported"; then
+  echo 'a key outside the RSA-4096 policy was accepted' >&2
+  exit 1
+fi
 export KERNEL_MODULE_SIGNING_PEM='invalid PEM'
 if "$root/signing-key.sh" "$tmp/invalid"; then
   echo 'invalid secret silently fell back to ephemeral mode' >&2
@@ -48,4 +56,4 @@ if grep -q 'PRIVATE KEY' "$tmp/summary" "$tmp/first/certificate.pem"; then
   echo 'private key was included in public output' >&2
   exit 1
 fi
-echo 'PASS: ephemeral, reuse, permissions, overwrite refusal, mismatch, enrollment and invalid-secret rejection'
+echo 'PASS: ephemeral, reuse, permissions, overwrite refusal, mismatch, enrollment, RSA-4096 policy and invalid-secret rejection'

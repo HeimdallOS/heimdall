@@ -14,6 +14,9 @@ ARG MODULE_CERT_SHA256
 WORKDIR /module
 COPY --from=module /module/v4l2loopback.ko /module/COPYING /module/
 COPY verify-module.py /integration/verify-module.py
+RUN test -f v4l2loopback.ko && test ! -L v4l2loopback.ko && \
+    test -f COPYING && test ! -L COPYING && \
+    llvm-readelf --file-header v4l2loopback.ko > /dev/null
 RUN --network=none --mount=type=secret,id=kernel_key,required=true \
     openssl x509 -in /run/secrets/kernel_key -outform DER -out /tmp/module-cert.der && \
     test "$(sha256sum /tmp/module-cert.der | cut -d ' ' -f 1)" = "$MODULE_CERT_SHA256" && \

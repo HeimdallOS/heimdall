@@ -29,6 +29,10 @@ openssl pkey -in "$key_dir/signing.pem" -passin pass: -check -noout >/dev/null
 openssl x509 -in "$key_dir/signing.pem" -out "$key_dir/certificate.pem"
 openssl x509 -in "$key_dir/certificate.pem" -checkend 86400 -noout >/dev/null
 openssl pkey -in "$key_dir/signing.pem" -passin pass: -pubout > "$key_dir/key.pub"
+if ! LC_ALL=C openssl rsa -pubin -in "$key_dir/key.pub" -text -noout | grep -Fx 'Public-Key: (4096 bit)' >/dev/null; then
+  echo 'module signing requires an RSA-4096 key' >&2
+  exit 1
+fi
 openssl x509 -in "$key_dir/certificate.pem" -pubkey -noout > "$key_dir/cert.pub"
 if ! cmp -s "$key_dir/key.pub" "$key_dir/cert.pub"; then
   echo 'module signing key does not match its certificate' >&2
