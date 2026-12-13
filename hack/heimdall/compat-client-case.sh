@@ -25,13 +25,13 @@ capture() {
 }
 bootstrap() {
   # The authenticated API can answer while the install sequence still runs.
-  # Retry explicit not-ready responses and refused connections during reboot.
+  # Retry explicit readiness preconditions and refused connections during reboot.
   for ((attempt=0; attempt<120; attempt++)); do
     if timeout 30 "${client[@]}" bootstrap > "${directory}/bootstrap.txt" 2>&1; then
       cat "${directory}/bootstrap.txt"
       return 0
     fi
-    if ! grep -Eq 'bootstrap is not available yet|dial tcp .*:50000: connect: connection refused' "${directory}/bootstrap.txt"; then
+    if ! grep -Eq 'bootstrap is not available yet|time is not in sync yet|dial tcp .*:50000: connect: connection refused' "${directory}/bootstrap.txt"; then
       cat "${directory}/bootstrap.txt" >&2
       return 1
     fi
