@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
- "github.com/siderolabs/talos/pkg/machinery/api"
+	"github.com/siderolabs/talos/pkg/machinery/api"
 )
 
 var (

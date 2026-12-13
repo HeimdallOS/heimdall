@@ -9,7 +9,7 @@ func TestInventoryExcludesUnservedSchemas(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
-		id string
+		id     string
 		served bool
 	}{
 		{"api.machine.MachineService", true},
