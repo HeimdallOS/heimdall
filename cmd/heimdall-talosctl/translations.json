@@ -1,0 +1,2366 @@
+[
+  {
+    "flags": {},
+    "path": "",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "apply"
+    ],
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--config-patch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--mode": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "apply-config",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--bgp-addr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-advertise": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-asn": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-interface": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-nat-cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-neighbor-range": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-peer-asn": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-unnumbered": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-vrf-neighbor": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bgp-zebra": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "bgp-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--recover-from": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--recover-skip-hash-check": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "bootstrap",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "cg"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--preset": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--schema-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--skip-cri-resolve": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "cgroups",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--airgapped": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--arch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bad-rtc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-bin-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-bundle-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-cache-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-conf-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-injection-method": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-control-plane": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-worker": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--control-plane-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--custom-cni-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disable-dhcp-hostname": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-block-size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-driver": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-encryption-key-types": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-image-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-preallocate": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dns-domain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-ephemeral": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-state": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-user-volumes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-boot-kernel-args": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-drivers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-on-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-serials": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-tags": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-uefi-search-paths": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-tls-cert-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-tls-key-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--init-node-as-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--initrd-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--install-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv4": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipxe-boot-script": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--iso-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubeprism-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--mtu": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nameservers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--no-masquerade-cidrs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--numa-nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--omni-api-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--primary-disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--provisioner": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-insecure-skip-verify": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-mirror": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-etcd-k8s": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-injecting-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-injecting-extra-cmdline": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-k8s-node-readiness-check": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-kubeconfig": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-unattended-install-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talos-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--uki-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--usb-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--use-vip": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--user-volumes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--vmlinuz-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wireguard-cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-apply-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bgp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bgp-clos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bootloader": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-cluster-discovery": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-firewall": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-init-node": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-iommu": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-ipmi": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-json-logs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubespan": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-lldp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-bandwidth": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-chaos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-jitter": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-latency": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-corrupt": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-loss": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-reorder": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-nfs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-pqc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-siderolink": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-static-endpoints": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-tpm1_2": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-tpm2": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-uefi": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-uuid-hostnames": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--workers": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster create",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--airgapped": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--arch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bad-rtc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-bin-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-bundle-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-cache-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-conf-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-injection-method": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-control-plane": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-worker": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--control-plane-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--custom-cni-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disable-dhcp-hostname": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-block-size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-driver": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-encryption-key-types": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-image-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-preallocate": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dns-domain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-ephemeral": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-state": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-user-volumes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-boot-kernel-args": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-drivers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-on-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-serials": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-tags": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-uefi-search-paths": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-tls-cert-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-tls-key-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--init-node-as-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--initrd-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--install-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv4": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipxe-boot-script": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--iso-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubeprism-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--mtu": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nameservers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--no-masquerade-cidrs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--numa-nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--omni-api-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--primary-disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--provisioner": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-insecure-skip-verify": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-mirror": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-etcd-k8s": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-injecting-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-injecting-extra-cmdline": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-k8s-node-readiness-check": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-kubeconfig": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-unattended-install-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talos-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--uki-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--usb-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--use-vip": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--user-volumes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--vmlinuz-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wireguard-cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-apply-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bgp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bgp-clos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bootloader": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-cluster-discovery": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-firewall": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-init-node": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-iommu": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-ipmi": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-json-logs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubespan": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-lldp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-bandwidth": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-chaos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-jitter": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-latency": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-corrupt": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-loss": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-reorder": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-nfs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-pqc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-siderolink": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-static-endpoints": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-tpm1_2": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-tpm2": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-uefi": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-uuid-hostnames": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--workers": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster create dev",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--airgapped": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--arch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bad-rtc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-bin-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-bundle-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-cache-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-conf-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-injection-method": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-control-plane": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-worker": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--control-plane-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--custom-cni-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disable-dhcp-hostname": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disable-ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-block-size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-driver": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-encryption-key-types": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-image-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-preallocate": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dns-domain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-ephemeral": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-state": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-user-volumes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--exposed-ports": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-boot-kernel-args": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-drivers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-on-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-serials": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-tags": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-uefi-search-paths": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--host-ip": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-tls-cert-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-tls-key-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--init-node-as-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--initrd-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--install-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv4": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipxe-boot-script": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--iso-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubeprism-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--mount": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--mtu": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nameservers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--no-masquerade-cidrs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--numa-nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--omni-api-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--primary-disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--provisioner": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-insecure-skip-verify": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-mirror": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-etcd-k8s": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-injecting-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-injecting-extra-cmdline": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-k8s-node-readiness-check": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-kubeconfig": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-unattended-install-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--subnet": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talos-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig-destination": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--uki-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--usb-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--use-vip": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--user-volumes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--vmlinuz-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wireguard-cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-apply-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bgp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bgp-clos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bootloader": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-cluster-discovery": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-firewall": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-init-node": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-iommu": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-ipmi": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-json-logs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubespan": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-lldp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-bandwidth": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-chaos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-jitter": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-latency": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-corrupt": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-loss": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-reorder": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-nfs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-pqc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-siderolink": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-static-endpoints": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-tpm1_2": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-tpm2": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-uefi": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-uuid-hostnames": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--workers": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster create docker",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--airgapped": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--arch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--bad-rtc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-bin-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-bundle-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-cache-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cni-conf-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-injection-method": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-control-plane": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-worker": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--control-plane-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cpus-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--custom-cni-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disable-dhcp-hostname": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-block-size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-driver": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-encryption-key-types": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-image-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disk-preallocate": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dns-domain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-ephemeral": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-state": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-user-volumes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-boot-kernel-args": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-drivers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-on-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-serials": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-disks-tags": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--extra-uefi-search-paths": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-tls-cert-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-tls-key-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-factory-auth": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-factory-url": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--init-node-as-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--initrd-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--install-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv4": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipxe-boot-script": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--iso-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubeprism-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory-controlplanes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--memory-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--mtu": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nameservers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--no-masquerade-cidrs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--numa-nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--omni-api-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--presets": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--primary-disks": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--provisioner": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-insecure-skip-verify": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-mirror": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--schematic-id": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-etcd-k8s": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-injecting-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-injecting-extra-cmdline": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-k8s-node-readiness-check": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-kubeconfig": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-unattended-install-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talos-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig-destination": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--uki-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--usb-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--use-vip": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--user-volumes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--vmlinuz-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wireguard-cidr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-apply-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bgp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bgp-clos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-bootloader": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-cluster-discovery": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-firewall": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-init-node": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-iommu": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-ipmi": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-json-logs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubespan": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-lldp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-bandwidth": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-chaos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-jitter": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-latency": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-corrupt": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-loss": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-network-packet-reorder": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-nfs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-pqc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-siderolink": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-static-endpoints": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-tpm1_2": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-tpm2": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-uefi": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-uuid-hostnames": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--workers": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster create qemu",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--provisioner": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--save-cluster-logs-archive-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--save-support-archive-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster destroy",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--follow": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster logs",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--node": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster reboot",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--provisioner": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster show",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--remote-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "cluster sync",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--ca": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--crt": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--key": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config add",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "use-context"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config context",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "get-contexts"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config contexts",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "endpoints"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config endpoint",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config info",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config merge",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--crt-ttl": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--roles": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config new",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "nodes"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config node",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config proxy-url",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--noconfirm": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "config remove",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "conformance",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "k8s"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--mode": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "conformance kubernetes",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "c"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--kubernetes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--use-cri": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "containers",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "cp"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "copy",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--control-plane-nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--init-node": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--worker-nodes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "crashdump",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--update-interval": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "dashboard",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--args": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "debug",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {},
+    "path": "debug-tool",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--advertised-address": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--allow-ip-connect": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--https-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--https-proxy-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--https-reverse-proxy-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--https-reverse-proxy-target": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--inject-http-proxy": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--proxy-port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--use-secure-proxy": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "debug-tool air-gapped",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--addr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--interface": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipxe-next-handler": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state-path": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "dhcpd-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "diag",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--ipv4": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--server-name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--source": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "diag http",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--count": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--interface": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--interval": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv4": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--size": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--source": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ttl": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "diag ping",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--all": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--server": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--type": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "diag resolve",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--icmp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--interface": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv4": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--max-hops": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--port": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--queries": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--source": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "diag traceroute",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "df"
+    ],
+    "flags": {
+      "--bytes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--inodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "diskfree",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "disks",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--follow": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--tail": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "dmesg",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--addr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--resolv-conf": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "dnsd-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cli": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "docs",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--mode": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "edit",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd alarm",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd alarm disarm",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd alarm list",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd defrag",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd downgrade",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd downgrade cancel",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd downgrade enable",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd downgrade validate",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd forfeit-leadership",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd leave",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd members"
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd remove-member",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd snapshot",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "etcd status",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--actor-id": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--duration": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--since": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--tail": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "events",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--force": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "gen",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--additional-sans": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-control-plane": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-worker": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dns-domain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--in-cluster-discovery": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--install-disk": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--install-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output-types": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-mirror": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-k8s-etcd": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talos-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-cluster-discovery": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-docs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-etcd": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-examples": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubernetes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubespan": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-pqc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-secrets": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "gen config",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--from-controlplane-config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--from-kubernetes-pki": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes-bootstrap-token": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talos-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-etcd": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubernetes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-pqc": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "gen secrets",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "gen secureboot",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--enrolled-certificate": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--include-well-known-uefi-certs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--signing-certificate": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--signing-key": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "gen secureboot database",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "gen secureboot pcr",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--common-name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "gen secureboot uki",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "g"
+    ],
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "",
+      "--output": "",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--watch": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "get"
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--control-plane-nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--init-node": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--k8s-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--run-e2e": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--server": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--wait-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--worker-nodes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "health",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "images"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "image",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--advertised-address": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--advertised-name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--tls-ca-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--tls-cert-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--tls-key-file": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "image cache-cert-gen",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cosign-signatures": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-cache-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-layer-cache-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--images": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--layout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--platform": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "image cache-create",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--address": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--image-cache-path": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--mirror": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--tls-cert-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--tls-key-file": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "image cache-serve",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--installer-tag": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-and-user": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talos-tag": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "image integration",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "default"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--coredns-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--etcd-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--flannel-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--k8s-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kube-network-policies-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "image k8s-bundle",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "l",
+      "ls"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "image list",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "p"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "image pull",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "rm"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "image remove",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--extensions": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--overlays": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "image talos-bundle",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {},
+    "path": "inject",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "tsa"
+    ],
+    "flags": {
+      "--file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--roles": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "inject serviceaccount",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "inspect",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--with-resources": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "inspect dependencies",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "interfaces",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--addr": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "json-logs-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--kms-addr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kms-key": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "kms-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--force-context-name": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--merge": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "kubeconfig",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "ls"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--depth": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--humanize": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--long": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--recurse": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--type": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "list",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--bridge": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "lldp-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--loadbalancer-addr": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--loadbalancer-ports": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--loadbalancer-upstreams": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "loadbalancer-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--follow": "",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--kind": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--tail": "",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--use-cri": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "logs"
+  },
+  {
+    "aliases": [
+      "mc"
+    ],
+    "flags": {},
+    "path": "machineconfig",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--additional-sans": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-control-plane": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--config-patch-worker": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dns-domain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--in-cluster-discovery": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--install-disk": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--install-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output-dir": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output-types": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--registry-mirror": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-k8s-etcd": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talos-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-cluster-discovery": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-docs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-etcd": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-examples": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubernetes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-kubespan": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-pqc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-secrets": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "machineconfig gen",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--output": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--patch": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "machineconfig patch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "m",
+      "free"
+    ],
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--verbose": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "memory",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "meta",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "meta delete",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "meta write",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "mount"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "mounts",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "ss"
+    ],
+    "flags": {
+      "--all": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--extend": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv4": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--ipv6": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--listening": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--pods": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--programs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--raw": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--tcp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--timers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--udp": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--udplite": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--verbose": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "netstat",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--bind-address": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--port": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "nfs-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--mode": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--patch": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--patch-file": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "patch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "tcpdump"
+    ],
+    "flags": {
+      "--bpf-filter": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--duration": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--interface": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--promiscuous": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--snaplen": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "pcap",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "p",
+      "ps"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--sort": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "processes",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {},
+    "path": "qemu-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "cat"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "read",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "",
+      "--debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--drain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--drain-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--mode": "",
+      "--nodes": "",
+      "--progress": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "reboot"
+  },
+  {
+    "flags": {
+      "--listen": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--state-dir": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "remote-provision-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "",
+      "--debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--force-quorum-loss": "",
+      "--graceful": "",
+      "--nodes": "",
+      "--reboot": "",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--system-labels-to-wipe": "",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--user-disks-to-wipe": "",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wipe-mode": "",
+      "--yes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "reset"
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--kubernetes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--use-cri": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "restart",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--drain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--drain-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--k8s-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--progress": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "rollback",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--control-plane-nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--etcd": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--init-node": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--k8s-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubernetes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talos": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--with-docs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-examples": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-pqc": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--worker-nodes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "rotate-ca",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "route"
+    ],
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "routes",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "services"
+    ],
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "service"
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "shutdown",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--event-sink-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--log-receiver-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--predefined-pair": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--sidero-link-api-cert": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--sidero-link-api-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--sidero-link-api-key": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--sidero-link-join-token": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--sidero-link-wireguard-endpoint": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "siderolink-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--kubernetes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--use-cri": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "stats",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encrypt-to": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encryption-no-default-recipients": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--encryption-recipients": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--no-encryption": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--num-workers": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--output": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--verbose": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "support",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--check": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "time",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--debug": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--drain": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--drain-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--image-factory-host": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--k8s-endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--legacy": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--namespace": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--no-reboot": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--preserve": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--progress": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--reboot-mode": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--schematic-id": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--secure-boot": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--stage": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talos-version": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--wait": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "upgrade",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--apiserver-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--controller-manager-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoint": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--from": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--kubelet-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--manifests-force": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--manifests-inventory-policy": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--manifests-no-prune": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--manifests-reconcile-timeout": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--pre-pull-images": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--proxy-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--scheduler-image": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--to": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--upgrade-kubelet": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-docs": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--with-examples": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "upgrade-k8s",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "aliases": [
+      "du"
+    ],
+    "flags": {
+      "--all": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--depth": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--humanize": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--threshold": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "usage",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--config": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--mode": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--strict": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "validate",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--client": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--json": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--short": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
+    },
+    "path": "version",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--bin": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--virtiofs": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "virtiofsd-launch",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--yes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "wipe",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--drop-partition": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--method": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--skip-secondary-check": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--skip-volume-check": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--yes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "wipe disk",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--yes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "wipe lv",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--yes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "wipe md",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--yes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "wipe pv",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  },
+  {
+    "flags": {
+      "--cert-fingerprint": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--cluster": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--context": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--dry-run": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--insecure": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--nodes": "This option has no translation; use the upstream talosctl when this option is required.",
+      "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
+      "--yes": "This option has no translation; use the upstream talosctl when this option is required."
+    },
+    "path": "wipe vg",
+    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+  }
+]
