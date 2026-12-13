@@ -81,12 +81,12 @@ def report(summaries_dir: str, commit: str, runs: list, version: str, fixed: lis
         suites.append({
             "name": f"security stand / {s['line']} / attacker agent",
             "status": agent_status,
-            "passed": s["agent_attempts"] if s["agent_ran"] else None,
+            "passed": None,
             "failed": None,
             "skipped": None,
-            "unit": "attack attempts" if s["agent_ran"] else "",
+            "unit": "",
             "link": runs[0] if runs else None,
-            "notes": (f"Agent exit status: {s.get('agent_exit_status')}; 124 means the time budget ended. "
+            "notes": (f"{s['agent_attempts']} recorded attempts. Agent exit status: {s.get('agent_exit_status')}; 124 means the time budget ended. "
                       "Counts may be partial; findings are in the open findings above."
                       if s["agent_ran"] else "The attacker agent did not run in this round."),
         })

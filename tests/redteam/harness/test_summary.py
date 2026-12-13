@@ -34,6 +34,7 @@ class SummaryTests(unittest.TestCase):
                 self.assertEqual(suites[0]["status"], "failed")
                 self.assertEqual(suites[0]["failed"], 1)
                 self.assertEqual(suites[1]["status"], expected)
+                self.assertIsNone(suites[1]["passed"])
 
 
 if __name__ == "__main__":
