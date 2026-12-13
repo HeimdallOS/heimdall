@@ -9,14 +9,6 @@ import sys
 
 import yaml
 
-HEADER = """#!/bin/bash
-# Derived from siderolabs/pkgs kernel recipes; keep MPL-2.0 notices.
-# SPDX-License-Identifier: MPL-2.0
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. See upstream/LICENSE.
-set -euo pipefail
-"""
-
 
 def render(context, arch, name):
     path = context / "upstream/kernel" / name / "pkg.yaml"
@@ -31,7 +23,14 @@ def render(context, arch, name):
     # SBOM version is resolved by upstream bldr, not by the shell renderer.
     recipe = recipe.replace("{{ .linux_version }}", "upstream")
     data = yaml.safe_load(recipe)
-    output = HEADER
+    header = """#!/bin/bash
+    # Derived from siderolabs/pkgs kernel recipes; keep MPL-2.0 notices.
+    # SPDX-License-Identifier: MPL-2.0
+    # This Source Code Form is subject to the terms of the Mozilla Public
+    # License, v. 2.0. See upstream/LICENSE.
+    set -euo pipefail
+    """
+    output = header
     for step in data["steps"]:
         for key, value in step.get("env", {}).items():
             output += f"export {key}={shlex.quote(str(value))}\n"
