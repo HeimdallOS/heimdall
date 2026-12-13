@@ -23,37 +23,39 @@ const apiPath = "/apis/node.heimdallos.dev/v1alpha1/"
 var nodeNamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$`)
 
 type invocation struct {
-	Program string
-	Args []string
-	Body string
+	Program      string
+	Args         []string
+	Body         string
 	InputCommand string
 }
 
 type options struct {
-	context  string
-	nodes    []string
-	output   string
-	follow   bool
-	tail     int
-	mode     string
-	dryRun   bool
-	confirm  string
-	graceful bool
-	reboot   bool
-	quorum   bool
-	labels   []string
-	disks    []string
-	file string
-	image string
-	preserve bool
-	stage bool
-	force bool
+	context    string
+	nodes      []string
+	output     string
+	follow     bool
+	tail       int
+	mode       string
+	dryRun     bool
+	confirm    string
+	graceful   bool
+	reboot     bool
+	quorum     bool
+	labels     []string
+	disks      []string
+	file       string
+	image      string
+	preserve   bool
+	stage      bool
+	force      bool
 	tryTimeout string
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if call, ok, err := delegation(args); ok {
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		return printAndExecute(ctx, call, stdin, stdout, stderr)
 	}
 	root, err := commandTree(func(cmd *cobra.Command, path string, opts *options, operands []string) error {
@@ -76,12 +78,16 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 }
 
 func printAndExecute(ctx context.Context, call invocation, stdin io.Reader, stdout, stderr io.Writer) error {
-	if _, err := fmt.Fprintln(stderr, display(call)); err != nil { return fmt.Errorf("printing equivalent command: %w", err) }
+	if _, err := fmt.Fprintln(stderr, display(call)); err != nil {
+		return fmt.Errorf("printing equivalent command: %w", err)
+	}
 	return execute(ctx, call, stdin, stdout, stderr)
 }
 
 func program(call invocation) string {
-	if call.Program != "" { return call.Program }
+	if call.Program != "" {
+		return call.Program
+	}
 	return "kubectl"
 }
 
