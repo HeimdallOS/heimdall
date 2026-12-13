@@ -100,6 +100,34 @@ class GitHistory(unittest.TestCase):
             self.assertEqual(sync.proposed_commits("HEAD"), {"pending"})
 
 
+    def test_patch_tags_form_distinct_batches(self):
+        first = self.commit("one", "one\n")
+        sync.git("tag", "upstream/v1.15.1", cwd=self.cwd)
+        second = self.commit("two", "two\n")
+        sync.git("tag", "upstream/v1.15.2", cwd=self.cwd)
+        original_git, original_command = sync.git, sync.command
+        def run(*args, **kwargs):
+            kwargs.setdefault("cwd", self.cwd)
+            return original_command(*args, **kwargs)
+        with patch.object(sync, "command", side_effect=run):
+            groups = sync.batches("release-1.15", self.fork, [{"sha": first}, {"sha": second}])
+        self.assertEqual(groups, [("v1.15.1", [{"sha": first}]), ("v1.15.2", [{"sha": second}])])
+
+    def test_pending_branch_can_retry_failed_pr_creation(self):
+        batch, lane = "v1.15.1", "clean"
+        row = dict(sha="upstream", status="applied", subject="fix", reason="picked", files=[])
+        sha = self.commit(f"{sync.STATE}/{batch}-{lane}.json", json.dumps({"commits": [row]}))
+        sync.git("update-ref", f"refs/remotes/origin/upstream-sync/{batch}-{lane}", sha, cwd=self.cwd)
+        original_command = sync.command
+        def run(*args, **kwargs):
+            kwargs.setdefault("cwd", self.cwd)
+            return original_command(*args, **kwargs)
+        with patch.object(sync, "command", side_effect=run), patch.object(sync, "publish", return_value="PR") as publish:
+            self.assertEqual(sync.propose("HeimdallOS/heimdall", "main", batch,
+                             [dict(row, status="already-proposed")], lane, self.policy), "PR")
+        self.assertIn("**applied**", publish.call_args.args[4])
+
+
 class Publishing(unittest.TestCase):
     def test_policy_denial_creates_issue_with_compare_and_body(self):
         denied = subprocess.CalledProcessError(1, "gh", stderr="GitHub Actions is not permitted to create pull requests")
