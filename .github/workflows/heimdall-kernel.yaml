@@ -53,7 +53,7 @@ jobs:
           LABEL org.heimdallos.kernel.certificate-sha256="${CERTIFICATE}"
           COPY --from=original /rootfs/usr/lib/modules/ /rootfs/usr/lib/modules/
           COPY --from=original /rootfs/usr/share/licenses/v4l2loopback/COPYING /rootfs/usr/local/share/licenses/v4l2loopback/COPYING
-          COPY --from=original /manifest.yaml /module-signing.pem /kernel.release /
+          COPY --from=original /manifest.yaml /
           DOCKERFILE
           tag="ghcr.io/heimdallos/extensions/v4l2loopback:layoutfix-${GITHUB_SHA}-arm64-${GITHUB_RUN_ID}"
           docker buildx build "$RUNNER_TEMP/repack" --build-arg ORIGINAL="$ORIGINAL" --build-arg CERTIFICATE="$certificate" --tag "$tag" --load
@@ -65,7 +65,7 @@ jobs:
             docker cp "repack-${side}-${GITHUB_RUN_ID}:/rootfs/usr/lib/modules" "$RUNNER_TEMP/repack/$side"
           done
           diff -qr "$RUNNER_TEMP/repack/before" "$RUNNER_TEMP/repack/after" | tee evidence/module-comparison.txt
-          docker cp "repack-after-${GITHUB_RUN_ID}:/module-signing.pem" evidence/module-signing.pem
+          docker cp "repack-before-${GITHUB_RUN_ID}:/module-signing.pem" evidence/module-signing.pem
           module=$(find "$RUNNER_TEMP/repack/after" -name v4l2loopback.ko -print -quit)
           python3 hack/heimdall/kernel/verify-module.py "$module" evidence/module-signing.pem | tee evidence/module-signature.txt
           docker push "$tag"
@@ -76,7 +76,7 @@ jobs:
           printf '%s\n' "$ORIGINAL" > evidence/original-image.txt
           printf '%s\n' "$reference" > evidence/image-reference.txt
           cp "$RUNNER_TEMP/repack/Dockerfile" evidence/layout.Dockerfile
-          echo 'Only the GPL notice path changed; module bytes and their signature are identical. No module private key was used.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'The GPL notice uses the permitted prefix and top-level metadata is omitted from the extension; module bytes and their signature are identical. No module private key was used.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
