@@ -19,6 +19,12 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - name: build client
         run: make talosctl
+      - name: install recording tool
+        run: |
+          if ! command -v asciinema >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y asciinema
+          fi
       - name: fetch release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,10 +47,18 @@ jobs:
           mv talosctl-cni-bundle-amd64.tar.gz ..
       - name: validate and apply corpus
         run: |
-          sudo env TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" \
-            COMPAT_ASSETS="${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}" \
-            COMPAT_ACCEPTOR="${GITHUB_WORKSPACE}/hack/heimdall/compat-accept.sh" \
-            bash hack/heimdall/compat-corpus.sh
+          export TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64"
+          export COMPAT_ASSETS="${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"
+          export COMPAT_ACCEPTOR="${GITHUB_WORKSPACE}/hack/heimdall/compat-accept.sh"
+          asciinema rec --overwrite --command \
+            'sudo --preserve-env=TALOSCTL,COMPAT_ASSETS,COMPAT_ACCEPTOR bash hack/heimdall/compat-corpus.sh' \
+            "${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.cast"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility-recording
+          path: ${{ runner.temp }}/compat-${{ github.run_id }}.cast
+          if-no-files-found: warn
       - name: remove downloaded assets
         if: always()
         run: rm -rf "${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"
