@@ -31,7 +31,7 @@ bootstrap() {
       cat "${directory}/bootstrap.txt"
       return 0
     fi
-    if ! grep -Eq 'bootstrap is not available yet|time is not in sync yet|dial tcp .*:50000: connect: connection refused' "${directory}/bootstrap.txt"; then
+    if ! grep -Eq 'bootstrap is not available yet|time is not in sync yet|etcd is not ready yet|bootstrap is not allowed during unattended install|dial tcp .*:50000: connect: connection refused' "${directory}/bootstrap.txt"; then
       cat "${directory}/bootstrap.txt" >&2
       return 1
     fi
