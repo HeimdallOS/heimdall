@@ -57,7 +57,12 @@ jobs:
           printf '%s\n' "$KERNEL_RELEASE" > evidence/kernel.release
       - name: Build the native imager with our kernel
         run: |
-          make docker-imager DEST="$RUNNER_TEMP" PKG_KERNEL="$KERNEL_IMAGE" PKG_GRUB="ghcr.io/siderolabs/grub@sha256:008200f8844f8d749bd78b3dddc43881858e771f4429f99040962dffef521e59" PLATFORM=linux/arm64 INSTALLER_ARCH=targetarch TAG="v1.15.0-kernel.${GITHUB_RUN_ID}" IMAGE_TAG_OUT="kernel-${GITHUB_RUN_ID}" REGISTRY_AND_USERNAME=ghcr.io/heimdallos
+          make docker-imager DEST="$RUNNER_TEMP" \
+            PKG_KERNEL="$KERNEL_IMAGE" \
+            PKG_GRUB="ghcr.io/siderolabs/grub@sha256:008200f8844f8d749bd78b3dddc43881858e771f4429f99040962dffef521e59" \
+            PLATFORM=linux/arm64 INSTALLER_ARCH=targetarch \
+            TAG="v1.15.0-kernel.${GITHUB_RUN_ID}" IMAGE_TAG_OUT="kernel-${GITHUB_RUN_ID}" \
+            REGISTRY_AND_USERNAME=ghcr.io/heimdallos
           docker load -i "$RUNNER_TEMP/imager.tar"
       - name: Fetch the optional extension by digest
         if: inputs.extension != ''
