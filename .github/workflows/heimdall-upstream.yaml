@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: heimdall-upstream
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Upstream branch (all runs both supported sources serially)
+        type: choice
+        options: [all, main, release-1.15]
+        default: all
+      dry_run:
+        description: Classify without publishing branches, PRs or issues
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - hack/heimdall/upstream/**
+      - .github/workflows/heimdall-upstream.yaml
+permissions:
+  contents: read
+concurrency:
+  group: heimdall-upstream-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'publish' }}
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Unit tests
+        run: python3 -m unittest discover -s hack/heimdall/upstream -p 'test_*.py' -v
+      - name: Discover and propose
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ inputs.branch || 'all' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+        run: |
+          git config user.name 'HeimdallOS upstream bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gh auth setup-git
+          branches=("${SOURCE_BRANCH}")
+          if [[ "${SOURCE_BRANCH}" == all ]]; then branches=(release-1.15 main); fi
+          options=()
+          if [[ "${DRY_RUN}" == true ]]; then options+=(--dry-run); fi
+          for branch in "${branches[@]}"; do
+            python3 hack/heimdall/upstream/sync.py --branch "${branch}" "${options[@]}" --output "upstream-${branch}.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request'
+        with:
+          name: upstream-sync-results
+          path: upstream-*.json
