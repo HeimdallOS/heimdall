@@ -3,7 +3,8 @@
 #
 # Builds a HeimdallOS release, boots it in QEMU and runs the short
 # integration tests, then publishes the images to ghcr.io/heimdallos, signs
-# them and creates a GitHub release. Nothing is published if the tests fail.
+# them, then checks full conformance before creating a GitHub release.
+# Conformance gates GitHub release publication; the image push has already completed.
 #
 # A pushed v* tag publishes the release. A manual run builds the version
 # given as input and creates a draft release, which a maintainer can delete
@@ -275,11 +276,24 @@ jobs:
             echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
           fi
 
-  release:
+  compliance:
     needs: build-test-publish
+    uses: ./.github/workflows/heimdall-compliance.yaml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      version: ${{ needs.build-test-publish.outputs.version }}
+      commit: ${{ needs.build-test-publish.outputs.commit }}
+      backend: hydrophone
+      mode: full
+
+  release:
+    needs: [build-test-publish, compliance]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     env:
       COMMIT: ${{ needs.build-test-publish.outputs.commit }}
     steps:
@@ -294,11 +308,47 @@ jobs:
         with:
           name: release-files
           path: release-files
+      - name: download conformance test logs
+        uses: actions/download-artifact@v4
+        with:
+          name: kubernetes-conformance-results
+          path: conformance-results
+      - name: package and sign conformance test logs
+        env:
+          VERSION: ${{ needs.build-test-publish.outputs.version }}
+          COSIGN_YES: "true"
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/conformance-bin"
+          test -n "$(find conformance-results -type f -name e2e.log -size +0c -print -quit)"
+          test -n "$(find conformance-results -type f -name 'junit*.xml' -size +0c -print -quit)"
+          archive="heimdallos-conformance-${VERSION}.tar.gz"
+          tar -czf "release-files/${archive}" -C conformance-results .
+          (
+            cd release-files
+            sha256sum "${archive}" >> sha256sum.txt
+            sha512sum "${archive}" >> sha512sum.txt
+            for file in "${archive}" sha256sum.txt sha512sum.txt; do
+              "${GITHUB_WORKSPACE}/hack/heimdall/retry.sh" "${RUNNER_TEMP}/conformance-bin/cosign" sign-blob \
+                --bundle "${file}.bundle" "${file}" > /dev/null
+            done
+          )
       - name: write the release notes
         env:
           VERSION: ${{ needs.build-test-publish.outputs.version }}
         run: |
           hack/heimdall/release-notes.sh "${VERSION}" "${COMMIT}" release-files/images.txt > release-notes.md
+          cat >> release-notes.md <<EOF
+
+          ## Compliance test results
+
+          Full conformance must pass before this release is created. The
+          \`heimdallos-conformance-${VERSION}.tar.gz\` asset contains the e2e log
+          and JUnit results, with its verification bundle alongside it.
+          [Test reports for this version](https://heimdallos.github.io/reports/#v-${VERSION}) is updated
+          through a report pull request after the workflow completes.
+          [Workflow logs](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})
+          remain available while that report is being published.
+          EOF
           cat release-notes.md
       - name: create the release
         env:

@@ -7,7 +7,7 @@
 # The results are saved as JSON artifacts and summarised on the job page; the
 # website imports them into a report at https://heimdallos.github.io/reports/.
 #
-# The workflow runs after successful releases, weekly on edge, and by hand.
+# Release publication calls this workflow as a gate; it also runs weekly on edge and by hand.
 name: compliance
 defaults:
   run:
@@ -38,17 +38,29 @@ defaults:
         options:
           - full
           - quick
-  workflow_run:
-    workflows:
-      - release
-    types:
-      - completed
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      commit:
+        type: string
+        required: true
+      installer:
+        type: string
+        default: ""
+      backend:
+        type: string
+        default: hydrophone
+      mode:
+        type: string
+        default: full
   schedule:
     - cron: "0 1 * * 0"
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}
+  group: heimdall-compliance
   cancel-in-progress: false
 env:
   BUILDER: heimdall-release
@@ -69,7 +81,6 @@ jobs:
           for file in hack/heimdall/compliance/*.sh; do bash -n "${file}"; done
   compliance:
     needs: check-evidence
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 480
     permissions:
@@ -107,8 +118,6 @@ jobs:
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_BACKEND: ${{ inputs.backend }}
           INPUT_MODE: ${{ inputs.mode }}
-          RELEASE_REF: ${{ github.event.workflow_run.head_branch }}
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           version="${INPUT_VERSION}"
           commit="${INPUT_COMMIT}"
@@ -117,12 +126,6 @@ jobs:
           [[ "${mode}" != quick ]] || backend=sonobuoy
 
           case "${GITHUB_EVENT_NAME}" in
-            workflow_run)
-              # A tag push names the version; a manual release run does not,
-              # and its images are the newest tag in the registry.
-              [[ "${RELEASE_REF}" =~ ^v[0-9] ]] && version="${RELEASE_REF}"
-              commit="${RELEASE_SHA}"
-              ;;
             schedule)
               version="$(crane ls ghcr.io/heimdallos/installer | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-edge\.' | sort -V | tail -n 1)"
               [[ -n "${version}" ]] || { echo "No edge image found" >&2; exit 1; }
