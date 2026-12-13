@@ -5,6 +5,7 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 # shellcheck source=../../../kernel/upstream.env
 source "$root/kernel/upstream.env"
+export KERNEL_TOOLS_IMAGE KERNEL_LLVM_IMAGE KERNEL_BLDR_IMAGE
 work=${1:?usage: prepare-source.sh <new build context> <amd64|arm64>}
 arch=${2:?missing architecture}
 [[ $arch == amd64 || $arch == arm64 ]] || exit 2
