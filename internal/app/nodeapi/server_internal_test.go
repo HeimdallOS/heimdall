@@ -9,9 +9,11 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -48,6 +50,8 @@ type fakeMachine struct {
 	st state.State
 
 	etcdMembers []*machineapi.EtcdMember
+	// downURLs are the etcd client URLs of members that do not answer
+	downURLs []string
 
 	mu       sync.Mutex
 	reboots  []*machineapi.RebootRequest
@@ -71,6 +75,14 @@ func (m *fakeMachine) ServiceLog(id string, _ bool, _ int) (io.ReadCloser, error
 
 func (m *fakeMachine) EtcdMembers(context.Context) ([]*machineapi.EtcdMember, error) {
 	return m.etcdMembers, nil
+}
+
+func (m *fakeMachine) EtcdMemberStatus(_ context.Context, clientURL string) error {
+	if slices.Contains(m.downURLs, clientURL) {
+		return errors.New("context deadline exceeded")
+	}
+
+	return nil
 }
 
 func (m *fakeMachine) Reboot(_ context.Context, req *machineapi.RebootRequest) (string, error) {
@@ -474,7 +486,11 @@ func TestAggregated(t *testing.T) {
 
 	node := newNode(t, "cp-1", machine.TypeControlPlane)
 	node.makeControlPlane(t, "cp-1", "cp-2", "cp-3")
-	node.etcdMembers = []*machineapi.EtcdMember{{Id: 1, Hostname: "cp-1"}, {Id: 2, Hostname: "cp-2"}, {Id: 3, Hostname: "cp-3"}}
+	node.etcdMembers = []*machineapi.EtcdMember{
+		{Id: 1, Hostname: "cp-1", ClientUrls: []string{"https://10.5.0.2:2379"}},
+		{Id: 2, Hostname: "cp-2", ClientUrls: []string{"https://10.5.0.3:2379"}},
+		{Id: 3, Hostname: "cp-3", ClientUrls: []string{"https://10.5.0.4:2379"}},
+	}
 
 	s := NewServer(node, zaptest.NewLogger(t))
 	cluster := fakeCluster("cp-1")
@@ -514,6 +530,34 @@ func TestAggregated(t *testing.T) {
 
 	w = serve(t, s, r)
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+// TestResetRefusedWhenAnotherMemberIsDown: a member whose node does not answer
+// stays in the etcd member list, but it no longer counts for quorum.
+func TestResetRefusedWhenAnotherMemberIsDown(t *testing.T) {
+	t.Parallel()
+
+	node := newNode(t, "cp-1", machine.TypeControlPlane)
+	node.makeControlPlane(t, "cp-1", "cp-2", "cp-3")
+	node.etcdMembers = []*machineapi.EtcdMember{
+		{Id: 1, Hostname: "cp-1", ClientUrls: []string{"https://10.5.0.2:2379"}},
+		{Id: 2, Hostname: "cp-2", ClientUrls: []string{"https://10.5.0.3:2379"}},
+		{Id: 3, Hostname: "cp-3", ClientUrls: []string{"https://10.5.0.4:2379"}},
+	}
+
+	s := NewServer(node, zaptest.NewLogger(t))
+	path := "/apis/" + GroupVersion + "/resets?dryRun=All"
+	body := resetBody(`"nodeName":"cp-1","confirmNodeName":"cp-1"`)
+
+	w := serve(t, s, nodeRequest(http.MethodPost, path, "os:admin", body))
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	node.downURLs = []string{"https://10.5.0.3:2379"}
+
+	w = serve(t, s, nodeRequest(http.MethodPost, path, "os:admin", body))
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "etcd would keep 1 of 3 members (cp-2 already does not answer)")
+	assert.Empty(t, node.resets)
 }
 
 func TestNames(t *testing.T) {
