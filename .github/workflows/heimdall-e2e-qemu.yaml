@@ -144,6 +144,8 @@ jobs:
         run: |
           docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
           df -h /
+      - name: install the terminal recorder
+        run: command -v asciinema >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema; }
       - name: boot a QEMU cluster and run the short integration tests
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
@@ -168,9 +170,8 @@ jobs:
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
-          # After the integration tests of the qemu suite, manage the cluster
-          # with kubectl through the node.heimdallos.dev API.
-          WITH_TEST: hack/heimdall/e2e-nodeapi.sh
+          # Record OS identity, then manage the qemu cluster through the node API.
+          WITH_TEST: hack/heimdall/e2e-branding.sh
         run: hack/heimdall/e2e-qemu.sh "${SUITE}"
       - name: collect the cluster logs
         if: always()
@@ -179,6 +180,7 @@ jobs:
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/branding.cast logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()

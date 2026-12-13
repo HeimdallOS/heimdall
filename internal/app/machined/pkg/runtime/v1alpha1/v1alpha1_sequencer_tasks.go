@@ -71,6 +71,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 	resourceruntime "github.com/siderolabs/talos/pkg/machinery/resources/runtime"
 	resourcev1alpha1 "github.com/siderolabs/talos/pkg/machinery/resources/v1alpha1"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 	"github.com/siderolabs/talos/pkg/minimal"
 )
 
@@ -157,7 +158,7 @@ func MemorySizeCheck(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) 
 		switch memTotal := pointer.SafeDeref(info.MemTotal) * humanize.KiByte; {
 		case memTotal < minimum:
 			logger.Println("WARNING: memory size is less than recommended")
-			logger.Println("WARNING: Talos may not work properly")
+			logger.Printf("WARNING: %s may not work properly", version.Name)
 			logger.Println("WARNING: minimum memory size is", minimum/humanize.MiByte, "MiB")
 			logger.Println("WARNING: recommended memory size is", recommended/humanize.MiByte, "MiB")
 			logger.Println("WARNING: current total memory size is", memTotal/humanize.MiByte, "MiB")
@@ -202,7 +203,7 @@ func DiskSizeCheck(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 
 		if minimum := minimal.DiskSize(); diskSize < minimum {
 			logger.Println("WARNING: disk size is less than recommended")
-			logger.Println("WARNING: Talos may not work properly")
+			logger.Printf("WARNING: %s may not work properly", version.Name)
 			logger.Println("WARNING: minimum recommended disk size is", minimum/humanize.MiByte, "MiB")
 			logger.Println("WARNING: current total disk size is", diskSize/humanize.MiByte, "MiB")
 		} else {
@@ -342,7 +343,7 @@ func StartAllServices(runtime.Sequence, any) (runtime.TaskExecutionFunc, string)
 			r.State().Platform(),
 			platform.Event{
 				Type:    platform.EventTypeActivate,
-				Message: "Talos is ready for user interaction.",
+				Message: version.Name + " is ready for user interaction.",
 			},
 		)
 
@@ -1345,7 +1346,7 @@ func Reboot(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 			r.State().Platform(),
 			platform.Event{
 				Type:    platform.EventTypeRebooted,
-				Message: "Talos rebooted.",
+				Message: version.Name + " rebooted.",
 			},
 		)
 
@@ -1382,7 +1383,7 @@ func haltIfInstalled(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) 
 		defer timer.Stop()
 
 		for {
-			logger.Printf("Talos is already installed to disk but booted from another media and %s kernel parameter is set. Please reboot from the disk.", constants.KernelParamHaltIfInstalled)
+			logger.Printf("%s is already installed to disk but booted from another media and %s kernel parameter is set. Please reboot from the disk.", version.Name, constants.KernelParamHaltIfInstalled)
 
 			select {
 			case <-timer.C:
@@ -1580,7 +1581,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 				return err
 			}
 
-			logger.Printf("installing Talos to disk %s", disk)
+			logger.Printf("installing %s to disk %s", version.Name, disk)
 
 			err = install.RunInstallerContainer(
 				disk,
@@ -1600,7 +1601,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 					r.State().Platform(),
 					platform.Event{
 						Type:    platform.EventTypeFailure,
-						Message: "Talos install failed.",
+						Message: version.Name + " install failed.",
 						Error:   err,
 					},
 				)
@@ -1613,7 +1614,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 				r.State().Platform(),
 				platform.Event{
 					Type:    platform.EventTypeInstalled,
-					Message: "Talos installed successfully.",
+					Message: version.Name + " installed successfully.",
 				},
 			)
 
@@ -1665,7 +1666,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 					r.State().Platform(),
 					platform.Event{
 						Type:    platform.EventTypeFailure,
-						Message: "Talos staged upgrade failed.",
+						Message: version.Name + " staged upgrade failed.",
 						Error:   err,
 					},
 				)
@@ -1681,7 +1682,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 				r.State().Platform(),
 				platform.Event{
 					Type:    platform.EventTypeUpgraded,
-					Message: "Talos staged upgrade successful.",
+					Message: version.Name + " staged upgrade successful.",
 				},
 			)
 

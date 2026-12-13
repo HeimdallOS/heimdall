@@ -8787,7 +8787,7 @@ categories:
       goType: cluster.NodeIdentityController
     - id: controller.config.AcquireController
       name: config.AcquireController
-      source: internal/app/machined/pkg/controllers/config/acquire.go:72
+      source: internal/app/machined/pkg/controllers/config/acquire.go:73
       doc: AcquireController loads the machine configuration from multiple sources.
       area: config
       goType: config.AcquireController
@@ -9380,8 +9380,7 @@ categories:
     - id: controller.kubeaccess.EndpointController
       name: kubeaccess.EndpointController
       source: internal/app/machined/pkg/controllers/kubeaccess/endpoint.go:38
-      doc: EndpointController manages Kubernetes endpoints resource for Talos API
-        endpoints.
+      doc: EndpointController manages Kubernetes endpoints resource for node API endpoints.
       area: kubeaccess
       goType: kubeaccess.EndpointController
     - id: controller.kubespan.ConfigController
@@ -10067,7 +10066,7 @@ categories:
       goType: runtime.UdevServiceController
     - id: controller.runtime.UnattendedInstallController
       name: runtime.UnattendedInstallController
-      source: internal/app/machined/pkg/controllers/runtime/unattended_install.go:38
+      source: internal/app/machined/pkg/controllers/runtime/unattended_install.go:39
       doc: UnattendedInstallController performs an unattended install driven by the
         UnattendedInstallConfig config document.
       area: runtime
