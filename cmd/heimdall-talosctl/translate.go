@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 
@@ -17,6 +19,8 @@ import (
 )
 
 const apiPath = "/apis/node.heimdallos.dev/v1alpha1/"
+
+var nodeNamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$`)
 
 type invocation struct {
 	Args []string
@@ -93,6 +97,11 @@ func shellQuote(value string) string {
 }
 
 func translate(path string, opts *options, operands []string) (invocation, error) {
+	for _, node := range opts.nodes {
+		if len(node) > 253 || !nodeNamePattern.MatchString(node) || net.ParseIP(node) != nil {
+			return invocation{}, fmt.Errorf("node %q must be a hostname from kubectl get nodes; IP address selection is not implemented", node)
+		}
+	}
 	call, err := translateRequest(path, opts, operands)
 	if err != nil {
 		return invocation{}, err
