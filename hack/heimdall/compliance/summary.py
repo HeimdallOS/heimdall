@@ -89,6 +89,20 @@ def conformance(directory):
              "Skipped tests are the ones outside the conformance suite.")
     if mode == "quick":
         notes = "Quick mode runs a single test to check that the cluster can run conformance tests at all."
+    else:
+        raw = directory / "plugin/plugins/e2e/results/global"
+        try:
+            cases = [case for path in raw.glob("junit*.xml") for case in ET.parse(path).getroot().iter("testcase")
+                     if "[Conformance]" in case.get("name", "")]
+        except (OSError, ET.ParseError):
+            cases = []
+        if not cases or not (raw / "e2e.log").is_file() or not (raw / "e2e.log").stat().st_size:
+            passed = False
+            notes += " Full-run JUnit or e2e log evidence is missing or invalid."
+        elif any(case.find("skipped") is not None or case.find("failure") is not None
+                 or case.find("error") is not None for case in cases):
+            passed = False
+            notes += " A selected conformance test was skipped or failed in JUnit."
     if failed_tests:
         notes += " Failed: " + "; ".join(failed_tests[:20]) + ("; and more." if len(failed_tests) > 20 else ".")
     return {"name": name, "status": "passed" if passed else "failed",
