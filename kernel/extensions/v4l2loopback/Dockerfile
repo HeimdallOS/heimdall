@@ -26,8 +26,6 @@ RUN --network=none --mount=type=secret,id=kernel_key,required=true \
     release=$(cat /src/include/config/kernel.release) && \
     install -D -m 644 v4l2loopback.ko "/extension/rootfs/usr/lib/modules/$release/extra/v4l2loopback.ko" && \
     install -D -m 644 COPYING /extension/rootfs/usr/local/share/licenses/v4l2loopback/COPYING && \
-    cp /rootfs/certs/module-signing.pem /extension/module-signing.pem && \
-    printf '%s\n' "$release" > /extension/kernel.release && \
     rm /tmp/module-cert.der
 COPY manifest.yaml /extension/manifest.yaml
 FROM scratch
