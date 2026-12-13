@@ -34,3 +34,11 @@ func TestDeveloperToolRejectsOtherProvisioners(t *testing.T) {
 		t.Fatal("non-QEMU provisioner accepted")
 	}
 }
+
+func TestDeveloperToolRejectsUnavailableImageCache(t *testing.T) {
+	root := command()
+	root.SetArgs([]string{"cluster", "create", "dev", "--image-cache-path", "/tmp/cache"})
+	if err := root.Execute(); err == nil {
+		t.Fatal("image cache accepted without its server entry point")
+	}
+}

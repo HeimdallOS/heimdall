@@ -53,6 +53,11 @@ func command() *cobra.Command {
 		if flag := cmd.Flags().Lookup("provisioner"); flag != nil && flag.Value.String() != "qemu" {
 			return fmt.Errorf("heimdall-qemu only supports --provisioner=qemu")
 		}
+		for _, name := range []string{"image-cache-path", "image-cache-port", "image-cache-tls-cert-file", "image-cache-tls-key-file"} {
+			if cmd.Flags().Changed(name) {
+				return fmt.Errorf("heimdall-qemu does not expose image cache serving; use upstream-talosctl cluster create for --%s", name)
+			}
+		}
 		if cluster.PersistentFlags.RemoteEndpoint != "" {
 			return fmt.Errorf("heimdall-qemu manages local clusters; omit --remote-endpoint")
 		}
