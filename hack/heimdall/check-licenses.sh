@@ -4,7 +4,7 @@
 #
 # Checks the commits between BASE and HEAD:
 #   - every commit carries a DCO Signed-off-by line for its author;
-#   - new source files are Apache-2.0, except exact upstream MPL restorations;
+#   - new source files are Apache-2.0, except exact upstream restorations;
 #   - every new file of our test, CI and AI tooling has it as well: our
 #     workflows, scenario and security stand data, and attack prompts;
 #   - files copied or renamed from MPL-2.0 files keep the MPL-2.0 notice;
@@ -102,6 +102,10 @@ restored_upstream_commit() {
   local path="$1" blob candidates commit
   git cat-file -e "${UPSTREAM_BASE}^{commit}" 2>/dev/null || return 1
   git merge-base --is-ancestor "${UPSTREAM_BASE}" "${MERGE_BASE}" || return 1
+  git ls-tree "${HEAD}" -- "${path}" | awk '
+    $1 == "100644" || $1 == "100755" { found = 1 }
+    END { exit !found }
+  ' || return 1
   blob="$(git rev-parse "${HEAD}:${path}")" || return 1
 
   if tree_has_blob "${UPSTREAM_BASE}" "${blob}"; then
@@ -120,23 +124,23 @@ restored_upstream_commit() {
   return 1
 }
 
-# Added MPL files must exactly match trusted upstream history. All other new
-# files remain Apache-2.0; retaining a notice alone does not prove provenance.
+# Restorations retain the original header, including its absence in upstream
+# schemas. All other new files remain Apache-2.0; a notice alone is not provenance.
 check_new() {
   local path="$1" hint="" upstream_commit
   case "${path}" in
     *.json) hint="; JSON has no comments, so put it in a \"\$comment\" key or in ${path}.license" ;;
   esac
-  if has_mpl "${HEAD}" "${path}"; then
-    if has_apache "${HEAD}" "${path}"; then
-      fail "${path}: a file cannot carry both the Apache-2.0 header and the MPL-2.0 notice"
-    elif upstream_commit="$(restored_upstream_commit "${path}")"; then
-      echo "${path}: retains MPL-2.0; byte-identical upstream file in commit ${upstream_commit}"
-    else
-      fail "${path}: added MPL file does not match verified upstream history at ${UPSTREAM_BASE}; restore exact upstream bytes with reachable history, or use Apache-2.0 for new code"
-    fi
-  elif ! has_apache "${HEAD}" "${path}"; then
-    fail "${path}: new files must carry 'SPDX-License-Identifier: Apache-2.0' in their first ${HEADER_LINES} lines${hint} (see LICENSING.md)"
+  if has_mpl "${HEAD}" "${path}" && has_apache "${HEAD}" "${path}"; then
+    fail "${path}: a file cannot carry both the Apache-2.0 header and the MPL-2.0 notice"
+  elif has_apache "${HEAD}" "${path}"; then
+    return 0
+  elif upstream_commit="$(restored_upstream_commit "${path}")"; then
+    echo "${path}: original upstream header retained; byte-identical upstream file in commit ${upstream_commit}"
+  elif has_mpl "${HEAD}" "${path}"; then
+    fail "${path}: added MPL file does not match verified upstream history at ${UPSTREAM_BASE}; restore exact upstream bytes with reachable history, or use Apache-2.0 for new code"
+  else
+    fail "${path}: new files must carry 'SPDX-License-Identifier: Apache-2.0' in their first ${HEADER_LINES} lines${hint}, unless byte-identical to verified upstream history (see LICENSING.md)"
   fi
 }
 

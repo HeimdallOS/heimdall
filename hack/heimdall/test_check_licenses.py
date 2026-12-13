@@ -35,11 +35,12 @@ class LicenseProvenanceTest(unittest.TestCase):
         self.git("config", "user.name", "License test")
         self.git("config", "user.email", "license-test@example.invalid")
         self.write("upstream.proto", MPL)
+        self.write("legacy.proto", "syntax = \"proto3\";\n")
         self.old = self.commit("upstream original")
         self.current = MPL + "// Upstream revision.\n"
         self.write("upstream.proto", self.current)
         self.anchor = self.commit("upstream revision")
-        self.git("rm", "upstream.proto")
+        self.git("rm", "upstream.proto", "legacy.proto")
         self.base = self.commit("fork excludes component")
         self.script = self.root / "check-licenses.sh"
         # Pin the fixture's real upstream commit, preserving the production trust
@@ -122,6 +123,21 @@ class LicenseProvenanceTest(unittest.TestCase):
         self.write("forged.proto", "// SPDX-License-Identifier: MPL-2.0\nmessage Forged {}\n")
         forged = self.commit("forged upstream tree")
         self.git("replace", self.anchor, forged)
+        self.check(False)
+
+    def test_headerless_upstream_schema_keeps_exact_bytes(self):
+        self.write("legacy.proto", 'syntax = "proto3";\n')
+        self.commit("restore schema without inventing a header")
+        self.assertIn(self.anchor, self.check(True))
+
+    def test_unrelated_headerless_source_fails(self):
+        self.write("unlicensed.proto", "message Unlicensed {}\n")
+        self.commit("add new source without license")
+        self.assertIn("new files must carry", self.check(False))
+
+    def test_symlink_is_not_a_source_restoration(self):
+        (self.repo / "link.proto").symlink_to(self.current)
+        self.commit("add symlink with matching blob bytes")
         self.check(False)
 
     def test_existing_mpl_notice_still_cannot_be_removed(self):
