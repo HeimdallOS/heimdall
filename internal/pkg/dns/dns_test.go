@@ -35,6 +35,12 @@ import (
 func TestDNS(t *testing.T) {
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 
+	success := localDNSUpstream(t, dnssrv.RcodeSuccess)
+	timeoutUpstream := localDNSUpstream(t, -1)
+	failure := localDNSUpstream(t, dnssrv.RcodeServerFailure)
+	refused := localDNSUpstream(t, dnssrv.RcodeRefused)
+	notFound := localDNSUpstream(t, dnssrv.RcodeNameError)
+
 	tests := []struct {
 		name         string
 		hostname     string
@@ -48,14 +54,14 @@ func TestDNS(t *testing.T) {
 		{
 			name:         "success",
 			hostname:     "google.com",
-			nameservers:  []string{"8.8.8.8"},
+			nameservers:  []string{success},
 			expectedCode: dnssrv.RcodeSuccess,
 			errCheck:     check.NoError(),
 		},
 		{
 			name:        "failure",
 			hostname:    "google-fail.com",
-			nameservers: []string{"242.242.242.242"},
+			nameservers: []string{timeoutUpstream},
 			errCheck:    check.ErrorContains("i/o timeout"),
 			// Must give up before the server's own upstream request timeout answers SERVFAIL.
 			timeout: time.Second,
@@ -77,7 +83,7 @@ func TestDNS(t *testing.T) {
 		{
 			name:         "empty destinations but node doesn't exists",
 			hostname:     "talos-default-worker-2",
-			nameservers:  []string{"8.8.8.8"},
+			nameservers:  []string{notFound},
 			expectedCode: dnssrv.RcodeNameError,
 			errCheck:     check.NoError(),
 		},
@@ -92,7 +98,7 @@ func TestDNS(t *testing.T) {
 			// The first one will return SERVFAIL and the second will return REFUSED. We should try both.
 			name:         `should return "refused"`,
 			hostname:     "dnssec-failed.org",
-			nameservers:  []string{"1.1.1.1", "ns1.google.com."},
+			nameservers:  []string{failure, refused},
 			expectedCode: dnssrv.RcodeRefused,
 			errCheck:     check.NoError(),
 		},
@@ -280,7 +286,12 @@ func newManager(t *testing.T, nameservers ...string) func() {
 	})
 
 	pxs := xslices.Map(nameservers, func(ns string) *proxy.Proxy {
-		p := proxy.New(net.JoinHostPort(ns, "53"), nil)
+		address := ns
+		if _, _, err := net.SplitHostPort(address); err != nil {
+			address = net.JoinHostPort(ns, "53")
+		}
+
+		p := proxy.New(address, nil)
 		p.Start(500 * time.Millisecond)
 
 		return p
