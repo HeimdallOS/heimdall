@@ -17,6 +17,8 @@ if [[ "${1:-}" == --check ]]; then
   controlplane="$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].metadata.name}')"
   test -n "${worker}"
   test -n "${controlplane}"
+  "${ALIAS}" config contexts
+  "${ALIAS}" config context
   "${ALIAS}" get nodeinfos
   "${ALIAS}" get disks -n "${worker}"
   "${ALIAS}" services -n "${worker}"

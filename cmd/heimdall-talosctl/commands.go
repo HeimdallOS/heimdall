@@ -60,6 +60,10 @@ func commandTree(handle handler) (*cobra.Command, error) {
 func makeCommand(item entry, name string, handle handler) (*cobra.Command, error) {
 	opts := &options{tail: -1, graceful: true}
 	cmd := &cobra.Command{Use: name, Aliases: item.Aliases}
+	cmd.Short = item.Reject
+	if cmd.Short == "" {
+		cmd.Short = "Translate to kubectl using KUBECONFIG"
+	}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if item.Reject != "" {
 			return fmt.Errorf("%s: %s", item.Path, item.Reject)

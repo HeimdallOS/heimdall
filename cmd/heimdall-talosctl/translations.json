@@ -655,8 +655,7 @@
       "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
     },
-    "path": "config context",
-    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+    "path": "config context"
   },
   {
     "aliases": [
@@ -670,8 +669,7 @@
       "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
     },
-    "path": "config contexts",
-    "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
+    "path": "config contexts"
   },
   {
     "aliases": [

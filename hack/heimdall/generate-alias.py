@@ -11,6 +11,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SUPPORTED = {
+    "config contexts": set(),
+    "config context": set(),
     "get": {"context", "nodes", "output"},
     "service": {"context", "nodes"},
     "etcd members": {"context", "nodes"},

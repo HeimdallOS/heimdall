@@ -114,6 +114,8 @@ func translate(path string, opts *options, operands []string) (invocation, error
 
 func translateRequest(path string, opts *options, operands []string) (invocation, error) {
 	switch path {
+	case "config contexts", "config context":
+		return contextRequest(path, operands)
 	case "get":
 		if len(operands) < 1 || len(operands) > 2 {
 			return invocation{}, fmt.Errorf("get needs RESOURCE and optional ID; use kubectl api-resources --api-group=node.heimdallos.dev")
@@ -130,6 +132,21 @@ func translateRequest(path string, opts *options, operands []string) (invocation
 	default:
 		return invocation{}, fmt.Errorf("%s has no translation; use the upstream talosctl for this operation", path)
 	}
+}
+
+func contextRequest(path string, operands []string) (invocation, error) {
+	if path == "config contexts" && len(operands) == 0 {
+		return invocation{Args: []string{"config", "get-contexts"}}, nil
+	}
+	if path == "config context" {
+		if len(operands) == 0 {
+			return invocation{Args: []string{"config", "current-context"}}, nil
+		}
+		if len(operands) == 1 && !strings.HasPrefix(operands[0], "-") {
+			return invocation{Args: []string{"config", "use-context", operands[0]}}, nil
+		}
+	}
+	return invocation{}, fmt.Errorf("%s accepts %s; use kubectl config get-contexts or kubectl config use-context NAME", path, "no arguments for listing, one name for selecting")
 }
 
 func readRequest(resource string, operands []string, opts *options) (invocation, error) {

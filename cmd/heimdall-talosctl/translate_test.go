@@ -20,6 +20,10 @@ func TestReadTranslation(t *testing.T) {
 		args []string
 		want []string
 	}{
+		{"accepts global node flags before the command", []string{"-n", "worker-1", "get", "disks"}, []string{"get", "disks.node.heimdallos.dev", "-l", "node.heimdallos.dev/name in (worker-1)"}},
+		{"lists kubeconfig contexts", []string{"config", "contexts"}, []string{"config", "get-contexts"}},
+		{"selects a kubeconfig context", []string{"config", "context", "lab"}, []string{"config", "use-context", "lab"}},
+		{"shows the current kubeconfig context", []string{"config", "context"}, []string{"config", "current-context"}},
 		{"scopes resources to the node API", []string{"get", "disks"}, []string{"get", "disks.node.heimdallos.dev"}},
 		{"selects several nodes", []string{"services", "-n", "cp-1,worker-1"}, []string{"get", "nodeservices.node.heimdallos.dev", "-l", "node.heimdallos.dev/name in (cp-1,worker-1)"}},
 		{"qualifies resource IDs", []string{"get", "links", "eth0", "-n", "worker-1"}, []string{"get", "links.node.heimdallos.dev", "worker-1.eth0"}},
