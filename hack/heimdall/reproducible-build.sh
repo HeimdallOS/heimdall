@@ -13,14 +13,14 @@ registry="heimdall-repro-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 export BUILDER="${registry}-builder"
 cleanup() {
   docker buildx rm "${BUILDER}" || true
-  docker rm -f "${registry}" || true
+  docker rm -fv "${registry}" || true
   sudo rm -rf _out
-  rm -rf "${DOCKER_CONFIG}"
+  rm -rf "${DOCKER_CONFIG}" "${RUNNER_TEMP}/${registry}.toml" "${RUNNER_TEMP}/${registry}-bin"
 }
 trap cleanup EXIT
 mkdir -p evidence
-hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/repro-bin"
-export PATH="${RUNNER_TEMP}/repro-bin:${PATH}"
+hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/${registry}-bin"
+export PATH="${RUNNER_TEMP}/${registry}-bin:${PATH}"
 docker run -d --name "${registry}" -p 127.0.0.1::5000 registry:2
 export IMAGE_REGISTRY="$(docker port "${registry}" 5000/tcp)"
 cat > "${RUNNER_TEMP}/${registry}.toml" <<CONFIG
