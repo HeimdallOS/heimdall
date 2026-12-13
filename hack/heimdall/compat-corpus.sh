@@ -11,7 +11,9 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/heimdall-compat-corpus.XXXXXX")"
 trap 'rm -rf "${work}"' EXIT
 umask 077
 
-"${TALOSCTL}" gen config compat https://172.28.70.2:6443 --talos-version v1.13.13 --output-dir "${work}/base"
+"${TALOSCTL}" gen config compat https://172.28.70.2:6443 --talos-version v1.13.13 \
+  --install-disk /dev/vda --install-image "${COMPAT_INSTALLER:-ghcr.io/heimdallos/installer:v1.15.0-heimdall.1}" \
+  --output-dir "${work}/base"
 "${TALOSCTL}" validate --config "${work}/base/controlplane.yaml" --mode metal
 for fixture in "${root}"/tests/compat/configs/*.yaml; do
   name="$(basename "${fixture}" .yaml)"
