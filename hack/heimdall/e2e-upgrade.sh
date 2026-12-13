@@ -113,9 +113,9 @@ prepare_previous_source() {
 # previous build generated the same. The Talos talosctl writes it on its own.
 write_legacy_kubelet_patch() {
   cat > "${WORK}/legacy-kubelet.yaml" <<EOF
-machine:
-  kubelet:
-    image: ghcr.io/siderolabs/kubelet:v$1
+apiVersion: v1alpha1
+kind: KubeletConfig
+image: ghcr.io/siderolabs/kubelet:v$1
 EOF
 }
 
