@@ -5,7 +5,8 @@
 
 The Pi 5 profile is experimental. It selects an existing overlay by digest and
 expects an imager built with the HeimdallOS kernel. The overlay supplies board
-boot files; it does not select or build the operating-system kernel.
+boot files; it does not select or build the operating-system kernel. The imager
+supplies GRUB from the unchanged upstream package.
 No hardware boot has been verified. Acceptance remains `needs: Raspberry Pi 5 boards`.
 
 The starting point is the mainline kernel from the pinned `siderolabs/pkgs`
@@ -18,6 +19,7 @@ does not prove that networking or storage works on a board.
 | --- | --- | --- |
 | Overlay installer and recipes | `siderolabs/sbc-raspberrypi` v0.3.0, commit `9fa9252cca1a832a6154e3f431927302bb09d9bb` | MPL-2.0; retain notices and source availability. |
 | U-Boot | v2026.10, source archive SHA-256 `f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739` | GPL-2.0; retain notices and corresponding source, including the overlay's patches. |
+| GRUB EFI loader | v2.14, source archive SHA-256 `bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43`; `siderolabs/pkgs` recipe at `9465f9927445b6f8cac0ecad04d50d518350eacf` | GPL-3.0-or-later; retain corresponding source, recipe patches and notices. The package recipe is MPL-2.0. |
 | Device trees | `raspberrypi/linux` stable_20260911, archive SHA-256 `5f1865774de3540137535802ac52c60b78227fa19d1254b781c3fe089677dceb` | Linux GPL-2.0 terms and per-file device-tree notices; retain source and overlay patches. |
 | Pi 5 EEPROM boot firmware | Supplied by the board | Not bundled by this profile. Record the board's EEPROM version in hardware evidence. |
 
@@ -41,6 +43,12 @@ Source review:
 [component versions and checksums](https://github.com/siderolabs/sbc-raspberrypi/blob/9fa9252cca1a832a6154e3f431927302bb09d9bb/Pkgfile),
 [U-Boot licence](https://github.com/u-boot/u-boot/blob/v2026.10/Licenses/README),
 [device-tree source licence](https://github.com/raspberrypi/linux/blob/stable_20260911/COPYING).
+
+The successful candidate run used GRUB package
+`ghcr.io/siderolabs/grub@sha256:008200f8844f8d749bd78b3dddc43881858e771f4429f99040962dffef521e59`.
+The workflow pins that same digest. Its source is the [GNU GRUB archive](https://ftp.gnu.org/gnu/grub/grub-2.14.tar.xz);
+the [pinned recipe](https://github.com/siderolabs/pkgs/blob/9465f9927445b6f8cac0ecad04d50d518350eacf/grub/pkg.yaml)
+records GPL-3.0-or-later and applies the retained upstream package patches.
 
 ## Hardware acceptance procedure
 
