@@ -21,9 +21,10 @@
 #   - prints the free space on the root filesystem and, with --min-free,
 #     fails if less than that is left.
 #
-# Processes are found by their exact name (pgrep -x) or by PID files, never
-# by a pattern matched against whole command lines: such a pattern would
-# also match the shell that runs this script.
+# Processes are found by PID files or by a pattern anchored at the start of
+# the command line, which names the program that runs. An unanchored pattern
+# would also match the shell that runs this script, or a sudo or timeout
+# that runs talosctl, because their command lines contain the name too.
 #
 # Usage: hack/heimdall/runner-cleanup.sh [options]
 #   --state DIR          state directory of the clusters named after it
@@ -135,17 +136,18 @@ stop_pids() {
   "${SUDO[@]}" kill -KILL "${alive[@]}" 2>/dev/null || true
 }
 
-# PIDs of qemu-system processes, by exact process name. The kernel cuts the
-# name to 15 characters, so qemu-system-x86_64 shows as qemu-system-x86.
+# PIDs of qemu-system processes. pgrep matches the process name only up to
+# its first 15 characters, which cuts qemu-system-x86_64 to qemu-system-x86,
+# so the patterns match the program path at the start of the command line.
 qemu_pids() {
-  pgrep -x 'qemu-system-[a-z0-9_]+' || true
+  pgrep -f '^([^ ]*/)?qemu-system-[a-z0-9_]+( |$)' || true
 }
 
 # PIDs of the talosctl helpers that serve a cluster: dhcpd, NFS, the JSON
 # log receiver, the load balancer and the others. Workflows run talosctl as
-# _out/talosctl-linux-amd64, which the kernel shows as talosctl-linux-.
+# _out/talosctl-linux-amd64.
 talosctl_pids() {
-  pgrep -x 'talosctl(-linux-)?' || true
+  pgrep -f '^([^ ]*/)?talosctl(-linux-[a-z0-9]+)?( |$)' || true
 }
 
 # Same bridge name as the QEMU provisioner gives the cluster network:
