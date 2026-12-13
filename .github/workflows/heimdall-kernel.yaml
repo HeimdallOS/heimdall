@@ -65,6 +65,7 @@ jobs:
           echo "SOURCE_DATE_EPOCH=$(cat "$RUNNER_TEMP/kernel-context/source-date-epoch")" >> "$GITHUB_ENV"
           cp "$RUNNER_TEMP/kernel-context/upstream/LICENSE" evidence/upstream-recipe-LICENSE
           cp kernel/upstream.env evidence/
+          cp -R kernel/patches evidence/kernel-patches
           git -C "$RUNNER_TEMP/kernel-context/upstream" diff > evidence/recipe-image-pins.patch
           git -C "$RUNNER_TEMP/kernel-context/upstream" rev-parse HEAD > evidence/upstream-commit
       - name: Build kernel package
