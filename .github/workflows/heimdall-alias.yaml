@@ -63,7 +63,7 @@ jobs:
           persist-credentials: false
       - name: Set isolated paths and candidate version
         run: |
-          task="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"
+          task="/tmp/wa-${GITHUB_RUN_ID}"
           mkdir -p "${task}/bin" "${task}/recordings" "${task}/docker"
           echo '{}' > "${task}/docker/config.json"
           source="${DOCKER_CONFIG:-${HOME}/.docker}"
@@ -108,18 +108,18 @@ jobs:
       - name: Make recordings readable by the artifact uploader
         if: always()
         run: |
-          recordings="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}/recordings"
+          recordings="/tmp/wa-${GITHUB_RUN_ID}/recordings"
           if [[ -d "${recordings}" ]]; then sudo chown -R "$(id -u):$(id -g)" "${recordings}"; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: alias-acceptance
-          path: ${{ runner.temp }}/w3-alias-${{ github.run_id }}/recordings/
+          path: /tmp/wa-${{ github.run_id }}/recordings/
           retention-days: 14
       - name: Remove task resources
         if: always()
         run: |
-          task="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"
+          task="/tmp/wa-${GITHUB_RUN_ID}"
           if sudo test -d "${task}/state/w3-alias-${GITHUB_RUN_ID}"; then
             if ! sudo env TALOSCONFIG="${task}/talosconfig" KUBECONFIG="${task}/kubeconfig" \
               timeout 120 "${task}/bin/heimdall-qemu" cluster destroy \
@@ -132,8 +132,8 @@ jobs:
           docker buildx rm --force "w3-alias-${GITHUB_RUN_ID}" || true
           docker rm -fv "w3-alias-registry-${GITHUB_RUN_ID}" || true
           if [[ -n "${TAG:-}" ]]; then docker image rm "127.0.0.1:5007/heimdallos/imager:${TAG}" || true; fi
-          if [[ -f "${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}/cleanup-failed" ]]; then
+          if [[ -f "/tmp/wa-${GITHUB_RUN_ID}/cleanup-failed" ]]; then
             echo '::error::Cluster cleanup failed; preserving task state'
             exit 1
           fi
-          sudo rm -rf "${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}" "${RUNNER_TEMP}/buildkitd-w3-alias-${GITHUB_RUN_ID}.toml"
+          sudo rm -rf "/tmp/wa-${GITHUB_RUN_ID}" "${RUNNER_TEMP}/buildkitd-w3-alias-${GITHUB_RUN_ID}.toml"
