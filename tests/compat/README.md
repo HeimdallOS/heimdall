@@ -32,5 +32,16 @@ at rest, or installation of an extension image. The custom CNI URL uses the
 reserved `.invalid` domain, and the extension service is synthetic. Those
 functional checks need separate scenarios with working services and images.
 
-The initial validation used `v1.15.0-dev.8` in the Rivendell `dev2` pod.
-Booted-node acceptance has not yet been verified.
+All ten fixtures passed client validation and booted-node acceptance in
+[run 49064541586](https://github.com/HeimdallOS/heimdall/actions/runs/49064541586)
+on 13 December 2026. The nodes used the published `v1.15.0-heimdall.1` kernel
+and initramfs; the client was built from the compatibility branch. The workflow
+records the session and destroys each node before proceeding to the next one.
+
+Run `heimdall-compat.yaml` with `workflow_dispatch` to repeat the check.
+For open pull requests, it also runs after a successful
+unit workflow when configuration, runtime, generator, or corpus paths changed.
+It tests the PR merge commit and does not enqueue a second runner job alongside
+the unit suite. Fork pull requests need a maintainer-run check on a trusted branch.
+Client command and ecosystem matrices are separate checks; this corpus alone
+does not establish their compatibility.
