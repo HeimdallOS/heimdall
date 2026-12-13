@@ -22,8 +22,8 @@
 #                       finding there goes to Sidero Labs as SECURITY.md says
 lines:
   - name: v1.15
-    imager: ghcr.io/heimdallos/imager:v1.15.0-dev.8
-    installer: ghcr.io/heimdallos/installer:v1.15.0-dev.8
+    imager: ghcr.io/heimdallos/imager:v1.15.0-heimdall.1
+    installer: ghcr.io/heimdallos/installer:v1.15.0-heimdall.1
     talos_version: "1.15"
     kubernetes_version: 1.38.0-rc.1
     cidr: 10.15.0.0/24
