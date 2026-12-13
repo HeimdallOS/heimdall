@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: talosctl-alias
+"on":
+  push:
+    paths:
+      - cmd/heimdall-talosctl/**
+      - tests/inventory/**
+      - hack/heimdall/generate-alias.py
+      - .github/workflows/heimdall-alias.yaml
+  pull_request:
+    paths:
+      - cmd/heimdall-talosctl/**
+      - tests/inventory/**
+      - hack/heimdall/generate-alias.py
+      - .github/workflows/heimdall-alias.yaml
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Run supported alias operations and upstream gRPC checks on a disposable QEMU cluster
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: alias-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  translations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check every inventoried command and flag has a decision
+        run: |
+          python3 -m venv /tmp/alias-inventory
+          /tmp/alias-inventory/bin/pip install PyYAML==6.0.3
+          /tmp/alias-inventory/bin/python hack/heimdall/generate-alias.py --check
+      - name: Test translation and rejection before execution
+        run: go test -race ./cmd/heimdall-talosctl
+  live:
+    if: github.event_name == 'workflow_dispatch' && inputs.live
+    needs: translations
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the alias and download verified public assets
+        run: |
+          export ALIAS_WORK="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"
+          mkdir -p "${ALIAS_WORK}/bin" "${ALIAS_WORK}/assets" "${ALIAS_WORK}/recordings"
+          echo "ALIAS_WORK=${ALIAS_WORK}" >> "$GITHUB_ENV"
+          GOFLAGS=-p=2 nice go build -o "${ALIAS_WORK}/bin/talosctl" ./cmd/heimdall-talosctl
+          bash hack/heimdall/alias-assets.sh "${ALIAS_WORK}"
+      - name: Record supported operations and gRPC compatibility
+        run: |
+          sudo env \
+            PATH="${ALIAS_WORK}/bin:${PATH}" \
+            PYTHONPATH="${ALIAS_WORK}/asciinema" \
+            ALIAS="${ALIAS_WORK}/bin/talosctl" \
+            UPSTREAM_TALOSCTL="${ALIAS_WORK}/bin/upstream-talosctl" \
+            ALIAS_ASSETS="${ALIAS_WORK}/assets" \
+            ALIAS_LIVE_OUT="${ALIAS_WORK}/recordings" \
+            GITHUB_RUN_ID="${GITHUB_RUN_ID}" \
+            bash hack/heimdall/alias-live.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alias-live-recording
+          path: ${{ runner.temp }}/w3-alias-${{ github.run_id }}/recordings/
+          retention-days: 14
+      - name: Remove downloaded assets
+        if: always()
+        run: sudo rm -rf "${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"

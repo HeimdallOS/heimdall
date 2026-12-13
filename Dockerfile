@@ -548,6 +548,20 @@ RUN chmod +x /labeled-squashfs
 
 # The talosctl targets build the talosctl binaries.
 
+FROM base AS heimdall-clients-linux-amd64-build
+ARG GO_BUILDFLAGS
+ARG GO_LDFLAGS
+ARG GOAMD64
+RUN --mount=type=cache,target=/.cache,id=talos/.cache GOOS=linux GOARCH=amd64 GOAMD64=${GOAMD64} go build ${GO_BUILDFLAGS} -ldflags "${GO_LDFLAGS}" -o /talosctl-linux-amd64 ./cmd/heimdall-talosctl
+RUN --mount=type=cache,target=/.cache,id=talos/.cache GOOS=linux GOARCH=amd64 GOAMD64=${GOAMD64} go build ${GO_BUILDFLAGS} -ldflags "${GO_LDFLAGS}" -o /heimdall-qemu-linux-amd64 ./cmd/heimdall-qemu
+RUN touch --date="@${SOURCE_DATE_EPOCH}" /talosctl-linux-amd64 /heimdall-qemu-linux-amd64
+
+FROM scratch AS talosctl-alias-linux-amd64
+COPY --from=heimdall-clients-linux-amd64-build /talosctl-linux-amd64 /alias/talosctl-linux-amd64
+
+FROM scratch AS heimdall-qemu-linux-amd64
+COPY --from=heimdall-clients-linux-amd64-build /heimdall-qemu-linux-amd64 /heimdall-qemu-linux-amd64
+
 FROM base AS talosctl-linux-amd64-build
 WORKDIR /src/cmd/talosctl
 ARG GO_BUILDFLAGS_TALOSCTL
