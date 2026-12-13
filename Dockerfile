@@ -1300,6 +1300,8 @@ COPY --link --from=iso-arm64-build /out /
 FROM --platform=${BUILDPLATFORM} iso-${TARGETARCH} AS iso
 
 # The test target performs tests on the source code.
+# Put test fixtures on tmpfs so syncfs tests do not flush the shared build cache.
+# Go's build scratch space stays on disk through GOTMPDIR.
 FROM base AS unit-tests-runner
 COPY --link --from=rootfs / /
 COPY --link --from=pkg-ca-certificates / /
@@ -1308,9 +1310,10 @@ ARG TESTPKGS
 ARG UNITTEST_PARALLELISM
 ENV PLATFORM=container
 ARG GO_LDFLAGS
-RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache go test \
+RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=tmpfs,target=/test-tmp --mount=type=cache,target=/.cache,id=talos/.cache \
+    TMPDIR=/test-tmp GOTMPDIR=/tmp go test \
     -ldflags "${GO_LDFLAGS}" \
-    -covermode=atomic -coverprofile=coverage.txt -coverpkg=${TESTPKGS} -p ${UNITTEST_PARALLELISM} ${TESTPKGS}
+    -covermode=atomic -coverprofile=coverage.txt -coverpkg=${TESTPKGS} -p ${UNITTEST_PARALLELISM} -parallel ${UNITTEST_PARALLELISM} ${TESTPKGS}
 FROM scratch AS unit-tests
 COPY --link --from=unit-tests-runner /src/coverage.txt /coverage.txt
 
@@ -1327,9 +1330,10 @@ ENV CGO_ENABLED=1
  # reduce the wait time of TSan to exit after the test is done
 ENV GORACE=atexit_sleep_ms=100
 ARG GO_LDFLAGS
-RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache go test \
+RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=tmpfs,target=/test-tmp --mount=type=cache,target=/.cache,id=talos/.cache \
+    TMPDIR=/test-tmp GOTMPDIR=/tmp go test \
     -ldflags "${GO_LDFLAGS}" \
-    -race -p ${UNITTEST_PARALLELISM} ${TESTPKGS}
+    -race -p ${UNITTEST_PARALLELISM} -parallel ${UNITTEST_PARALLELISM} ${TESTPKGS}
 
 # The unit-tests-fips target performs tests with FIPS strict mode.
 FROM base AS unit-tests-fips
@@ -1342,9 +1346,10 @@ ENV PLATFORM=container
 ENV GOFIPS140=latest
 ENV GODEBUG=fips140=only
 ARG GO_LDFLAGS
-RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache go test \
+RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=tmpfs,target=/test-tmp --mount=type=cache,target=/.cache,id=talos/.cache \
+    TMPDIR=/test-tmp GOTMPDIR=/tmp go test \
     -ldflags "${GO_LDFLAGS}" \
-    -p ${UNITTEST_PARALLELISM} ${TESTPKGS}
+    -p ${UNITTEST_PARALLELISM} -parallel ${UNITTEST_PARALLELISM} ${TESTPKGS}
 
 # The integration-test targets builds integration test binary.
 

@@ -15,8 +15,8 @@ name: build-and-test
         description: Go packages to test
         default: github.com/siderolabs/talos/...
       parallelism:
-        description: Number of test packages to run in parallel
-        default: "4"
+        description: Parallel packages and parallel tests per package
+        default: "2"
 permissions:
   contents: read
 concurrency:
@@ -39,7 +39,7 @@ jobs:
       - name: unit tests
         env:
           TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
-          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
+          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '2' }}
         run: make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
       - name: registry resolver race test
         run: make unit-tests-race TESTPKGS=github.com/siderolabs/talos/internal/pkg/containers/image UNITTEST_PARALLELISM=2
