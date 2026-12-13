@@ -24,6 +24,10 @@ name: release
       version:
         description: Version to build, for example v1.15.0-heimdall.1
         required: true
+      dry-run:
+        description: Build and verify a v0.0.0-test.N candidate without promoting tags or creating a release
+        type: boolean
+        default: false
       platform:
         description: Target platforms, comma separated
         default: linux/amd64
@@ -91,6 +95,7 @@ jobs:
         id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             version="${GITHUB_REF_NAME}"
@@ -100,6 +105,11 @@ jobs:
 
           if [[ ! "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::version ${version} is not a semantic version with a v prefix, such as v1.15.0-heimdall.1"
+            exit 1
+          fi
+
+          if [[ "${DRY_RUN}" == true && ! "${version}" =~ ^v0\.0\.0-test\.[0-9]+$ ]]; then
+            echo '::error::dry-run requires a unique v0.0.0-test.N version'
             exit 1
           fi
 
@@ -204,8 +214,9 @@ jobs:
           for image in installer installer-base imager; do
             source="${LOCAL_REGISTRY}/${USERNAME}/${image}:${TAG}"
             target="${REGISTRY}/${USERNAME}/${image}:${TAG}"
-            crane copy "${source}" "${target}"
-            echo "${target}@$(crane digest "${target}")" >> _out/images.txt
+            candidate="${target}-candidate.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+            crane copy "${source}" "${candidate}"
+            echo "${target}@$(crane digest "${candidate}")" >> _out/images.txt
           done
           cat _out/images.txt
       - name: sign the images and attach the SBOM
@@ -239,6 +250,12 @@ jobs:
         env:
           SIGNING_IDENTITY: https://github.com/${{ github.workflow_ref }}
         run: hack/heimdall/verify-release.sh release-files "${SIGNING_IDENTITY}"
+      - name: promote verified image digests to release tags
+        if: ${{ !inputs.dry-run }}
+        run: |
+          while read -r image; do
+            crane tag "${image}" "${TAG}"
+          done < _out/images.txt
       - name: upload the release files
         uses: actions/upload-artifact@v4
         with:
@@ -280,6 +297,7 @@ jobs:
           fi
 
   release:
+    if: ${{ !inputs.dry-run }}
     needs: build-test-publish
     runs-on: ubuntu-latest
     permissions:
