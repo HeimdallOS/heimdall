@@ -1,0 +1,8 @@
+{
+  "$comment": "SPDX-License-Identifier: Apache-2.0; Copyright The HeimdallOS Authors.",
+  "schema": 1,
+  "commit": "60990b12d8c5914b9ae0cdfd45632d81d3342342",
+  "tag": null,
+  "line": "release-1.15",
+  "reason": "Keep the original fork point until stable v1.15.0; never bootstrap on a prerelease."
+}
