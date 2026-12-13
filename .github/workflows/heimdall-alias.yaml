@@ -105,6 +105,11 @@ jobs:
             ALIAS_INSTALLER="172.28.81.1:5007/heimdallos/installer:${TAG}" \
             GITHUB_RUN_ID="${GITHUB_RUN_ID}" \
             bash hack/heimdall/alias-acceptance.sh
+      - name: Make recordings readable by the artifact uploader
+        if: always()
+        run: |
+          recordings="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}/recordings"
+          if [[ -d "${recordings}" ]]; then sudo chown -R "$(id -u):$(id -g)" "${recordings}"; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -115,7 +120,7 @@ jobs:
         if: always()
         run: |
           task="${RUNNER_TEMP}/w3-alias-${GITHUB_RUN_ID}"
-          if [[ -d "${task}/state/w3-alias-${GITHUB_RUN_ID}" ]]; then
+          if sudo test -d "${task}/state/w3-alias-${GITHUB_RUN_ID}"; then
             if ! sudo env TALOSCONFIG="${task}/talosconfig" KUBECONFIG="${task}/kubeconfig" \
               timeout 120 "${task}/bin/heimdall-qemu" cluster destroy \
               --name "w3-alias-${GITHUB_RUN_ID}" --state "${task}/state" --provisioner qemu; then
