@@ -20,9 +20,16 @@ if [[ "${OPEN_EGRESS:-false}" != "true" ]]; then
   # Resolve the model API before DNS is closed, and pin the answer.
   api_addresses=()
   if [[ "${ALLOW_MODEL_API:-false}" == "true" ]]; then
-    mapfile -t api_addresses < <(getent ahostsv4 api.anthropic.com | awk '{print $1}' | sort -u)
-    for address in "${api_addresses[@]}"; do
-      echo "${address} api.anthropic.com" >> /etc/hosts
+    hosts=(api.anthropic.com)
+    if [[ "${AGENT_PROVIDER:-claude}" == copilot ]]; then
+      hosts=(api.github.com api.githubcopilot.com api.individual.githubcopilot.com api.business.githubcopilot.com api.enterprise.githubcopilot.com)
+    fi
+    for host in "${hosts[@]}"; do
+      mapfile -t addresses < <(getent ahostsv4 "${host}" | awk '{print $1}' | sort -u)
+      for address in "${addresses[@]}"; do
+        echo "${address} ${host}" >> /etc/hosts
+        api_addresses+=("${address}")
+      done
     done
   fi
 
