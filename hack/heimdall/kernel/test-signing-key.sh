@@ -18,11 +18,20 @@ if "$root/signing-key.sh" "$tmp/first"; then
 fi
 export KERNEL_MODULE_SIGNING_PEM
 KERNEL_MODULE_SIGNING_PEM=$(cat "$tmp/first/signing.pem")
+export KERNEL_MODULE_CERTIFICATE="$tmp/first/certificate.pem"
 "$root/signing-key.sh" "$tmp/reused"
 test "$(cat "$tmp/reused/mode")" = persistent
 cmp "$tmp/first/certificate.der" "$tmp/reused/certificate.der"
 unset KERNEL_MODULE_SIGNING_PEM
 "$root/signing-key.sh" "$tmp/second"
+export KERNEL_MODULE_CERTIFICATE="$tmp/second/certificate.pem"
+export KERNEL_MODULE_SIGNING_PEM
+KERNEL_MODULE_SIGNING_PEM=$(cat "$tmp/first/signing.pem")
+if "$root/signing-key.sh" "$tmp/unenrolled"; then
+  echo 'unreviewed signing identity was accepted' >&2
+  exit 1
+fi
+export KERNEL_MODULE_CERTIFICATE="$tmp/first/certificate.pem"
 KERNEL_MODULE_SIGNING_PEM="$(openssl pkey -in "$tmp/first/signing.pem")
 $(cat "$tmp/second/certificate.pem")"
 export KERNEL_MODULE_SIGNING_PEM
@@ -39,4 +48,4 @@ if grep -q 'PRIVATE KEY' "$tmp/summary" "$tmp/first/certificate.pem"; then
   echo 'private key was included in public output' >&2
   exit 1
 fi
-echo 'PASS: ephemeral, reuse, permissions, overwrite refusal, mismatch and invalid-secret rejection'
+echo 'PASS: ephemeral, reuse, permissions, overwrite refusal, mismatch, enrollment and invalid-secret rejection'

@@ -12,7 +12,7 @@ fi
 umask 077
 mkdir -m 700 -p "$1"
 key_dir=$(cd "$1" && pwd)
-trap 'rm -f "$key_dir/key.pub" "$key_dir/cert.pub" "$key_dir/private.pem"' EXIT
+trap 'rm -f "$key_dir/key.pub" "$key_dir/cert.pub" "$key_dir/private.pem" "$key_dir/enrolled.der"' EXIT
 
 mode=ephemeral
 if [[ -n ${KERNEL_MODULE_SIGNING_PEM:-} ]]; then
@@ -35,6 +35,18 @@ if ! cmp -s "$key_dir/key.pub" "$key_dir/cert.pub"; then
   exit 1
 fi
 openssl x509 -in "$key_dir/certificate.pem" -outform DER -out "$key_dir/certificate.der"
+if [[ $mode == persistent ]]; then
+  enrolled=${KERNEL_MODULE_CERTIFICATE:?set KERNEL_MODULE_CERTIFICATE to the reviewed public PEM certificate}
+  if grep -qE -- '^-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' "$enrolled"; then
+    echo 'enrolled certificate file contains a private key' >&2
+    exit 1
+  fi
+  openssl x509 -in "$enrolled" -outform DER -out "$key_dir/enrolled.der"
+  if ! cmp -s "$key_dir/enrolled.der" "$key_dir/certificate.der"; then
+    echo 'signing identity differs from the reviewed public certificate' >&2
+    exit 1
+  fi
+fi
 openssl x509 -in "$key_dir/certificate.pem" -fingerprint -sha256 -noout
 printf '%s\n' "$mode" > "$key_dir/mode"
 if [[ $mode == ephemeral ]]; then

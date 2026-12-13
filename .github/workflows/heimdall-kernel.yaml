@@ -10,7 +10,7 @@ on:
         options: [amd64, arm64]
         default: arm64
       publish:
-        description: Publish an ephemeral test candidate (never a release default)
+        description: Publish a test candidate (never a release default)
         type: boolean
         default: false
   push:
@@ -25,6 +25,7 @@ jobs:
     # Hosted runners avoid occupying the release runners. One architecture per run.
     runs-on: ${{ inputs.architecture == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 350
+    environment: kernel-signing
     permissions:
       contents: read
       packages: write
@@ -48,9 +49,10 @@ jobs:
           asciinema rec --overwrite --command 'hack/heimdall/kernel/test-signing-key.sh; echo $? > evidence/signing-key.exit' evidence/signing-key.cast
           test "$(cat evidence/signing-key.exit)" = 0
           python3 hack/heimdall/kernel/test-verify-module.py
-      - name: Generate a temporary signing identity
-        # Persistent signing must use the protected environment described in the procedure.
-        # This experimental workflow deliberately has no access to that environment.
+      - name: Prepare the module signing identity
+        env:
+          KERNEL_MODULE_SIGNING_PEM: ${{ secrets.KERNEL_MODULE_SIGNING_PEM }}
+          KERNEL_MODULE_CERTIFICATE: kernel/certs/module-signing.pem
         run: |
           hack/heimdall/kernel/signing-key.sh "$RUNNER_TEMP/kernel-key"
           cp "$RUNNER_TEMP/kernel-key/certificate."{pem,der} evidence/
