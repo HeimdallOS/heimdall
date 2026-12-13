@@ -11,6 +11,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SUPPORTED = {
+    "upgrade": {"context", "nodes", "image", "preserve", "stage", "force", "reboot-mode"},
+    "apply-config": {"context", "nodes", "file", "mode", "dry-run", "timeout"},
     "config contexts": set(),
     "config context": set(),
     "get": {"context", "nodes", "output"},
@@ -53,6 +55,10 @@ def generate():
             entry["hidden"] = True
         if path not in SUPPORTED:
             entry["reject"] = REJECT
+        if path in {"cluster create", "cluster create dev", "cluster destroy", "cluster show"}:
+            entry.pop("reject", None)
+            entry["delegate"] = "heimdall-qemu"
+            entry["flags"] = {flag: "" for flag in flags}
         entries.append(entry)
     entries.sort(key=lambda entry: entry["path"])
     covered = {

@@ -23,8 +23,10 @@ const apiPath = "/apis/node.heimdallos.dev/v1alpha1/"
 var nodeNamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$`)
 
 type invocation struct {
+	Program string
 	Args []string
 	Body string
+	InputCommand string
 }
 
 type options struct {
@@ -41,18 +43,25 @@ type options struct {
 	quorum   bool
 	labels   []string
 	disks    []string
+	file string
+	image string
+	preserve bool
+	stage bool
+	force bool
+	tryTimeout string
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if call, ok, err := delegation(args); ok {
+		if err != nil { return err }
+		return printAndExecute(ctx, call, stdin, stdout, stderr)
+	}
 	root, err := commandTree(func(cmd *cobra.Command, path string, opts *options, operands []string) error {
 		call, err := translate(path, opts, operands)
 		if err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintln(stderr, display(call)); err != nil {
-			return fmt.Errorf("printing kubectl command: %w", err)
-		}
-		return execute(cmd.Context(), call, stdin, stdout, stderr)
+		return printAndExecute(cmd.Context(), call, stdin, stdout, stderr)
 	})
 	if err != nil {
 		return err
@@ -66,27 +75,39 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	return nil
 }
 
+func printAndExecute(ctx context.Context, call invocation, stdin io.Reader, stdout, stderr io.Writer) error {
+	if _, err := fmt.Fprintln(stderr, display(call)); err != nil { return fmt.Errorf("printing equivalent command: %w", err) }
+	return execute(ctx, call, stdin, stdout, stderr)
+}
+
+func program(call invocation) string {
+	if call.Program != "" { return call.Program }
+	return "kubectl"
+}
+
 func execute(ctx context.Context, call invocation, stdin io.Reader, stdout, stderr io.Writer) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "kubectl", call.Args...)
+	cmd := exec.CommandContext(ctx, program(call), call.Args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	if call.Body != "" {
 		cmd.Stdin = strings.NewReader(call.Body)
 	}
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("running kubectl: %w", err)
+		return fmt.Errorf("running %s: %w", program(call), err)
 	}
 	return nil
 }
 
 func display(call invocation) string {
-	words := []string{"kubectl"}
+	words := []string{program(call)}
 	for _, arg := range call.Args {
 		words = append(words, shellQuote(arg))
 	}
 	command := strings.Join(words, " ")
-	if call.Body != "" {
+	if call.InputCommand != "" {
+		command = call.InputCommand + " | " + command
+	} else if call.Body != "" {
 		command = "printf '%s' " + shellQuote(call.Body) + " | " + command
 	}
 	return command
@@ -129,6 +150,8 @@ func translateRequest(path string, opts *options, operands []string) (invocation
 		return logRequest(opts, operands)
 	case "reboot", "reset":
 		return actionRequest(path, opts, operands)
+	case "upgrade", "apply-config":
+		return lifecycleRequest(path, opts, operands)
 	default:
 		return invocation{}, fmt.Errorf("%s has no translation; use the upstream talosctl for this operation", path)
 	}

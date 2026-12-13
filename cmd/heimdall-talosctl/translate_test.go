@@ -50,7 +50,7 @@ func TestRejectsBeforeExecution(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"unimplemented command", []string{"apply-config", "--file", "machine.yaml"}, "upstream talosctl"},
+		{"unimplemented command", []string{"bootstrap"}, "upstream talosctl"},
 		{"unknown command", []string{"mystery"}, "unknown command"},
 		{"unsupported flag", []string{"get", "links", "--watch"}, "no translation"},
 		{"legacy credentials", []string{"services", "--talosconfig", "secret"}, "KUBECONFIG"},

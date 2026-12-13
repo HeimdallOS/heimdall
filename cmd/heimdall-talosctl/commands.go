@@ -21,6 +21,7 @@ type entry struct {
 	Aliases []string          `json:"aliases,omitempty"`
 	Reject  string            `json:"reject,omitempty"`
 	Hidden  bool              `json:"hidden,omitempty"`
+	Delegate string           `json:"delegate,omitempty"`
 	Flags   map[string]string `json:"flags"`
 }
 
@@ -34,7 +35,7 @@ func commandTree(handle handler) (*cobra.Command, error) {
 	root := &cobra.Command{Use: "talosctl", Short: "Translate legacy commands into the HeimdallOS node API", SilenceUsage: true, SilenceErrors: true}
 	commands := map[string]*cobra.Command{"": root}
 	for _, item := range entries {
-		if item.Path == "" {
+		if item.Path == "" || item.Path == "cluster" || strings.HasPrefix(item.Path, "cluster ") {
 			continue
 		}
 		parent, name, found := strings.Cut(item.Path, " ")
@@ -55,11 +56,13 @@ func commandTree(handle handler) (*cobra.Command, error) {
 		ancestor.AddCommand(command)
 		commands[item.Path] = command
 	}
+	root.AddCommand(&cobra.Command{Use: "cluster", Short: "Delegate create/destroy/show to heimdall-qemu"})
+	root.AddCommand(&cobra.Command{Use: "migrate-names", Short: "Delegate to kubectl heimdall migrate-names (requires the migration plugin)"})
 	return root, nil
 }
 
 func makeCommand(item entry, name string, handle handler) (*cobra.Command, error) {
-	opts := &options{tail: -1, graceful: true}
+	opts := &options{tail: -1, graceful: true, preserve: true, tryTimeout: "1m"}
 	cmd := &cobra.Command{Use: name, Aliases: item.Aliases, Hidden: item.Hidden}
 	cmd.Short = item.Reject
 	if cmd.Short == "" {
@@ -77,6 +80,9 @@ func makeCommand(item entry, name string, handle handler) (*cobra.Command, error
 		})
 		if rejection != nil {
 			return rejection
+		}
+		if item.Path == "apply-config" && cmd.Flags().Changed("timeout") && opts.mode != "try" {
+			return fmt.Errorf("apply-config --timeout requires --mode=try; use spec.tryTimeout with the node API try mode")
 		}
 		return handle(cmd, item.Path, opts, args)
 	}
@@ -124,7 +130,7 @@ func bindFlag(flags *pflag.FlagSet, name string, opts *options) error {
 	case "user-disks-to-wipe":
 		flags.StringSliceVar(&opts.disks, name, nil, "User disks to wipe")
 	default:
-		return fmt.Errorf("translation table has no handler for --%s", name)
+		return bindLifecycleFlag(flags, name, opts)
 	}
 	return nil
 }
