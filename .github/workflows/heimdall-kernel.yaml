@@ -45,7 +45,8 @@ jobs:
         run: |
           hack/heimdall/lint-heimdall.sh origin/main HEAD
           hack/heimdall/check-licenses.sh origin/main HEAD
-          asciinema rec --overwrite --command 'hack/heimdall/kernel/test-signing-key.sh' evidence/signing-key.cast
+          asciinema rec --overwrite --command 'hack/heimdall/kernel/test-signing-key.sh; echo $? > evidence/signing-key.exit' evidence/signing-key.cast
+          test "$(cat evidence/signing-key.exit)" = 0
       - name: Generate a temporary signing identity
         # Persistent signing must use the protected environment described in the procedure.
         # This experimental workflow deliberately has no access to that environment.

@@ -12,7 +12,7 @@ import yaml
 
 def render(context, arch, name):
     path = context / "upstream/kernel" / name / "pkg.yaml"
-    recipe = path.read_text()
+    recipe = path.read_text().split("\nfinalize:", 1)[0]
     # Only the ordinary build branch is permitted, never KERNEL_TARGET overrides.
     recipe = re.sub(
         r"{{ if .BUILD_ARG_KERNEL_TARGET }}.*?{{ else }}(.*?){{ end }}",
