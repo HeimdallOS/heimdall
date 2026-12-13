@@ -28,4 +28,7 @@ RUN --network=none --mount=type=secret,id=kernel_key,required=true \
     rm /tmp/module-cert.der
 COPY manifest.yaml /extension/manifest.yaml
 FROM scratch
+ARG MODULE_CERT_SHA256
+LABEL org.opencontainers.image.source="https://github.com/HeimdallOS/heimdall"
+LABEL org.heimdallos.kernel.certificate-sha256="${MODULE_CERT_SHA256}"
 COPY --from=signed /extension/ /

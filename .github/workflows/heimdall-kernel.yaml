@@ -67,7 +67,8 @@ jobs:
       - name: Build kernel package
         working-directory: ${{ runner.temp }}/kernel-context
         run: |
-          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --progress=plain --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-first"
+          asciinema rec --overwrite --command 'set -x; docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --progress=plain --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-first"; echo $? > "$RUNNER_TEMP/kernel-build.exit"' "$GITHUB_WORKSPACE/evidence/kernel-build.cast"
+          test "$(cat "$RUNNER_TEMP/kernel-build.exit")" = 0
           cp "$RUNNER_TEMP/kernel-first/boot/"{config,kernel.release,Module.symvers} "$GITHUB_WORKSPACE/evidence/"
       - name: Rebuild without cache and compare installed files
         working-directory: ${{ runner.temp }}/kernel-context
@@ -89,22 +90,33 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish candidate
+      - name: Publish kernel, SDK and extension candidates
         if: inputs.publish
         working-directory: ${{ runner.temp }}/kernel-context
         run: |
-          image="ghcr.io/heimdallos/kernel:edge-${GITHUB_SHA}-${ARCH}-${GITHUB_RUN_ID}"
-          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --set "kernel.tags=$image" --set kernel.output=type=registry --metadata-file "$GITHUB_WORKSPACE/evidence/image.json"
-          echo "KERNEL_IMAGE=$image" >> "$GITHUB_ENV"
+          tag="edge-${GITHUB_SHA}-${ARCH}-${GITHUB_RUN_ID}"
+          for target in kernel sdk extension; do
+            case "$target" in
+              kernel) package=kernel;;
+              sdk) package=kernel-sdk;;
+              extension) package=extensions/v4l2loopback;;
+            esac
+            image="ghcr.io/heimdallos/${package}:${tag}"
+            metadata="$GITHUB_WORKSPACE/evidence/${target}-image.json"
+            docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" "$target" --set "$target.tags=$image" --set "$target.output=type=registry" --metadata-file "$metadata"
+            digest=$(jq -r --arg target "$target" '.[$target]["containerimage.digest"]' "$metadata")
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            printf '%s@%s\n' "$image" "$digest" >> "$GITHUB_WORKSPACE/evidence/image-references.txt"
+          done
       - uses: sigstore/cosign-installer@v3
         if: inputs.publish
-      - name: Sign the candidate digest
+      - name: Sign and verify the candidate digests
         if: inputs.publish
         run: |
-          digest=$(jq -r '.kernel["containerimage.digest"]' evidence/image.json)
-          test "${digest#sha256:}" != "$digest"
-          cosign sign --yes "${KERNEL_IMAGE}@${digest}"
-          printf '%s@%s\n' "$KERNEL_IMAGE" "$digest" > evidence/image-reference.txt
+          while IFS= read -r reference; do
+            cosign sign --yes "$reference"
+            cosign verify "$reference" --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" --certificate-oidc-issuer https://token.actions.githubusercontent.com > "evidence/$(basename "${reference%%:*}")-signature.json"
+          done < evidence/image-references.txt
       - name: Upload build evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -23,7 +23,11 @@ RUN --mount=type=secret,id=kernel_key,required=true \
     ! grep -RIlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' /rootfs /src/certs
 
 FROM scratch AS kernel
+ARG MODULE_CERT_SHA256
+LABEL org.opencontainers.image.source="https://github.com/HeimdallOS/heimdall"
+LABEL org.heimdallos.kernel.certificate-sha256="${MODULE_CERT_SHA256}"
 COPY --from=compiled /rootfs/ /
 
 FROM compiled AS sdk
+LABEL org.opencontainers.image.source="https://github.com/HeimdallOS/heimdall"
 WORKDIR /src
