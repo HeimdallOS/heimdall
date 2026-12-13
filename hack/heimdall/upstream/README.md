@@ -46,7 +46,9 @@ remove an unmerged candidate branch unless intentionally resetting that tag.
 A complete replay advances base.json on the candidate only; main advances only
 when a maintainer merges the proposal. The bot never merges it.
 
-Candidate checks dispatch build-and-test, then e2e-qemu, serially. A missing
+Candidate checks first run the repository DCO/license check, then dispatch
+build-and-test and e2e-qemu serially. Missing author sign-offs are reported;
+the bot never invents another author's attestation. A missing
 workflow, failure or waiting release leaves the proposal draft with the exact
 result. Build-and-test supplies the CLI build and unit tests; e2e builds OS
 images and boots QEMU. An existing successful run for the same candidate SHA is

@@ -138,6 +138,19 @@ class ReplayTest(unittest.TestCase):
 
 
 class ValidationTest(unittest.TestCase):
+    def test_failed_candidate_license_check_prevents_build_dispatch(self):
+        import subprocess
+        report = {'complete': True, 'target_tag': 'v1.15.0', 'target_commit': 'base',
+                  'patch_count': 0, 'files_touched_count': 0, 'patches': []}
+        with patch.object(sync, 'ensure_proposal', return_value={'state': 'OPEN', 'number': 1}), \
+             patch.object(sync, 'git', return_value='abc refs/heads/heimdall/v1.15.0'), \
+             patch.object(sync, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')), \
+             patch.object(sync, 'candidate_license_check', return_value={'conclusion': 'failure'}), \
+             patch.object(sync, 'validate') as validate:
+            sync.validate_proposal(report, 'heimdall/v1.15.0')
+            validate.assert_not_called()
+            self.assertEqual(report['validation'], [{'conclusion': 'failure'}])
+
     def test_failed_build_prevents_queuing_qemu(self):
         import validate
         with patch.object(validate, 'check', return_value={'conclusion': 'failure'}) as check:

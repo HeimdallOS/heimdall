@@ -95,6 +95,8 @@ def body(report):
         title = row['subject'].replace('|', '\\|')
         reason = row['detail'].replace('\n', ' ').replace('|', '\\|')
         lines.append(f"| [{title}](https://github.com/HeimdallOS/heimdall/commit/{row['commit']}) | {row['file_count']} | {row['status']} | {reason} |")
+    if report.get('validation'):
+        lines.extend(['', 'Validation:', '```json', json.dumps(report['validation'], indent=2), '```'])
     return '\n'.join(lines) + '\n'
 
 
@@ -133,6 +135,19 @@ def ensure_proposal(report, branch):
                          '--head', branch, '--json', 'number,state').stdout)[0]
 
 
+def candidate_license_check(sha, base):
+    with tempfile.TemporaryDirectory(prefix='heimdall-candidate-check-') as directory:
+        git('worktree', 'add', '--detach', directory, sha)
+        try:
+            result = run('bash', str(ROOT.parent / 'check-licenses.sh'), base, 'HEAD',
+                         cwd=directory, check=False)
+            return {'workflow': 'DCO and licenses',
+                    'conclusion': 'success' if result.returncode == 0 else 'failure',
+                    'reason': result.stdout + result.stderr}
+        finally:
+            git('worktree', 'remove', '--force', directory)
+
+
 def validate_proposal(report, branch):
     proposal = ensure_proposal(report, branch)
     if proposal['state'] != 'OPEN' or not report['complete']:
@@ -140,11 +155,13 @@ def validate_proposal(report, branch):
     run('gh', 'pr', 'edit', str(proposal['number']), '-R', 'HeimdallOS/heimdall',
         '--add-label', 'e2e-qemu')
     sha = git('ls-remote', 'origin', 'refs/heads/' + branch).split()[0]
-    report['validation'] = validate(branch, sha)
-    if len(report['validation']) == 2 and all(r['conclusion'] == 'success' for r in report['validation']):
+    report['validation'] = [candidate_license_check(sha, report['target_commit'])]
+    if report['validation'][0]['conclusion'] == 'success':
+        report['validation'].extend(validate(branch, sha))
+    if len(report['validation']) == 3 and all(r['conclusion'] == 'success' for r in report['validation']):
         run('gh', 'pr', 'ready', str(proposal['number']), '-R', 'HeimdallOS/heimdall')
     with tempfile.NamedTemporaryFile(mode='w', suffix='.md') as description:
-        description.write(body(report) + '\nValidation:\n```json\n' + json.dumps(report['validation'], indent=2) + '\n```\n')
+        description.write(body(report))
         description.flush()
         run('gh', 'pr', 'edit', str(proposal['number']), '-R', 'HeimdallOS/heimdall',
             '--body-file', description.name)
