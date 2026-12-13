@@ -52,6 +52,8 @@ type Machine interface {
 	Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error)
 	// Reset starts a reset and returns the actor ID of the request.
 	Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error)
+	// Upgrade starts an OS upgrade and returns the actor ID of the request.
+	Upgrade(ctx context.Context, req *machineapi.UpgradeRequest) (string, error)
 }
 
 // object is an API object as JSON-compatible values.

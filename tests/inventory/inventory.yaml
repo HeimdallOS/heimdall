@@ -11,6 +11,7 @@ counts:
   config_field: 1267
   controller: 270
   kernel_arg: 34
+  nodeapi_resource: 6
   resource: 228
   talosctl_command: 134
   talosctl_flag: 957
@@ -10563,6 +10564,31 @@ categories:
       source: pkg/machinery/constants/constants.go:134
       doc: KernelParamVlan is the kernel parameter for specifying vlan for the interface.
       goType: constants.KernelParamVlan
+  nodeapi_resource:
+    - id: nodeapi.etcdmembers
+      name: etcdmembers
+      source: internal/app/nodeapi/kinds.go:32
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.nodeinfos
+      name: nodeinfos
+      source: internal/app/nodeapi/kinds.go:30
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.nodeservices
+      name: nodeservices
+      source: internal/app/nodeapi/kinds.go:31
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.reboots
+      name: reboots
+      source: internal/app/nodeapi/kinds.go:33
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.resets
+      name: resets
+      source: internal/app/nodeapi/kinds.go:34
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.upgrades
+      name: upgrades
+      source: internal/app/nodeapi/kinds.go:35
+      apiVersion: node.heimdallos.dev/v1alpha1
   resource:
     - id: resource.APIServerConfigs.kubernetes.talos.dev
       name: APIServerConfigs.kubernetes.talos.dev

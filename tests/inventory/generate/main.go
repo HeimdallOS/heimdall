@@ -32,6 +32,7 @@ const (
 	categoryResource        = "resource"
 	categoryController      = "controller"
 	categoryKernelArg       = "kernel_arg"
+	categoryNodeAPIResource = "nodeapi_resource"
 )
 
 // Item is one user-facing element of the system.
@@ -126,6 +127,9 @@ func collectInventory(root string) (Inventory, error) {
 
 	inv.Categories[categoryTalosctlCommand] = commands
 	inv.Categories[categoryTalosctlFlag] = flags
+	if inv.Categories[categoryNodeAPIResource], err = collectNodeAPI(ix); err != nil {
+		return Inventory{}, fmt.Errorf("collecting node API resources: %w", err)
+	}
 
 	if inv.Categories[categoryResource], err = collectResources(ix); err != nil {
 		return Inventory{}, fmt.Errorf("collecting resources: %w", err)

@@ -49,9 +49,10 @@ type fakeMachine struct {
 
 	etcdMembers []*machineapi.EtcdMember
 
-	mu      sync.Mutex
-	reboots []*machineapi.RebootRequest
-	resets  []*machineapi.ResetRequest
+	mu       sync.Mutex
+	reboots  []*machineapi.RebootRequest
+	resets   []*machineapi.ResetRequest
+	upgrades []*machineapi.UpgradeRequest
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
