@@ -7,6 +7,8 @@ name: release-verification
       - hack/heimdall/verify-release.sh
       - hack/heimdall/supply-chain/**
       - .github/workflows/heimdall-release-verification.yaml
+      - .github/workflows/heimdall-release.yaml
+      - .github/workflows/heimdall-release-build.yaml
   workflow_dispatch:
     inputs:
       version:
@@ -24,6 +26,12 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: validate release workflow contracts
+        run: |
+          curl --retry 3 -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "${RUNNER_TEMP}/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  ${RUNNER_TEMP}/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/actionlint.tar.gz" -C "${RUNNER_TEMP}" actionlint
+          "${RUNNER_TEMP}/actionlint" -shellcheck= .github/workflows/heimdall-release.yaml .github/workflows/heimdall-release-build.yaml
       - name: test publication gate failures
         run: python3 -m unittest discover -v hack/heimdall/supply-chain
       - name: install verification tools
