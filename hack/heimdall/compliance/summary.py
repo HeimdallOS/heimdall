@@ -142,7 +142,7 @@ def kube_bench(directory):
     notes += ("Skipped counts the warnings: checks that kube-bench cannot decide automatically and leaves "
              "for a person to review. The benchmark was written for clusters set up with kubeadm, so "
              "checks that look for files in kubeadm locations fail where HeimdallOS keeps the setting "
-             "elsewhere. " + "; ".join(nodes) + ".")
+             "elsewhere. Applicability annotations in cis-exceptions.yaml do not change these raw counts. " + "; ".join(nodes) + ".")
     return {"name": name, "status": "failed" if totals["total_fail"] else "passed",
             "passed": totals["total_pass"], "failed": totals["total_fail"], "skipped": totals["total_warn"],
             "unit": "checks", "score": score, "notes": notes}
