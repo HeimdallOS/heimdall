@@ -83,6 +83,8 @@ jobs:
         working-directory: ${{ runner.temp }}/kernel-context
         run: |
           docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" extension --progress=plain --set extension.output=type=local,dest="$RUNNER_TEMP/kernel-extension"
+          # The extension loader accepts only these two top-level entries.
+          diff -u <(printf '%s\n' manifest.yaml rootfs) <(find "$RUNNER_TEMP/kernel-extension" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
           module=$(find "$RUNNER_TEMP/kernel-extension/rootfs/usr/lib/modules" -name v4l2loopback.ko -print -quit)
           python3 "$GITHUB_WORKSPACE/hack/heimdall/kernel/verify-module.py" "$module" "$RUNNER_TEMP/kernel-key/certificate.pem" | tee "$GITHUB_WORKSPACE/evidence/module-signature.txt"
           cp "$RUNNER_TEMP/kernel-extension/manifest.yaml" "$GITHUB_WORKSPACE/evidence/extension-manifest.yaml"
