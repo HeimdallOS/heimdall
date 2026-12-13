@@ -12,6 +12,7 @@ covers:
   - resource.MachineConfigs.config.talos.dev
   - config.KubeletConfig.extraArgs
   - config.v1alpha1.machine.network.interfaces
+  - config.LinkConfig.up
 level: L1
 topology: ha-3cp-3w
 attachable: true
@@ -73,14 +74,10 @@ steps:
     nodes: [cp-3]
     args: [patch, machineconfig, --mode=try, --timeout=2m, --patch, "@{{patch}}"]
     patch: |
-      machine:
-        network:
-          interfaces:
-            - deviceSelector:
-                physical: true
-              dhcp: false
-              addresses:
-                - 192.0.2.10/24
+      apiVersion: v1alpha1
+      kind: LinkConfig
+      name: net0
+      up: false
     timeout: 2m
   - do: wait
     duration: 30s
