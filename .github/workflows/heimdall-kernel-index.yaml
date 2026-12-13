@@ -45,6 +45,8 @@ jobs:
           hack/heimdall/lint-heimdall.sh origin/main HEAD
           hack/heimdall/check-licenses.sh origin/main HEAD
           mkdir evidence
+          cleanup() { docker rm -f "kernel-index-${GITHUB_RUN_ID}-amd64" "kernel-index-${GITHUB_RUN_ID}-arm64" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
           for arch in amd64 arm64; do
             case "$arch" in amd64) reference="$AMD64_IMAGE";; arm64) reference="$ARM64_IMAGE";; esac
             [[ "$reference" =~ ^ghcr.io/heimdallos/kernel@sha256:[a-f0-9]{64}$ ]]
@@ -52,8 +54,14 @@ jobs:
             docker buildx imagetools inspect "$reference" --raw > "evidence/${arch}-manifest.json"
             jq -e --arg arch "$arch" '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch)] | length == 1' "evidence/${arch}-manifest.json"
             jq -e --arg arch "$arch" '[.manifests[] | select(.platform.os == "linux" and .platform.architecture != $arch)] | length == 0' "evidence/${arch}-manifest.json"
+            docker pull --platform "linux/$arch" "$reference"
+            docker create --platform "linux/$arch" --name "kernel-index-${GITHUB_RUN_ID}-$arch" "$reference" /unused
+            docker cp "kernel-index-${GITHUB_RUN_ID}-$arch:/boot/kernel.release" "evidence/${arch}-kernel.release"
+            docker cp "kernel-index-${GITHUB_RUN_ID}-$arch:/certs/module-signing.der" "evidence/${arch}-module-signing.der"
             printf '%s %s\n' "$arch" "$reference" >> evidence/native-references.txt
           done
+          cmp evidence/amd64-kernel.release evidence/arm64-kernel.release
+          sha256sum evidence/*-module-signing.der > evidence/module-certificate-sha256.txt
       - name: Publish and verify the combined index
         run: |
           tag="ghcr.io/heimdallos/kernel:candidate-${GITHUB_SHA}-${GITHUB_RUN_ID}"
@@ -77,3 +85,6 @@ jobs:
         with:
           name: kernel-index-evidence-${{ github.run_id }}
           path: evidence/
+      - name: Remove task containers
+        if: always()
+        run: docker rm -f "kernel-index-${GITHUB_RUN_ID}-amd64" "kernel-index-${GITHUB_RUN_ID}-arm64" >/dev/null 2>&1 || true
