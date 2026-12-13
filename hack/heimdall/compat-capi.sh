@@ -9,11 +9,16 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/heimdall-compat-capi.XXXXXX")"
 kind_name="compat-capi-${GITHUB_RUN_ID:-$$}"
 kind_created=false
+kind_image=kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+image_created=false
 cleanup() {
   local result=$?
   trap - EXIT
   if [[ "${kind_created}" == true ]]; then
     "${COMPAT_RELEASE_DIR}/capi/kind" delete cluster --name "${kind_name}" || result=1
+  fi
+  if [[ "${image_created}" == true ]] && docker image inspect "${kind_image}" >/dev/null 2>&1; then
+    docker image rm "${kind_image}" || result=1
   fi
   rm -rf "${work}"
   exit "${result}"
@@ -25,9 +30,12 @@ export COMPAT_NODE_IP="${COMPAT_NODE_IP:-172.28.70.2}"
 export COMPAT_INSTALLER="ghcr.io/heimdallos/installer:${COMPAT_OS_VERSION:-v1.15.0-heimdall.1}"
 export KUBECONFIG="${COMPAT_MANAGEMENT_KUBECONFIG:-${work}/kubeconfig}"
 if [[ -z "${COMPAT_MANAGEMENT_KUBECONFIG:-}" ]]; then
+  if ! docker image inspect "${kind_image}" >/dev/null 2>&1; then
+    image_created=true
+  fi
   kind_created=true
   kind create cluster --name "${kind_name}" --kubeconfig "${KUBECONFIG}" --wait 5m \
-    --image kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+    --image "${kind_image}"
 fi
 printf 'COMPAT_START ecosystem capi-generation\n'
 clusterctl init --core cluster-api:v1.10.10 --bootstrap talos:v0.6.13 --control-plane talos:v0.5.14

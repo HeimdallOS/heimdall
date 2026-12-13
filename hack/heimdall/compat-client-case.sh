@@ -64,12 +64,13 @@ else
   printf 'COMPAT_UNSUPPORTED %s reset-dry-run\n' "${label}"
 fi
 printf '\nCOMPAT_START %s upgrade-k8s\n' "${label}"
+server_version="${COMPAT_OS_VERSION:-v1.15.0-heimdall.1}"
 if timeout 1200 "${client[@]}" upgrade-k8s --to "${COMPAT_K8S_TO:-1.36.1}" > "${directory}/upgrade-k8s.txt" 2>&1; then
   cat "${directory}/upgrade-k8s.txt"
   printf 'COMPAT_PASS %s upgrade-k8s\n' "${label}"
   step health-after-k8s timeout 900 "${client[@]}" health --control-plane-nodes "${node}" --wait-timeout 14m
 elif [[ "${label}" == upstream-previous-heimdall ]] &&
-  grep -Fxq "node \"${node}\": compatibility with version ${COMPAT_OS_VERSION:-v1.15.0-heimdall.1} is not supported" "${directory}/upgrade-k8s.txt"; then
+  grep -Fxq "node \"${node}\": compatibility with version ${server_version#v} is not supported" "${directory}/upgrade-k8s.txt"; then
   cat "${directory}/upgrade-k8s.txt"
   echo 'Known released-client limitation: https://github.com/HeimdallOS/heimdall/issues/123'
   printf 'COMPAT_UNSUPPORTED %s upgrade-k8s\n' "${label}"
