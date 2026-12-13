@@ -49,6 +49,8 @@ def generate():
         entry = {"path": path, "flags": flags}
         if command.get("aliases"):
             entry["aliases"] = command["aliases"]
+        if command.get("hidden"):
+            entry["hidden"] = True
         if path not in SUPPORTED:
             entry["reject"] = REJECT
         entries.append(entry)

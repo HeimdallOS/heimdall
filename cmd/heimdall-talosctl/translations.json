@@ -39,6 +39,7 @@
       "--bgp-vrf-neighbor": "This option has no translation; use the upstream talosctl when this option is required.",
       "--bgp-zebra": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "bgp-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -839,6 +840,7 @@
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--worker-nodes": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "crashdump",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -871,6 +873,7 @@
   },
   {
     "flags": {},
+    "hidden": true,
     "path": "debug-tool",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -896,6 +899,7 @@
       "--ipxe-next-handler": "This option has no translation; use the upstream talosctl when this option is required.",
       "--state-path": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "dhcpd-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1013,6 +1017,7 @@
       "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
     },
+    "hidden": true,
     "path": "disks",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1037,6 +1042,7 @@
       "--addr": "This option has no translation; use the upstream talosctl when this option is required.",
       "--resolv-conf": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "dnsd-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1045,6 +1051,7 @@
       "--cli": "This option has no translation; use the upstream talosctl when this option is required.",
       "--config": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "docs",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1473,6 +1480,7 @@
       "--talos-tag": "This option has no translation; use the upstream talosctl when this option is required.",
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
     },
+    "hidden": true,
     "path": "image integration",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1611,6 +1619,7 @@
       "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
     },
+    "hidden": true,
     "path": "interfaces",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1618,6 +1627,7 @@
     "flags": {
       "--addr": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "json-logs-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1626,6 +1636,7 @@
       "--kms-addr": "This option has no translation; use the upstream talosctl when this option is required.",
       "--kms-key": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "kms-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1668,6 +1679,7 @@
     "flags": {
       "--bridge": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "lldp-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1677,6 +1689,7 @@
       "--loadbalancer-ports": "This option has no translation; use the upstream talosctl when this option is required.",
       "--loadbalancer-upstreams": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "loadbalancer-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1855,6 +1868,7 @@
       "--bind-address": "This option has no translation; use the upstream talosctl when this option is required.",
       "--port": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "nfs-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -1916,6 +1930,7 @@
   },
   {
     "flags": {},
+    "hidden": true,
     "path": "qemu-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -2052,6 +2067,7 @@
       "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."
     },
+    "hidden": true,
     "path": "routes",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -2098,6 +2114,7 @@
       "--sidero-link-join-token": "This option has no translation; use the upstream talosctl when this option is required.",
       "--sidero-link-wireguard-endpoint": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "siderolink-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },
@@ -2260,6 +2277,7 @@
       "--bin": "This option has no translation; use the upstream talosctl when this option is required.",
       "--virtiofs": "This option has no translation; use the upstream talosctl when this option is required."
     },
+    "hidden": true,
     "path": "virtiofsd-launch",
     "reject": "No node API equivalent is implemented; use the upstream talosctl for this operation."
   },

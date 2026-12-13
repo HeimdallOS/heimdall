@@ -20,6 +20,7 @@ type entry struct {
 	Path    string            `json:"path"`
 	Aliases []string          `json:"aliases,omitempty"`
 	Reject  string            `json:"reject,omitempty"`
+	Hidden  bool              `json:"hidden,omitempty"`
 	Flags   map[string]string `json:"flags"`
 }
 
@@ -59,7 +60,7 @@ func commandTree(handle handler) (*cobra.Command, error) {
 
 func makeCommand(item entry, name string, handle handler) (*cobra.Command, error) {
 	opts := &options{tail: -1, graceful: true}
-	cmd := &cobra.Command{Use: name, Aliases: item.Aliases}
+	cmd := &cobra.Command{Use: name, Aliases: item.Aliases, Hidden: item.Hidden}
 	cmd.Short = item.Reject
 	if cmd.Short == "" {
 		cmd.Short = "Translate to kubectl using KUBECONFIG"
