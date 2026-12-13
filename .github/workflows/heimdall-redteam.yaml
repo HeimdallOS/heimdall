@@ -23,12 +23,16 @@ name: redteam
         description: Mission of the attacker agent (a file name in tests/redteam/prompts without .md); empty to take turns
         required: false
         default: ""
-      agent_minutes:
-        description: Time limit of the attacker agent, in minutes
-        required: false
-        default: "60"
+      round:
+        description: Scheduled round to reproduce manually
+        type: choice
+        options: [nightly, weekly, rc]
+        default: nightly
+  release:
+    types: [prereleased]
   schedule:
     - cron: "17 1 * * *"
+    - cron: "17 3 * * 0"
   pull_request:
     types:
       - labeled
@@ -59,6 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.lines.outputs.matrix }}
+      agent: ${{ steps.lines.outputs.agent }}
     steps:
       - name: checkout
         uses: actions/checkout@v4
@@ -68,8 +73,12 @@ jobs:
         id: lines
         env:
           WANTED: ${{ github.event.inputs.lines }}
+          AGENT_ROUND: ${{ github.event.schedule == '17 3 * * 0' || github.event_name == 'release' || inputs.round == 'weekly' || inputs.round == 'rc' }}
         run: |
-          if [[ -n "${WANTED}" ]]; then
+          echo "agent=${AGENT_ROUND}" >> "${GITHUB_OUTPUT}"
+          if [[ "${AGENT_ROUND}" == true ]]; then
+            matrix="$(python3 -c 'import sys,json; sys.path.insert(0,"tests/redteam"); import lines; current=max((x for x in lines.LINES if not x.get("upstream")),key=lambda x:tuple(map(int,x["name"].lstrip("v").split(".")))); print(json.dumps([current["name"]]))')"
+          elif [[ -n "${WANTED}" ]]; then
             matrix="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1].split()))' "${WANTED}")"
           else
             matrix="$(python3 tests/redteam/lines.py matrix)"
@@ -83,6 +92,7 @@ jobs:
     timeout-minutes: 240
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         line: ${{ fromJSON(needs.lines.outputs.matrix) }}
     env:
@@ -157,18 +167,21 @@ jobs:
             tests/redteam/stand/up.sh "${LINE}"
       - name: say whether the attacker agent runs
         env:
-          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.COPILOT_GITHUB_TOKEN != '' }}
         run: |
           if [[ "${HAS_TOKEN}" != "true" ]]; then
-            echo "::notice title=Attacker agent skipped::The repository has no CLAUDE_CODE_OAUTH_TOKEN secret, so this round runs the deterministic attacks only. A maintainer adds the secret under Settings, Secrets and variables, Actions."
+            echo "::notice title=Attacker agent skipped::Neither provider token is configured; deterministic attacks still run."
           fi
       - name: attack
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           AGENT_MISSION: ${{ github.event.inputs.agent_mission }}
-          AGENT_MINUTES: ${{ github.event.inputs.agent_minutes || '60' }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          RUN_AGENT: ${{ needs.lines.outputs.agent }}
+          AGENT_MODEL: claude-sonnet-5-5
+          AGENT_MINUTES: "60"
         run: |
-          sudo --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,AGENT_MISSION,AGENT_MINUTES \
+          sudo --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,COPILOT_GITHUB_TOKEN,RUN_AGENT,AGENT_MODEL,AGENT_MISSION,AGENT_MINUTES \
             env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" ATTACKER_IMAGE="${ATTACKER_IMAGE}" \
             PUBLIC_DIR="${PUBLIC_DIR}" ROUND_ID="run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             tests/redteam/round.sh "${LINE}"
