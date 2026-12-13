@@ -112,6 +112,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: scenario-tools
+          overwrite: true
           path: |
             _out/talosctl-linux-amd64
             _out/talosctl-cni-bundle-amd64.tar.gz
@@ -256,6 +257,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: recording-${{ matrix.id }}
+          overwrite: true
           path: ${{ steps.collect.outputs.dir }}/recording.cast
           retention-days: 90
       - name: link the recording from the verdict
@@ -271,6 +273,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: scenario-${{ matrix.id }}
+          overwrite: true
           path: ${{ steps.collect.outputs.dir }}
           retention-days: 30
       - name: clean up
@@ -347,5 +350,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: scenario-report
+          overwrite: true
           path: scenario-report
           retention-days: 90
