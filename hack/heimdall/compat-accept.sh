@@ -9,7 +9,8 @@ config="$(realpath "${1:?machine configuration is required}")"
 fixture="${2:?fixture name is required}"
 [[ "${fixture}" =~ ^[a-z0-9-]+$ ]] || exit 2
 work="$(mktemp -d "${TMPDIR:-/tmp}/heimdall-compat-node.XXXXXX")"
-name="compat-${fixture}"
+# QEMU Unix sockets include both the cluster and node names (108-byte limit).
+name="w3c-${fixture:0:12}"
 cleanup() {
   local result=$?
   trap - EXIT
@@ -44,7 +45,12 @@ for ((attempt=0; attempt<60; attempt++)); do
   fi
   sleep 2
 done
-[[ "${ready}" == true ]] || { echo "Node did not enter maintenance mode" >&2; exit 1; }
+if [[ "${ready}" != true ]]; then
+  echo "Node did not enter maintenance mode" >&2
+  # No machine configuration has been applied at this point.
+  tail -n 80 "${work}/state/${name}/${name}-controlplane-1.log" >&2 || true
+  exit 1
+fi
 if [[ -n "${COMPAT_NODE_ACTION:-}" ]]; then
   "${COMPAT_NODE_ACTION}" "${config}" "${fixture}"
 else

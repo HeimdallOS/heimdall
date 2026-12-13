@@ -40,6 +40,9 @@ if [[ -z "${COMPAT_MANAGEMENT_KUBECONFIG:-}" ]]; then
 fi
 printf 'COMPAT_START ecosystem capi-generation\n'
 clusterctl init --core cluster-api:v1.10.10 --bootstrap talos:v0.6.13 --control-plane talos:v0.5.14
+for namespace in capi-system cabpt-system cacppt-system; do
+  kubectl -n "${namespace}" wait --for=condition=Available deployment --all --timeout=300s
+done
 
 # Configuration-generation fallback: QEMU supplies the node outside CAPI.
 # These minimal infrastructure objects let the released control-plane provider
