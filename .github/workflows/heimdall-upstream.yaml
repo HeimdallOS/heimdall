@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: Upstream branch (all runs both supported sources serially)
+        description: Trial replay on main, or discover stable release tags
         type: choice
-        options: [all, main, release-1.15]
-        default: all
+        options: [main, release-1.15]
+        default: release-1.15
       dry_run:
-        description: Classify without publishing branches, PRs or issues
+        description: Replay in a temporary worktree without publishing
         type: boolean
         default: true
   pull_request:
@@ -27,11 +27,11 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 360
     permissions:
       contents: write
       pull-requests: write
-      issues: write
+      actions: write # Dispatch and monitor build/unit and QEMU sequentially.
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,21 +43,29 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_BRANCH: ${{ inputs.branch || 'all' }}
+          SOURCE_BRANCH: ${{ inputs.branch || 'release-1.15' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
         run: |
           git config user.name 'HeimdallOS upstream bot'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           gh auth setup-git
-          branches=("${SOURCE_BRANCH}")
-          if [[ "${SOURCE_BRANCH}" == all ]]; then branches=(release-1.15 main); fi
           options=()
           if [[ "${DRY_RUN}" == true ]]; then options+=(--dry-run); fi
-          for branch in "${branches[@]}"; do
-            python3 hack/heimdall/upstream/sync.py --branch "${branch}" "${options[@]}" --output "upstream-${branch}.json"
+          if [[ "${SOURCE_BRANCH}" == main ]]; then options+=(--dry-run); fi
+          python3 hack/heimdall/upstream/sync.py --branch "${SOURCE_BRANCH}" "${options[@]}" --output upstream-series.json
+          if [[ "${SOURCE_BRANCH}" != main ]]; then
+            python3 hack/heimdall/upstream/sync.py --branch main --dry-run --output upstream-trial.json
+          fi
+      - name: Publish patch report in the run summary
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          for report in upstream-*.md; do
+            if [[ -f "$report" ]]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
           done
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name != 'pull_request'
         with:
           name: upstream-sync-results
-          path: upstream-*.json
+          path: |
+            upstream-*.json
+            upstream-*.md
