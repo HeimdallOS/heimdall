@@ -13,7 +13,7 @@ name="compat-${fixture}"
 cleanup() {
   local result=$?
   trap - EXIT
-  if ! timeout 120 "${TALOSCTL}" cluster destroy --name "${name}" --state "${work}/state"; then
+  if [[ -d "${work}/state/${name}" ]] && ! timeout 120 "${TALOSCTL}" cluster destroy --name "${name}" --state "${work}/state"; then
     echo "::error::Could not destroy ${name}; state remains at ${work}"
     exit 1
   fi
@@ -25,6 +25,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 cd "${work}"
 "${TALOSCTL}" cluster create dev --provisioner qemu --name "${name}" \
+  --talos-version v1.13.13 \
   --state "${work}/state" --talosconfig "${work}/talosconfig" \
   --cni-bin-path "${work}/cni/bin" --cni-conf-dir "${work}/cni/conf" \
   --cni-cache-dir "${work}/cni/cache" \

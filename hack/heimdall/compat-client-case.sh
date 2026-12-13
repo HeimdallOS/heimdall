@@ -23,6 +23,23 @@ capture() {
   "$@" > "${output}"
   test -s "${output}"
 }
+bootstrap() {
+  # The authenticated API can answer while the install sequence still runs.
+  # Retry only the server's explicit not-ready response, not arbitrary errors.
+  for ((attempt=0; attempt<120; attempt++)); do
+    if timeout 30 "${client[@]}" bootstrap > "${directory}/bootstrap.txt" 2>&1; then
+      cat "${directory}/bootstrap.txt"
+      return 0
+    fi
+    if ! grep -q 'bootstrap is not available yet' "${directory}/bootstrap.txt"; then
+      cat "${directory}/bootstrap.txt" >&2
+      return 1
+    fi
+    sleep 5
+  done
+  cat "${directory}/bootstrap.txt" >&2
+  return 1
+}
 step apply-config timeout 30 "${COMPAT_CLIENT}" --nodes "${node}" apply-config --insecure --file "${config}"
 ready=false
 for ((attempt=0; attempt<120; attempt++)); do
@@ -33,7 +50,7 @@ for ((attempt=0; attempt<120; attempt++)); do
   sleep 5
 done
 [[ "${ready}" == true ]] || { echo 'Authenticated API did not become ready' >&2; exit 1; }
-step bootstrap timeout 60 "${client[@]}" bootstrap
+step bootstrap bootstrap
 step health timeout 900 "${client[@]}" health --control-plane-nodes "${node}" --wait-timeout 14m
 step version timeout 30 "${client[@]}" version
 step etcd-snapshot timeout 120 "${client[@]}" etcd snapshot "${directory}/etcd.snapshot"

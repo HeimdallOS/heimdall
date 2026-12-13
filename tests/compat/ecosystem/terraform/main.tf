@@ -5,6 +5,11 @@ variable "node" {
   default = "172.28.70.2"
 }
 
+variable "installer" {
+  type    = string
+  default = "ghcr.io/heimdallos/installer:v1.15.0-heimdall.1"
+}
+
 resource "talos_machine_secrets" "cluster" {
   talos_version = "v1.14.8"
 }
@@ -20,7 +25,7 @@ data "talos_machine_configuration" "controlplane" {
     machine = {
       install = {
         disk  = "/dev/vda"
-        image = "ghcr.io/heimdallos/installer:v1.15.0-heimdall.1"
+        image = var.installer
       }
     }
   })]
