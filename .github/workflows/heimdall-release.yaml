@@ -120,6 +120,7 @@ jobs:
             echo "commit=$(git rev-parse HEAD)"
           } >> "${GITHUB_OUTPUT}"
           {
+            echo "DOCKER_CONFIG=${RUNNER_TEMP}/registry-auth"
             echo "TAG=${build_version}"
             echo "PUBLISH_VERSION=${version}"
             echo "ABBREV_TAG=${build_version}"
