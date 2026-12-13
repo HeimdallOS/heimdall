@@ -122,7 +122,7 @@ func VerifyVersionCompatibility(ctx context.Context, talosClient *client.Client,
 	}
 
 	for _, nv := range versions {
-		logger("> %q: Talos version %s is compatible with Kubernetes version %s", nv.Node, nv.Version, k8sVersion)
+		logger("> %q: node version %s is compatible with Kubernetes version %s", nv.Node, nv.Version, k8sVersion)
 	}
 
 	return minV, nil

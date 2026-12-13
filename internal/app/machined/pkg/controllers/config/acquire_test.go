@@ -343,7 +343,7 @@ func (suite *AcquireSuite) TestFromDisk() {
 		[]platform.Event{
 			{
 				Type:    platform.EventTypeConfigLoaded,
-				Message: "Talos machine config loaded successfully.",
+				Message: "Machine configuration loaded successfully.",
 			},
 		},
 		suite.platformEvent.getEvents(),
@@ -371,7 +371,7 @@ func (suite *AcquireSuite) TestFromDiskFailure() {
 
 	ev := suite.platformEvent.getEvents()[0]
 	suite.Assert().Equal(platform.EventTypeFailure, ev.Type)
-	suite.Assert().Equal("Error loading and validating Talos machine config.", ev.Message)
+	suite.Assert().Equal("Error loading and validating the machine configuration.", ev.Message)
 	suite.Assert().Equal(
 		"failed to load \"config.yaml\" from STATE: error decoding document /v1alpha1/ (line 1): unknown keys found during decoding:\n"+
 			"aaaversion: v1alpha1 # Indicates the schema used to decode the contents.\n",
@@ -434,7 +434,7 @@ func (suite *AcquireSuite) TestFromDiskToMaintenance() {
 					},
 					{
 						Type:    platform.EventTypeConfigLoaded,
-						Message: "Talos machine config loaded successfully.",
+						Message: "Machine configuration loaded successfully.",
 					},
 				},
 				suite.platformEvent.getEvents(),
@@ -460,7 +460,7 @@ func (suite *AcquireSuite) TestFromPlatform() {
 		[]platform.Event{
 			{
 				Type:    platform.EventTypeConfigLoaded,
-				Message: "Talos machine config loaded successfully.",
+				Message: "Machine configuration loaded successfully.",
 			},
 		},
 		suite.platformEvent.getEvents(),
@@ -483,7 +483,7 @@ func (suite *AcquireSuite) TestFromPlatformFailure() {
 
 	ev := suite.platformEvent.getEvents()[0]
 	suite.Assert().Equal(platform.EventTypeFailure, ev.Type)
-	suite.Assert().Equal("Error loading and validating Talos machine config.", ev.Message)
+	suite.Assert().Equal("Error loading and validating the machine configuration.", ev.Message)
 	suite.Assert().Equal("error acquiring via platform mock: mock error", ev.Error.Error())
 
 	suite.Assert().Equal(&machineapi.ConfigLoadErrorEvent{
@@ -520,7 +520,7 @@ func (suite *AcquireSuite) TestFromPlatformNotValid() {
 
 	ev := suite.platformEvent.getEvents()[0]
 	suite.Assert().Equal(platform.EventTypeFailure, ev.Type)
-	suite.Assert().Equal("Error loading and validating Talos machine config.", ev.Message)
+	suite.Assert().Equal("Error loading and validating the machine configuration.", ev.Message)
 	suite.Assert().Equal(
 		"failed to validate config acquired via platform mock: 1 error occurred:\n"+
 			"\t* KubeNodeConfig: invalid node labels: 1 error occurred:\n\t* prefix cannot be empty: \"/1\"\n\n\n\n",
@@ -555,7 +555,7 @@ func (suite *AcquireSuite) TestFromPlatformGzip() {
 		[]platform.Event{
 			{
 				Type:    platform.EventTypeConfigLoaded,
-				Message: "Talos machine config loaded successfully.",
+				Message: "Machine configuration loaded successfully.",
 			},
 		},
 		suite.platformEvent.getEvents(),
@@ -612,7 +612,7 @@ func (suite *AcquireSuite) TestFromPlatformToMaintenance() {
 					},
 					{
 						Type:    platform.EventTypeConfigLoaded,
-						Message: "Talos machine config loaded successfully.",
+						Message: "Machine configuration loaded successfully.",
 					},
 				},
 				suite.platformEvent.getEvents(),
@@ -684,7 +684,7 @@ func (suite *AcquireSuite) TestFromCmdlineLateToMaintenance() {
 					},
 					{
 						Type:    platform.EventTypeConfigLoaded,
-						Message: "Talos machine config loaded successfully.",
+						Message: "Machine configuration loaded successfully.",
 					},
 				},
 				suite.platformEvent.getEvents(),
@@ -739,7 +739,7 @@ func (suite *AcquireSuite) TestFromCmdlineEarlyToPlatform() {
 		[]platform.Event{
 			{
 				Type:    platform.EventTypeConfigLoaded,
-				Message: "Talos machine config loaded successfully.",
+				Message: "Machine configuration loaded successfully.",
 			},
 		},
 		suite.platformEvent.getEvents(),
@@ -777,7 +777,7 @@ func (suite *AcquireSuite) TestFromMaintenance() {
 					},
 					{
 						Type:    platform.EventTypeConfigLoaded,
-						Message: "Talos machine config loaded successfully.",
+						Message: "Machine configuration loaded successfully.",
 					},
 				},
 				suite.platformEvent.getEvents(),
@@ -836,7 +836,7 @@ func (suite *AcquireSuite) TestFromEmbeddedToMaintenance() {
 					},
 					{
 						Type:    platform.EventTypeConfigLoaded,
-						Message: "Talos machine config loaded successfully.",
+						Message: "Machine configuration loaded successfully.",
 					},
 				},
 				suite.platformEvent.getEvents(),

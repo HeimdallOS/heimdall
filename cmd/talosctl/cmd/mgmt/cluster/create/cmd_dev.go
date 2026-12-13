@@ -182,7 +182,7 @@ func getCreateCmd(cmdName string, hidden bool) *cobra.Command {
 		addConfigPatchWorkerFlag(common, &cOps.ConfigPatchWorker, configPatchWorkerFlag)
 		addRegistryMirrorFlag(common, &cOps.RegistryMirrors)
 		addNetworkMTUFlag(common, &cOps.NetworkMTU)
-		addTalosVersionFlag(common, &cOps.TalosVersion, "the desired Talos version to generate config for")
+		addTalosVersionFlag(common, &cOps.TalosVersion, "the version of the nodes to generate the configuration for")
 		addWithPQCFlag(common, &cOps.WithPQC)
 
 		common.StringVar(&cOps.NetworkCIDR, networkCIDRFlagName, cOps.NetworkCIDR, "CIDR of the cluster network (IPv4, ULA network for IPv6 is derived in automated way)")
@@ -190,14 +190,14 @@ func getCreateCmd(cmdName string, hidden bool) *cobra.Command {
 		common.BoolVar(&cOps.ApplyConfigEnabled, applyConfigEnabledFlag, cOps.ApplyConfigEnabled, "enable apply config when the VM is starting in maintenance mode")
 		common.StringSliceVar(&cOps.RegistryInsecure, registryInsecureFlag, cOps.RegistryInsecure, "list of registry hostnames to skip TLS verification for")
 		common.IntVar(&cOps.ControlPlanePort, controlPlanePortFlag, cOps.ControlPlanePort, "control plane port (load balancer and local API port)")
-		common.BoolVar(&cOps.ConfigDebug, configDebugFlag, cOps.ConfigDebug, "enable debug in Talos config to send service logs to the console")
+		common.BoolVar(&cOps.ConfigDebug, configDebugFlag, cOps.ConfigDebug, "enable debug in the machine configuration to send service logs to the console")
 		common.BoolVar(&cOps.NetworkIPv4, networkIPv4Flag, cOps.NetworkIPv4, "enable IPv4 network in the cluster")
 		common.BoolVar(&cOps.ClusterWait, clusterWaitFlag, cOps.ClusterWait, "wait for the cluster to be ready before returning")
 		common.DurationVar(&cOps.ClusterWaitTimeout, clusterWaitTimeoutFlag, cOps.ClusterWaitTimeout, "timeout to wait for the cluster to be ready")
 		common.BoolVar(&cOps.ForceInitNodeAsEndpoint, forceInitNodeAsEndpointFlag, cOps.ForceInitNodeAsEndpoint, "use init node as endpoint instead of any load balancer endpoint")
 		common.StringVar(&cOps.ForceEndpoint, forceEndpointFlag, cOps.ForceEndpoint, "use endpoint instead of provider defaults")
 		common.BoolVar(&cOps.WithInitNode, withInitNodeFlag, cOps.WithInitNode, "create the cluster with an init node")
-		common.StringVar(&cOps.CustomCNIUrl, customCNIUrlFlag, cOps.CustomCNIUrl, "install custom CNI from the URL (Talos cluster)")
+		common.StringVar(&cOps.CustomCNIUrl, customCNIUrlFlag, cOps.CustomCNIUrl, "install custom CNI from the URL")
 		common.StringVar(&cOps.DNSDomain, dnsDomainFlag, cOps.DNSDomain, "the dns domain to use for cluster")
 		common.BoolVar(&cOps.SkipKubeconfig, skipKubeconfigFlag, cOps.SkipKubeconfig, "skip merging kubeconfig from the created cluster")
 		common.BoolVar(&cOps.SkipInjectingConfig, skipInjectingConfigFlag, cOps.SkipInjectingConfig,
@@ -209,7 +209,7 @@ func getCreateCmd(cmdName string, hidden bool) *cobra.Command {
 		common.IntVar(&cOps.KubePrismPort, kubePrismFlag, cOps.KubePrismPort, "KubePrism port (set to 0 to disable)")
 		common.BoolVar(&cOps.SkipK8sNodeReadinessCheck, skipK8sNodeReadinessCheckFlag, cOps.SkipK8sNodeReadinessCheck, "skip k8s node readiness checks")
 		common.BoolVar(&cOps.SkipUnattendedInstallConfig, skipUnattendedInstallConfigFlag, cOps.SkipUnattendedInstallConfig, "skip generating UnattendedInstallConfig document")
-		common.BoolVar(&cOps.WithJSONLogs, withJSONLogsFlag, cOps.WithJSONLogs, "enable JSON logs receiver and configure Talos to send logs there")
+		common.BoolVar(&cOps.WithJSONLogs, withJSONLogsFlag, cOps.WithJSONLogs, "enable JSON logs receiver and configure the nodes to send logs there")
 		common.BoolVar(&cOps.WithUUIDHostnames, withUUIDHostnamesFlag, cOps.WithUUIDHostnames, "use machine UUIDs as default hostnames")
 		common.BoolVar(&cOps.NetworkIPv6, networkIPv6Flag, cOps.NetworkIPv6, "enable IPv6 network in the cluster")
 		common.BoolVar(&cOps.SkipEtcdK8sConfig, skipEtcdK8sFlag, cOps.SkipEtcdK8sConfig, "skip etcd and Kubernetes machine configuration (experimental)")
@@ -287,7 +287,7 @@ func getCreateCmd(cmdName string, hidden bool) *cobra.Command {
 	// createCmd is the developer oriented create command.
 	createCmd := &cobra.Command{
 		Use:   cmdName,
-		Short: "Creates a local QEMU-based cluster for Talos development.",
+		Short: "Creates a local QEMU-based cluster for HeimdallOS development.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmdName == "create" {
@@ -370,7 +370,7 @@ func getCreateCmd(cmdName string, hidden bool) *cobra.Command {
 			f.Hidden = true
 		})
 
-		createCmd.Short = "Create a local Talos cluster."
+		createCmd.Short = "Create a local cluster."
 		createCmd.DisableFlagsInUseLine = true
 	}
 

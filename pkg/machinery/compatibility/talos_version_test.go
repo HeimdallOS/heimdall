@@ -69,12 +69,12 @@ func TestTalosUpgradeCompatibility13(t *testing.T) {
 		{
 			host:          "0.14.3",
 			target:        "1.3.0",
-			expectedError: `host version 0.14.3 is too old to upgrade to Talos 1.3.0`,
+			expectedError: `host version 0.14.3 is too old to upgrade to 1.3.0`,
 		},
 		{
 			host:          "1.5.0-alpha.0",
 			target:        "1.3.0",
-			expectedError: `host version 1.5.0-alpha.0 is too new to downgrade to Talos 1.3.0`,
+			expectedError: `host version 1.5.0-alpha.0 is too new to downgrade to 1.3.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -110,12 +110,12 @@ func TestTalosUpgradeCompatibility14(t *testing.T) {
 		{
 			host:          "0.14.3",
 			target:        "1.4.0",
-			expectedError: `host version 0.14.3 is too old to upgrade to Talos 1.4.0`,
+			expectedError: `host version 0.14.3 is too old to upgrade to 1.4.0`,
 		},
 		{
 			host:          "1.6.0-alpha.0",
 			target:        "1.4.0",
-			expectedError: `host version 1.6.0-alpha.0 is too new to downgrade to Talos 1.4.0`,
+			expectedError: `host version 1.6.0-alpha.0 is too new to downgrade to 1.4.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -151,12 +151,12 @@ func TestTalosUpgradeCompatibility15(t *testing.T) {
 		{
 			host:          "1.1.0",
 			target:        "1.5.0",
-			expectedError: `host version 1.1.0 is too old to upgrade to Talos 1.5.0`,
+			expectedError: `host version 1.1.0 is too old to upgrade to 1.5.0`,
 		},
 		{
 			host:          "1.7.0-alpha.0",
 			target:        "1.5.0",
-			expectedError: `host version 1.7.0-alpha.0 is too new to downgrade to Talos 1.5.0`,
+			expectedError: `host version 1.7.0-alpha.0 is too new to downgrade to 1.5.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -192,12 +192,12 @@ func TestTalosUpgradeCompatibility16(t *testing.T) {
 		{
 			host:          "1.2.0",
 			target:        "1.6.0",
-			expectedError: `host version 1.2.0 is too old to upgrade to Talos 1.6.0`,
+			expectedError: `host version 1.2.0 is too old to upgrade to 1.6.0`,
 		},
 		{
 			host:          "1.8.0-alpha.0",
 			target:        "1.6.0",
-			expectedError: `host version 1.8.0-alpha.0 is too new to downgrade to Talos 1.6.0`,
+			expectedError: `host version 1.8.0-alpha.0 is too new to downgrade to 1.6.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -233,12 +233,12 @@ func TestTalosUpgradeCompatibility17(t *testing.T) {
 		{
 			host:          "1.3.0",
 			target:        "1.7.0",
-			expectedError: `host version 1.3.0 is too old to upgrade to Talos 1.7.0`,
+			expectedError: `host version 1.3.0 is too old to upgrade to 1.7.0`,
 		},
 		{
 			host:          "1.9.0-alpha.0",
 			target:        "1.7.0",
-			expectedError: `host version 1.9.0-alpha.0 is too new to downgrade to Talos 1.7.0`,
+			expectedError: `host version 1.9.0-alpha.0 is too new to downgrade to 1.7.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -274,12 +274,12 @@ func TestTalosUpgradeCompatibility18(t *testing.T) {
 		{
 			host:          "1.4.0",
 			target:        "1.8.0",
-			expectedError: `host version 1.4.0 is too old to upgrade to Talos 1.8.0`,
+			expectedError: `host version 1.4.0 is too old to upgrade to 1.8.0`,
 		},
 		{
 			host:          "1.10.0-alpha.0",
 			target:        "1.8.0",
-			expectedError: `host version 1.10.0-alpha.0 is too new to downgrade to Talos 1.8.0`,
+			expectedError: `host version 1.10.0-alpha.0 is too new to downgrade to 1.8.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -315,12 +315,12 @@ func TestTalosUpgradeCompatibility19(t *testing.T) {
 		{
 			host:          "1.7.0",
 			target:        "1.9.0",
-			expectedError: `host version 1.7.0 is too old to upgrade to Talos 1.9.0`,
+			expectedError: `host version 1.7.0 is too old to upgrade to 1.9.0`,
 		},
 		{
 			host:          "1.11.0-alpha.0",
 			target:        "1.9.0",
-			expectedError: `host version 1.11.0-alpha.0 is too new to downgrade to Talos 1.9.0`,
+			expectedError: `host version 1.11.0-alpha.0 is too new to downgrade to 1.9.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -356,12 +356,12 @@ func TestTalosUpgradeCompatibility110(t *testing.T) {
 		{
 			host:          "1.7.0",
 			target:        "1.10.0",
-			expectedError: `host version 1.7.0 is too old to upgrade to Talos 1.10.0`,
+			expectedError: `host version 1.7.0 is too old to upgrade to 1.10.0`,
 		},
 		{
 			host:          "1.12.0-alpha.0",
 			target:        "1.10.0",
-			expectedError: `host version 1.12.0-alpha.0 is too new to downgrade to Talos 1.10.0`,
+			expectedError: `host version 1.12.0-alpha.0 is too new to downgrade to 1.10.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -397,12 +397,12 @@ func TestTalosUpgradeCompatibility111(t *testing.T) {
 		{
 			host:          "1.8.0",
 			target:        "1.11.0",
-			expectedError: `host version 1.8.0 is too old to upgrade to Talos 1.11.0`,
+			expectedError: `host version 1.8.0 is too old to upgrade to 1.11.0`,
 		},
 		{
 			host:          "1.14.0-alpha.0",
 			target:        "1.12.0",
-			expectedError: `host version 1.14.0-alpha.0 is too new to downgrade to Talos 1.12.0`,
+			expectedError: `host version 1.14.0-alpha.0 is too new to downgrade to 1.12.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -438,12 +438,12 @@ func TestTalosUpgradeCompatibility112(t *testing.T) {
 		{
 			host:          "1.9.0",
 			target:        "1.12.0",
-			expectedError: `host version 1.9.0 is too old to upgrade to Talos 1.12.0`,
+			expectedError: `host version 1.9.0 is too old to upgrade to 1.12.0`,
 		},
 		{
 			host:          "1.14.0-alpha.0",
 			target:        "1.12.0",
-			expectedError: `host version 1.14.0-alpha.0 is too new to downgrade to Talos 1.12.0`,
+			expectedError: `host version 1.14.0-alpha.0 is too new to downgrade to 1.12.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -479,12 +479,12 @@ func TestTalosUpgradeCompatibility113(t *testing.T) {
 		{
 			host:          "1.10.0",
 			target:        "1.13.0",
-			expectedError: `host version 1.10.0 is too old to upgrade to Talos 1.13.0`,
+			expectedError: `host version 1.10.0 is too old to upgrade to 1.13.0`,
 		},
 		{
 			host:          "1.15.0-alpha.0",
 			target:        "1.13.0",
-			expectedError: `host version 1.15.0-alpha.0 is too new to downgrade to Talos 1.13.0`,
+			expectedError: `host version 1.15.0-alpha.0 is too new to downgrade to 1.13.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -520,12 +520,12 @@ func TestTalosUpgradeCompatibility114(t *testing.T) {
 		{
 			host:          "1.11.0",
 			target:        "1.14.0",
-			expectedError: `host version 1.11.0 is too old to upgrade to Talos 1.14.0`,
+			expectedError: `host version 1.11.0 is too old to upgrade to 1.14.0`,
 		},
 		{
 			host:          "1.16.0-alpha.0",
 			target:        "1.14.0",
-			expectedError: `host version 1.16.0-alpha.0 is too new to downgrade to Talos 1.14.0`,
+			expectedError: `host version 1.16.0-alpha.0 is too new to downgrade to 1.14.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)
@@ -561,12 +561,12 @@ func TestTalosUpgradeCompatibility115(t *testing.T) {
 		{
 			host:          "1.12.0",
 			target:        "1.15.0",
-			expectedError: `host version 1.12.0 is too old to upgrade to Talos 1.15.0`,
+			expectedError: `host version 1.12.0 is too old to upgrade to 1.15.0`,
 		},
 		{
 			host:          "1.17.0-alpha.0",
 			target:        "1.15.0",
-			expectedError: `host version 1.17.0-alpha.0 is too new to downgrade to Talos 1.15.0`,
+			expectedError: `host version 1.17.0-alpha.0 is too new to downgrade to 1.15.0`,
 		},
 	} {
 		runTalosVersionTest(t, tt)

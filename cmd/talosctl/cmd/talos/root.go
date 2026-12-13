@@ -66,7 +66,7 @@ func addContainerNamespaceFlags(cmd *cobra.Command, flags *containerNamespaceFla
 	cmd.Flags().BoolVarP(&flags.kubernetes, "kubernetes", "k", false, "use the k8s.io containerd namespace")
 	helpers.MarkFlagDeprecated(cmd.Flags(), "kubernetes", "use --namespace cri instead") //nolint:errcheck
 	cmd.Flags().StringVar(&flags.namespace, "namespace", "system",
-		"namespace to use: \"system\" (default, Talos service containers), \"cri\" for Kubernetes workloads, \""+
+		"namespace to use: \"system\" (default, system service containers), \"cri\" for Kubernetes workloads, \""+
 			constants.TalosContainersContainerdNamespace+"\" for containers declared via ContainerConfig")
 	cmd.MarkFlagsMutuallyExclusive("kubernetes", "namespace")
 }
@@ -98,14 +98,14 @@ func addCommand(cmd *cobra.Command) {
 		"talosconfig",
 		"",
 		fmt.Sprintf(
-			"the path to the Talos configuration file, defaults to '%s' env variable if set, otherwise '%s' and '%s' in order",
+			"the path to the client configuration file (talosconfig), defaults to '%s' env variable if set, otherwise '%s' and '%s' in order",
 			constants.TalosConfigEnvVar,
 			filepath.Join("$HOME", constants.TalosDir, constants.TalosconfigFilename),
 			filepath.Join(constants.ServiceAccountMountPath, constants.TalosconfigFilename),
 		),
 	)
 	cmd.PersistentFlags().StringSliceVarP(&GlobalArgs.Nodes, "nodes", "n", []string{}, "target the specified nodes")
-	cmd.PersistentFlags().StringSliceVarP(&GlobalArgs.Endpoints, "endpoints", "e", []string{}, "override default endpoints in Talos configuration")
+	cmd.PersistentFlags().StringSliceVarP(&GlobalArgs.Endpoints, "endpoints", "e", []string{}, "override default endpoints in the client configuration")
 	cli.Should(cmd.RegisterFlagCompletionFunc("nodes", completeNodes))
 	cmd.PersistentFlags().StringVarP(&GlobalArgs.Cluster, "cluster", "c", "", "cluster to connect to if a proxy endpoint is used")
 	cmd.PersistentFlags().StringVar(&GlobalArgs.CmdContext, "context", "", "context to be used in command")

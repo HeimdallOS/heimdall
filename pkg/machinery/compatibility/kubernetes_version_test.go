@@ -55,12 +55,12 @@ func TestKubernetesCompatibility12(t *testing.T) {
 		{
 			kubernetesVersion: "1.26.0-alpha.0",
 			target:            "1.2.0",
-			expectedError:     "version of Kubernetes 1.26.0-alpha.0 is too new to be used with Talos 1.2.0",
+			expectedError:     "version of Kubernetes 1.26.0-alpha.0 is too new to be used with node version 1.2.0",
 		},
 		{
 			kubernetesVersion: "1.22.4",
 			target:            "1.2.0",
-			expectedError:     "version of Kubernetes 1.22.4 is too old to be used with Talos 1.2.0",
+			expectedError:     "version of Kubernetes 1.22.4 is too old to be used with node version 1.2.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -84,12 +84,12 @@ func TestKubernetesCompatibility13(t *testing.T) {
 		{
 			kubernetesVersion: "1.27.0-alpha.0",
 			target:            "1.3.0",
-			expectedError:     "version of Kubernetes 1.27.0-alpha.0 is too new to be used with Talos 1.3.0",
+			expectedError:     "version of Kubernetes 1.27.0-alpha.0 is too new to be used with node version 1.3.0",
 		},
 		{
 			kubernetesVersion: "1.23.4",
 			target:            "1.3.0",
-			expectedError:     "version of Kubernetes 1.23.4 is too old to be used with Talos 1.3.0",
+			expectedError:     "version of Kubernetes 1.23.4 is too old to be used with node version 1.3.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -113,12 +113,12 @@ func TestKubernetesCompatibility14(t *testing.T) {
 		{
 			kubernetesVersion: "1.28.0-alpha.0",
 			target:            "1.4.0",
-			expectedError:     "version of Kubernetes 1.28.0-alpha.0 is too new to be used with Talos 1.4.0",
+			expectedError:     "version of Kubernetes 1.28.0-alpha.0 is too new to be used with node version 1.4.0",
 		},
 		{
 			kubernetesVersion: "1.24.1",
 			target:            "1.4.0",
-			expectedError:     "version of Kubernetes 1.24.1 is too old to be used with Talos 1.4.0",
+			expectedError:     "version of Kubernetes 1.24.1 is too old to be used with node version 1.4.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -142,12 +142,12 @@ func TestKubernetesCompatibility15(t *testing.T) {
 		{
 			kubernetesVersion: "1.29.0-alpha.0",
 			target:            "1.5.0",
-			expectedError:     "version of Kubernetes 1.29.0-alpha.0 is too new to be used with Talos 1.5.0",
+			expectedError:     "version of Kubernetes 1.29.0-alpha.0 is too new to be used with node version 1.5.0",
 		},
 		{
 			kubernetesVersion: "1.25.1",
 			target:            "1.5.0",
-			expectedError:     "version of Kubernetes 1.25.1 is too old to be used with Talos 1.5.0",
+			expectedError:     "version of Kubernetes 1.25.1 is too old to be used with node version 1.5.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -175,12 +175,12 @@ func TestKubernetesCompatibility16(t *testing.T) {
 		{
 			kubernetesVersion: "1.30.0-alpha.0",
 			target:            "1.6.0",
-			expectedError:     "version of Kubernetes 1.30.0-alpha.0 is too new to be used with Talos 1.6.0",
+			expectedError:     "version of Kubernetes 1.30.0-alpha.0 is too new to be used with node version 1.6.0",
 		},
 		{
 			kubernetesVersion: "1.23.1",
 			target:            "1.6.0",
-			expectedError:     "version of Kubernetes 1.23.1 is too old to be used with Talos 1.6.0",
+			expectedError:     "version of Kubernetes 1.23.1 is too old to be used with node version 1.6.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -208,12 +208,12 @@ func TestKubernetesCompatibility17(t *testing.T) {
 		{
 			kubernetesVersion: "1.31.0-alpha.0",
 			target:            "1.7.0",
-			expectedError:     "version of Kubernetes 1.31.0-alpha.0 is too new to be used with Talos 1.7.0",
+			expectedError:     "version of Kubernetes 1.31.0-alpha.0 is too new to be used with node version 1.7.0",
 		},
 		{
 			kubernetesVersion: "1.24.1",
 			target:            "1.7.0",
-			expectedError:     "version of Kubernetes 1.24.1 is too old to be used with Talos 1.7.0",
+			expectedError:     "version of Kubernetes 1.24.1 is too old to be used with node version 1.7.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -241,12 +241,12 @@ func TestKubernetesCompatibility18(t *testing.T) {
 		{
 			kubernetesVersion: "1.32.0-alpha.0",
 			target:            "1.8.0",
-			expectedError:     "version of Kubernetes 1.32.0-alpha.0 is too new to be used with Talos 1.8.0",
+			expectedError:     "version of Kubernetes 1.32.0-alpha.0 is too new to be used with node version 1.8.0",
 		},
 		{
 			kubernetesVersion: "1.25.1",
 			target:            "1.8.0",
-			expectedError:     "version of Kubernetes 1.25.1 is too old to be used with Talos 1.8.0",
+			expectedError:     "version of Kubernetes 1.25.1 is too old to be used with node version 1.8.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -274,12 +274,12 @@ func TestKubernetesCompatibility19(t *testing.T) {
 		{
 			kubernetesVersion: "1.33.0-alpha.0",
 			target:            "1.9.0",
-			expectedError:     "version of Kubernetes 1.33.0-alpha.0 is too new to be used with Talos 1.9.0",
+			expectedError:     "version of Kubernetes 1.33.0-alpha.0 is too new to be used with node version 1.9.0",
 		},
 		{
 			kubernetesVersion: "1.26.1",
 			target:            "1.9.0",
-			expectedError:     "version of Kubernetes 1.26.1 is too old to be used with Talos 1.9.0",
+			expectedError:     "version of Kubernetes 1.26.1 is too old to be used with node version 1.9.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -307,12 +307,12 @@ func TestKubernetesCompatibility110(t *testing.T) {
 		{
 			kubernetesVersion: "1.34.0-alpha.0",
 			target:            "1.10.0",
-			expectedError:     "version of Kubernetes 1.34.0-alpha.0 is too new to be used with Talos 1.10.0",
+			expectedError:     "version of Kubernetes 1.34.0-alpha.0 is too new to be used with node version 1.10.0",
 		},
 		{
 			kubernetesVersion: "1.27.1",
 			target:            "1.10.0",
-			expectedError:     "version of Kubernetes 1.27.1 is too old to be used with Talos 1.10.0",
+			expectedError:     "version of Kubernetes 1.27.1 is too old to be used with node version 1.10.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -340,12 +340,12 @@ func TestKubernetesCompatibility111(t *testing.T) {
 		{
 			kubernetesVersion: "1.35.0-alpha.0",
 			target:            "1.11.0",
-			expectedError:     "version of Kubernetes 1.35.0-alpha.0 is too new to be used with Talos 1.11.0",
+			expectedError:     "version of Kubernetes 1.35.0-alpha.0 is too new to be used with node version 1.11.0",
 		},
 		{
 			kubernetesVersion: "1.28.1",
 			target:            "1.11.0",
-			expectedError:     "version of Kubernetes 1.28.1 is too old to be used with Talos 1.11.0",
+			expectedError:     "version of Kubernetes 1.28.1 is too old to be used with node version 1.11.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -373,12 +373,12 @@ func TestKubernetesCompatibility112(t *testing.T) {
 		{
 			kubernetesVersion: "1.36.0-alpha.0",
 			target:            "1.12.0",
-			expectedError:     "version of Kubernetes 1.36.0-alpha.0 is too new to be used with Talos 1.12.0",
+			expectedError:     "version of Kubernetes 1.36.0-alpha.0 is too new to be used with node version 1.12.0",
 		},
 		{
 			kubernetesVersion: "1.29.1",
 			target:            "1.12.0",
-			expectedError:     "version of Kubernetes 1.29.1 is too old to be used with Talos 1.12.0",
+			expectedError:     "version of Kubernetes 1.29.1 is too old to be used with node version 1.12.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -406,12 +406,12 @@ func TestKubernetesCompatibility113(t *testing.T) {
 		{
 			kubernetesVersion: "1.37.0-alpha.0",
 			target:            "1.13.0",
-			expectedError:     "version of Kubernetes 1.37.0-alpha.0 is too new to be used with Talos 1.13.0",
+			expectedError:     "version of Kubernetes 1.37.0-alpha.0 is too new to be used with node version 1.13.0",
 		},
 		{
 			kubernetesVersion: "1.30.1",
 			target:            "1.13.0",
-			expectedError:     "version of Kubernetes 1.30.1 is too old to be used with Talos 1.13.0",
+			expectedError:     "version of Kubernetes 1.30.1 is too old to be used with node version 1.13.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -439,12 +439,12 @@ func TestKubernetesCompatibility114(t *testing.T) {
 		{
 			kubernetesVersion: "1.38.0-alpha.0",
 			target:            "1.14.0",
-			expectedError:     "version of Kubernetes 1.38.0-alpha.0 is too new to be used with Talos 1.14.0",
+			expectedError:     "version of Kubernetes 1.38.0-alpha.0 is too new to be used with node version 1.14.0",
 		},
 		{
 			kubernetesVersion: "1.31.1",
 			target:            "1.14.0",
-			expectedError:     "version of Kubernetes 1.31.1 is too old to be used with Talos 1.14.0",
+			expectedError:     "version of Kubernetes 1.31.1 is too old to be used with node version 1.14.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
@@ -472,12 +472,12 @@ func TestKubernetesCompatibility115(t *testing.T) {
 		{
 			kubernetesVersion: "1.39.0-alpha.0",
 			target:            "1.15.0",
-			expectedError:     "version of Kubernetes 1.39.0-alpha.0 is too new to be used with Talos 1.15.0",
+			expectedError:     "version of Kubernetes 1.39.0-alpha.0 is too new to be used with node version 1.15.0",
 		},
 		{
 			kubernetesVersion: "1.32.1",
 			target:            "1.15.0",
-			expectedError:     "version of Kubernetes 1.32.1 is too old to be used with Talos 1.15.0",
+			expectedError:     "version of Kubernetes 1.32.1 is too old to be used with node version 1.15.0",
 		},
 	} {
 		runKubernetesVersionTest(t, tt)
