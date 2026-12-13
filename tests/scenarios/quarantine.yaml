@@ -2,3 +2,4 @@
 # Copyright The HeimdallOS Authors.
 # An explicit workflow_dispatch pattern can reproduce a quarantined scenario.
 network.kubespan-nat: https://github.com/HeimdallOS/heimdall/issues/106
+config.bad-patch-rollback: https://github.com/HeimdallOS/heimdall/issues/121
