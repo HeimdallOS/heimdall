@@ -245,3 +245,5 @@ Publishing it on the site needs a token that may open pull requests in `heimdall
 6. A third line when v1.16 appears.
 
 Public reports distinguish a skipped agent from a completed review. Provider failures are failed agent suites; an exhausted time budget is skipped with partial counts. Errors in deterministic attacks are failures, not skipped checks. Detailed transcripts remain encrypted.
+
+Release-candidate rounds also listen for successful completion of the release workflow, because releases created with GITHUB_TOKEN do not emit a new workflow run. The selector accepts only a published prerelease of the newest supported line within that producer run’s time window. Drafts and failed release jobs do not start a stand. A candidate round uses that release tag for both images and records their names in its public summary. Manual replay uses round=rc and release_tag=<published tag>.

@@ -12,6 +12,7 @@
 # summary plus, when tests/redteam/recipients.txt lists maintainers, the
 # results encrypted to them.
 name: redteam
+run-name: redteam ${{ github.event.release.tag_name || inputs.release_tag || github.event.workflow_run.id || inputs.round || 'nightly' }}
 "on":
   workflow_dispatch:
     inputs:
@@ -23,13 +24,19 @@ name: redteam
         description: Mission of the attacker agent (a file name in tests/redteam/prompts without .md); empty to take turns
         required: false
         default: ""
+      release_tag:
+        description: Published candidate tag to test with round=rc; empty uses lines.yaml
+        default: ""
       round:
         description: Scheduled round to reproduce manually
         type: choice
         options: [nightly, weekly, rc]
         default: nightly
   release:
-    types: [prereleased]
+    types: [published]
+  workflow_run:
+    workflows: [release]
+    types: [completed]
   schedule:
     - cron: "17 1 * * *"
     - cron: "17 3 * * 0"
@@ -39,6 +46,7 @@ name: redteam
       - synchronize
 permissions:
   contents: read
+  actions: read
 # A label other than redteam, which bots add to pull requests, gets a group
 # of its own, so it does not cancel a round that is running.
 concurrency:
@@ -59,7 +67,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/redteam/agent/test-agent.py
-      - run: cd tests/redteam && python3 -m unittest harness.test_summary
+      - run: cd tests/redteam && python3 -m unittest harness.test_summary test_select_round
   lines:
     # A pull request runs the stand only when a maintainer adds the redteam
     # label, and never from a fork: the jobs run on our own runners.
@@ -72,6 +80,7 @@ jobs:
     outputs:
       matrix: ${{ steps.lines.outputs.matrix }}
       agent: ${{ steps.lines.outputs.agent }}
+      tag: ${{ steps.lines.outputs.tag }}
     steps:
       - name: checkout
         uses: actions/checkout@v4
@@ -80,22 +89,12 @@ jobs:
       - name: list the release lines
         id: lines
         env:
-          WANTED: ${{ github.event.inputs.lines }}
-          AGENT_ROUND: ${{ github.event.schedule == '17 3 * * 0' || github.event_name == 'release' || inputs.round == 'weekly' || inputs.round == 'rc' }}
-        run: |
-          echo "agent=${AGENT_ROUND}" >> "${GITHUB_OUTPUT}"
-          if [[ "${AGENT_ROUND}" == true ]]; then
-            matrix="$(python3 -c 'import sys,json; sys.path.insert(0,"tests/redteam"); import lines; current=max((x for x in lines.LINES if not x.get("upstream")),key=lambda x:tuple(map(int,x["name"].lstrip("v").split(".")))); print(json.dumps([current["name"]]))')"
-          elif [[ -n "${WANTED}" ]]; then
-            matrix="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1].split()))' "${WANTED}")"
-          else
-            matrix="$(python3 tests/redteam/lines.py matrix)"
-          fi
-          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
-          echo "Release lines: ${matrix}"
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tests/redteam/select-round.py
 
   round:
     needs: lines
+    if: needs.lines.outputs.matrix != '[]'
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 240
     strategy:
@@ -105,6 +104,7 @@ jobs:
         line: ${{ fromJSON(needs.lines.outputs.matrix) }}
     env:
       LINE: ${{ matrix.line }}
+      RELEASE_TAG: ${{ needs.lines.outputs.tag }}
       TALOSCTL: ${{ github.workspace }}/_out/talosctl-linux-amd64
       CNI_BUNDLE: ${{ github.workspace }}/_out/talosctl-cni-bundle-amd64.tar.gz
       ATTACKER_IMAGE: heimdall-redteam-attacker:${{ github.run_id }}
@@ -171,7 +171,7 @@ jobs:
         run: docker build --progress plain -t "${ATTACKER_IMAGE}" tests/redteam/attacker
       - name: boot the cluster of the release line
         run: |
-          sudo env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" CNI_BUNDLE="${CNI_BUNDLE}" \
+          sudo env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" CNI_BUNDLE="${CNI_BUNDLE}" RELEASE_TAG="${RELEASE_TAG}" \
             tests/redteam/stand/up.sh "${LINE}"
       - name: say whether the attacker agent runs
         env:

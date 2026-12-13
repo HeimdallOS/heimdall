@@ -17,7 +17,10 @@ class SummaryTests(unittest.TestCase):
             (agent / "attempts.jsonl").write_text('{"technique":"T1046"}\n')
             (agent / "ran").write_text("mission-reader")
             (agent / "exit-status").write_text("1\n")
-            summary = line_summary(root, "v1.15")
+            stand = Path(root) / "stand.json"
+            stand.write_text(json.dumps({"imager":"ghcr.io/heimdallos/imager:v1.15.0-rc.2"}))
+            summary = line_summary(root, "v1.15", str(stand))
+            self.assertEqual(summary["images"]["imager"], "ghcr.io/heimdallos/imager:v1.15.0-rc.2")
             self.assertEqual(summary["line"], "v1.15")
             self.assertEqual(summary["agent_exit_status"], 1)
             self.assertEqual(summary["agent_attempts"], 1)

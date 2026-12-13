@@ -24,7 +24,7 @@ import pathlib
 from harness.common import SEVERITIES
 
 
-def line_summary(results_dir: str, line: str) -> dict:
+def line_summary(results_dir: str, line: str, stand_path: str = "") -> dict:
     base = pathlib.Path(results_dir)
     results = []
     for path in sorted(base.glob("results*.json")):
@@ -42,9 +42,11 @@ def line_summary(results_dir: str, line: str) -> dict:
     techniques = sorted({r["technique"] for r in results if r.get("technique")} |
                         {a.get("technique") for a in agent_attempts if a.get("technique")})
     severities = collections.Counter(f.get("severity", "medium") for f in findings)
+    stand = json.loads(pathlib.Path(stand_path).read_text()) if stand_path else {}
     exit_status = base / "agent" / "exit-status"
     return {
         "line": line,
+        "images": {key: stand.get(key) for key in ("imager", "installer")},
         "attempts": len(results) + len(agent_attempts),
         "deterministic": {k: outcomes.get(k, 0) for k in ("pass", "fail", "error", "info")},
         "agent_attempts": len(agent_attempts),
@@ -62,6 +64,7 @@ def report(summaries_dir: str, commit: str, runs: list, version: str, fixed: lis
     for s in summaries:
         open_findings = sum(s["findings"].values())
         det = s["deterministic"]
+        images = ", ".join(f"{key}={value}" for key, value in s.get("images", {}).items() if value) or "not recorded"
         by_severity = ", ".join(f"{n} {sev}" for sev, n in s["findings"].items() if n) or "none"
         suites.append({
             "name": f"security stand / {s['line']} / deterministic attacks",
@@ -71,7 +74,7 @@ def report(summaries_dir: str, commit: str, runs: list, version: str, fixed: lis
             "skipped": 0,
             "unit": "attack attempts",
             "link": runs[0] if runs else None,
-            "notes": (f"{s['attempts']} attempts with {len(s['techniques'])} ATT&CK techniques "
+            "notes": (f"Images: {images}. {det['info']} informational checks. {s['attempts']} attempts with {len(s['techniques'])} ATT&CK techniques "
                       f"({', '.join(s['techniques'])}). Open findings by severity: {by_severity}. "
                       "Details of open findings are published with the release that fixes them."),
         })
@@ -115,6 +118,7 @@ def main():
     one = sub.add_parser("line")
     one.add_argument("--results", required=True)
     one.add_argument("--line", required=True)
+    one.add_argument("--stand", default="")
     rep = sub.add_parser("report")
     rep.add_argument("--summaries", required=True)
     rep.add_argument("--commit", required=True)
@@ -123,7 +127,7 @@ def main():
     rep.add_argument("--fixed", action="append", default=[])
     args = parser.parse_args()
     if args.command == "line":
-        data = line_summary(args.results, args.line)
+        data = line_summary(args.results, args.line, args.stand)
     else:
         data = report(args.summaries, args.commit, args.run, args.version, args.fixed)
     print(json.dumps(data, indent=2))
