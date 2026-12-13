@@ -2,6 +2,11 @@
 # Copyright The HeimdallOS Authors.
 name: reproducible-build
 "on":
+  pull_request:
+    paths:
+      - .github/workflows/heimdall-reproducible.yaml
+      - .github/workflows/heimdall-repro-build.yaml
+      - hack/heimdall/reproducible-build.sh
   schedule:
     - cron: "37 2 * * 0"
   workflow_dispatch:
@@ -15,7 +20,16 @@ concurrency:
   group: reproducible-build
   cancel-in-progress: false
 jobs:
+  syntax:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash -n hack/heimdall/reproducible-build.sh
   first:
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/heimdall-repro-build.yaml
     with:
       runner: heimdall-repro-a
@@ -34,7 +48,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: download builds
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: repro-*
           path: builds
