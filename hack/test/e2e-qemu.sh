@@ -288,6 +288,15 @@ case "${WITH_4K_DISK:-false}" in
     ;;
 esac
 
+# Sparse node disks take space on the host only as the nodes write to them.
+case "${WITH_DISK_PREALLOCATE:-true}" in
+  false)
+    QEMU_FLAGS+=("--disk-preallocate=false")
+    ;;
+  *)
+    ;;
+esac
+
 case "${WITH_4K_DISK_IMAGE:-false}" in
   false)
     ;;
