@@ -3,8 +3,8 @@
 #
 # The security stand, nightly: boots a QEMU cluster of every release line in
 # tests/redteam/lines.yaml on our runners and attacks it, first with the
-# deterministic attacks and then, when the CLAUDE_CODE_OAUTH_TOKEN secret is
-# set, with the attacker agent. docs/design/0003-security-stand.md describes
+# deterministic attacks. Weekly and RC rounds enable an attacker agent
+# when a Claude Code or Copilot CLI token is configured. docs/design/0003-security-stand.md describes
 # the stand, its threat model and how findings are handled.
 #
 # Nothing in this workflow publishes a finding. The job log shows counts only,
@@ -52,6 +52,14 @@ env:
   # the cleanup.
   MIN_FREE_GB: "20"
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tests/redteam/agent/test-agent.py
+      - run: cd tests/redteam && python3 -m unittest harness.test_summary
   lines:
     # A pull request runs the stand only when a maintainer adds the redteam
     # label, and never from a fork: the jobs run on our own runners.

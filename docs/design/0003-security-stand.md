@@ -243,3 +243,5 @@ Publishing it on the site needs a token that may open pull requests in `heimdall
 4. The long-running stand on a dedicated runner VM with `loop.sh`, together with the scenario runner.
 5. Publishing the reports to the site from the stand.
 6. A third line when v1.16 appears.
+
+Public reports distinguish a skipped agent from a completed review. Provider failures are failed agent suites; an exhausted time budget is skipped with partial counts. Errors in deterministic attacks are failures, not skipped checks. Detailed transcripts remain encrypted.

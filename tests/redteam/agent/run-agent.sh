@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright The HeimdallOS Authors.
 #
-# Runs the attacker agent, Claude Code in headless mode, against one stand
+# Runs Claude Code or Copilot CLI non-interactively against one stand
 # cluster inside the attacker container. The container reaches only the
 # stand's network and the model API, and holds only the attacker's
 # credentials. The agent gets one mission per round from tests/redteam/prompts,
 # in turn, and writes its findings and the list of its attempts to the results.
 #
-# Without the CLAUDE_CODE_OAUTH_TOKEN secret the agent is skipped and the
-# round has the deterministic attacks only.
+# RUN_AGENT enables weekly/RC exploration. Without either provider token,
+# the agent is skipped and the round has the deterministic attacks only.
 #
 # Usage: run-agent.sh <line> <stand dir> <results dir>
 #
@@ -99,4 +99,5 @@ timeout "${AGENT_MINUTES:-60}m" docker run --rm --cap-add NET_ADMIN \
   > "${work}/transcript.jsonl" 2> "${work}/stderr.log" || status=$?
 
 echo "${mission}" > "${work}/ran"
+printf '%s\n' "${status}" > "${work}/exit-status"
 echo "agent ${LINE}: finished with status ${status}, $(find "${work}/findings" -name '*.json' | wc -l) finding file(s)"
