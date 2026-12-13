@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/opencontainers/go-digest"
@@ -456,13 +457,35 @@ func (suite *ResolverSuite) TestRegistryHosts() {
 }
 
 func (suite *ResolverSuite) TestResolveTag() {
-	resolver := image.NewResolver(&mockConfig{})
+	const manifest = `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[]}`
 
-	name, desc, err := resolver.Resolve(suite.T().Context(), "ghcr.io/siderolabs/talos:v1.12.0")
+	expectedDigest := digest.FromString(manifest)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		suite.Assert().Equal(http.MethodHead, r.Method)
+		suite.Assert().Equal("/v2/compat/image/manifests/v1", r.URL.Path)
+		w.Header().Set("Content-Type", "application/vnd.oci.image.index.v1+json")
+		w.Header().Set("Content-Length", strconv.Itoa(len(manifest)))
+		w.Header().Set("Docker-Content-Digest", expectedDigest.String())
+		w.WriteHeader(http.StatusOK)
+	}))
+	suite.T().Cleanup(server.Close)
+
+	resolver := image.NewResolver(&mockConfig{
+		mirrors: map[string]*cri.RegistryMirrorConfig{
+			"registry.example.invalid": {
+				MirrorEndpoints:    []cri.RegistryEndpointConfig{{EndpointEndpoint: server.URL}},
+				MirrorSkipFallback: true,
+			},
+		},
+	})
+
+	name, desc, err := resolver.Resolve(suite.T().Context(), "registry.example.invalid/compat/image:v1")
 	suite.Require().NoError(err)
 
-	suite.Assert().Equal("ghcr.io/siderolabs/talos:v1.12.0", name)
-	suite.Assert().Equal(digest.Digest("sha256:342707af87028596549bb68882654f90122cbbaf29cb2a537dfbc8b1b7770898"), desc.Digest)
+	suite.Assert().Equal("registry.example.invalid/compat/image:v1", name)
+	suite.Assert().Equal(expectedDigest, desc.Digest)
+	suite.Assert().Equal(int64(len(manifest)), desc.Size)
+	suite.Assert().Equal("application/vnd.oci.image.index.v1+json", desc.MediaType)
 }
 
 func TestResolverSuite(t *testing.T) {
