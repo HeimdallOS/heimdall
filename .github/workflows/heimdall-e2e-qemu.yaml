@@ -38,10 +38,10 @@ jobs:
       - name: remove files left by an earlier run
         run: |
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
-      - name: check out the runner cleanup script
-        # From the commit of this workflow, not the commit under test: an
-        # older commit may lack the script. A sparse checkout is small enough
-        # to succeed on a nearly full disk.
+      - name: check out the runner tools
+        # The cleanup and builder scripts, from the commit of this workflow,
+        # not the commit under test: an older commit may lack them. A sparse
+        # checkout is small enough to succeed on a nearly full disk.
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -53,7 +53,7 @@ jobs:
         # and a large build cache behind. No other job runs on this runner
         # now, so everything the cleanup finds is left over.
         run: |
-          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
         uses: actions/checkout@v4
@@ -107,18 +107,10 @@ jobs:
           done
           echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
       - name: set up the builder
+        # The builder is kept between runs and collects its own garbage after
+        # every build, so its cache cannot fill the disk while the job runs.
         run: |
-          cat > "${RUNNER_TEMP}/buildkitd.toml" <<EOF
-          [registry."${LOCAL_REGISTRY}"]
-            http = true
-            insecure = true
-          EOF
-          if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
-            docker buildx create --name "${BUILDER}" --driver docker-container \
-              --driver-opt network=host --buildkitd-config "${RUNNER_TEMP}/buildkitd.toml"
-          fi
-          docker buildx use "${BUILDER}"
-          docker buildx inspect --bootstrap
+          "${RUNNER_TEMP}/setup-builder.sh"
       - name: build the kernel, initramfs and test tools
         run: |
           make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
@@ -129,9 +121,9 @@ jobs:
           make installer-base imager PUSH=true
           make installer
       - name: free the build cache before booting the cluster
-        # The cluster preallocates about 30 GB of disks, which does not fit
-        # next to the full build cache on a runner with an 80 GB disk. The
-        # images are already in the local registry.
+        # The images are already in the local registry, and the cluster
+        # disks grow while the tests run, so the cluster gets the space the
+        # cache no longer needs.
         run: |
           docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
           df -h /
@@ -150,6 +142,9 @@ jobs:
           # nested KVM, OVMF stops before printing anything in about half of
           # the boots, and the cluster never comes up.
           WITH_UEFI: "false"
+          # Leave the node disks sparse. Preallocated, they take about 30 GB
+          # of the runner disk at once, most of which the nodes never write.
+          WITH_DISK_PREALLOCATE: "false"
           # A node booted by SeaBIOS does not start from a UKI, so the UKI
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.

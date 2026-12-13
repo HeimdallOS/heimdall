@@ -6,8 +6,6 @@
 package kubernetes
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	stdx509 "crypto/x509"
 	"encoding/pem"
@@ -20,7 +18,6 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/siderolabs/crypto/x509"
 	"github.com/siderolabs/go-retry/retry"
-	"go.yaml.in/yaml/v4"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sclient "k8s.io/client-go/kubernetes"
@@ -212,33 +209,13 @@ func (r *rotator) fetchCurrentCA(ctx context.Context) error {
 
 	r.currentCA = k8sRoot.TypedSpec().IssuingCA.Crt
 
-	var b bytes.Buffer
-
-	if err = yaml.NewEncoder(&b).Encode(k8sRoot.TypedSpec().IssuingCA); err != nil {
-		return fmt.Errorf("error encoding current Kubernetes CA: %w", err)
-	}
-
-	for scanner := bufio.NewScanner(&b); scanner.Scan(); {
-		r.opts.Printf("  %s\n", scanner.Text())
-	}
-
-	return nil
+	return helpers.PrintCASummary(r.opts.Printf, r.currentCA)
 }
 
 func (r *rotator) printNewCA() error {
 	r.opts.Printf("> New Kubernetes CA:\n")
 
-	var b bytes.Buffer
-
-	if err := yaml.NewEncoder(&b).Encode(r.opts.NewKubernetesCA); err != nil {
-		return fmt.Errorf("error encoding new Talos CA: %w", err)
-	}
-
-	for scanner := bufio.NewScanner(&b); scanner.Scan(); {
-		r.opts.Printf("  %s\n", scanner.Text())
-	}
-
-	return nil
+	return helpers.PrintCASummary(r.opts.Printf, r.opts.NewKubernetesCA.Crt)
 }
 
 func (r *rotator) verifyConnectivity(ctx context.Context, client *cluster.KubernetesClient, label string) error {
