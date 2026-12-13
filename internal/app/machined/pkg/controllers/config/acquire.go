@@ -207,7 +207,7 @@ func (ctrl *AcquireController) Run(ctx context.Context, r controller.Runtime, lo
 					ctx,
 					platform.Event{
 						Type:    platform.EventTypeFailure,
-						Message: "Error loading and validating the machine configuration.",
+						Message: "Error loading and validating Talos machine config.",
 						Error:   err,
 					},
 				)
@@ -790,7 +790,7 @@ func (ctrl *AcquireController) stateDone(ctx context.Context, r controller.Runti
 		ctx,
 		platform.Event{
 			Type:    platform.EventTypeConfigLoaded,
-			Message: "Machine configuration loaded successfully.",
+			Message: "Talos machine config loaded successfully.",
 		},
 	)
 

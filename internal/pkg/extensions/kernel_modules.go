@@ -25,7 +25,6 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/extensions"
 	"github.com/siderolabs/talos/pkg/machinery/imager/quirks"
-	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 // ProvidesKernelModules returns true if the extension provides kernel modules.
@@ -161,7 +160,7 @@ func GenerateKernelModuleDependencyTreeExtension(
 			Metadata: extensions.Metadata{
 				Name:        "modules.dep",
 				Version:     kernelVersionPath,
-				Author:      version.Name,
+				Author:      "Talos Machinery",
 				Description: "Combined modules.dep for all extensions",
 			},
 		},
