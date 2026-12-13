@@ -223,10 +223,16 @@ def propose(repo, base, batch, rows, lane, policy):
                     row["reason"] += "; not applied; resolve manually from the upstream link"
                     continue
                 error = pick(row["sha"], temp)
-                if error:
+                if error and lane == "clean":
+                    row["status"], row["reason"] = "conflict", error
+                    next(r for r in rows if r["sha"] == row["sha"]).update(row)
+                elif error:
                     row["status"], row["reason"] = "unresolved", error
                 else:
                     row["status"] = "applied"
+            selected = [r for r in selected if r["status"] != "conflict"]
+            if not selected:
+                return None
             draft = lane == "conflict" or any(r["status"] == "unresolved" for r in selected)
             ledger = Path(temp, STATE, f"{batch}-{lane}.json")
             ledger.parent.mkdir(parents=True, exist_ok=True)

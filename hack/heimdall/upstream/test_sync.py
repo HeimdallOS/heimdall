@@ -128,6 +128,33 @@ class GitHistory(unittest.TestCase):
         self.assertIn("**applied**", publish.call_args.args[4])
 
 
+    def test_unexpected_conflict_moves_to_separate_draft(self):
+        remote = Path(self.temp.name, "remote.git")
+        sync.git("init", "--bare", str(remote), cwd=self.cwd)
+        sync.git("remote", "add", "origin", str(remote), cwd=self.cwd)
+        sync.git("update-ref", "refs/remotes/origin/main", self.fork, cwd=self.cwd)
+        row = dict(sha=self.fork, status="clean", subject="fix", reason="no overlap", files=["base"])
+        original_command = sync.command
+        def run(*args, **kwargs):
+            kwargs["cwd"] = kwargs.get("cwd") or self.cwd
+            return original_command(*args, **kwargs)
+        with patch.object(sync, "command", side_effect=run), patch.object(sync, "pick", return_value="conflict in base"), patch.object(sync, "publish", return_value="draft") as publish:
+            self.assertIsNone(sync.propose("HeimdallOS/heimdall", "main", "batch", [row], "clean", self.policy))
+            self.assertEqual(row["status"], "conflict")
+            self.assertEqual(sync.propose("HeimdallOS/heimdall", "main", "batch", [row], "conflict", self.policy), "draft")
+        self.assertTrue(publish.call_args.args[5])
+        self.assertIn("**unresolved**", publish.call_args.args[4])
+        refs = sync.git("--git-dir", str(remote), "for-each-ref", "--format=%(refname)", cwd=self.cwd)
+        self.assertEqual(refs, "refs/heads/upstream-sync/batch-conflict")
+
+    def test_policy_matches_removed_hypervisor_paths(self):
+        policy = sync.read_json_yaml(Path(sync.__file__).with_name("skip.yaml"))
+        for path in ["internal/app/hypervisord/service.go",
+                     "internal/app/machined/pkg/controllers/hypervisor/vm.go"]:
+            with self.subTest(path=path):
+                self.assertIn("ROADMAP", sync.skip_reason("x", [path], policy))
+
+
 class Publishing(unittest.TestCase):
     def test_policy_denial_creates_issue_with_compare_and_body(self):
         denied = subprocess.CalledProcessError(1, "gh", stderr="GitHub Actions is not permitted to create pull requests")

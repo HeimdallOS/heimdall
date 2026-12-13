@@ -4,11 +4,49 @@
 {
   "commits": {},
   "paths": [
-    {"pattern": ".github/*", "reason": "Sidero infrastructure is replaced by HeimdallOS workflows and runners"},
-    {"pattern": ".kres.yaml", "reason": "Sidero workflow generation is replaced by maintained HeimdallOS workflows"},
-    {"pattern": "website/*", "reason": "Upstream documentation has no reusable license; HeimdallOS publishes independently verified site documentation"},
-    {"pattern": "internal/app/hypervisor/*", "reason": "ROADMAP section 9 removes immature base-system VM management; virtualization belongs in an optional extension"},
-    {"pattern": "pkg/machinery/version/os-release", "reason": "HeimdallOS owns its OS identity and release branding"},
-    {"pattern": "pkg/machinery/gendata/data/tag", "reason": "HeimdallOS owns its release tags"}
+    {
+      "pattern": ".github/*",
+      "reason": "Sidero infrastructure is replaced by HeimdallOS workflows and runners"
+    },
+    {
+      "pattern": ".kres.yaml",
+      "reason": "Sidero workflow generation is replaced by maintained HeimdallOS workflows"
+    },
+    {
+      "pattern": "website/*",
+      "reason": "Upstream documentation has no reusable license; HeimdallOS publishes independently verified site documentation"
+    },
+    {
+      "pattern": "pkg/machinery/version/os-release",
+      "reason": "HeimdallOS owns its OS identity and release branding"
+    },
+    {
+      "pattern": "pkg/machinery/gendata/data/tag",
+      "reason": "HeimdallOS owns its release tags"
+    },
+    {
+      "pattern": "*/hypervisor/*",
+      "reason": "ROADMAP section 9 removes immature base-system VM management; virtualization belongs in an optional extension"
+    },
+    {
+      "pattern": "internal/app/hypervisord/*",
+      "reason": "ROADMAP section 9 removes immature base-system VM management; virtualization belongs in an optional extension"
+    },
+    {
+      "pattern": "internal/app/contentlibrary/*",
+      "reason": "ROADMAP section 9 removes immature base-system VM management; virtualization belongs in an optional extension"
+    },
+    {
+      "pattern": "api/machine/hypervisor.proto",
+      "reason": "ROADMAP section 9 removes immature base-system VM management; virtualization belongs in an optional extension"
+    },
+    {
+      "pattern": "api/machine/contentlibrary.proto",
+      "reason": "ROADMAP section 9 removes immature base-system VM management; virtualization belongs in an optional extension"
+    },
+    {
+      "pattern": "cmd/talosctl/cmd/talos/hypervisor*.go",
+      "reason": "ROADMAP section 9 removes immature base-system VM management; virtualization belongs in an optional extension"
+    }
   ]
 }
