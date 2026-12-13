@@ -105,9 +105,9 @@ class GitHistory(unittest.TestCase):
         sync.git("tag", "upstream/v1.15.1", cwd=self.cwd)
         second = self.commit("two", "two\n")
         sync.git("tag", "upstream/v1.15.2", cwd=self.cwd)
-        original_git, original_command = sync.git, sync.command
+        original_command = sync.command
         def run(*args, **kwargs):
-            kwargs.setdefault("cwd", self.cwd)
+            kwargs["cwd"] = kwargs.get("cwd") or self.cwd
             return original_command(*args, **kwargs)
         with patch.object(sync, "command", side_effect=run):
             groups = sync.batches("release-1.15", self.fork, [{"sha": first}, {"sha": second}])
@@ -120,7 +120,7 @@ class GitHistory(unittest.TestCase):
         sync.git("update-ref", f"refs/remotes/origin/upstream-sync/{batch}-{lane}", sha, cwd=self.cwd)
         original_command = sync.command
         def run(*args, **kwargs):
-            kwargs.setdefault("cwd", self.cwd)
+            kwargs["cwd"] = kwargs.get("cwd") or self.cwd
             return original_command(*args, **kwargs)
         with patch.object(sync, "command", side_effect=run), patch.object(sync, "publish", return_value="PR") as publish:
             self.assertEqual(sync.propose("HeimdallOS/heimdall", "main", batch,
