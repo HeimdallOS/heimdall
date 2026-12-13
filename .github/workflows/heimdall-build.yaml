@@ -50,7 +50,7 @@ jobs:
           export TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64"
           export COMPAT_ASSETS="${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"
           export COMPAT_ACCEPTOR="${GITHUB_WORKSPACE}/hack/heimdall/compat-accept.sh"
-          asciinema rec --overwrite --command \
+          asciinema rec --return --overwrite --command \
             'sudo --preserve-env=TALOSCTL,COMPAT_ASSETS,COMPAT_ACCEPTOR bash hack/heimdall/compat-corpus.sh' \
             "${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.cast"
       - uses: actions/upload-artifact@v4
