@@ -4,9 +4,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -217,5 +222,31 @@ current-context: c
 	// fail on reading it, after the stand file was understood.
 	if err == nil || !strings.Contains(err.Error(), `cluster "redteam-v1-15"`) {
 		t.Fatalf("got %v, want an error about the missing state of redteam-v1-15", err)
+	}
+}
+
+func TestViaNodesReachesWorkerWhenControlPlanesAreDown(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("healthy"))
+	}))
+	defer server.Close()
+
+	host, portText, err := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nodes := []*Node{{IP: "127.0.0.2"}, {IP: "127.0.0.3"}, {IP: "127.0.0.4"}, {IP: host}}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	body, err := viaNodes(ctx, nodes, 0, port, "/")
+	if err != nil || body != "healthy" {
+		t.Fatalf("probe never reached the healthy worker: body=%q, error=%v", body, err)
 	}
 }

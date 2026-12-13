@@ -2,7 +2,7 @@
 
 The runner executes the scenarios in `tests/scenarios` on a live cluster and writes a verdict for each of them. A scenario describes a whole operator task, such as an upgrade or the loss of a control plane node, together with the faults injected while it runs and the conditions that must hold throughout. Unit and integration tests show that the code does what it was written to do; a scenario shows that a cluster survives what happens to clusters in production.
 
-The nightly workflow `.github/workflows/heimdall-scenarios.yaml` runs every scenario whose schedule lists `nightly`, one scenario per job on our KVM runners. A pull request with the `scenarios` label runs them on every push, and a manual run takes a regular expression over scenario IDs.
+The nightly workflow `.github/workflows/heimdall-scenarios.yaml` runs every scenario whose schedule lists `nightly`, one scenario per job on our KVM runners. Pull requests select at most two scenarios by changed paths. A manual run takes a regular expression over scenario IDs. Nightly runs exclude entries in `tests/scenarios/quarantine.yaml` and report them as not run with a tracking issue; an explicit manual pattern can reproduce them. Jobs run one at a time.
 
 ## What a run does
 

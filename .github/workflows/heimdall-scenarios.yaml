@@ -17,19 +17,22 @@ name: scenarios
         default: ""
       version_latest:
         description: HeimdallOS tag that scenarios call latest
-        default: v1.15.0-dev.8
+        default: v1.15.0-heimdall.1
       version_previous:
         description: HeimdallOS tag that scenarios call previous
-        default: v1.15.0-dev.7
+        default: v1.15.0-dev.8
   schedule:
     - cron: "17 1 * * *"
   pull_request:
     types:
+      - opened
+      - reopened
       - labeled
       - synchronize
 permissions:
   contents: read
   packages: read
+  pull-requests: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -37,12 +40,12 @@ env:
   # The jobs on our runners stop early if less than this is free on / after
   # the cleanup.
   MIN_FREE_GB: "20"
-  VERSION_LATEST: ${{ inputs.version_latest || 'v1.15.0-dev.8' }}
-  VERSION_PREVIOUS: ${{ inputs.version_previous || 'v1.15.0-dev.7' }}
+  VERSION_LATEST: ${{ inputs.version_latest || 'v1.15.0-heimdall.1' }}
+  VERSION_PREVIOUS: ${{ inputs.version_previous || 'v1.15.0-dev.8' }}
   IMAGE_REPOSITORY: ghcr.io/heimdallos
 jobs:
   plan:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'scenarios')
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -55,24 +58,10 @@ jobs:
         id: plan
         env:
           PATTERN: ${{ inputs.scenarios }}
-        run: |
-          python3 - <<'EOF'
-          import json, os, pathlib, re, yaml
-          pattern = re.compile(os.environ.get("PATTERN") or ".")
-          picked = []
-          for path in sorted(pathlib.Path("tests/scenarios").rglob("*.yaml")):
-              doc = yaml.safe_load(path.read_text()) or {}
-              if not isinstance(doc, dict) or "id" not in doc:
-                  continue
-              if not os.environ.get("PATTERN") and "nightly" not in doc.get("schedule", []):
-                  continue
-              if pattern.search(doc["id"]):
-                  picked.append({"id": doc["id"], "path": str(path), "net": 20 + len(picked)})
-          print(json.dumps(picked, indent=2))
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write("matrix=" + json.dumps({"include": picked}, separators=(",", ":")) + "\n")
-          EOF
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tests/scenarios/select.py
   build:
+    if: needs.plan.outputs.matrix != '{"include":[]}'
     needs: plan
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 60
@@ -323,6 +312,16 @@ jobs:
           fi
           _out/scenario-runner merge -inventory tests/inventory/inventory.yaml \
             -title "Scenario tests of ${VERSION_LATEST}" -out report.json "${files[@]}"
+          python3 - <<'EOF'
+          import json, pathlib, yaml
+          path = pathlib.Path("report.json")
+          report = json.loads(path.read_text())
+          existing = {s["name"].split(":", 1)[0] for s in report["scenarios"]}
+          for name, issue in yaml.safe_load(pathlib.Path("tests/scenarios/quarantine.yaml").read_text()).items():
+              if name not in existing:
+                  report["scenarios"].append({"name": name, "verdict": "not-run", "recording": None, "link": issue, "notes": "Quarantined pending the linked issue; this is not a pass."})
+          path.write_text(json.dumps(report, indent=2) + "\n")
+          EOF
           id="$(jq -r .id report.json)"
           mkdir -p scenario-report
           mv report.json "scenario-report/${id}.json"
