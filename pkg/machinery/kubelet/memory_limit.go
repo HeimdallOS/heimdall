@@ -69,7 +69,7 @@ func ValidateMemoryLimitConfiguration(extraConfig map[string]any, extraArgs map[
 	}
 
 	if stringMapContains(extraConfig["systemReserved"], "memory") {
-		errs = errors.Join(errs, errors.New(`kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: Talos derives it from the limit`))
+		errs = errors.Join(errs, errors.New(`kubelet configuration field "systemReserved.memory" conflicts with the kubepods memory limit: the node derives it from the limit`))
 	}
 
 	if stringMapContains(extraConfig["kubeReserved"], "memory") {
@@ -107,7 +107,7 @@ func ValidateMemoryLimitConfiguration(extraConfig map[string]any, extraArgs map[
 	// The Talos-owned roots are rejected by ValidateWorkloadRootReservations.
 	if slices.Contains(enforcement, "kube-reserved") {
 		if cgroupName, ok := extraConfig["kubeReservedCgroup"].(string); ok && path.Clean("/"+cgroupName) == "/"+constants.CgroupKubepods {
-			errs = errors.Join(errs, fmt.Errorf(`kubelet configuration field "kubeReservedCgroup" %q is a Talos-managed cgroup: `+
+			errs = errors.Join(errs, fmt.Errorf(`kubelet configuration field "kubeReservedCgroup" %q is a cgroup the node manages: `+
 				`it cannot be enforced with "kube-reserved" together with the kubepods memory limit`, cgroupName))
 		}
 	}
@@ -121,7 +121,7 @@ func ValidateWorkloadRootConfiguration(extraConfig map[string]any, extraArgs map
 
 	for _, flag := range slices.Sorted(maps.Keys(extraArgs)) {
 		if normalizeFlag(flag) == configDirArg {
-			errs = errors.Join(errs, fmt.Errorf("kubelet argument %q conflicts with WorkloadResourceConfig: drop-in files can enforce reservations on the Talos-managed cgroups unseen", flag))
+			errs = errors.Join(errs, fmt.Errorf("kubelet argument %q conflicts with WorkloadResourceConfig: drop-in files can enforce reservations on the cgroups the node manages unseen", flag))
 		}
 	}
 
@@ -160,7 +160,7 @@ func ValidateWorkloadRootReservations(extraConfig map[string]any, extraArgs map[
 
 		for _, key := range reservation.keys {
 			if slices.Contains(enforcement, key) {
-				errs = errors.Join(errs, fmt.Errorf(`kubelet configuration field %q %q is a Talos-managed cgroup: it cannot be enforced with "enforceNodeAllocatable" %q`,
+				errs = errors.Join(errs, fmt.Errorf(`kubelet configuration field %q %q is a cgroup the node manages: it cannot be enforced with "enforceNodeAllocatable" %q`,
 					reservation.field, cgroupName, key))
 			}
 		}
@@ -214,8 +214,8 @@ func ValidateWorkloadRootMemoryReservations(extraConfig map[string]any, extraArg
 			continue
 		}
 
-		errs = errors.Join(errs, fmt.Errorf(`kubelet enforces the %q reservation on the Talos-managed cgroup %q through "enforceNodeAllocatable" %q: `+
-			`use %q or a cgroup outside the Talos-managed workload roots`,
+		errs = errors.Join(errs, fmt.Errorf(`kubelet enforces the %q reservation on the cgroup %q, which the node manages, through "enforceNodeAllocatable" %q: `+
+			`use %q or a cgroup outside the workload roots the node manages`,
 			reservation.field+".memory", cgroupName, reservation.enforcementKey, reservation.compressible))
 	}
 
