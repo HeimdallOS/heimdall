@@ -17,7 +17,7 @@ umask 077
 "${TALOSCTL}" validate --config "${work}/base/controlplane.yaml" --mode metal
 for fixture in "${root}"/tests/compat/configs/*.yaml; do
   name="$(basename "${fixture}" .yaml)"
-  printf '\nValidating %s\n' "${name}"
+  printf '\nCOMPAT_START corpus %s\n' "${name}"
   base="${work}/base/controlplane.yaml"
   if [[ "${name}" == json6902 ]]; then
     # JSON6902 addresses one YAML document. Preserve the remaining documents.

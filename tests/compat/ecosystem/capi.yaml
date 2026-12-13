@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: compat-capi
+---
+apiVersion: cluster.x-k8s.io/v1beta1
+kind: Cluster
+metadata:
+  name: compat
+  namespace: compat-capi
+spec:
+  controlPlaneEndpoint:
+    host: COMPAT_NODE_IP
+    port: 6443
+  clusterNetwork:
+    pods:
+      cidrBlocks: [172.30.0.0/16]
+    services:
+      cidrBlocks: [172.31.0.0/16]
+  infrastructureRef:
+    apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+    kind: CompatCluster
+    name: compat
+  controlPlaneRef:
+    apiVersion: controlplane.cluster.x-k8s.io/v1alpha3
+    kind: TalosControlPlane
+    name: compat
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+kind: CompatCluster
+metadata:
+  name: compat
+  namespace: compat-capi
+spec:
+  controlPlaneEndpoint:
+    host: COMPAT_NODE_IP
+    port: 6443
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+kind: CompatMachineTemplate
+metadata:
+  name: compat
+  namespace: compat-capi
+spec:
+  template:
+    spec:
+      externallyProvisioned: true
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1alpha3
+kind: TalosControlPlane
+metadata:
+  name: compat
+  namespace: compat-capi
+spec:
+  replicas: 1
+  version: v1.36.0
+  infrastructureTemplate:
+    apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+    kind: CompatMachineTemplate
+    name: compat
+    namespace: compat-capi
+  controlPlaneConfig:
+    controlplane:
+      generateType: controlplane
+      talosVersion: v1.14.8
+      strategicPatches:
+        - |
+          machine:
+            install:
+              disk: /dev/vda
+              image: COMPAT_INSTALLER

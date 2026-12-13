@@ -52,3 +52,22 @@ tar -xzf "${COMPAT_RELEASE_DIR}/tofu/tofu_1.13.11_linux_amd64.tar.gz" \
   -C "${COMPAT_RELEASE_DIR}/tofu" tofu
 chmod +x "${COMPAT_RELEASE_DIR}/talhelper/talhelper" \
   "${COMPAT_RELEASE_DIR}/talm/talm" "${COMPAT_RELEASE_DIR}/tofu/tofu"
+
+mkdir -p "${COMPAT_RELEASE_DIR}/capi"
+download https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.10.10/clusterctl-linux-amd64 \
+  "${COMPAT_RELEASE_DIR}/capi/clusterctl"
+download https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64 \
+  "${COMPAT_RELEASE_DIR}/capi/kind"
+# Digests published in the GitHub release asset metadata for these versions.
+cat > "${COMPAT_RELEASE_DIR}/capi/selected.sha256" <<'EOF'
+c80f6e7451355b34cca9f0ddf087bb4fa14a3fcef7833614b3d59e9b4b345036  clusterctl
+aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind
+EOF
+(cd "${COMPAT_RELEASE_DIR}/capi" && sha256sum -c selected.sha256)
+download https://dl.k8s.io/release/v1.36.0/bin/linux/amd64/kubectl "${COMPAT_RELEASE_DIR}/capi/kubectl"
+download https://dl.k8s.io/release/v1.36.0/bin/linux/amd64/kubectl.sha256 "${COMPAT_RELEASE_DIR}/capi/kubectl.sha256"
+checksum="$(cat "${COMPAT_RELEASE_DIR}/capi/kubectl.sha256")"
+[[ "${checksum}" =~ ^[a-f0-9]{64}$ ]]
+printf '%s  kubectl\n' "${checksum}" > "${COMPAT_RELEASE_DIR}/capi/selected.sha256"
+(cd "${COMPAT_RELEASE_DIR}/capi" && sha256sum -c selected.sha256)
+chmod +x "${COMPAT_RELEASE_DIR}/capi/clusterctl" "${COMPAT_RELEASE_DIR}/capi/kind" "${COMPAT_RELEASE_DIR}/capi/kubectl"

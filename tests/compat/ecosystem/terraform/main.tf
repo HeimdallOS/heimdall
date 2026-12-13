@@ -21,14 +21,22 @@ data "talos_machine_configuration" "controlplane" {
   talos_version      = "v1.14.8"
   kubernetes_version = "1.36.0"
   machine_secrets    = talos_machine_secrets.cluster.machine_secrets
-  config_patches = [yamlencode({
-    machine = {
-      install = {
-        disk  = "/dev/vda"
-        image = var.installer
+  config_patches = [
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "UnattendedInstallConfig"
+      installer  = { image = var.installer }
+      provisioning = {
+        diskSelector = { match = "disk.dev_path == '/dev/vda'" }
       }
-    }
-  })]
+    }),
+    yamlencode({
+      apiVersion     = "v1alpha1"
+      kind           = "KubeNetworkConfig"
+      podSubnets     = ["172.30.0.0/16"]
+      serviceSubnets = ["172.31.0.0/16"]
+    })
+  ]
 }
 
 resource "talos_machine_configuration_apply" "controlplane" {
