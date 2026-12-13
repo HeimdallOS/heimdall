@@ -26,8 +26,6 @@ jobs:
   build:
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 180
-    env:
-      DOCKER_CONFIG: ${{ runner.temp }}/unit-docker-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: checkout
         uses: actions/checkout@v4
@@ -36,8 +34,10 @@ jobs:
           persist-credentials: false
       - name: isolate Docker credentials
         run: |
-          install -d -m 0700 "${DOCKER_CONFIG}"
-          printf '{"auths":{}}\n' > "${DOCKER_CONFIG}/config.json"
+          job_docker_config="${RUNNER_TEMP}/unit-docker-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          install -d -m 0700 "${job_docker_config}"
+          printf '{"auths":{}}\n' > "${job_docker_config}/config.json"
+          printf 'DOCKER_CONFIG=%s\n' "${job_docker_config}" >> "${GITHUB_ENV}"
       - name: set up buildx
         uses: docker/setup-buildx-action@v3
       - name: build talosctl
