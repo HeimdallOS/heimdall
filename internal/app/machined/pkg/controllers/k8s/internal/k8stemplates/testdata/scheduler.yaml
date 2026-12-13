@@ -6,7 +6,7 @@ metadata:
     talos.dev/secrets-version: "222"
   labels:
     app.kubernetes.io/component: control-plane
-    app.kubernetes.io/managed-by: Talos
+    app.kubernetes.io/managed-by: HeimdallOS
     app.kubernetes.io/name: kube-scheduler
     app.kubernetes.io/version: 1.36.0
     component: kube-scheduler
