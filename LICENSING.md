@@ -31,7 +31,8 @@ Section 3.3 of the MPL calls such a combination a "Larger Work" and allows it.
 The CI pipeline checks these rules on every pull request:
 
 - Every commit must have a `Signed-off-by` line that matches the commit author (the DCO check).
-- Every new source file must have the `SPDX-License-Identifier: Apache-2.0` header.
+- Every new source file must have the `SPDX-License-Identifier: Apache-2.0` header, except a byte-identical restoration from verified upstream history.
+- A restored MPL file must match a regular file in the pinned upstream fork point or an ancestor. The check prints the matching commit. It rejects unrelated MPL additions, modified restorations, and missing provenance; mutable refs and Git replace objects cannot establish provenance.
 - A file that git detects as a copy or a rename of an MPL-2.0 file must keep the MPL-2.0 notice.
 - A modified file that had the MPL-2.0 notice must keep it.
 
