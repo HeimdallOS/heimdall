@@ -235,6 +235,10 @@ jobs:
           mkdir -p ../release-files
           cp "${files[@]}" sha256sum.txt sha512sum.txt ./*.bundle ../release-files/
           ls -la ../release-files
+      - name: verify signatures and attestations before publication
+        env:
+          SIGNING_IDENTITY: https://github.com/${{ github.workflow_ref }}
+        run: hack/heimdall/verify-release.sh release-files "${SIGNING_IDENTITY}"
       - name: upload the release files
         uses: actions/upload-artifact@v4
         with:
