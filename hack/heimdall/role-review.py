@@ -132,7 +132,14 @@ def review(repo, number):
     # Do not let an old run overwrite a review of a newer commit.
     if api(f"repos/{repo}/pulls/{number}")["head"]["sha"] != sha:
         return
-    comments = api(f"repos/{repo}/issues/{number}/comments?per_page=100")
+    comments = []
+    page = 1
+    while True:
+        batch = api(f"repos/{repo}/issues/{number}/comments?per_page=100&page={page}")
+        comments.extend(batch)
+        if len(batch) < 100:
+            break
+        page += 1
     existing = next((c for c in comments if c["user"]["login"] == "github-actions[bot]"
                      and c["body"].startswith(MARKER)), None)
     payload = {"body": "\n\n".join(body)[:60000]}
