@@ -8,7 +8,9 @@ Status: proposed implementation under coordinator direction, pending live valida
 The release caller invokes a reusable builder. It builds on a new GitHub-hosted
 Ubuntu VM, uses no cross-run build cache, and requires the checked-out source SHA
 to equal the caller workflow SHA. Arbitrary source-ref substitution is rejected.
-The version and platform are explicit workflow inputs retained in provenance.
+The version and platform are explicit workflow inputs. GitHub provenance records
+the workflow source commit, reusable builder and run invocation; it does not
+embed the dispatch input values. Inspect the linked run for those values.
 
 After build and integration tests, the builder stages images under candidate tags,
 creates and verifies their signatures, per-platform SBOMs and maintained VEX, and
