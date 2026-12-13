@@ -133,7 +133,7 @@ func (suite *SELinuxSuite) TestFileMountLabels() {
 
 	// Only running on controlplane
 	expectedLabelsControlPlane := map[string]string{
-		constants.DiscoverydDataPath: selabel.DiscoverydData(),
+		constants.DiscoverydDataPath:                    selabel.DiscoverydData(),
 		constants.EtcdPKIPath:                           selabel.EtcdPKI(),
 		constants.EtcdDataPath:                          selabel.EtcdData(),
 		constants.KubernetesAPIServerConfigDir:          selabel.KubeAPIServerConfig(),
