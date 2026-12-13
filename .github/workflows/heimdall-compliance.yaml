@@ -2,7 +2,7 @@
 # Copyright The HeimdallOS Authors.
 #
 # Boots a QEMU cluster from a published HeimdallOS installer image and checks
-# it with the Kubernetes conformance tests (Sonobuoy), the CIS Kubernetes
+# it with the Kubernetes conformance tests (Hydrophone or Sonobuoy), the CIS Kubernetes
 # Benchmark (kube-bench) and the NSA, MITRE and CIS frameworks of Kubescape.
 # The results are saved as JSON artifacts and summarised on the job page; the
 # website imports them into a report at https://heimdallos.github.io/reports/.
