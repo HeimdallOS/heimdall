@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: kernel-index-candidate
+on:
+  push:
+    branches: [ci/w3-kernel-dispatch]
+  workflow_dispatch:
+    inputs:
+      amd64:
+        description: Signed amd64 kernel package by immutable digest
+        type: string
+        required: true
+      arm64:
+        description: Signed arm64 kernel package by immutable digest
+        type: string
+        required: true
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'kernel-candidate' || github.workflow }}
+  cancel-in-progress: false
+jobs:
+  index:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      AMD64_IMAGE: ${{ inputs.amd64 }}
+      ARM64_IMAGE: ${{ inputs.arm64 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Verify both native inputs
+        run: |
+          hack/heimdall/lint-heimdall.sh origin/main HEAD
+          hack/heimdall/check-licenses.sh origin/main HEAD
+          mkdir evidence
+          for arch in amd64 arm64; do
+            case "$arch" in amd64) reference="$AMD64_IMAGE";; arm64) reference="$ARM64_IMAGE";; esac
+            [[ "$reference" =~ ^ghcr.io/heimdallos/kernel@sha256:[a-f0-9]{64}$ ]]
+            cosign verify "$reference" --certificate-identity-regexp '^https://github.com/HeimdallOS/heimdall/\.github/workflows/heimdall-kernel\.yaml@refs/heads/.+$' --certificate-oidc-issuer https://token.actions.githubusercontent.com > "evidence/${arch}-signature.json"
+            docker buildx imagetools inspect "$reference" --raw > "evidence/${arch}-manifest.json"
+            jq -e --arg arch "$arch" '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch)] | length == 1' "evidence/${arch}-manifest.json"
+            jq -e --arg arch "$arch" '[.manifests[] | select(.platform.os == "linux" and .platform.architecture != $arch)] | length == 0' "evidence/${arch}-manifest.json"
+            printf '%s %s\n' "$arch" "$reference" >> evidence/native-references.txt
+          done
+      - name: Publish and verify the combined index
+        run: |
+          tag="ghcr.io/heimdallos/kernel:candidate-${GITHUB_SHA}-${GITHUB_RUN_ID}"
+          docker buildx imagetools create --tag "$tag" "$AMD64_IMAGE" "$ARM64_IMAGE"
+          docker buildx imagetools inspect "$tag" --raw > evidence/index.json
+          for arch in amd64 arm64; do
+            expected=$(jq -r --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' "evidence/${arch}-manifest.json")
+            jq -e --arg arch "$arch" --arg digest "$expected" '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch and .digest == $digest)] | length == 1' evidence/index.json
+          done
+          docker buildx imagetools inspect "$tag" > evidence/index-inspection.txt
+          digest=$(awk '$1 == "Digest:" {print $2; exit}' evidence/index-inspection.txt)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          reference="ghcr.io/heimdallos/kernel@$digest"
+          docker buildx imagetools inspect "$reference" > evidence/immutable-index-inspection.txt
+          cosign sign --yes "$reference"
+          cosign verify "$reference" --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" --certificate-oidc-issuer https://token.actions.githubusercontent.com > evidence/index-signature.json
+          printf '%s\n' "$reference" > evidence/image-reference.txt
+          echo 'Candidate index only: both native digests retained; release default unchanged.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-index-evidence-${{ github.run_id }}
+          path: evidence/
