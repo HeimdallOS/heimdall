@@ -134,6 +134,8 @@ class ReplayTest(unittest.TestCase):
             base = __import__('json').loads(series.git('show', 'HEAD:hack/heimdall/upstream/base.json'))
             self.assertEqual(base['commit'], target)
             self.assertEqual(base['tag'], 'v1.15.0')
+            ledger = Path('hack/heimdall/upstream/state/v1.15.0.json').read_text()
+            self.assertIn('SPDX-License-Identifier: Apache-2.0', '\n'.join(ledger.splitlines()[:15]))
             self.assertIn('refs/heads/heimdall/v1.15.0', series.git('ls-remote', 'origin'))
 
 

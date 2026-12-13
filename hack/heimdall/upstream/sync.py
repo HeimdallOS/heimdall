@@ -110,7 +110,8 @@ def publish(directory, report, branch):
         run('git', 'add', str(state_path), cwd=directory)
     ledger = Path(directory) / 'hack/heimdall/upstream/state' / (report['target_tag'] + '.json')
     ledger.parent.mkdir(parents=True, exist_ok=True)
-    report['$comment'] = 'SPDX-License-Identifier: Apache-2.0; Copyright The HeimdallOS Authors.'
+    report = {'$comment': 'SPDX-License-Identifier: Apache-2.0; Copyright The HeimdallOS Authors.',
+              **report}
     ledger.write_text(json.dumps(report, indent=2) + '\n')
     run('git', 'add', str(ledger), cwd=directory)
     run('git', 'commit', '-s', '-m', 'chore(upstream): record patch replay\n\nAssisted-by: LLM', cwd=directory)
