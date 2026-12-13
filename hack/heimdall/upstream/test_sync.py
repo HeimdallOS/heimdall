@@ -106,6 +106,26 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(report['files_touched_count'], 2)
         self.assertEqual(sum(p['file_count'] for p in report['patches']), 2)
 
+    def test_second_parent_merge_resolution_replays_on_next_base(self):
+        original = self.commit('local', 'fix', 'Our fix')
+        self.target()
+        base = self.commit('upstream-file', 'new', 'New stable base')
+        series.git('checkout', '-b', 'candidate')
+        series.git('cherry-pick', original)
+        series.git('checkout', 'main')
+        series.git('merge', '--no-ff', '--no-commit', 'candidate')
+        self.commit('resolution', 'retained', 'Integrate with a merge adjustment')
+        report = series.inventory(base, 'HEAD')
+        self.assertEqual(report['patches'][-1]['mainline'], 2)
+        series.git('checkout', 'upstream')
+        target = self.commit('next-upstream-file', 'next', 'Next stable base')
+        sync.replay('.', report, target, {})
+        self.assertTrue(report['complete'])
+        self.assertEqual([p['status'] for p in report['patches']], ['clean', 'clean'])
+        self.assertEqual(Path('local').read_text(), 'fix\n')
+        self.assertEqual(Path('resolution').read_text(), 'retained\n')
+        self.assertEqual(Path('next-upstream-file').read_text(), 'next\n')
+
     def test_reverted_upstream_fix_is_not_dropped(self):
         self.commit('fix', 'fixed', 'Local fix')
         report = series.inventory(self.fork, 'HEAD')

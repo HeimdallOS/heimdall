@@ -66,7 +66,7 @@ def replay(directory, report, target, skips, trial=False):
             continue
         args = ['git', 'cherry-pick', '-x', '--signoff']
         if row['mainline']:
-            args.extend(['-m', '1'])
+            args.extend(['-m', str(row['mainline'])])
         result = run(*args, sha, cwd=directory, check=False)
         if result.returncode:
             files = run('git', 'diff', '--name-only', '--diff-filter=U', cwd=directory).stdout.splitlines()
