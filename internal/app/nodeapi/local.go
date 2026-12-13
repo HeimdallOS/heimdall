@@ -48,6 +48,9 @@ type Machine interface {
 	ServiceLog(id string, follow bool, tailLines int) (io.ReadCloser, error)
 	// EtcdMembers lists the etcd members; it fails on a node which is not a control plane.
 	EtcdMembers(ctx context.Context) ([]*machineapi.EtcdMember, error)
+	// EtcdMemberStatus asks the etcd member at the client URL for its status and
+	// returns an error when it does not answer or reports errors.
+	EtcdMemberStatus(ctx context.Context, clientURL string) error
 	// Reboot starts a reboot and returns the actor ID of the request.
 	Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error)
 	// Reset starts a reset and returns the actor ID of the request.

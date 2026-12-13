@@ -34,7 +34,7 @@ func init() {
 
 //nolint:gocyclo
 func runInstallCmd(ctx context.Context) (err error) {
-	log.Printf("running Talos installer %s", version.NewVersion().Tag)
+	log.Printf("running %s installer %s", version.Name, version.NewVersion().Tag)
 
 	mode := install.ModeInstall
 

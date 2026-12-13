@@ -29,6 +29,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	crires "github.com/siderolabs/talos/pkg/machinery/resources/cri"
 	"github.com/siderolabs/talos/pkg/machinery/resources/runtime"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 // UnattendedInstallController performs an unattended install driven by the UnattendedInstallConfig config document.
@@ -295,7 +296,7 @@ func (ctrl *UnattendedInstallController) reconcile(
 		return err
 	}
 
-	logger.Info("installing Talos", zap.String("disk", disk), zap.String("image", installerImage))
+	logger.Info("installing "+version.Name, zap.String("disk", disk), zap.String("image", installerImage))
 
 	if err = ctrl.InstallFunc(ctx, disk, installerImage, doc.VolumeWipe()); err != nil {
 		err = fmt.Errorf("failed to run installer: %w", err)
