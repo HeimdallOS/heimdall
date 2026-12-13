@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+- op: add
+  path: /machine/nodeLabels
+  value:
+    compatibility.heimdallos.org/fixture: json6902
