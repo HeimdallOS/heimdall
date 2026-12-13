@@ -241,7 +241,7 @@ def main():
         suites.append(missing("Kubescape execution", "controls", "The combined scan did not finish successfully."))
     required_suites = list(suites)
     for name, why in (
-        ("DISA STIG", "Not run: the pinned Kubescape tool's framework catalog has no DISA STIG policy. A reviewed policy source is required."),
+        ("DISA STIG", "Not covered: no reviewed DISA STIG policy source is available, and the pinned Kubescape catalog provides none. No substitute framework is counted as DISA STIG."),
         ("FIPS 140-3 userspace", "Not run: optional builds and booted per-service mode checks remain in docs/design/fips-userspace.md."),
     ):
         gap = missing(name, "checks", why)
