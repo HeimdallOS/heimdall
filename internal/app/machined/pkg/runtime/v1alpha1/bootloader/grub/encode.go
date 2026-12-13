@@ -7,6 +7,7 @@ package grub
 import (
 	"bytes"
 	"fmt"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 	"io"
 	"os"
 	"path/filepath"
@@ -76,13 +77,13 @@ terminal_output console
 	if c.AddResetOption {
 		defaultEntry := c.Entries[c.Default]
 
-		fmt.Fprintf(wr, `menuentry "Reset Talos installation and return to maintenance mode" {
+		fmt.Fprintf(wr, `menuentry "Reset %s installation and return to maintenance mode" {
   set gfxmode=auto
   set gfxpayload=text
   linux %s %s talos.experimental.wipe=system:EPHEMERAL,STATE%s
   initrd %s
 }
-`, defaultEntry.Linux, Quote(defaultEntry.Cmdline), bootPartitionArg, defaultEntry.Initrd)
+`, version.Name, defaultEntry.Linux, Quote(defaultEntry.Cmdline), bootPartitionArg, defaultEntry.Initrd)
 	}
 
 	return nil
