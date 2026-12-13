@@ -134,7 +134,7 @@ def review(repo, number):
                 body.append(f"\n**{role}**: {len(findings)} findings with verified source quotes.")
                 for finding in findings:
                     body.append("\n" + json.dumps(finding, ensure_ascii=True))
-            except (subprocess.SubprocessError, ValueError, TypeError, KeyError):
+            except (subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
                 body.append(f"\n**{role}**: review unavailable; no verdict.")
         if omitted:
             body.append(f"\nCoverage incomplete: {len(omitted)} files omitted (removed, binary, or context limit).")
