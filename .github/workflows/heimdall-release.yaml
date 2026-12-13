@@ -113,13 +113,16 @@ jobs:
             exit 1
           fi
 
+          build_version="$(python3 hack/heimdall/supply-chain/build-version.py "${version}" "${DRY_RUN:-false}" "$(cat pkg/machinery/gendata/data/tag)")"
+          echo "Publication version: ${version}; OS build version: ${build_version}"
           {
             echo "version=${version}"
             echo "commit=$(git rev-parse HEAD)"
           } >> "${GITHUB_OUTPUT}"
           {
-            echo "TAG=${version}"
-            echo "ABBREV_TAG=${version}"
+            echo "TAG=${build_version}"
+            echo "PUBLISH_VERSION=${version}"
+            echo "ABBREV_TAG=${build_version}"
             echo "SHA=$(git rev-parse --short=8 HEAD)"
           } >> "${GITHUB_ENV}"
       - name: install crane and cosign
@@ -213,7 +216,7 @@ jobs:
           : > _out/images.txt
           for image in installer installer-base imager; do
             source="${LOCAL_REGISTRY}/${USERNAME}/${image}:${TAG}"
-            target="${REGISTRY}/${USERNAME}/${image}:${TAG}"
+            target="${REGISTRY}/${USERNAME}/${image}:${PUBLISH_VERSION}"
             candidate="${target}-candidate.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
             crane copy "${source}" "${candidate}"
             echo "${target}@$(crane digest "${candidate}")" >> _out/images.txt
