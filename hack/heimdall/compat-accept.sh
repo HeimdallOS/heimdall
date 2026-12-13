@@ -26,6 +26,8 @@ trap 'exit 143' TERM
 cd "${work}"
 "${TALOSCTL}" cluster create dev --provisioner qemu --name "${name}" \
   --state "${work}/state" --talosconfig "${work}/talosconfig" \
+  --cni-bin-path "${work}/cni/bin" --cni-conf-dir "${work}/cni/conf" \
+  --cni-cache-dir "${work}/cni/cache" \
   --controlplanes 1 --workers 0 --cpus 2 --memory 2048 --disk 4096 \
   --disk-preallocate=false --cidr 172.28.70.0/24 --with-uefi=false \
   --with-bootloader=false --with-cluster-discovery=false \
