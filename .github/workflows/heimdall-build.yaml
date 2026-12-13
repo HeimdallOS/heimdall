@@ -41,5 +41,7 @@ jobs:
           TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
           UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
         run: make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
+      - name: registry resolver race test
+        run: make unit-tests-race TESTPKGS=github.com/siderolabs/talos/internal/pkg/containers/image UNITTEST_PARALLELISM=2
       - name: show artifacts
         run: ls -la _out/
