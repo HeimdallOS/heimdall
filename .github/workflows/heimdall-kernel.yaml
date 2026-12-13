@@ -13,8 +13,6 @@ on:
         description: Publish a test candidate (never a release default)
         type: boolean
         default: false
-  push:
-    branches: [feat/w3-kernel]
 permissions:
   contents: read
 concurrency:
@@ -76,7 +74,7 @@ jobs:
         run: |
           docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --progress=plain --no-cache --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-second"
           diff -qr "$RUNNER_TEMP/kernel-first" "$RUNNER_TEMP/kernel-second" | tee "$GITHUB_WORKSPACE/evidence/reproducibility.txt"
-          echo 'Two clean builds with one ephemeral signing identity have identical file contents.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Two clean builds with the same signing identity have identical file contents.' >> "$GITHUB_STEP_SUMMARY"
       - name: Build and verify the example module extension
         working-directory: ${{ runner.temp }}/kernel-context
         run: |
