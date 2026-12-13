@@ -15,6 +15,19 @@ class ReviewTests(unittest.TestCase):
                  {"filename": ".github/workflows/test.yaml", "changes": 1}]
         self.assertEqual(review.select_roles(files), ["red-team", "security", "sre"])
 
+    def test_api_installer_and_boot_paths_get_security_and_sre(self):
+        for path in ("pkg/machinery/api/machine/machine.pb.go", "internal/app/apid/backend.go",
+                     "cmd/installer/cmd/imager/root.go", "pkg/installer/exitcode/exitcode.go",
+                     "internal/pkg/secureboot/tpm2/pcr.go", "internal/pkg/zboot/zboot.go",
+                     "cmd/talosctl/cmd/talos/reboot.go"):
+            with self.subTest(path=path):
+                self.assertEqual(review.select_roles([{"filename": path, "changes": 1}]), ["security", "sre"])
+        self.assertEqual(review.select_roles([{"filename": "docs/boot.md", "changes": 1}]), [])
+
+    def test_tooling_also_gets_red_team_when_it_touches_upgrade(self):
+        self.assertEqual(review.select_roles([{"filename": "hack/upgrade.sh", "changes": 1}]),
+                         ["red-team", "security", "sre"])
+
     def test_maintainer_threshold_counts_only_other_paths(self):
         self.assertEqual(review.select_roles([{"filename": "x.go", "changes": 200}]), [])
         self.assertEqual(review.select_roles([{"filename": "x.go", "changes": 201}]), ["maintainer"])
