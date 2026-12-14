@@ -32,6 +32,24 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: use a docker configuration without registry logins
+        # The build pulls public images only, so it needs no credentials. A
+        # login that another job left on the runner outlives its token, and
+        # ghcr.io then refuses every pull that carries it with HTTP 401. The
+        # job keeps the builders and CLI plugins and drops the logins, as
+        # heimdall-e2e-qemu.yaml does.
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
       - name: set up buildx
         uses: docker/setup-buildx-action@v3
       - name: build talosctl
