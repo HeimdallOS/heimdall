@@ -21,6 +21,8 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: test license provenance checks
+        run: python3 -m unittest discover -s hack/heimdall -p test_check_licenses.py
       - name: check DCO sign-off and license headers
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
