@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Adds the client files to a published HeimdallOS release: talosctl for
+# Linux and macOS on amd64 and arm64, and the release as a patch series for
+# Talos Linux. Every file is signed with Sigstore keyless signing, like the
+# boot images of the release.
+#
+# The job starts after the release workflow succeeds for a tag. A manual run
+# takes the tag as input and replaces the files of an existing release.
+name: release-clients
+"on":
+  workflow_run:
+    workflows:
+      - release
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published release to add the files to, for example v1.15.0-heimdall.2
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.version || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+env:
+  BUILDER: heimdall-release
+  PLATFORMS: linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
+jobs:
+  clients:
+    # A tag push runs the release workflow with the tag as its head branch.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          version="${INPUT_VERSION:-${RUN_BRANCH}}"
+          if [[ ! "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version ${version} is not a semantic version with a v prefix, such as v1.15.0-heimdall.2"
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "TAG=${version}"
+            echo "ABBREV_TAG=${version}"
+          } >> "${GITHUB_ENV}"
+      - name: check out the runner tools
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: refs/tags/${{ steps.version.outputs.version }}
+          path: src
+          persist-credentials: false
+      - name: use a docker configuration without registry logins
+        # Stale logins on a shared runner make anonymous pulls from ghcr.io
+        # fail with HTTP 401, so the build uses an empty configuration.
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
+      - name: install cosign
+        run: |
+          runner-tools/hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: set up the builder
+        run: |
+          runner-tools/hack/heimdall/setup-builder.sh
+      - name: build talosctl
+        working-directory: src
+        run: |
+          for platform in ${PLATFORMS}; do
+            ../runner-tools/hack/heimdall/retry.sh make "talosctl-${platform}"
+          done
+          ls -la _out
+      - name: export the patch series
+        working-directory: src
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ../runner-tools/hack/heimdall/export-patches.sh "${VERSION}" "${RUNNER_TEMP}/patches"
+      - name: checksums and signatures
+        env:
+          COSIGN_YES: "true"
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          out="${RUNNER_TEMP}/clients"
+          rm -rf "${out}"
+          mkdir -p "${out}"
+          for platform in ${PLATFORMS}; do
+            cp "src/_out/talosctl-${platform}" "${out}/"
+          done
+          cp "${RUNNER_TEMP}/patches/heimdall-patches-${VERSION}.tar.gz" "${out}/"
+          cd "${out}"
+          files=(talosctl-* "heimdall-patches-${VERSION}.tar.gz")
+          sha256sum "${files[@]}" > sha256sum-clients.txt
+          for file in "${files[@]}" sha256sum-clients.txt; do
+            "${GITHUB_WORKSPACE}/runner-tools/hack/heimdall/retry.sh" cosign sign-blob --bundle "${file}.bundle" "${file}" > /dev/null
+          done
+          ls -la
+      - name: add the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release upload "${VERSION}" --repo "${GITHUB_REPOSITORY}" --clobber "${RUNNER_TEMP}"/clients/*
