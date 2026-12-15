@@ -27,6 +27,9 @@ concurrency:
   cancel-in-progress: false
 env:
   BUILDER: heimdall-release
+  # setup-builder.sh configures the shared builder for the registry that the
+  # release workflow uses; the client build pushes nothing to it.
+  LOCAL_REGISTRY: 127.0.0.1:5005
   PLATFORMS: linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
 jobs:
   clients:
