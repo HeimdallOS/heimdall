@@ -1,31 +1,40 @@
-# SPDX-License-Identifier: Apache-2.0
-# Copyright The HeimdallOS Authors.
+# TEMPORARY (branch test/verify-jens, not for merge): stress runs of the
+# packages touched by #136 and #138. Dispatched with
+#   gh workflow run build-and-test --ref test/verify-jens
 name: build-and-test
+run-name: verify-jens stress (#136, #138)
 "on":
-  pull_request:
-    branches:
-      - main
-      - release-*
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       testpkgs:
-        description: Go packages to test
-        default: github.com/siderolabs/talos/...
+        description: unused on this branch
+        default: ""
       parallelism:
-        description: Number of test packages to run in parallel
-        default: "4"
+        description: unused on this branch
+        default: ""
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 jobs:
-  build:
+  stress:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: count50
+            count: "50"
+            cpu: ""
+            pkgs: internal/pkg/dns/doh,internal/app/machined/pkg/controllers/block/internal/devsettle,internal/app/machined/pkg/runtime/v1alpha1,internal/app/machined/pkg/system/runner/process,internal/app/machined/pkg/system,pkg/download
+          - id: cpu1-4
+            count: "10"
+            cpu: "1,4"
+            pkgs: internal/pkg/dns/doh,internal/app/machined/pkg/controllers/block/internal/devsettle,internal/app/machined/pkg/runtime/v1alpha1,internal/app/machined/pkg/system/runner/process,internal/app/machined/pkg/system,pkg/download
+          - id: network20
+            count: "20"
+            cpu: ""
+            pkgs: internal/app/machined/pkg/controllers/network
+    name: stress ${{ matrix.id }}
     runs-on: [self-hosted, heimdall, kvm]
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - name: checkout
         uses: actions/checkout@v4
@@ -33,11 +42,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: use a docker configuration without registry logins
-        # The build pulls public images only, so it needs no credentials. A
-        # login that another job left on the runner outlives its token, and
-        # ghcr.io then refuses every pull that carries it with HTTP 401. The
-        # job keeps the builders and CLI plugins and drops the logins, as
-        # heimdall-e2e-qemu.yaml does.
         run: |
           source="${DOCKER_CONFIG:-${HOME}/.docker}"
           target="${RUNNER_TEMP}/docker-config"
@@ -52,14 +56,33 @@ jobs:
           echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
       - name: set up buildx
         uses: docker/setup-buildx-action@v3
-      - name: build talosctl
-        run: make talosctl
-      - name: unit tests
-        env:
-          TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
-          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
-        run: make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
-      - name: registry resolver race test
-        run: make unit-tests-race TESTPKGS=github.com/siderolabs/talos/internal/pkg/containers/image UNITTEST_PARALLELISM=2
-      - name: show artifacts
-        run: ls -la _out/
+      - name: stress
+        run: |
+          rm -rf _out/stress
+          make local-unit-tests-stress DEST=_out/stress PROGRESS=plain \
+            TARGET_ARGS="--allow security.insecure --build-arg=STRESS_PKGS=${{ matrix.pkgs }} --build-arg=STRESS_COUNT=${{ matrix.count }} --build-arg=STRESS_CPU=${{ matrix.cpu }} --build-arg=STRESS_NONCE=${{ github.run_id }}-${{ matrix.id }}"
+      - name: summary
+        if: always()
+        run: |
+          cat _out/stress/stress/summary.txt
+          {
+            echo '### ${{ matrix.id }}'
+            echo '```'
+            cat _out/stress/stress/summary.txt
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          for f in _out/stress/stress/*.log; do
+            if grep -qE -- '^(--- FAIL|FAIL|panic:)|DATA RACE' "$f"; then
+              echo "::group::failures in $f"
+              grep -nE -B5 -A40 -- '^--- FAIL|^panic:|WARNING: DATA RACE' "$f" | head -400
+              echo "::endgroup::"
+            fi
+          done
+          ! grep -q 'exit=[1-9]' _out/stress/stress/summary.txt
+      - name: save the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stress-${{ matrix.id }}
+          path: _out/stress/stress
+          retention-days: 14

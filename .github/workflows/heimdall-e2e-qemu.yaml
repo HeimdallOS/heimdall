@@ -12,6 +12,7 @@
 # hack/test/e2e-discovery.sh instead: the end-to-end test of the in-cluster
 # discovery service on three control plane nodes and a worker with KubeSpan.
 name: e2e-qemu
+run-name: verify-jens live DoH check (#136)
 "on":
   schedule:
     - cron: "0 18 * * 0"
@@ -170,9 +171,31 @@ jobs:
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
-          # Record OS identity, then manage the qemu cluster through the node API.
-          WITH_TEST: hack/heimdall/e2e-branding.sh
+          # TEMPORARY (test/verify-jens): only the version suite, then the live DoH check of #136.
+          INTEGRATION_TEST_RUN: "TestIntegration/api.VersionSuite"
+          WITH_TEST: hack/heimdall/verify-doh.sh
         run: hack/heimdall/e2e-qemu.sh "${SUITE}"
+      - name: baseline - the same check on v1.15.0-heimdall.2, released before #136
+        if: always()
+        env:
+          BASE: v1.15.0-heimdall.2
+          DOH_LIMIT: "10"
+        run: |
+          set -x
+          dir=_out/baseline; mkdir -p "${dir}"
+          crane export --platform linux/amd64 "ghcr.io/heimdallos/imager:${BASE}" - \
+            | tar -x -C "${dir}" usr/install/amd64/vmlinuz usr/install/amd64/initramfs.xz
+          sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name doh-base 2>/dev/null || true
+          sudo env HOME=/root _out/talosctl-linux-amd64 cluster create --provisioner qemu --name doh-base \
+            --cidr 172.20.7.0/24 --controlplanes 1 --workers 0 --cpus 2 --memory 4096 \
+            --disk-preallocate=false --with-uefi=false --with-init-node=false \
+            --install-image "ghcr.io/heimdallos/installer:${BASE}" \
+            --vmlinuz-path "${dir}/usr/install/amd64/vmlinuz" --initrd-path "${dir}/usr/install/amd64/initramfs.xz" \
+            --cni-bundle-url "${PWD}/_out/talosctl-cni-bundle-amd64.tar.gz" \
+            --talosconfig /tmp/e2e/doh-base-talosconfig --skip-kubeconfig --wait-timeout 30m
+          sudo env HOME=/root _out/talosctl-linux-amd64 --talosconfig /tmp/e2e/doh-base-talosconfig -n 172.20.7.2 kubeconfig /tmp/e2e/doh-base-kubeconfig --force
+          sudo env "PATH=${PATH}" HOME=/root TALOSCONFIG=/tmp/e2e/doh-base-talosconfig KUBECONFIG=/tmp/e2e/doh-base-kubeconfig \
+            KUBECTL="${PWD}/_out/kubectl" DOH_LIMIT="${DOH_LIMIT}" hack/heimdall/verify-doh.sh baseline || echo "baseline did not pass (expected before #136)"
       - name: collect the cluster logs
         if: always()
         run: |
@@ -181,6 +204,7 @@ jobs:
           sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/branding.cast logs/ 2>/dev/null || true
+          sudo cp -r /tmp/e2e/doh logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
@@ -193,7 +217,7 @@ jobs:
         if: always()
         run: |
           if [[ -x _out/talosctl-linux-amd64 ]]; then
-            for name in e2e-qemu e2e-discovery; do
+            for name in e2e-qemu e2e-discovery doh-base; do
               sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name "${name}" 2>/dev/null || true
             done
           fi

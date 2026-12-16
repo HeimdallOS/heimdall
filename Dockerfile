@@ -1331,6 +1331,38 @@ RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type
     -ldflags "${GO_LDFLAGS}" \
     -race -p ${UNITTEST_PARALLELISM} ${TESTPKGS}
 
+# TEMPORARY (verification branch only, not for merge): repeats the tests of the
+# given packages and exports one log per package plus a summary.
+FROM base AS unit-tests-stress-runner
+COPY --link --from=rootfs / /
+COPY --link --from=pkg-ca-certificates / /
+COPY --link --from=pkg-btrfsprogs / /
+ENV PLATFORM=container
+ENV CGO_ENABLED=1
+ENV GORACE=atexit_sleep_ms=100
+ARG STRESS_PKGS
+ARG STRESS_COUNT=50
+ARG STRESS_CPU=
+ARG STRESS_NONCE
+ARG GO_LDFLAGS
+RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache <<'EOS'
+set -u
+mkdir -p /stress
+echo "nonce=${STRESS_NONCE} count=${STRESS_COUNT} cpu=${STRESS_CPU:-default} nproc=$(nproc)" > /stress/summary.txt
+for pkg in $(echo "${STRESS_PKGS}" | tr ',' ' '); do
+  name=$(echo "${pkg}" | tr '/' '_')
+  start=$(date +%s)
+  go test -ldflags "${GO_LDFLAGS}" -race -count="${STRESS_COUNT}" ${STRESS_CPU:+-cpu=${STRESS_CPU}} -timeout 120m -v "./${pkg}" > "/stress/${name}.log" 2>&1
+  rc=$?
+  pass=$(grep -c -- '^--- PASS' "/stress/${name}.log")
+  fail=$(grep -c -- '^--- FAIL' "/stress/${name}.log")
+  races=$(grep -c 'WARNING: DATA RACE' "/stress/${name}.log")
+  echo "${pkg} exit=${rc} top-level-pass=${pass} top-level-fail=${fail} races=${races} seconds=$(( $(date +%s) - start ))" | tee -a /stress/summary.txt
+done
+EOS
+FROM scratch AS unit-tests-stress
+COPY --link --from=unit-tests-stress-runner /stress /stress
+
 # The unit-tests-fips target performs tests with FIPS strict mode.
 FROM base AS unit-tests-fips
 COPY --link --from=rootfs / /
