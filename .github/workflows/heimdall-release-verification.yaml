@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: release-verification
+"on":
+  pull_request:
+    paths:
+      - hack/heimdall/verify-release.sh
+      - hack/heimdall/supply-chain/**
+      - .github/workflows/heimdall-release-verification.yaml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published release tag to verify
+        required: true
+        default: v1.15.0-heimdall.1
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: test publication gate failures
+        run: python3 -m unittest discover -v hack/heimdall/supply-chain
+      - name: install verification tools
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: download and verify the published release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          gh release download "${VERSION}" --repo "${GITHUB_REPOSITORY}" --dir release-files
+          set -o pipefail
+          hack/heimdall/verify-release.sh release-files \
+            "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/heimdall-release.yaml@refs/tags/${VERSION}" \
+            2>&1 | tee verification.log
+      - name: save verification evidence
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-verification
+          path: verification.log
+          if-no-files-found: warn
+          retention-days: 30

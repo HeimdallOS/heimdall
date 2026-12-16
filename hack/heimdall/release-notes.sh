@@ -83,6 +83,8 @@ cat <<EOF
 
 Every image and every file of this release is signed with Sigstore keyless signing from the release workflow of \`${REPOSITORY}\`. The installer image also carries its SPDX software bill of materials as a signed attestation.
 
+The release files include an SPDX, CycloneDX and Syft software bill of materials for every image and platform, the Trivy and Grype reports the release was checked with, and \`release.openvex.json\`, the OpenVEX document that lists the vulnerabilities the maintainers assessed as not affecting these exact image digests. The release was published only because neither scanner found a fixable high or critical vulnerability that this document does not cover. Every image carries the same document as a signed attestation of type \`https://openvex.dev/ns/v0.2.0\`. The commands below need cosign 3: cosign 2 does not read the attestation bundles that the release workflow writes.
+
 \`\`\`bash
 cosign verify ${INSTALLER} \\
   --certificate-identity-regexp '^https://github.com/${REPOSITORY}/\.github/workflows/heimdall-release\.yaml@' \\
@@ -92,6 +94,11 @@ cosign verify-blob sha256sum.txt --bundle sha256sum.txt.bundle \\
   --certificate-identity-regexp '^https://github.com/${REPOSITORY}/\.github/workflows/heimdall-release\.yaml@' \\
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --check --ignore-missing sha256sum.txt
+
+cosign verify-attestation ${INSTALLER} --type https://openvex.dev/ns/v0.2.0 \\
+  --certificate-identity-regexp '^https://github.com/${REPOSITORY}/\.github/workflows/heimdall-release\.yaml@' \\
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\
+  | jq -r .payload | base64 -d | jq .predicate
 \`\`\`
 
 ## Changes ${SINCE}
