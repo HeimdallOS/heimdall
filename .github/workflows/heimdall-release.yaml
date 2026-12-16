@@ -195,6 +195,7 @@ jobs:
         # shutdown timeout (3m here) plus five minutes, and the log must name
         # the step it was stuck in. Nothing is published if it does not.
         run: |
+          hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
           sudo env "PATH=${PATH}" W=/tmp/rhn-40 NAME=rhn40 NET=10.5.40 LABEL="${TAG}-timeout-3m" RECORD=1 \
             TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" \
             VMLINUZ="${GITHUB_WORKSPACE}/_out/vmlinuz-amd64" INITRAMFS="${GITHUB_WORKSPACE}/_out/initramfs-amd64.xz" \

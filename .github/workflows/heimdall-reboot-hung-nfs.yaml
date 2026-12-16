@@ -70,18 +70,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: install QEMU if the runner lacks it
+      - name: install kubectl, crane and the host packages
         run: |
-          missing=()
-          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
-          command -v qemu-img >/dev/null || missing+=(qemu-utils)
-          command -v iptables >/dev/null || missing+=(iptables)
-          if (( ${#missing[@]} )); then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends "${missing[@]}"
-          fi
-          sudo chmod 666 /dev/kvm
           hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
+          command -v iptables >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends iptables; }
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
       - name: download the release ${{ inputs.version }}
         if: env.VERSION != ''
