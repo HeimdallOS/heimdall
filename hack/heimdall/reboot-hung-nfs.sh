@@ -169,7 +169,6 @@ apiVersion: v1alpha1
 kind: ShutdownConfig
 timeout: ${SHUTDOWN_TIMEOUT}
 EOF
-  patches+=(--config-patch-worker "@${W}/shutdown.yaml")
 fi
 
 log "talosctl client: $("${TALOSCTL}" version --client --short 2>/dev/null | tail -n 1)"
@@ -200,9 +199,11 @@ export KUBECONFIG="${W}/kubeconfig"
 show talosctl -n "${CP},${WK}" version --short 2>&1 | tee "${ART}/version.txt"
 show kubectl get nodes -o wide 2>&1 | tee "${ART}/nodes.txt"
 
+# The timeout is set on the running worker, as an operator would set it; the
+# deadline reads it when the reboot starts.
 if [[ -n "${SHUTDOWN_TIMEOUT:-}" ]]; then
-  # The document the worker was created with.
   show cat "${W}/shutdown.yaml"
+  show talosctl -n "${WK}" patch machineconfig --mode=no-reboot --patch "@${W}/shutdown.yaml"
 fi
 
 # --- the NFS server and the writer ---------------------------------------
