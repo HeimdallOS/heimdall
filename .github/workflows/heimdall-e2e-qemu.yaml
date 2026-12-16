@@ -4,10 +4,26 @@
 # Builds HeimdallOS images into a registry on the runner, boots a QEMU
 # cluster from them and runs the short integration tests. A run takes more
 # than an hour, so it starts on demand: run the workflow by hand on a branch,
-# or add the e2e-qemu label to a pull request.
+# or add the e2e-qemu label to a pull request. It also runs on main every
+# Sunday evening, so that the weekly edge release on Monday morning
+# (heimdall-edge.yaml) has a tested commit to build.
+#
+# The discovery suite (input suite=discovery, or the e2e-discovery label) runs
+# hack/test/e2e-discovery.sh instead: the end-to-end test of the in-cluster
+# discovery service on three control plane nodes and a worker with KubeSpan.
 name: e2e-qemu
 "on":
-  workflow_dispatch: {}
+  schedule:
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "qemu runs the short integration tests, discovery the in-cluster discovery test"
+        type: choice
+        options:
+          - qemu
+          - discovery
+        default: qemu
   pull_request:
     types:
       - labeled
@@ -23,15 +39,37 @@ env:
   USERNAME: heimdallos
   PLATFORM: linux/amd64
   BUILDER: heimdall-release
+  # The job stops early if less than this is free on / after the cleanup.
+  MIN_FREE_GB: "20"
 jobs:
   e2e-qemu:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e-qemu')
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'e2e-qemu') ||
+      contains(github.event.pull_request.labels.*.name, 'e2e-discovery')
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 360
     steps:
       - name: remove files left by an earlier run
         run: |
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: check out the runner tools
+        # The cleanup and builder scripts, from the commit of this workflow,
+        # not the commit under test: an older commit may lack them. A sparse
+        # checkout is small enough to succeed on a nearly full disk.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        # A job that failed or was cancelled earlier can leave a QEMU cluster
+        # and a large build cache behind. No other job runs on this runner
+        # now, so everything the cleanup finds is left over.
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
         uses: actions/checkout@v4
         with:
@@ -55,6 +93,8 @@ jobs:
           missing=()
           command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
           command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          command -v jq >/dev/null || missing+=(jq)
+          command -v tcpdump >/dev/null || missing+=(tcpdump)
           [[ -e /usr/share/OVMF ]] || missing+=(ovmf)
           if (( ${#missing[@]} )); then
             sudo apt-get update
@@ -65,19 +105,29 @@ jobs:
         run: |
           docker rm -f heimdall-e2e-registry heimdall-release-registry 2>/dev/null || true
           docker run -d --name heimdall-e2e-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
-      - name: set up the builder
+      - name: use a docker configuration without registry logins
+        # The build pulls public images and pushes only to the local
+        # registry, so it needs no credentials. A login that another job
+        # left on the runner outlives its token, and ghcr.io then refuses
+        # every pull that carries it ("failed to fetch oauth token: denied").
+        # The job keeps the builders and CLI plugins and drops the logins.
         run: |
-          cat > "${RUNNER_TEMP}/buildkitd.toml" <<EOF
-          [registry."${LOCAL_REGISTRY}"]
-            http = true
-            insecure = true
-          EOF
-          if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
-            docker buildx create --name "${BUILDER}" --driver docker-container \
-              --driver-opt network=host --buildkitd-config "${RUNNER_TEMP}/buildkitd.toml"
-          fi
-          docker buildx use "${BUILDER}"
-          docker buildx inspect --bootstrap
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
+      - name: set up the builder
+        # The builder is kept between runs and collects its own garbage after
+        # every build, so its cache cannot fill the disk while the job runs.
+        run: |
+          "${RUNNER_TEMP}/setup-builder.sh"
       - name: build the kernel, initramfs and test tools
         run: |
           make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
@@ -87,6 +137,15 @@ jobs:
         run: |
           make installer-base imager PUSH=true
           make installer
+      - name: free the build cache before booting the cluster
+        # The images are already in the local registry, and the cluster
+        # disks grow while the tests run, so the cluster gets the space the
+        # cache no longer needs.
+        run: |
+          docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
+          df -h /
+      - name: install the terminal recorder
+        run: command -v asciinema >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema; }
       - name: boot a QEMU cluster and run the short integration tests
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
@@ -102,16 +161,26 @@ jobs:
           # nested KVM, OVMF stops before printing anything in about half of
           # the boots, and the cluster never comes up.
           WITH_UEFI: "false"
+          # Leave the node disks sparse. Preallocated, they take about 30 GB
+          # of the runner disk at once, most of which the nodes never write.
+          WITH_DISK_PREALLOCATE: "false"
           # A node booted by SeaBIOS does not start from a UKI, so the UKI
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
-        run: hack/heimdall/e2e-qemu.sh
+          SUITE: >-
+            ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
+          # Record OS identity, then manage the qemu cluster through the node API.
+          WITH_TEST: hack/heimdall/e2e-branding.sh
+        run: hack/heimdall/e2e-qemu.sh "${SUITE}"
       - name: collect the cluster logs
         if: always()
         run: |
           mkdir -p logs
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/branding.cast logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
@@ -124,7 +193,17 @@ jobs:
         if: always()
         run: |
           if [[ -x _out/talosctl-linux-amd64 ]]; then
-            sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+            for name in e2e-qemu e2e-discovery; do
+              sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name "${name}" 2>/dev/null || true
+            done
           fi
           docker rm -f heimdall-e2e-registry || true
           sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --cluster e2e-qemu
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi

@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: build-and-test
+"on":
+  pull_request:
+    branches:
+      - main
+      - release-*
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      testpkgs:
+        description: Go packages to test
+        default: github.com/siderolabs/talos/...
+      parallelism:
+        description: Number of test packages to run in parallel
+        default: "4"
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 180
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: use a docker configuration without registry logins
+        # The build pulls public images only, so it needs no credentials. A
+        # login that another job left on the runner outlives its token, and
+        # ghcr.io then refuses every pull that carries it with HTTP 401. The
+        # job keeps the builders and CLI plugins and drops the logins, as
+        # heimdall-e2e-qemu.yaml does.
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
+      - name: set up buildx
+        uses: docker/setup-buildx-action@v3
+      - name: build talosctl
+        run: make talosctl
+      - name: unit tests
+        env:
+          TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
+          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
+        run: make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
+      - name: registry resolver race test
+        run: make unit-tests-race TESTPKGS=github.com/siderolabs/talos/internal/pkg/containers/image UNITTEST_PARALLELISM=2
+      - name: show artifacts
+        run: ls -la _out/

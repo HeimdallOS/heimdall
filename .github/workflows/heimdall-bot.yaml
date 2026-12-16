@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Daily housekeeping of issues and pull requests by simple rules, see
+# hack/heimdall/bot/heimdall_bot.py: area labels for new issues, a request
+# for missing information in bug reports, links to likely duplicates and a
+# stale label on idle pull requests. The bot comments only with the
+# workflow token, marks every comment as its own and never closes anything.
+#
+# A pull request that changes the bot runs its tests and a dry run, which
+# prints what the bot would do without changing anything.
+name: heimdall-bot
+"on":
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the actions without taking them
+        type: boolean
+        default: true
+      days:
+        description: Look at issues opened in the last N days
+        default: "2"
+  pull_request:
+    paths:
+      - hack/heimdall/bot/**
+      - .github/ISSUE_TEMPLATE/**
+      - .github/workflows/heimdall-bot.yaml
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: unit tests
+        run: python3 -m unittest discover -v hack/heimdall/bot
+      - name: dry run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 hack/heimdall/bot/heimdall_bot.py --dry-run --days 30
+  triage:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: triage issues and pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYS: ${{ inputs.days || '2' }}
+          # A scheduled run has no inputs and takes real actions.
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          args=(--days "${DAYS}")
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 hack/heimdall/bot/heimdall_bot.py "${args[@]}"

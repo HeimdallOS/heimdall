@@ -31,8 +31,9 @@ Section 3.3 of the MPL calls such a combination a "Larger Work" and allows it.
 The CI pipeline checks these rules on every pull request:
 
 - Every commit must have a `Signed-off-by` line that matches the commit author (the DCO check).
-- Every new source file must have the `SPDX-License-Identifier: Apache-2.0` header.
-- A file that git detects as a copy or a rename of an MPL-2.0 file must keep the MPL-2.0 notice.
+- Every new source file must have the `SPDX-License-Identifier: Apache-2.0` header, except a byte-identical restoration from verified upstream history.
+- A restored file must match a regular file in the pinned upstream fork point or an ancestor. The check prints the matching commit. It rejects unrelated MPL additions, modified restorations, and missing provenance; mutable refs and Git replace objects cannot establish provenance.
+- A file that git detects as a copy or a rename of an MPL-2.0 file must keep the MPL-2.0 notice. A copy is also a new file: it must satisfy the exact-upstream provenance rule, even when Git detects similarity to an existing file.
 - A modified file that had the MPL-2.0 notice must keep it.
 
 The check lives in [hack/heimdall/check-licenses.sh](hack/heimdall/check-licenses.sh), and you can run it locally before you push.
@@ -68,6 +69,20 @@ Every rewritten file stops receiving fixes from Talos automatically, so we start
 3. Components that we change for our own features.
 
 Core components such as `machined` and its controllers come last, after the project has its own release process and tests.
+
+## Testing, CI and AI tooling
+
+Everything that HeimdallOS writes to build, test and develop the system is public and licensed under Apache-2.0, the same as new code.
+That covers the test harnesses, our workflows (`.github/workflows/heimdall-*.yaml`), the scenarios in `tests/scenarios`, the security stand in `tests/redteam` with the prompts its attacker agent receives, the procedures for agents in [HeimdallOS/skills](https://github.com/HeimdallOS/skills), and the agent conventions in [HeimdallOS/.github](https://github.com/HeimdallOS/.github) from which `AGENTS.md` is generated.
+Anyone can read how a release was tested and run the same tests on their own hardware.
+
+The only thing we keep private is the detail of a vulnerability that is still open.
+It stays in a private security advisory until the release with the fix is out, as [SECURITY.md](SECURITY.md) describes.
+
+The license check covers these files too.
+A new workflow, a YAML or JSON file under `tests/scenarios` or `tests/redteam`, and a prompt under `tests/redteam/prompts` must carry the Apache-2.0 SPDX header in its first 15 lines.
+Markdown takes it as an HTML comment, `<!-- SPDX-License-Identifier: Apache-2.0 -->`.
+JSON has no comments, so a JSON file puts the header into a `"$comment"` key, which JSON Schema reserves for comments, or into a file next to it named `<file>.license`.
 
 ## Dependencies
 

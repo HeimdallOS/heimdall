@@ -28,7 +28,14 @@ type ResetOptions struct {
 type EtcdMember struct {
 	ID       string
 	Hostname string
-	Learner  bool
+	// Addr is the address of the member's node, taken from its client URLs.
+	Addr string
+	// ClientURL is the first etcd client URL of the member.
+	ClientURL string
+	Learner   bool
+	// Down says why the member counts as lost, empty when its node answered
+	// the health check or the member was not checked.
+	Down string
 }
 
 // NodeFacts is what talosctl learned about one node before resetting it.
@@ -75,14 +82,17 @@ type EtcdImpact struct {
 	Members int
 	// Targeted lists the hostnames of voting members which are reset.
 	Targeted []string
+	// Down lists the voting members which are not reset, but whose node does not
+	// answer; they stay registered and do not count for quorum.
+	Down []string
 	// Unchecked lists the targeted nodes whose etcd membership could not be checked.
 	Unchecked []string
 	// WholeCluster is true when discovery shows that every node of the cluster is reset.
 	WholeCluster bool
 }
 
-// Remaining is the number of voting members left after the reset.
-func (e EtcdImpact) Remaining() int { return e.Members - len(e.Targeted) }
+// Remaining is the number of working voting members left after the reset.
+func (e EtcdImpact) Remaining() int { return e.Members - len(e.Targeted) - len(e.Down) }
 
 // Quorum is the number of voting members etcd needs before the reset.
 func (e EtcdImpact) Quorum() int { return e.Members/2 + 1 }
@@ -103,51 +113,61 @@ func NewResetPlan(opts ResetOptions, nodes []NodeFacts) ResetPlan {
 	}
 }
 
-//nolint:gocyclo
 func assessEtcd(nodes []NodeFacts) EtcdImpact {
-	var impact EtcdImpact
+	members, known := firstEtcdMemberList(nodes)
 
-	var members []EtcdMember
+	impact := EtcdImpact{Known: known}
+	impact.countMembers(members, nodes)
+	impact.Unchecked = uncheckedNodes(nodes, known)
+	impact.WholeCluster = resetsWholeCluster(nodes)
 
+	return impact
+}
+
+// firstEtcdMemberList returns the etcd member list of the first node that reported
+// one. Every member reports the same list, so one is enough.
+func firstEtcdMemberList(nodes []NodeFacts) ([]EtcdMember, bool) {
 	for _, n := range nodes {
 		if n.EtcdMembers != nil {
-			members = n.EtcdMembers
-			impact.Known = true
-
-			break
+			return n.EtcdMembers, true
 		}
 	}
 
-	for _, m := range members {
-		if m.Learner {
-			continue
-		}
+	return nil, false
+}
 
-		impact.Members++
-
-		for _, n := range nodes {
-			matched := n.EtcdMemberID != "" && n.EtcdMemberID == m.ID
-			// fall back to the hostname, which is the etcd member name, when the local member ID is unknown
-			matched = matched || (n.EtcdMemberID == "" && n.mayBeEtcdMember() && n.Hostname != "" && n.Hostname == m.Hostname)
-
-			if matched {
-				impact.Targeted = append(impact.Targeted, m.Hostname)
-
-				break
-			}
-		}
+// isEtcdMember reports whether the node is the etcd member m. When the node could not
+// report its local member ID, the hostname is compared instead, because etcd names a
+// member after the hostname of its node.
+func (n NodeFacts) isEtcdMember(m EtcdMember) bool {
+	if n.EtcdMemberID != "" {
+		return n.EtcdMemberID == m.ID
 	}
+
+	return n.mayBeEtcdMember() && n.Hostname != "" && n.Hostname == m.Hostname
+}
+
+// uncheckedNodes lists the nodes that may be etcd members but could not be matched
+// with the member list.
+func uncheckedNodes(nodes []NodeFacts, membersKnown bool) []string {
+	var unchecked []string
 
 	for _, n := range nodes {
 		if !n.mayBeEtcdMember() {
 			continue
 		}
 
-		if !impact.Known || (n.EtcdMemberID == "" && n.Hostname == "") {
-			impact.Unchecked = append(impact.Unchecked, n.name())
+		if !membersKnown || (n.EtcdMemberID == "" && n.Hostname == "") {
+			unchecked = append(unchecked, n.name())
 		}
 	}
 
+	return unchecked
+}
+
+// resetsWholeCluster reports whether discovery shows that every member of the cluster
+// is among the reset nodes. Without discovery data it reports false.
+func resetsWholeCluster(nodes []NodeFacts) bool {
 	var discovered []string
 
 	for _, n := range nodes {
@@ -158,19 +178,63 @@ func assessEtcd(nodes []NodeFacts) EtcdImpact {
 		}
 	}
 
-	if len(discovered) > 0 {
-		impact.WholeCluster = true
+	if len(discovered) == 0 {
+		return false
+	}
 
-		for _, hostname := range discovered {
-			if !slices.ContainsFunc(nodes, func(n NodeFacts) bool { return n.Hostname == hostname }) {
-				impact.WholeCluster = false
-
-				break
-			}
+	for _, hostname := range discovered {
+		if !slices.ContainsFunc(nodes, func(n NodeFacts) bool { return n.Hostname == hostname }) {
+			return false
 		}
 	}
 
-	return impact
+	return true
+}
+
+func memberName(m EtcdMember) string {
+	if m.Hostname != "" {
+		return m.Hostname
+	}
+
+	return m.ID
+}
+
+// downNote names the members which do not answer, for the messages about quorum.
+func (e EtcdImpact) downNote() string {
+	if len(e.Down) == 0 {
+		return ""
+	}
+
+	return fmt.Sprintf(" (%s already %s not answer)", strings.Join(e.Down, ", "), verbForm(len(e.Down), "does", "do"))
+}
+
+func verbForm(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+
+	return many
+}
+
+// countMembers counts the voting members and sorts out which of them are reset
+// and which are already lost. Learners do not vote, so they do not count towards quorum.
+func (e *EtcdImpact) countMembers(members []EtcdMember, nodes []NodeFacts) {
+	for _, m := range members {
+		if m.Learner {
+			continue
+		}
+
+		e.Members++
+
+		targeted := slices.ContainsFunc(nodes, func(n NodeFacts) bool { return n.isEtcdMember(m) })
+
+		switch {
+		case targeted:
+			e.Targeted = append(e.Targeted, m.Hostname)
+		case m.Down != "":
+			e.Down = append(e.Down, memberName(m))
+		}
+	}
 }
 
 // Refusal returns why the reset is unsafe, or nil when it is not.
@@ -186,14 +250,14 @@ func (p ResetPlan) Refusal() error {
 	switch {
 	case remaining == 0 && e.WholeCluster:
 		return nil
-	case remaining == 0:
+	case len(e.Targeted) == e.Members:
 		return fmt.Errorf("refusing to reset: the reset removes every etcd member (%s), "+
 			"which destroys the cluster data while other nodes may still belong to the cluster",
 			strings.Join(e.Targeted, ", "))
 	case remaining < e.Quorum():
-		return fmt.Errorf("refusing to reset: etcd would keep %d of %d members, "+
+		return fmt.Errorf("refusing to reset: etcd would keep %d of %d members%s, "+
 			"but it needs %d to keep quorum, so the cluster would stop accepting changes",
-			remaining, e.Members, e.Quorum())
+			remaining, e.Members, e.downNote(), e.Quorum())
 	}
 
 	return nil
@@ -346,29 +410,21 @@ func (p ResetPlan) wipesLabel(label string) bool {
 	return len(p.Options.SystemLabelsToWipe) == 0 || slices.Contains(p.Options.SystemLabelsToWipe, label)
 }
 
+// Wipes says what the reset wipes on the node, and what that data is.
+func (p ResetPlan) Wipes(n NodeFacts) string {
+	what, meaning := p.describeWipe(n)
+	if meaning == "" {
+		return what
+	}
+
+	return fmt.Sprintf("%s (%s)", what, meaning)
+}
+
 func (p ResetPlan) describeWipe(n NodeFacts) (string, string) {
 	var what, meaning []string
 
 	if p.wipesSystemDisk() {
-		if len(p.Options.SystemLabelsToWipe) == 0 {
-			disk := "the whole system disk"
-			if n.SystemDisk != "" {
-				disk += " " + n.SystemDisk
-			}
-
-			what = append(what, disk)
-			meaning = append(meaning, "every partition: boot files, machine configuration and all data")
-		} else {
-			what = append(what, strings.Join(p.Options.SystemLabelsToWipe, ", "))
-
-			for _, label := range p.Options.SystemLabelsToWipe {
-				if m, ok := systemLabelMeaning[label]; ok {
-					meaning = append(meaning, m)
-				} else {
-					meaning = append(meaning, "all data in "+label)
-				}
-			}
-		}
+		what, meaning = p.describeSystemDiskWipe(n)
 	}
 
 	if len(p.Options.UserDisksToWipe) > 0 && p.Options.Mode != machineapi.ResetRequest_SYSTEM_DISK {
@@ -381,6 +437,30 @@ func (p ResetPlan) describeWipe(n NodeFacts) (string, string) {
 	}
 
 	return strings.Join(what, "; "), strings.Join(meaning, "; ")
+}
+
+// describeSystemDiskWipe says which parts of the system disk the reset wipes and what
+// they hold: the whole disk, or only the partitions named with --system-labels-to-wipe.
+func (p ResetPlan) describeSystemDiskWipe(n NodeFacts) (what, meaning []string) {
+	if len(p.Options.SystemLabelsToWipe) == 0 {
+		disk := "the whole system disk"
+		if n.SystemDisk != "" {
+			disk += " " + n.SystemDisk
+		}
+
+		return []string{disk}, []string{"every partition: boot files, machine configuration and all data"}
+	}
+
+	for _, label := range p.Options.SystemLabelsToWipe {
+		m, ok := systemLabelMeaning[label]
+		if !ok {
+			m = "all data in " + label
+		}
+
+		meaning = append(meaning, m)
+	}
+
+	return []string{strings.Join(p.Options.SystemLabelsToWipe, ", ")}, meaning
 }
 
 func (p ResetPlan) describeAfter() string {
@@ -419,14 +499,15 @@ func (p ResetPlan) warnings() []string {
 		switch {
 		case remaining == 0 && e.WholeCluster:
 			lines = append(lines, "Warning: this resets every node of the cluster. The cluster and its etcd data are destroyed.")
-		case remaining == 0:
+		case len(e.Targeted) == e.Members:
 			lines = append(lines, "Warning: after this, no etcd member is left. The cluster loses all its data.")
 		case remaining < e.Quorum():
-			lines = append(lines, fmt.Sprintf("Warning: after this, etcd will have %d of %d members and loses quorum.", remaining, e.Members))
+			lines = append(lines, fmt.Sprintf("Warning: after this, etcd will have %d of %d members%s and loses quorum.", remaining, e.Members, e.downNote()))
 		case remaining == e.Quorum():
-			lines = append(lines, fmt.Sprintf("Warning: after this, etcd will have %d of %d members. Losing one more member loses quorum.", remaining, e.Members))
+			lines = append(lines, fmt.Sprintf("Warning: after this, etcd will have %d of %d members%s. Losing one more member loses quorum.",
+				remaining, e.Members, e.downNote()))
 		default:
-			lines = append(lines, fmt.Sprintf("After this, etcd will have %d of %d members.", remaining, e.Members))
+			lines = append(lines, fmt.Sprintf("After this, etcd will have %d of %d members%s.", remaining, e.Members, e.downNote()))
 		}
 	}
 

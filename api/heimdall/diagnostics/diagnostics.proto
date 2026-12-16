@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright The HeimdallOS Authors.
+
+syntax = "proto3";
+
+package heimdall.diagnostics;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics";
+
+// Diagnostics checks the network from the node itself: it sends ICMP echo
+// requests, traces the route to a host, resolves names through the resolvers
+// the node uses, and checks TCP, TLS and HTTP endpoints. Every method streams
+// its results as they arrive, so a slow or failing check shows its progress.
+//
+// The service is served by the node the request is addressed to; it does not
+// fan out to several nodes.
+service Diagnostics {
+  // Ping sends ICMP echo requests to a host and streams every reply.
+  rpc Ping(PingRequest) returns (stream PingResponse);
+  // Traceroute sends probes with growing TTL and streams every hop.
+  rpc Traceroute(TracerouteRequest) returns (stream TracerouteResponse);
+  // Resolve looks a name up through the DNS servers the node uses and
+  // streams the answer of every server it asked.
+  rpc Resolve(ResolveRequest) returns (stream ResolveResponse);
+  // HTTPCheck connects to an endpoint and streams the timing of every step:
+  // name lookup, TCP connect, TLS handshake and HTTP request.
+  rpc HTTPCheck(HTTPCheckRequest) returns (stream HTTPCheckResponse);
+}
+
+// AddressFamily selects the IP version used when the target is a host name.
+enum AddressFamily {
+  // Use the first address the name resolves to.
+  ADDRESS_FAMILY_ANY = 0;
+  ADDRESS_FAMILY_IPV4 = 1;
+  ADDRESS_FAMILY_IPV6 = 2;
+}
+
+message PingRequest {
+  // Host name or IP address to ping.
+  string target = 1;
+  // Number of echo requests to send. Zero means 4; the maximum is 1000.
+  uint32 count = 2;
+  // Time between two echo requests. Zero means one second; the minimum is 200 ms.
+  google.protobuf.Duration interval = 3;
+  // Time to wait for each reply. Zero means one second; the maximum is 10 seconds.
+  google.protobuf.Duration timeout = 4;
+  // Payload size in bytes. Zero means 56; the maximum is 65000.
+  uint32 size = 5;
+  // Send from this network interface (SO_BINDTODEVICE).
+  string interface = 6;
+  // Send from this source address. It must belong to the node.
+  string source = 7;
+  // IP version to use when the target is a host name.
+  AddressFamily family = 8;
+  // TTL (IPv4) or hop limit (IPv6) of the echo requests. Zero means the system default.
+  uint32 ttl = 9;
+}
+
+message PingResponse {
+  oneof event {
+    // Sent once, before the first echo request.
+    PingStart start = 1;
+    // Sent for every echo request: a reply, an ICMP error or a timeout.
+    PingReply reply = 2;
+    // Sent once, after the last echo request.
+    PingSummary summary = 3;
+  }
+}
+
+message PingStart {
+  // Target as given in the request.
+  string target = 1;
+  // Address the echo requests are sent to.
+  string address = 2;
+  // Payload size in bytes.
+  uint32 size = 3;
+}
+
+message PingReply {
+  // Sequence number of the echo request, starting from 1.
+  uint32 sequence = 1;
+  // Address the reply or the ICMP error came from. Empty on timeout.
+  string from = 2;
+  // Round-trip time of the reply.
+  google.protobuf.Duration rtt = 3;
+  // TTL (IPv4) or hop limit (IPv6) of the reply.
+  uint32 ttl = 4;
+  // Size of the ICMP reply in bytes.
+  uint32 bytes = 5;
+  // No reply arrived within the timeout.
+  bool timeout = 6;
+  // ICMP error received instead of a reply, such as "destination host unreachable".
+  string error = 7;
+}
+
+message PingSummary {
+  uint32 sent = 1;
+  uint32 received = 2;
+  google.protobuf.Duration rtt_min = 3;
+  google.protobuf.Duration rtt_avg = 4;
+  google.protobuf.Duration rtt_max = 5;
+  google.protobuf.Duration rtt_stddev = 6;
+}
+
+// TracerouteProtocol selects the probes traceroute sends.
+enum TracerouteProtocol {
+  // UDP datagrams to high ports, as the classic traceroute sends.
+  TRACEROUTE_PROTOCOL_UDP = 0;
+  // ICMP echo requests, which pass firewalls that drop UDP.
+  TRACEROUTE_PROTOCOL_ICMP = 1;
+}
+
+message TracerouteRequest {
+  // Host name or IP address to trace the route to.
+  string target = 1;
+  TracerouteProtocol protocol = 2;
+  // Largest TTL to try. Zero means 30; the maximum is 64.
+  uint32 max_hops = 3;
+  // Probes sent for every TTL. Zero means 3; the maximum is 10.
+  uint32 probes = 4;
+  // Time to wait for the answer to a probe. Zero means one second; the maximum is 10 seconds.
+  google.protobuf.Duration timeout = 5;
+  // First destination port of UDP probes; every probe uses the next port. Zero means 33434.
+  uint32 port = 6;
+  // Send from this network interface (SO_BINDTODEVICE).
+  string interface = 7;
+  // Send from this source address. It must belong to the node.
+  string source = 8;
+  // IP version to use when the target is a host name.
+  AddressFamily family = 9;
+}
+
+message TracerouteResponse {
+  oneof event {
+    // Sent once, before the first probe.
+    TracerouteStart start = 1;
+    // Sent after all probes of one TTL are answered or timed out.
+    TracerouteHop hop = 2;
+  }
+}
+
+message TracerouteStart {
+  string target = 1;
+  // Address the probes are sent to.
+  string address = 2;
+  uint32 max_hops = 3;
+  TracerouteProtocol protocol = 4;
+}
+
+message TracerouteHop {
+  // TTL of the probes of this hop, starting from 1.
+  uint32 ttl = 1;
+  repeated TracerouteProbe probes = 2;
+  // A probe of this hop reached the target; this is the last hop.
+  bool reached = 3;
+}
+
+message TracerouteProbe {
+  // Address the answer came from. Empty on timeout.
+  string from = 1;
+  google.protobuf.Duration rtt = 2;
+  // No answer arrived within the timeout.
+  bool timeout = 3;
+  // ICMP message that answered the probe, such as "time exceeded" or "port unreachable".
+  string icmp = 4;
+}
+
+message ResolveRequest {
+  // Name to look up. It is queried as an absolute name; search domains are not applied.
+  string name = 1;
+  // Record types to query, such as A, AAAA, CNAME, MX, NS, PTR, SRV or TXT.
+  // Empty means A and AAAA. For PTR, name may be an IP address.
+  repeated string types = 2;
+  // Query only this server (an IP address, optionally with a port)
+  // instead of the resolvers configured on the node.
+  string server = 3;
+  // Query every resolver, not only until the first one answers.
+  bool all_servers = 4;
+  // Time to wait for each server. Zero means two seconds; the maximum is 10 seconds.
+  google.protobuf.Duration timeout = 5;
+}
+
+// ResolveResponse is the answer of one server to one query.
+message ResolveResponse {
+  // Server that was asked, as address:port.
+  string server = 1;
+  // Record type that was queried.
+  string type = 2;
+  google.protobuf.Duration rtt = 3;
+  // DNS response code, such as NOERROR, NXDOMAIN or SERVFAIL. Empty when no response arrived.
+  string rcode = 4;
+  repeated ResolveRecord records = 5;
+  // Why the server gave no response, such as a timeout.
+  string error = 6;
+  // The node would have used this answer: it is the first answer, in the
+  // order of the configured resolvers, which is not SERVFAIL or REFUSED.
+  bool answered = 7;
+  // The response arrived over TCP, because the UDP response was truncated.
+  bool tcp = 8;
+}
+
+message ResolveRecord {
+  string name = 1;
+  string type = 2;
+  uint32 ttl = 3;
+  // Record data in zone file format, such as "192.0.2.10" or "10 mail.example.com.".
+  string value = 4;
+}
+
+message HTTPCheckRequest {
+  // Endpoint to check: http://, https://, tcp://host:port (TCP connect only)
+  // or tls://host:port (TCP connect and TLS handshake).
+  string url = 1;
+  // Time for the whole check. Zero means 10 seconds; the maximum is 60 seconds.
+  google.protobuf.Duration timeout = 2;
+  // Complete the TLS handshake even if the certificate does not verify.
+  // The verification result is reported either way.
+  bool insecure_skip_verify = 3;
+  // Server name for TLS (SNI) and certificate verification, if it differs from the host in the URL.
+  string server_name = 4;
+  // Connect from this source address. It must belong to the node.
+  string source = 5;
+  // IP version to use when the host is a name.
+  AddressFamily family = 6;
+}
+
+message HTTPCheckResponse {
+  oneof event {
+    // Sent when a step finishes or fails.
+    HTTPCheckStep step = 1;
+    // Sent once, at the end.
+    HTTPCheckResult result = 2;
+  }
+}
+
+// HTTPCheckPhase is one step of an HTTP check.
+enum HTTPCheckPhase {
+  HTTP_CHECK_PHASE_UNSPECIFIED = 0;
+  HTTP_CHECK_PHASE_DNS = 1;
+  HTTP_CHECK_PHASE_CONNECT = 2;
+  HTTP_CHECK_PHASE_TLS = 3;
+  // From sending the request to the first byte of the response.
+  HTTP_CHECK_PHASE_FIRST_BYTE = 4;
+  // Reading the response body.
+  HTTP_CHECK_PHASE_BODY = 5;
+}
+
+message HTTPCheckStep {
+  HTTPCheckPhase phase = 1;
+  google.protobuf.Duration duration = 2;
+  // What the step produced: the addresses of DNS, the remote address of CONNECT.
+  string detail = 3;
+  // Why the step failed. The check stops after a failed step.
+  string error = 4;
+  // Set for the TLS step.
+  TLSInfo tls = 5;
+}
+
+message TLSInfo {
+  // Protocol version, such as "TLS 1.3".
+  string version = 1;
+  string cipher_suite = 2;
+  // Protocol chosen by ALPN.
+  string alpn = 3;
+  // Certificates the server sent, the leaf first.
+  repeated Certificate certificates = 4;
+  // The chain verified against the root certificates of the node.
+  bool verified = 5;
+  // Why the verification failed.
+  string verify_error = 6;
+}
+
+message Certificate {
+  string subject = 1;
+  string issuer = 2;
+  google.protobuf.Timestamp not_before = 3;
+  google.protobuf.Timestamp not_after = 4;
+  repeated string dns_names = 5;
+  repeated string ip_addresses = 6;
+}
+
+message HTTPCheckResult {
+  // Every step succeeded. An HTTP error status, such as 503, still counts as success,
+  // because the server answered; check status_code.
+  bool success = 1;
+  // Why the check failed.
+  string error = 2;
+  google.protobuf.Duration total = 3;
+  uint32 status_code = 4;
+  // Status line, such as "200 OK".
+  string status = 5;
+  // Protocol of the response, such as "HTTP/1.1".
+  string protocol = 6;
+  // Bytes of the response body that were read. The body is discarded after 1 MiB.
+  int64 body_bytes = 7;
+  // Location header of a redirect. Redirects are not followed.
+  string location = 8;
+  // Address the check connected to.
+  string remote_address = 9;
+}

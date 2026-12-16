@@ -527,8 +527,8 @@ func addConfigFlags(genConfigCmd *cobra.Command) {
 	genConfigCmd.Flags().BoolVarP(&genConfigCmdFlags.withExamples, "with-examples", "", true, "renders all machine configs with the commented examples")
 	genConfigCmd.Flags().BoolVarP(&genConfigCmdFlags.withDocs, "with-docs", "", true, "renders all machine configs adding the documentation for each field")
 	genConfigCmd.Flags().BoolVarP(&genConfigCmdFlags.withClusterDiscovery, "with-cluster-discovery", "", true, "enable cluster discovery feature")
-	genConfigCmd.Flags().BoolVarP(&genConfigCmdFlags.inClusterDiscovery, "in-cluster-discovery", "", false,
-		"point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000) instead of the hosted service")
+	genConfigCmd.Flags().BoolVarP(&genConfigCmdFlags.inClusterDiscovery, "in-cluster-discovery", "", true,
+		"point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000); with false, the configuration has no discovery service endpoint")
 	genConfigCmd.Flags().BoolVarP(&genConfigCmdFlags.withKubeSpan, "with-kubespan", "", false, "enable KubeSpan feature")
 	genConfigCmd.Flags().StringVar(&genConfigCmdFlags.withSecrets, "with-secrets", "", "use a secrets file generated using 'gen secrets'")
 	genConfigCmd.Flags().BoolVar(&genConfigCmdFlags.withPQC, withPQCFlagName, false, withPQCFlagUsage)

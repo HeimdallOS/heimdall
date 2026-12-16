@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 # Feature inventory
 
 `inventory.yaml` lists the user-facing surface of the operating system, extracted from the source tree by `make inventory`.

@@ -1,6 +1,6 @@
 # Design 0002: run the discovery service inside the cluster
 
-Status: proposed
+Status: implemented
 Tracking: HeimdallOS/heimdall#19, HeimdallOS/heimdall#25
 
 ## Summary
@@ -76,7 +76,7 @@ Adding the machine CA does not weaken the check for other endpoints: only contro
 
 `talosctl gen config --in-cluster-discovery` writes the in-cluster endpoint, for example `https://10.5.0.50:3000/` for the cluster endpoint `https://10.5.0.50:6443`.
 For the version contract of Talos 1.14 and later the endpoint goes into the `DiscoveryServiceConfig` document named `default`; for older contracts it goes into `cluster.discovery.registries.service.endpoint`.
-Once the HeimdallOS image runs `discoveryd`, this becomes the default of `gen config`, and `--in-cluster-discovery=false` writes `https://discovery.talos.dev/` as before.
+This is the default of `gen config` and `talosctl cluster create`. Since HeimdallOS/heimdall#28 there is no default hosted endpoint, so `--in-cluster-discovery=false` leaves the discovery service registry out of the configuration.
 
 ### Several control plane nodes
 
@@ -164,7 +164,7 @@ When the ingress firewall of HeimdallOS is enabled, `gen config` adds a rule tha
 ## Plan
 
 1. Done in the first pull request: this design, the certificate controller and resource, trust of the machine CA in the discovery client, and `gen config --in-cluster-discovery`.
-2. HeimdallOS/heimdall#25: export the server package and the cluster ID restriction in discovery-service; the `discoveryd` service and the files it reads; one client per control plane instance; the KubeSpan exemption for discovery traffic; the QEMU end-to-end test; then the switch of the `gen config` default. These parts need an image build to verify.
+2. Done in HeimdallOS/heimdall#25: the server package and the cluster ID restriction in discovery-service (HeimdallOS/discovery-service#4); the `discoveryd` service, its certificate files and its data directory `/var/lib/discoveryd`; one client per control plane instance; the KubeSpan exemption for discovery traffic; the QEMU end-to-end test `hack/test/e2e-discovery.sh`; the switch of the `gen config` default.
 
 ## Prior art
 

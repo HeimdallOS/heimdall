@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Weekly edge release. Every Monday morning the workflow picks the newest
+# commit on main whose checks passed and whose e2e-qemu run succeeded (see
+# hack/heimdall/edge/pick_edge_commit.py) and starts heimdall-release.yaml
+# for it with the version v1.15.0-edge.<YYYYMMDD>. The release workflow
+# tests the build again and publishes it as a prerelease. Edge releases are
+# for testing only; see docs/development-process.md.
+#
+# The e2e-qemu workflow runs on main every Sunday evening, so a fresh tested
+# commit is usually there. When no recent commit qualifies, or the newest
+# one already has an edge release, the workflow explains why and stops.
+name: edge-release
+"on":
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Pick the commit and the version, but do not start the release
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+env:
+  # The minor version that main is working towards. Change it together with
+  # the version used by heimdall-e2e-qemu.yaml when main moves to a new minor.
+  EDGE_BASE: v1.15.0
+jobs:
+  edge-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      actions: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: unit tests of the commit picker
+        run: python3 -m unittest discover hack/heimdall/edge
+      - name: pick the commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="$(python3 hack/heimdall/edge/pick_edge_commit.py --branch main 2> picker.log)"
+          cat picker.log
+          version="${EDGE_BASE}-edge.$(date -u +%Y%m%d)"
+
+          {
+            echo "## Edge release ${version}"
+            echo
+            echo "Commits on main, newest first, and why each was or was not chosen:"
+            echo
+            sed 's/^/- /' picker.log
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          if [[ -z "${commit}" ]]; then
+            echo "::notice title=No edge release::None of the recent commits on main has passing checks and a successful e2e-qemu run."
+            echo "No commit qualifies, so there is no edge release this week." >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          last="$(gh release list -R "${GITHUB_REPOSITORY}" --limit 50 --json tagName --jq '[.[] | select(.tagName | contains("-edge."))][0].tagName // ""')"
+          if [[ -n "${last}" ]]; then
+            last_commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${last}" --jq .sha 2>/dev/null || true)"
+            if [[ "${last_commit}" == "${commit}" ]]; then
+              echo "::notice title=No edge release::Commit ${commit} already has the edge release ${last}."
+              echo "Commit ${commit} already has the edge release ${last}." >> "${GITHUB_STEP_SUMMARY}"
+              exit 0
+            fi
+          fi
+
+          echo "Chosen commit: ${commit}, version ${version}." >> "${GITHUB_STEP_SUMMARY}"
+          echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: start the release
+        if: steps.pick.outputs.commit != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.pick.outputs.commit }}
+          VERSION: ${{ steps.pick.outputs.version }}
+        run: |
+          gh workflow run heimdall-release.yaml -R "${GITHUB_REPOSITORY}" --ref main \
+            -f version="${VERSION}" -f ref="${COMMIT}"
+          echo "Started heimdall-release.yaml for ${VERSION} at ${COMMIT}." >> "${GITHUB_STEP_SUMMARY}"
