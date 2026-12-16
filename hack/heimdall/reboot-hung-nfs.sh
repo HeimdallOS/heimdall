@@ -395,7 +395,6 @@ grep -aE 'reboot sequence|shutdown deadline|phase |task |service\[|nfs: server|u
 # The report of the shutdown deadline, if it fired: the phase and the task
 # the node was stuck in when the timeout passed.
 DEADLINE_LINE="$(grep -aE 'shutdown deadline: the reboot sequence did not stop the node' "${ART}/console-reboot-worker.log" | head -n 1 | sed 's/.*shutdown deadline: /shutdown deadline: /' || true)"
-LAST_PHASE="$(grep -aE '\[talos\] phase [a-zA-Z]+ \([0-9]+/[0-9]+\): [0-9]+ tasks' "${ART}/console-reboot-worker.log" | tail -n 1 | sed 's/.*\[talos\] //' || true)"
 [[ -z "${STUCK}" && -n "${DEADLINE_LINE}" ]] && STUCK="${DEADLINE_LINE#*still running: }"
 
 VERDICT=pass
@@ -424,7 +423,6 @@ result=${RESULT}
 back_seconds=${BACK}
 ready_seconds=${READY}
 cap_seconds=${CAP}
-last_phase_started=${LAST_PHASE}
 stuck=${STUCK}
 deadline_report=${DEADLINE_LINE}
 verdict=${VERDICT}
