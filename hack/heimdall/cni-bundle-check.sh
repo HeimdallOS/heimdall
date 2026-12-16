@@ -7,9 +7,9 @@
 # started the virtual machines (HeimdallOS/heimdall#32).
 #
 # Whether the nodes come up is reported but does not fail the check:
-# "cluster create qemu" always boots with UEFI firmware, which often hangs
-# under nested virtualization on our runners, and the bundle is downloaded
-# before any node starts.
+# "cluster create qemu" always boots with UEFI firmware, which stops in about
+# half of the boots under nested virtualization on our runners (see
+# heimdall-e2e-qemu.yaml), and the bundle is downloaded before any node starts.
 #
 # With CNI_BUNDLE_URL set, the script passes it with --cni-bundle-url and
 # expects the download from that URL. Without it, talosctl uses its default
@@ -26,6 +26,7 @@
 #   CHECK_HOME      HOME of talosctl (default /var/lib/heimdall-cni-check)
 #   CLUSTER_NAME    cluster name (default cni-check)
 #   NODE_VERSION    version of the node image from the image factory
+#   K8S_VERSION     Kubernetes version that NODE_VERSION supports
 #   RESULT_FILE     written with "passed" when every check passes
 
 set -euo pipefail
@@ -34,6 +35,7 @@ TALOSCTL="$(realpath "${1:?usage: $0 <talosctl>}")"
 CHECK_HOME="${CHECK_HOME:-/var/lib/heimdall-cni-check}"
 CLUSTER_NAME="${CLUSTER_NAME:-cni-check}"
 NODE_VERSION="${NODE_VERSION:-v1.14.8}"
+K8S_VERSION="${K8S_VERSION:-1.37.1}"
 RESULT_FILE="${RESULT_FILE:-}"
 case "$(uname -m)" in
 x86_64) ARCH=amd64 ;;
@@ -67,6 +69,7 @@ sudo mkdir -p "${CHECK_HOME}"
 args=(cluster create qemu
   --name "${CLUSTER_NAME}"
   --talos-version "${NODE_VERSION}"
+  --kubernetes-version "${K8S_VERSION}"
   --controlplanes 1
   --workers 1)
 
