@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: kernel-candidate
+on:
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: Native architecture to build
+        type: choice
+        options: [amd64, arm64]
+        default: arm64
+      publish:
+        description: Publish a test candidate (never a release default)
+        type: boolean
+        default: false
+defaults:
+  run:
+    shell: bash
+permissions:
+  contents: read
+concurrency:
+  group: kernel-candidate
+  cancel-in-progress: false
+jobs:
+  build:
+    # Hosted runners avoid occupying the release runners. One architecture per run.
+    runs-on: ${{ inputs.architecture == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 350
+    environment: kernel-signing
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      ARCH: ${{ inputs.architecture || 'arm64' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@v3
+      - name: Prepare native build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-yaml asciinema busybox-static cpio qemu-system-arm qemu-system-x86
+          mkdir -p evidence
+      - name: Validate signing fallback and repository checks
+        run: |
+          hack/heimdall/lint-heimdall.sh origin/main HEAD
+          hack/heimdall/check-licenses.sh origin/main HEAD
+          asciinema rec --overwrite --command 'hack/heimdall/kernel/test-signing-key.sh; echo $? > evidence/signing-key.exit' evidence/signing-key.cast
+          test "$(cat evidence/signing-key.exit)" = 0
+          python3 hack/heimdall/kernel/test-verify-module.py
+      - name: Prepare the module signing identity
+        env:
+          KERNEL_MODULE_SIGNING_PEM: ${{ secrets.KERNEL_MODULE_SIGNING_PEM }}
+          KERNEL_MODULE_CERTIFICATE: kernel/certs/module-signing.pem
+        run: |
+          hack/heimdall/kernel/signing-key.sh "$RUNNER_TEMP/kernel-key"
+          cp "$RUNNER_TEMP/kernel-key/certificate."{pem,der} evidence/
+          echo "KERNEL_KEY_FILE=$RUNNER_TEMP/kernel-key/signing.pem" >> "$GITHUB_ENV"
+          echo "MODULE_CERT_SHA256=$(sha256sum "$RUNNER_TEMP/kernel-key/certificate.der" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+      - name: Render the pinned upstream recipe
+        run: |
+          hack/heimdall/kernel/prepare-source.sh "$RUNNER_TEMP/kernel-context" "$ARCH"
+          echo "SOURCE_DATE_EPOCH=$(cat "$RUNNER_TEMP/kernel-context/source-date-epoch")" >> "$GITHUB_ENV"
+          cp "$RUNNER_TEMP/kernel-context/upstream/LICENSE" evidence/upstream-recipe-LICENSE
+          cp kernel/upstream.env evidence/
+          cp -R kernel/patches evidence/kernel-patches
+          git -C "$RUNNER_TEMP/kernel-context/upstream" diff > evidence/recipe-image-pins.patch
+          git -C "$RUNNER_TEMP/kernel-context/upstream" rev-parse HEAD > evidence/upstream-commit
+      - name: Build kernel package
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          asciinema rec --overwrite --command 'set -x; docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --progress=plain --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-first"; echo $? > "$RUNNER_TEMP/kernel-build.exit"' "$GITHUB_WORKSPACE/evidence/kernel-build.cast"
+          test "$(cat "$RUNNER_TEMP/kernel-build.exit")" = 0
+          cp "$RUNNER_TEMP/kernel-first/boot/"{config,kernel.release,Module.symvers} "$GITHUB_WORKSPACE/evidence/"
+      - name: Rebuild without cache and compare installed files
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" kernel --progress=plain --no-cache --set kernel.output=type=local,dest="$RUNNER_TEMP/kernel-second"
+          diff -qr "$RUNNER_TEMP/kernel-first" "$RUNNER_TEMP/kernel-second" | tee "$GITHUB_WORKSPACE/evidence/reproducibility.txt"
+          echo 'Two clean builds with the same signing identity have identical file contents.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and verify the example module extension
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" extension --progress=plain --set extension.output=type=local,dest="$RUNNER_TEMP/kernel-extension"
+          # The extension loader accepts only these two top-level entries.
+          diff -u <(printf '%s\n' manifest.yaml rootfs) <(find "$RUNNER_TEMP/kernel-extension" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
+          module=$(find "$RUNNER_TEMP/kernel-extension/rootfs/usr/lib/modules" -name v4l2loopback.ko -print -quit)
+          python3 "$GITHUB_WORKSPACE/hack/heimdall/kernel/verify-module.py" "$module" "$RUNNER_TEMP/kernel-key/certificate.pem" | tee "$GITHUB_WORKSPACE/evidence/module-signature.txt"
+          cp "$RUNNER_TEMP/kernel-extension/manifest.yaml" "$GITHUB_WORKSPACE/evidence/extension-manifest.yaml"
+      - name: Boot module loading and rejection checks
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" boot-test --set boot-test.output=type=local,dest="$RUNNER_TEMP/kernel-boot-test"
+          asciinema rec --overwrite --command '"$GITHUB_WORKSPACE/hack/heimdall/kernel/boot-module-test.sh" "$RUNNER_TEMP/kernel-boot-test" "$RUNNER_TEMP/kernel-extension" "$ARCH" "$GITHUB_WORKSPACE/evidence/module-boot"; echo $? > "$RUNNER_TEMP/module-boot.exit"' "$GITHUB_WORKSPACE/evidence/module-boot.cast"
+          test "$(cat "$RUNNER_TEMP/module-boot.exit")" = 0
+      - name: Authenticate candidate publication
+        if: inputs.publish
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish kernel, SDK and extension candidates
+        if: inputs.publish
+        working-directory: ${{ runner.temp }}/kernel-context
+        run: |
+          tag="edge-${GITHUB_SHA}-${ARCH}-${GITHUB_RUN_ID}"
+          for target in kernel sdk extension; do
+            case "$target" in
+              kernel) package=kernel;;
+              sdk) package=kernel-sdk;;
+              extension) package=extensions/v4l2loopback;;
+            esac
+            image="ghcr.io/heimdallos/${package}:${tag}"
+            metadata="$GITHUB_WORKSPACE/evidence/${target}-image.json"
+            docker buildx bake --allow="fs.read=$KERNEL_KEY_FILE" --allow="fs.write=$RUNNER_TEMP" "$target" --set "$target.tags=$image" --set "$target.output=type=registry" --metadata-file "$metadata"
+            digest=$(jq -r --arg target "$target" '.[$target]["containerimage.digest"]' "$metadata")
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            printf '%s@%s\n' "$image" "$digest" >> "$GITHUB_WORKSPACE/evidence/image-references.txt"
+          done
+      - uses: sigstore/cosign-installer@v3
+        if: inputs.publish
+      - name: Sign and verify the candidate digests
+        if: inputs.publish
+        run: |
+          while IFS= read -r reference; do
+            cosign sign --yes "$reference"
+            cosign verify "$reference" --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" --certificate-oidc-issuer https://token.actions.githubusercontent.com > "evidence/$(basename "${reference%%:*}")-signature.json"
+          done < evidence/image-references.txt
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-${{ env.ARCH }}-${{ github.run_id }}
+          path: evidence/
+      - name: Remove private key and build outputs
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/kernel-key" "$RUNNER_TEMP/kernel-context" "$RUNNER_TEMP/kernel-first" "$RUNNER_TEMP/kernel-second" "$RUNNER_TEMP/kernel-extension" "$RUNNER_TEMP/kernel-boot-test"
