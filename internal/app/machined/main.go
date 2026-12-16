@@ -31,6 +31,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/apid"
 	"github.com/siderolabs/talos/internal/app/dashboard"
+	"github.com/siderolabs/talos/internal/app/discoveryd"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/emergency"
 	v1alpha1runtime "github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1"
@@ -429,6 +430,10 @@ func main() {
 		return
 	case "trustd":
 		trustd.Main()
+
+		return
+	case "discoveryd":
+		discoveryd.Main()
 
 		return
 	// Azure uses the hv_utils kernel module to shutdown the node in hyper-v by calling perform_shutdown which will call orderly_poweroff which will call /sbin/poweroff.

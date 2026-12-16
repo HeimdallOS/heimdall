@@ -4,7 +4,7 @@
 #
 # Checks the commits between BASE and HEAD:
 #   - every commit carries a DCO Signed-off-by line for its author;
-#   - every new source file has the Apache-2.0 SPDX header;
+#   - new source files are Apache-2.0, except exact upstream restorations;
 #   - every new file of our test, CI and AI tooling has it as well: our
 #     workflows, scenario and security stand data, and attack prompts;
 #   - files copied or renamed from MPL-2.0 files keep the MPL-2.0 notice;
@@ -14,6 +14,13 @@
 # BASE defaults to origin/main, HEAD defaults to HEAD.
 
 set -euo pipefail
+
+# Replace refs must not change the objects used to establish upstream provenance.
+export GIT_NO_REPLACE_OBJECTS=1
+
+# Reviewed upstream fork point. Do not accept a caller-selected ref: a branch
+# created by the same PR is not evidence that its new MPL code came from upstream.
+UPSTREAM_BASE=60990b12d8c5914b9ae0cdfd45632d81d3342342
 
 BASE="${1:-origin/main}"
 HEAD="${2:-HEAD}"
@@ -80,16 +87,60 @@ while read -r sha; do
   fi
 done < <(git rev-list --no-merges "${MERGE_BASE}..${HEAD}")
 
-# check_new <path>: a new file needs the Apache-2.0 header and no MPL notice.
+# tree_has_blob <commit> <blob>: require an ordinary file, not a symlink.
+tree_has_blob() {
+  git ls-tree -r "$1" | awk -v blob="$2" '
+    ($1 == "100644" || $1 == "100755") && $3 == blob { found = 1 }
+    END { exit !found }
+  '
+}
+
+# restored_upstream_commit <path>: print a commit containing the exact bytes.
+# Most restorations match the fork point. Search older versions only on a miss;
+# --find-object limits the candidate trees to commits that changed this blob.
+restored_upstream_commit() {
+  local path="$1" blob candidates commit
+  git cat-file -e "${UPSTREAM_BASE}^{commit}" 2>/dev/null || return 1
+  git merge-base --is-ancestor "${UPSTREAM_BASE}" "${MERGE_BASE}" || return 1
+  git ls-tree "${HEAD}" -- "${path}" | awk '
+    $1 == "100644" || $1 == "100755" { found = 1 }
+    END { exit !found }
+  ' || return 1
+  blob="$(git rev-parse "${HEAD}:${path}")" || return 1
+
+  if tree_has_blob "${UPSTREAM_BASE}" "${blob}"; then
+    echo "${UPSTREAM_BASE}"
+    return 0
+  fi
+
+  candidates="$(git log -m --full-history --format=%H --find-object="${blob}" "${UPSTREAM_BASE}" --)" || return 1
+  while read -r commit; do
+    [ -n "${commit}" ] || continue
+    if tree_has_blob "${commit}" "${blob}"; then
+      echo "${commit}"
+      return 0
+    fi
+  done <<<"${candidates}"
+  return 1
+}
+
+# Restorations retain the original header, including its absence in upstream
+# schemas. All other new files remain Apache-2.0; a notice alone is not provenance.
 check_new() {
-  local path="$1" hint=""
+  local path="$1" hint="" upstream_commit
   case "${path}" in
     *.json) hint="; JSON has no comments, so put it in a \"\$comment\" key or in ${path}.license" ;;
   esac
-  if ! has_apache "${HEAD}" "${path}"; then
-    fail "${path}: new files must carry 'SPDX-License-Identifier: Apache-2.0' in their first ${HEADER_LINES} lines${hint} (see LICENSING.md)"
-  elif has_mpl "${HEAD}" "${path}"; then
+  if has_mpl "${HEAD}" "${path}" && has_apache "${HEAD}" "${path}"; then
     fail "${path}: a file cannot carry both the Apache-2.0 header and the MPL-2.0 notice"
+  elif has_apache "${HEAD}" "${path}"; then
+    return 0
+  elif upstream_commit="$(restored_upstream_commit "${path}")"; then
+    echo "${path}: original upstream header retained; byte-identical upstream file in commit ${upstream_commit}"
+  elif has_mpl "${HEAD}" "${path}"; then
+    fail "${path}: added MPL file does not match verified upstream history at ${UPSTREAM_BASE}; restore exact upstream bytes with reachable history, or use Apache-2.0 for new code"
+  else
+    fail "${path}: new files must carry 'SPDX-License-Identifier: Apache-2.0' in their first ${HEADER_LINES} lines${hint}, unless byte-identical to verified upstream history (see LICENSING.md)"
   fi
 }
 
@@ -104,8 +155,10 @@ while IFS=$'\t' read -r status src dst; do
         if is_source "${dst}" && ! has_mpl "${HEAD}" "${dst}"; then
           fail "${dst}: copied or renamed from the MPL-2.0 file ${src}, so it must keep the MPL-2.0 notice (see LICENSING.md)"
         fi
-      elif [[ "${status}" == C* ]] && needs_header "${dst}"; then
-        # A copy of a file that is not MPL-2.0 is a new file like any other.
+      fi
+      if [[ "${status}" == C* ]] && needs_header "${dst}"; then
+        # Copies are additions too. Similarity to existing MPL code does not
+        # establish that the new file is an unchanged upstream restoration.
         check_new "${dst}"
       fi
       ;;
