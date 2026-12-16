@@ -201,7 +201,8 @@ show talosctl -n "${CP},${WK}" version --short 2>&1 | tee "${ART}/version.txt"
 show kubectl get nodes -o wide 2>&1 | tee "${ART}/nodes.txt"
 
 if [[ -n "${SHUTDOWN_TIMEOUT:-}" ]]; then
-  show talosctl -n "${WK}" get shutdownconfigs 2>&1 | tee -a "${ART}/timeline.txt" || true
+  # The document the worker was created with.
+  show cat "${W}/shutdown.yaml"
 fi
 
 # --- the NFS server and the writer ---------------------------------------
