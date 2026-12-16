@@ -181,7 +181,15 @@ jobs:
           "${RUNNER_TEMP}/setup-builder.sh"
       - name: build the kernel, initramfs and test tools
         run: |
-          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle
+          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64
+      - name: build the CNI bundles
+        # talosctl cluster create downloads the CNI plugins for the QEMU
+        # provisioner from the release, so every release carries the bundle
+        # for both host architectures, whatever platforms the images target.
+        # The bundle only copies prebuilt binaries from the package image, so
+        # the arm64 one needs no emulation.
+        run: |
+          make talosctl-cni-bundle PLATFORM=linux/amd64,linux/arm64
       - name: build the installer-base and imager images
         env:
           IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
@@ -348,7 +356,7 @@ jobs:
           COSIGN_YES: "true"
         run: |
           cd _out
-          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst talosctl-cni-bundle-*.tar.gz *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
           sha256sum "${files[@]}" > sha256sum.txt
           sha512sum "${files[@]}" > sha512sum.txt
           for file in "${files[@]}" sha256sum.txt sha512sum.txt; do

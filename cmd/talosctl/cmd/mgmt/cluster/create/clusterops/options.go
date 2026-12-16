@@ -5,7 +5,6 @@
 package clusterops
 
 import (
-	"fmt"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -224,11 +223,10 @@ func GetQemu() Qemu {
 		CniBinPath:        []string{filepath.Join(clustercmd.DefaultCNIDir, "bin")},
 		CniConfDir:        filepath.Join(clustercmd.DefaultCNIDir, "conf.d"),
 		CniCacheDir:       filepath.Join(clustercmd.DefaultCNIDir, "cache"),
-		CniBundleURL: fmt.Sprintf("https://github.com/%s/talos/releases/download/%s/talosctl-cni-bundle-%s.tar.gz",
-			images.Username, version.Trim(version.Tag), constants.ArchVariable),
-		Disks:          disks,
-		PrimaryDisks:   1,
-		ImageCachePort: 5000,
+		CniBundleURL:      provision.DefaultCNIBundleURL(version.Tag),
+		Disks:             disks,
+		PrimaryDisks:      1,
+		ImageCachePort:    5000,
 	}
 }
 
