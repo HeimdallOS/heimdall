@@ -32,9 +32,6 @@ name: reboot-hung-nfs
       - synchronize
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 env:
   LOCAL_REGISTRY: 127.0.0.1:5005
   USERNAME: heimdallos
@@ -51,6 +48,11 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'reboot-hung-nfs')
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 300
+    # On the job, not the workflow: a run skipped for a pull request without
+    # the label must not cancel the run that the label started.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     steps:
       - name: remove files left by an earlier run
         run: sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/rhn-*
