@@ -24,7 +24,7 @@ import (
 // cmd is what the node does when the deadline passes: reboot, halt or power off.
 func ArmShutdownDeadline(cmd int) runtime.TaskSetupFunc {
 	return func(seq runtime.Sequence, _ any) (runtime.TaskExecutionFunc, string) {
-		return func(ctx context.Context, logger *log.Logger, r runtime.Runtime) error {
+		return func(ctx context.Context, _ *log.Logger, r runtime.Runtime) error {
 			shutdown.Default().Arm(ctx, shutdown.ArmRequest{
 				Sequence:             seq.String(),
 				Timeout:              shutdown.Timeout(r.Config()),
