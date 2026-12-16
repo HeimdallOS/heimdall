@@ -22,6 +22,11 @@ func Progress(ctx context.Context, events runtime.Publisher, logger *log.Logger,
 
 	logger.Print(message)
 
+	// A runtime without an event stream, such as the one in the sequencer task tests, only logs.
+	if events == nil {
+		return
+	}
+
 	events.Publish(ctx, &machineapi.TaskEvent{
 		Task:    task,
 		Action:  machineapi.TaskEvent_START,
