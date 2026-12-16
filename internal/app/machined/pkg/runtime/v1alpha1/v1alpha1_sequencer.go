@@ -259,6 +259,7 @@ func (*Sequencer) Reboot(r runtime.Runtime, in *machineapi.RebootRequest) []runt
 
 	if in.GetMode() != machineapi.RebootRequest_FORCE {
 		phases = phases.
+			AppendList(shutdownDeadlinePhase(r, rebootCmd)).
 			Append(
 				"cleanup",
 				StopAllPods,
@@ -363,7 +364,7 @@ func (*Sequencer) Reset(r runtime.Runtime, in runtime.ResetOptions) []runtime.Ph
 func (*Sequencer) Shutdown(r runtime.Runtime, in *machineapi.ShutdownRequest) []runtime.Phase {
 	skipNodeRegistration := r.Config() != nil && r.Config().K8sNodeConfig() != nil && r.Config().K8sNodeConfig().SkipNodeRegistration()
 
-	phases := PhaseList{}.Append(
+	phases := shutdownDeadlinePhase(r, shutdownCmd()).Append(
 		"storeShutdown",
 		StoreShutdownEmergency,
 	).AppendWhen(
@@ -446,7 +447,11 @@ func (*Sequencer) Upgrade(r runtime.Runtime, in *machineapi.UpgradeRequest) []ru
 	case runtime.ModeContainer:
 		return nil
 	default:
-		phases = phases.Append(
+		// the deadline bounds stopping the node; it is stopped while the new version is written to
+		// the disk and started again for the reboot
+		phases = phases.AppendList(
+			shutdownDeadlinePhase(r, rebootCmd),
+		).Append(
 			"denyNewServices",
 			DenyNewServices,
 		).AppendWhen(
@@ -483,8 +488,13 @@ func (*Sequencer) Upgrade(r runtime.Runtime, in *machineapi.UpgradeRequest) []ru
 			"volumeFinalize",
 			TeardownVolumeLifecycle,
 		).Append(
+			"stopShutdownDeadline",
+			DisarmShutdownDeadline,
+		).Append(
 			"upgrade",
 			Upgrade,
+		).AppendList(
+			shutdownDeadlinePhase(r, rebootCmd),
 		).Append(
 			"meta",
 			ReloadMeta,

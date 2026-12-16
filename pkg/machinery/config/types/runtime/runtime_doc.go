@@ -835,6 +835,31 @@ func (WorkloadMemoryResource) Doc() *encoder.Doc {
 	return doc
 }
 
+func (ShutdownConfigV1Alpha1) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "ShutdownConfig",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "ShutdownConfig is a shutdown config document." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "ShutdownConfig is a shutdown config document.\nShutdownConfig limits how long the node takes to stop before a reboot, a shutdown or an upgrade.\n\nThe node stops its pods, drains itself, stops its services and unmounts its volumes before it\nreboots or powers off. Any of these steps can wait for something that never answers: a volume\nwhose NFS server or Ceph cluster went away, or a Kubernetes API that is unreachable. When the\ntimeout passes, the node logs the step it is waiting for, syncs its filesystems and reboots or\npowers off without finishing the remaining steps.\n\nAn upgrade is bounded up to the moment the new version is written to the disk: when the timeout\npasses before that, the node reboots into the version it runs now. Writing the new version is not\ninterrupted, and the steps after it get a timeout of their own.\n\nDraining the node and leaving etcd each get a fifth of the timeout (two minutes by default).\n`talosctl reboot --mode force` still skips all of these steps.\n",
+		Fields: []encoder.Doc{
+			{
+				Type:   "Meta",
+				Inline: true,
+			},
+			{
+				Name:        "timeout",
+				Type:        "Duration",
+				Note:        "",
+				Description: "The longest time the node spends stopping before it reboots or powers off.\n\nDefault value is 10 minutes, minimum value is 3 minutes, maximum value is 24 hours.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "The longest time the node spends stopping before it reboots or powers off." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
+
+	doc.AddExample("", exampleShutdownConfigV1Alpha1())
+
+	return doc
+}
+
 // GetFileDoc returns documentation for the file runtime_doc.go.
 func GetFileDoc() *encoder.FileDoc {
 	return &encoder.FileDoc{
@@ -864,6 +889,7 @@ func GetFileDoc() *encoder.FileDoc {
 			WorkloadReserved{}.Doc(),
 			WorkloadResourceRoot{}.Doc(),
 			WorkloadMemoryResource{}.Doc(),
+			ShutdownConfigV1Alpha1{}.Doc(),
 		},
 	}
 }
