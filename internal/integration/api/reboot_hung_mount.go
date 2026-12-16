@@ -29,7 +29,9 @@ const (
 )
 
 // RebootHungMountSuite verifies that a reboot finishes within the shutdown timeout while a volume
-// does not respond. It is the end-to-end test of tests/scenarios/lifecycle/reboot-hung-mount.yaml.
+// does not respond. The NFS volume is mounted in the host mount namespace, so this suite checks the
+// unmount fallbacks; hack/heimdall/reboot-hung-nfs.sh checks the deadline with a pod volume, which the
+// release workflow runs on every candidate.
 //
 // The suite runs only with the integration_shutdown build tag, because it leaves the NFS client of a
 // worker stuck until that worker reboots. It needs a QEMU cluster created with --with-nfs, whose NFS
