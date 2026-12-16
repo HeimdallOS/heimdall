@@ -15,7 +15,39 @@ run-name: verify-jens stress (#136, #138)
 permissions:
   contents: read
 jobs:
+  lint:
+    if: inputs.testpkgs == 'lint'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+      - name: build golangci-lint
+        run: |
+          go build -o "${RUNNER_TEMP}/golangci-lint-builder" github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+          "${RUNNER_TEMP}/golangci-lint-builder" custom
+      - name: lint-heimdall.sh over the changes of #136 and #138
+        env:
+          GOLANGCI_LINT: ${{ github.workspace }}/custom-gcl
+        run: |
+          base="$(git rev-parse 72252d55e~1)"
+          hack/heimdall/lint-heimdall.sh "${base}" dc5e5638d
+      - name: golangci-lint with .golangci.yml (the inherited rules) on the touched packages
+        run: |
+          ./custom-gcl run --config .golangci.yml \
+            ./internal/pkg/dns/doh/... \
+            ./internal/app/machined/pkg/controllers/block/internal/devsettle/... \
+            ./internal/app/machined/pkg/runtime/v1alpha1/ \
+            ./internal/app/machined/pkg/system/runner/process/... \
+            ./internal/app/machined/pkg/system/ \
+            ./pkg/download/...
   stress:
+    if: inputs.testpkgs != 'lint'
     strategy:
       fail-fast: false
       matrix:
