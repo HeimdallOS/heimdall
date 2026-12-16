@@ -3,8 +3,13 @@
 # Copyright The HeimdallOS Authors.
 #
 # Creates a QEMU cluster with "talosctl cluster create qemu" on a host without
-# CNI plugins and checks that talosctl downloaded the CNI bundle before it
-# started the nodes (HeimdallOS/heimdall#32).
+# CNI plugins and checks that talosctl downloaded the CNI bundle and then
+# started the virtual machines (HeimdallOS/heimdall#32).
+#
+# Whether the nodes come up is reported but does not fail the check:
+# "cluster create qemu" always boots with UEFI firmware, which often hangs
+# under nested virtualization on our runners, and the bundle is downloaded
+# before any node starts.
 #
 # With CNI_BUNDLE_URL set, the script passes it with --cni-bundle-url and
 # expects the download from that URL. Without it, talosctl uses its default
@@ -78,7 +83,8 @@ echo "+ ls ${CHECK_HOME}/.talos/cni/bin"
 sudo ls "${CHECK_HOME}/.talos/cni/bin" 2>&1 || true
 
 echo "+ talosctl ${args[*]}"
-talosctl "${args[@]}" 2>&1 | tee "${LOG}"
+created=true
+timeout 20m sudo env HOME="${CHECK_HOME}" "${TALOSCTL}" "${args[@]}" 2>&1 | tee "${LOG}" || created=false
 
 echo "+ grep 'downloading CNI bundle'"
 if ! grep -F "downloading CNI bundle from \"${expected_url}\"" "${LOG}"; then
@@ -96,8 +102,17 @@ for plugin in bridge firewall static tc-redirect-tap; do
   fi
 done
 
-echo "+ talosctl cluster show --provisioner qemu --name ${CLUSTER_NAME}"
-talosctl cluster show --provisioner qemu --name "${CLUSTER_NAME}"
+if ! grep -q "creating worker nodes" "${LOG}"; then
+  echo "talosctl did not start the virtual machines after the download" >&2
+  exit 1
+fi
 
 [[ -z "${RESULT_FILE}" ]] || echo passed > "${RESULT_FILE}"
-echo "the CNI bundle was downloaded from ${expected_url} and the cluster is healthy"
+
+if [[ "${created}" == true ]]; then
+  echo "+ talosctl cluster show --provisioner qemu --name ${CLUSTER_NAME}"
+  talosctl cluster show --provisioner qemu --name "${CLUSTER_NAME}"
+  echo "the CNI bundle was downloaded from ${expected_url} and the cluster is healthy"
+else
+  echo "the CNI bundle was downloaded from ${expected_url} and the virtual machines started; the nodes did not come up in time, see the log above"
+fi

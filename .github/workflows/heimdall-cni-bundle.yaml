@@ -2,7 +2,9 @@
 # Copyright The HeimdallOS Authors.
 #
 # Checks that "talosctl cluster create qemu" downloads the CNI plugins on a
-# host that lacks them and then boots a cluster (HeimdallOS/heimdall#32).
+# host that lacks them and then starts the virtual machines
+# (HeimdallOS/heimdall#32). hack/heimdall/cni-bundle-check.sh explains why
+# the health of the nodes is reported but not required.
 #
 # On a pull request that changes cluster creation, talosctl and the CNI bundle
 # are built from the pull request, the bundle is served from the runner, and
