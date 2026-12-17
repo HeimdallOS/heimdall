@@ -71,7 +71,9 @@ for line in open(path).read().splitlines():
 docs.append(cur)
 docs = [d for d in docs if any(l.strip() for l in d) and "kind: ResolverConfig" not in d]
 docs.append(["apiVersion: v1alpha1", "kind: ResolverConfig", "nameservers:",
-             f"  - address: {ip}", "    protocol: DoH", f"    tlsServerName: {name}"])
+             f"  - address: {ip}", "    protocol: DoH", f"    tlsServerName: {name}",
+             # Validation requires host DNS to be enabled by this document when a name server uses DoH.
+             "hostDNS:", "  enabled: true", "  forwardKubeDNSToHost: true"])
 print("\n---\n".join("\n".join(d) for d in docs))
 EOF
   say "talosctl apply-config --mode no-reboot   # ResolverConfig: ${1} DoH ${2}"
