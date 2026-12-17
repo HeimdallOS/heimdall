@@ -15,8 +15,10 @@ name: build-and-test
         description: Go packages to test
         default: github.com/siderolabs/talos/...
       parallelism:
-        description: Number of test packages to run in parallel
-        default: "4"
+        description: >-
+          Number of test packages to run in parallel; empty for one per eight
+          CPUs of the runner, at most four
+        default: ""
 permissions:
   contents: read
 env:
@@ -77,8 +79,19 @@ jobs:
       - name: unit tests
         env:
           TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
-          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
-        run: hack/heimdall/retry-registry.sh make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
+          UNITTEST_PARALLELISM: ${{ inputs.parallelism }}
+        # Many tests wait for a controller with a deadline of a few seconds.
+        # On heimdall-runner-1, a VM with 12 CPUs whose host takes back about
+        # a third of their time, four test packages at a time left such tests
+        # without CPU for longer than that, so the number of packages that
+        # run at once follows the number of CPUs.
+        run: |
+          if [[ -z "${UNITTEST_PARALLELISM}" ]]; then
+            UNITTEST_PARALLELISM=$(( $(nproc) / 8 ))
+            UNITTEST_PARALLELISM=$(( UNITTEST_PARALLELISM < 1 ? 1 : UNITTEST_PARALLELISM > 4 ? 4 : UNITTEST_PARALLELISM ))
+          fi
+          echo "running ${UNITTEST_PARALLELISM} test packages at a time on $(nproc) CPUs"
+          hack/heimdall/retry-registry.sh make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
       - name: registry resolver race test
         run: hack/heimdall/retry-registry.sh make unit-tests-race TESTPKGS=github.com/siderolabs/talos/internal/pkg/containers/image UNITTEST_PARALLELISM=2
       - name: show artifacts
