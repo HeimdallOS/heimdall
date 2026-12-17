@@ -31,11 +31,15 @@ func TestDefaultCNIBundleURL(t *testing.T) {
 		{version: "v1.15.0-edge.20261215", want: strings.Replace(tagged, "%s", "v1.15.0-edge.20261215", 1)},
 		// A build from a commit without tags carries the short commit hash.
 		{version: "8286834", want: latest},
-		// A build from a commit after a tag.
-		{version: "v1.15.0-heimdall.2-5-g8286834", want: latest},
-		{version: "v1.15.0-heimdall.2-5-g8286834-dirty", want: latest},
-		{version: "v1.15.0-dirty", want: latest},
-		{version: "v1.15.0-heimdall.2-dirty", want: latest},
+		// A build from a later commit or with uncommitted changes uses the release of its tag.
+		{version: "v1.15.0-heimdall.2-5-g8286834", want: strings.Replace(tagged, "%s", "v1.15.0-heimdall.2", 1)},
+		{version: "v1.15.0-heimdall.2-5-g8286834-dirty", want: strings.Replace(tagged, "%s", "v1.15.0-heimdall.2", 1)},
+		{version: "v1.15.0-heimdall.2-dirty", want: strings.Replace(tagged, "%s", "v1.15.0-heimdall.2", 1)},
+		{version: "v1.15.0-dirty", want: strings.Replace(tagged, "%s", "v1.15.0", 1)},
+		{version: "v1.15.0-edge.20261215-3-gabcdef12", want: strings.Replace(tagged, "%s", "v1.15.0-edge.20261215", 1)},
+		// A later commit after a tag that the release workflow does not publish.
+		{version: "v1.15.0-beta.1-5-g8286834", want: latest},
+		{version: "8286834-dirty", want: latest},
 		{version: "", want: latest},
 		// Tags that the release workflow does not publish.
 		{version: "v1.15.0-beta.1", want: latest},
