@@ -421,6 +421,7 @@ jobs:
     needs: build-test-publish
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
     env:
       COMMIT: ${{ needs.build-test-publish.outputs.commit }}
@@ -463,3 +464,15 @@ jobs:
           fi
 
           gh release create "${VERSION}" "${flags[@]}" release-files/*
+
+      # A release created with the workflow token starts no workflows, so the
+      # "release: published" trigger of heimdall-cni-bundle.yaml does not fire
+      # for it. A workflow_dispatch event is the exception GitHub allows, so the
+      # check of the published CNI bundle is started here. A draft has no
+      # downloadable files yet: its check starts when a maintainer publishes it.
+      - name: check the CNI bundle of the published release
+        if: github.ref_type == 'tag' || contains(needs.build-test-publish.outputs.version, '-edge.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-test-publish.outputs.version }}
+        run: gh workflow run heimdall-cni-bundle.yaml --repo "${GITHUB_REPOSITORY}" --ref "${VERSION}" -f default_url=true

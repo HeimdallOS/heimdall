@@ -11,6 +11,9 @@
 # talosctl gets its URL with --cni-bundle-url. After a release is published,
 # talosctl is built from the release tag and runs without the flag, so it
 # downloads the bundle from its default URL: the files of that release.
+# heimdall-release.yaml starts this run with workflow_dispatch, because a
+# release created with the workflow token fires no release event; the release
+# trigger covers a draft that a maintainer publishes by hand.
 #
 # The nodes boot an ISO of a Talos release from the image factory, because the
 # check is about what talosctl does on the host, not about the node image.
