@@ -52,18 +52,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - id: count50
+          - id: system-fix-count50
             count: "50"
             cpu: ""
-            pkgs: internal/pkg/dns/doh,internal/app/machined/pkg/controllers/block/internal/devsettle,internal/app/machined/pkg/runtime/v1alpha1,internal/app/machined/pkg/system/runner/process,internal/app/machined/pkg/system,pkg/download
-          - id: cpu1-4
+            pkgs: internal/app/machined/pkg/system
+          - id: system-fix-cpu1-4
             count: "10"
             cpu: "1,4"
-            pkgs: internal/pkg/dns/doh,internal/app/machined/pkg/controllers/block/internal/devsettle,internal/app/machined/pkg/runtime/v1alpha1,internal/app/machined/pkg/system/runner/process,internal/app/machined/pkg/system,pkg/download
-          - id: network20
-            count: "20"
-            cpu: ""
-            pkgs: internal/app/machined/pkg/controllers/network
+            pkgs: internal/app/machined/pkg/system
     name: stress ${{ matrix.id }}
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 300
