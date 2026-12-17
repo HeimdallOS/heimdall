@@ -12209,7 +12209,7 @@ categories:
         - --talosconfig
     - id: talosctl.cluster
       name: talosctl cluster
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: A collection of commands for managing local docker-based or QEMU-based
         clusters
       flags:
@@ -14036,18 +14036,19 @@ categories:
       type: string
     - id: talosctl.cluster.--name
       name: talosctl cluster --name
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
-      doc: the name of the cluster
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
+      doc: the name of the cluster; commands other than create use an existing talos-default
+        cluster when no heimdallos-default cluster exists
       type: string
     - id: talosctl.cluster.--remote-endpoint
       name: talosctl cluster --remote-endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: host:port of a talosctl remote-provision-launch server to delegate provisioning
         to; when set, no local QEMU is required
       type: string
     - id: talosctl.cluster.--state
       name: talosctl cluster --state
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: directory path to store cluster state
       type: string
     - id: talosctl.cluster.create.--airgapped
