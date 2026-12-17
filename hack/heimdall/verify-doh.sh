@@ -124,7 +124,7 @@ sleep 3
 say "talosctl get dnsupstreams"
 t get dnsupstreams
 
-say "kubectl apply  # host-network pod that resolves names through 127.0.0.53 five times a second"
+say "kubectl apply  # host-network pod with 16 query loops through 127.0.0.53"
 "${KUBECTL}" apply -f - <<EOF
 apiVersion: v1
 kind: Namespace
@@ -151,14 +151,15 @@ spec:
         - sh
         - -c
         - |
+          # 16 loops in parallel, so that a query to the upstream is almost always in flight.
+          for w in \$(seq 1 16); do
+            ( i=0; while true; do i=\$((i + 1)); nslookup "w\$w-q\$i-\$(date +%s%N).example.com" 127.0.0.53 >/dev/null 2>&1; done ) &
+          done
           i=0
           while true; do
             i=\$((i + 1))
-            nslookup "q\$i-\$(date +%s).example.com" 127.0.0.53 >/dev/null 2>&1
-            if [ \$((i % 25)) -eq 0 ]; then
-              if nslookup example.org 127.0.0.53 >/dev/null 2>&1; then echo "\$(date -u +%T) query \$i ok"; else echo "\$(date -u +%T) query \$i FAILED"; fi
-            fi
-            sleep 0.2
+            if nslookup example.org 127.0.0.53 >/dev/null 2>&1; then echo "\$(date -u +%T) probe \$i ok"; else echo "\$(date -u +%T) probe \$i FAILED"; fi
+            sleep 2
           done
 EOF
 "${KUBECTL}" -n doh-check wait --for=condition=Ready pod/doh-load --timeout=5m
@@ -178,29 +179,31 @@ fi
 say "talosctl netstat -t | grep :443"
 t netstat -t | grep -E 'Proto|:443' || true
 
-use_doh 8.8.8.8 dns.google
-say "connections after the switch 1.1.1.1 -> 8.8.8.8"
-wait_gone 1.1.1.1 8.8.8.8
-first="${GONE:-never}"
+results=()
+for cycle in 1 2 3; do
+  use_doh 8.8.8.8 dns.google
+  say "cycle ${cycle}: connections after the switch 1.1.1.1 -> 8.8.8.8"
+  wait_gone 1.1.1.1 8.8.8.8
+  results+=("${GONE:-never}")
+  say "talosctl netstat -t | grep -E '1.1.1.1|8.8.8.8'"
+  t netstat -t | grep -E 'Proto|1\.1\.1\.1:443|8\.8\.8\.8:443' || true
 
-say "talosctl netstat -t | grep :443"
-t netstat -t | grep -E 'Proto|:443' || true
-
-use_doh 1.1.1.1 cloudflare-dns.com
-say "connections after the switch back 8.8.8.8 -> 1.1.1.1"
-wait_gone 8.8.8.8 1.1.1.1
-second="${GONE:-never}"
+  use_doh 1.1.1.1 cloudflare-dns.com
+  say "cycle ${cycle}: connections after the switch 8.8.8.8 -> 1.1.1.1"
+  wait_gone 8.8.8.8 1.1.1.1
+  results+=("${GONE:-never}")
+done
 
 say "kubectl logs doh-load --tail=20   # queries kept succeeding through both switches"
-"${KUBECTL}" -n doh-check logs doh-load --tail=20
+"${KUBECTL}" -n doh-check logs doh-load --tail=10
 failed="$("${KUBECTL}" -n doh-check logs doh-load | grep -c FAILED || true)"
 "${KUBECTL}" delete namespace doh-check --wait=false >/dev/null
 
-verdict=FAIL
-if [[ "${first}" != never && "${second}" != never ]] && (( first <= LIMIT && second <= LIMIT )); then
-  verdict=PASS
-fi
+verdict=PASS
+for r in "${results[@]}"; do
+  if [[ "${r}" == never ]] || (( r > LIMIT )); then verdict=FAIL; fi
+done
 say "result"
-line="${verdict} label=${LABEL} old-upstream-gone-after: 1.1.1.1=${first}s 8.8.8.8=${second}s (limit ${LIMIT}s, watched ${WATCH}s) failed-probe-queries=${failed}"
+line="${verdict} label=${LABEL} old-upstream-gone-after-each-switch=[${results[*]}]s (limit ${LIMIT}s, watched ${WATCH}s) failed-probe-queries=${failed}"
 echo "${line}"
 echo "${line}" > "${OUTDIR}/${LABEL}.verdict"
