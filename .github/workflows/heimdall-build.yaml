@@ -15,10 +15,24 @@ name: build-and-test
         description: Go packages to test
         default: github.com/siderolabs/talos/...
       parallelism:
-        description: Number of test packages to run in parallel
-        default: "4"
+        description: >-
+          Number of test packages to run in parallel; empty for one per eight
+          CPUs of the runner, at most four
+        default: ""
 permissions:
   contents: read
+env:
+  # Pushes and pull requests from branches of this repository build with a
+  # builder that the runner keeps, so that the base images and the Go build
+  # cache stay between runs. A pull request from a fork gets a builder of its
+  # own that the job removes, so its code cannot change the cache that later
+  # builds of main use.
+  BUILDER: >-
+    ${{ github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name != github.repository &&
+        format('heimdall-ci-pr-{0}', github.run_id) || 'heimdall-ci' }}
+  BUILD_CACHE_MAX: 20GB
+  INSECURE_ENTITLEMENTS: security.insecure
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -44,22 +58,44 @@ jobs:
           rm -rf "${target}"
           mkdir -p "${target}"
           echo '{}' > "${target}/config.json"
-          for dir in buildx cli-plugins contexts; do
+          for dir in cli-plugins contexts; do
             if [[ -d "${source}/${dir}" ]]; then
               cp -a "${source}/${dir}" "${target}/"
             fi
           done
-          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
-      - name: set up buildx
-        uses: docker/setup-buildx-action@v3
+          # The builders stay in the runner's own buildx directory, so the
+          # next job finds the builder that this one creates.
+          mkdir -p "${source}/buildx"
+          {
+            echo "DOCKER_CONFIG=${target}"
+            echo "BUILDX_CONFIG=${source}/buildx"
+          } >> "${GITHUB_ENV}"
+      - name: set up the builder
+        run: hack/heimdall/setup-builder.sh
+      # retry-registry.sh runs a build again only when it failed to reach a
+      # registry before the build started; a failed test fails the step.
       - name: build talosctl
-        run: make talosctl
+        run: hack/heimdall/retry-registry.sh make talosctl
       - name: unit tests
         env:
           TESTPKGS: ${{ inputs.testpkgs || 'github.com/siderolabs/talos/...' }}
-          UNITTEST_PARALLELISM: ${{ inputs.parallelism || '4' }}
-        run: make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
+          UNITTEST_PARALLELISM: ${{ inputs.parallelism }}
+        # Many tests wait for a controller with a deadline of a few seconds.
+        # On heimdall-runner-1, a VM with 12 CPUs whose host takes back about
+        # a third of their time, four test packages at a time left such tests
+        # without CPU for longer than that, so the number of packages that
+        # run at once follows the number of CPUs.
+        run: |
+          if [[ -z "${UNITTEST_PARALLELISM}" ]]; then
+            UNITTEST_PARALLELISM=$(( $(nproc) / 8 ))
+            UNITTEST_PARALLELISM=$(( UNITTEST_PARALLELISM < 1 ? 1 : UNITTEST_PARALLELISM > 4 ? 4 : UNITTEST_PARALLELISM ))
+          fi
+          echo "running ${UNITTEST_PARALLELISM} test packages at a time on $(nproc) CPUs"
+          hack/heimdall/retry-registry.sh make unit-tests TESTPKGS="${TESTPKGS}" UNITTEST_PARALLELISM="${UNITTEST_PARALLELISM}"
       - name: registry resolver race test
-        run: make unit-tests-race TESTPKGS=github.com/siderolabs/talos/internal/pkg/containers/image UNITTEST_PARALLELISM=2
+        run: hack/heimdall/retry-registry.sh make unit-tests-race TESTPKGS=github.com/siderolabs/talos/internal/pkg/containers/image UNITTEST_PARALLELISM=2
       - name: show artifacts
         run: ls -la _out/
+      - name: remove the builder of a fork
+        if: always() && startsWith(env.BUILDER, 'heimdall-ci-pr-')
+        run: docker buildx rm --force "${BUILDER}" || true

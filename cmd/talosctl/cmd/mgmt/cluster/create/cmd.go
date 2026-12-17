@@ -46,6 +46,7 @@ var (
 	// Qemu flags.
 	disksFlagName           = "disks"
 	omniAPIEndpointFlagName = "omni-api-endpoint"
+	cniBundleURLFlagName    = "cni-bundle-url"
 )
 
 func getCommonUserFacingFlags(pointer *clusterops.Common) *pflag.FlagSet {
@@ -170,4 +171,9 @@ func addOmniJoinTokenFlag(cmd *cobra.Command, bindAPIEndpoint *string, cfgPatchA
 	cmd.MarkFlagsMutuallyExclusive(omniAPIEndpointFlagName, cfgPatchCPsFlagName)
 	// the machine configuration (and the secrets) comes from Omni, so the flag would be ignored
 	cmd.MarkFlagsMutuallyExclusive(omniAPIEndpointFlagName, withPQCFlagName)
+}
+
+func addCNIBundleURLFlag(flagset *pflag.FlagSet, bind *string) {
+	flagset.StringVar(bind, cniBundleURLFlagName, *bind,
+		fmt.Sprintf("URL or path of the CNI bundle to download when the CNI plugins are missing (%s is replaced with the host architecture)", constants.ArchVariable))
 }

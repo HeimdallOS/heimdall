@@ -181,7 +181,15 @@ jobs:
           "${RUNNER_TEMP}/setup-builder.sh"
       - name: build the kernel, initramfs and test tools
         run: |
-          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle
+          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64
+      - name: build the CNI bundles
+        # talosctl cluster create downloads the CNI plugins for the QEMU
+        # provisioner from the release, so every release carries the bundle
+        # for both host architectures, whatever platforms the images target.
+        # The bundle only copies prebuilt binaries from the package image, so
+        # the arm64 one needs no emulation.
+        run: |
+          make talosctl-cni-bundle PLATFORM=linux/amd64,linux/arm64
       - name: build the installer-base and imager images
         env:
           IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
@@ -231,6 +239,36 @@ jobs:
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
         run: |
           hack/heimdall/e2e-qemu.sh
+      - name: reboot with an unreachable NFS server
+        # The scenario lifecycle.reboot-hung-mount: a worker whose pod writes
+        # to an NFS server that stops answering must still reboot within its
+        # shutdown timeout (3m here) plus five minutes, and the log must name
+        # the step it was stuck in. Nothing is published if it does not.
+        run: |
+          hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
+          sudo env "PATH=${PATH}" W=/tmp/rhn-40 NAME=rhn40 NET=10.5.40 LABEL="${TAG}-timeout-3m" RECORD=1 \
+            TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" \
+            VMLINUZ="${GITHUB_WORKSPACE}/_out/vmlinuz-amd64" INITRAMFS="${GITHUB_WORKSPACE}/_out/initramfs-amd64.xz" \
+            INSTALLER="10.5.40.1:${LOCAL_REGISTRY##*:}/${USERNAME}/installer:${TAG}" REGISTRY_MIRROR="10.5.40.1:${LOCAL_REGISTRY##*:}" \
+            CNI_BUNDLE_URL="${GITHUB_WORKSPACE}/_out/talosctl-cni-bundle-amd64.tar.gz" \
+            SHUTDOWN_TIMEOUT=3m EXPECT_BACK_WITHIN=480 \
+            hack/heimdall/reboot-hung-nfs.sh
+      - name: save the reboot check
+        if: always()
+        run: |
+          mkdir -p reboot-hung-nfs
+          sudo cp -r /tmp/rhn-40/artifacts/. reboot-hung-nfs/ 2>/dev/null || true
+          sudo chown -R "$(id -u)" reboot-hung-nfs
+          sudo rm -rf /tmp/rhn-40
+          if [[ -f reboot-hung-nfs/summary.txt ]]; then
+            { echo "### Reboot with an unreachable NFS server"; echo '```'; cat reboot-hung-nfs/summary.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reboot-hung-nfs
+          path: reboot-hung-nfs
+          retention-days: 90
       - name: push the images to ghcr.io
         id: push
         env:
@@ -318,7 +356,7 @@ jobs:
           COSIGN_YES: "true"
         run: |
           cd _out
-          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst talosctl-cni-bundle-*.tar.gz *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
           sha256sum "${files[@]}" > sha256sum.txt
           sha512sum "${files[@]}" > sha512sum.txt
           for file in "${files[@]}" sha256sum.txt sha512sum.txt; do
@@ -362,9 +400,10 @@ jobs:
         run: |
           if [[ -x _out/talosctl-linux-amd64 ]]; then
             sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+            sudo env HOME=/tmp/rhn-40 _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name rhn40 2>/dev/null || true
           fi
           docker rm -f heimdall-release-registry || true
-          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz release-files
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz /tmp/rhn-40 release-files reboot-hung-nfs
           rm -rf "${RUNNER_TEMP}/registry-auth"
           # Earlier runs logged in to the runner's own docker config.
           crane auth logout ghcr.io 2>/dev/null || true
