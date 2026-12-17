@@ -13,8 +13,9 @@
 #
 # With CNI_BUNDLE_URL set, the script passes it with --cni-bundle-url and
 # expects the download from that URL. Without it, talosctl uses its default
-# URL, which points at the HeimdallOS release talosctl was built from, or at
-# the latest release for a development build.
+# URL, which points at the HeimdallOS release tag talosctl was built from
+# (also for a build from a later commit), or at the latest release for a build
+# with no release tag.
 #
 # talosctl runs as root with HOME in a directory of its own, so that the CNI
 # plugins of other jobs in /root/.talos/cni do not hide a broken download.
