@@ -10,7 +10,7 @@
 # talosctl is not baked in: the stand mounts the binary it built from the
 # commit under test at /usr/local/bin/talosctl.
 
-ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim
+ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 FROM ${NODE_IMAGE}
 
 ARG KUBECTL_VERSION=v1.37.4
