@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Builds HeimdallOS on our own package base (make BASE=heimdall: userspace
+# from HeimdallOS/pkgs, kernel from Sidero) every Saturday, compares the base
+# manifest of its root filesystem with the one of the newest release, which is
+# built on Sidero's packages, boots a QEMU cluster from it and runs the short
+# integration tests. When the tests pass on a scheduled run, the images are
+# published with an -edge tag, for example
+# ghcr.io/heimdallos/installer:v1.15.0-heimdall-base.20261212-edge.
+# A pull request runs it when it carries the own-base label; such runs
+# never publish. See docs/design/0004-own-package-base.md.
+name: own-base
+"on":
+  schedule:
+    - cron: "0 12 * * 6"
+  workflow_dispatch:
+    inputs:
+      heimdall_pkgs:
+        description: Tag of the HeimdallOS/pkgs images to build with (default from the Makefile)
+        required: false
+        default: ""
+      publish:
+        description: Publish the images with an -edge tag when the tests pass
+        type: boolean
+        default: false
+  pull_request:
+    types:
+      - labeled
+      - synchronize
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  LOCAL_REGISTRY: 127.0.0.1:5005
+  CLUSTER_REGISTRY: 172.20.1.1:5005
+  REGISTRY: ghcr.io
+  USERNAME: heimdallos
+  PLATFORM: linux/amd64
+  BUILDER: heimdall-release
+  BASE: heimdall
+  # The minor version that main is working towards, as in heimdall-edge.yaml.
+  EDGE_BASE: v1.15.0
+  MIN_FREE_GB: "20"
+jobs:
+  own-base:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'own-base')
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: remove files left by an earlier run
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: check out the runner cleanup script
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: version
+        env:
+          HEIMDALL_PKGS_INPUT: ${{ inputs.heimdall_pkgs }}
+        run: |
+          {
+            echo "TAG=${EDGE_BASE}-heimdall-base.${GITHUB_RUN_NUMBER}"
+            echo "ABBREV_TAG=${EDGE_BASE}-heimdall-base.${GITHUB_RUN_NUMBER}"
+            echo "SHA=$(git rev-parse --short=8 HEAD)"
+            echo "EDGE_TAG=${EDGE_BASE}-heimdall-base.$(date -u +%Y%m%d)-edge"
+            if [[ -n "${HEIMDALL_PKGS_INPUT}" ]]; then
+              echo "HEIMDALL_PKGS=${HEIMDALL_PKGS_INPUT}"
+            fi
+          } >> "${GITHUB_ENV}"
+      - name: install crane, cosign and the manifest tools
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+          missing=()
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          [[ -e /usr/share/OVMF ]] || missing+=(ovmf)
+          command -v unsquashfs >/dev/null || missing+=(squashfs-tools)
+          command -v zstd >/dev/null || missing+=(zstd)
+          command -v cpio >/dev/null || missing+=(cpio)
+          command -v readelf >/dev/null || missing+=(binutils)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+      - name: start the local registry
+        run: |
+          docker rm -f heimdall-e2e-registry heimdall-release-registry 2>/dev/null || true
+          docker run -d --name heimdall-e2e-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: set up the builder
+        run: |
+          cat > "${RUNNER_TEMP}/buildkitd.toml" <<EOF
+          [registry."${LOCAL_REGISTRY}"]
+            http = true
+            insecure = true
+          EOF
+          if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
+            docker buildx create --name "${BUILDER}" --driver docker-container \
+              --driver-opt network=host --buildkitd-config "${RUNNER_TEMP}/buildkitd.toml"
+          fi
+          docker buildx use "${BUILDER}"
+          docker buildx inspect --bootstrap
+      - name: build the kernel, initramfs and test tools
+        run: |
+          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
+      - name: compare the base manifest with the newest release
+        run: |
+          # The newest published imager of a release, built on Sidero's
+          # packages. Tags of this workflow end in -edge and are left out.
+          release="$(crane ls "${REGISTRY}/${USERNAME}/imager" \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-(dev|edge|heimdall)\.[0-9]+)?$' | sort -V | tail -n 1)"
+          reference="${REGISTRY}/${USERNAME}/imager:${release}"
+          mkdir -p _out/manifest
+          hack/heimdall/base-manifest.sh "${reference}" > _out/manifest/sidero.txt
+          hack/heimdall/base-manifest.sh _out/initramfs-amd64.xz > _out/manifest/heimdall.txt
+          status=0
+          hack/heimdall/base-manifest.sh diff _out/manifest/sidero.txt _out/manifest/heimdall.txt > _out/manifest/diff.txt || status=$?
+          {
+            echo "## Base manifest: ${reference} (Sidero packages) compared with this build (BASE=heimdall)"
+            echo
+            if (( status == 0 )); then
+              echo "The manifests match."
+            else
+              echo "Lines only in the Sidero build: $(grep -c '^-[^-]' _out/manifest/diff.txt || true)."
+              echo "Lines only in this build: $(grep -c '^+[^+]' _out/manifest/diff.txt || true)."
+              echo
+              echo '```diff'
+              head -n 300 _out/manifest/diff.txt
+              echo '```'
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+      - name: save the manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: base-manifest
+          path: _out/manifest
+          retention-days: 30
+      - name: build the installer
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: |
+          make installer-base imager PUSH=true
+          make installer
+      - name: boot a QEMU cluster and run the short integration tests
+        env:
+          IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
+          SHORT_INTEGRATION_TEST: "yes"
+          REGISTRY_MIRROR_FLAGS: "no"
+          WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
+          QEMU_CONTROLPLANES: "1"
+          QEMU_WORKERS: "1"
+          QEMU_CPUS: "4"
+          QEMU_MEMORY_CONTROLPLANES: "6144"
+          QEMU_MEMORY_WORKERS: "4096"
+          WITH_UEFI: "false"
+          EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
+        run: hack/heimdall/e2e-qemu.sh
+      - name: publish the images with an -edge tag
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "${GITHUB_TOKEN}" | crane auth login ghcr.io --username "${GH_ACTOR}" --password-stdin
+          for image in installer installer-base imager; do
+            crane copy "${LOCAL_REGISTRY}/${USERNAME}/${image}:${TAG}" "${REGISTRY}/${USERNAME}/${image}:${EDGE_TAG}"
+            echo "published ${REGISTRY}/${USERNAME}/${image}:${EDGE_TAG}" >> "${GITHUB_STEP_SUMMARY}"
+          done
+      - name: collect the cluster logs
+        if: always()
+        run: |
+          mkdir -p logs
+          sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
+          sudo chown -R "$(id -u)" logs
+      - name: save the cluster logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: own-base-e2e-logs
+          path: logs
+          retention-days: 7
+      - name: clean up
+        if: always()
+        run: |
+          if [[ -x _out/talosctl-linux-amd64 ]]; then
+            sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+          fi
+          docker rm -f heimdall-e2e-registry || true
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --cluster e2e-qemu
+          fi
