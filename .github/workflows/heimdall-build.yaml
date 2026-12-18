@@ -37,7 +37,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
+  build-and-test:
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 180
     steps:
