@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright The HeimdallOS Authors.
 name: agent-role-review
+# The review runs on pull_request, not pull_request_target: GitHub blocks
+# pull_request_target in public repositories by default. Secrets reach
+# pull_request runs only for branches of this repository, which only
+# maintainers can push, so pull requests from forks are not reviewed.
 on:
   pull_request:
-    paths:
-      - .github/workflows/heimdall-role-review.yaml
-      - hack/heimdall/*role_review.py
-      - hack/heimdall/role-review.py
-  pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
@@ -18,7 +17,7 @@ permissions:
   contents: read
   pull-requests: write
 concurrency:
-  group: role-review-${{ github.event.pull_request.number || inputs.pr }}${{ github.event_name == 'pull_request' && '-tests' || '' }}
+  group: role-review-${{ github.event.pull_request.number || inputs.pr }}
   cancel-in-progress: true
 jobs:
   test:
@@ -32,7 +31,7 @@ jobs:
           persist-credentials: false
       - run: python3 hack/heimdall/test_role_review.py
   review:
-    if: github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 45
