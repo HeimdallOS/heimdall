@@ -25,6 +25,9 @@ Patch releases come out as fixes land, usually every one or two weeks.
 
 ## What is supported
 
+> This section is a proposal for the community meeting on 15 December 2026.
+> It becomes the policy once the maintainers accept it there.
+
 We support the two newest minor versions.
 The current one receives bug fixes and small improvements, and the previous one receives fixes for security problems and critical bugs only.
 When a new minor version comes out, the oldest supported one reaches its end of life and the release notes say so.
@@ -36,6 +39,39 @@ Each HeimdallOS release supports the same six minor versions of Kubernetes as th
 CI tests the newest and the oldest of them and the default version.
 
 This support window is also the period during which we publish security updates, which the EU Cyber Resilience Act asks a manufacturer to state.
+
+### Long-term support
+
+Companies that certify a platform once and run it for years cannot follow a new minor version every four months.
+For them, one minor version a year becomes a long-term support line, which receives security fixes and fixes for critical bugs for 24 months after its first release.
+HeimdallOS 1.15 is the first long-term support line.
+
+An upgrade from one long-term support line to the next is tested in CI before the newer line is released, so that a user can move from line to line without stopping at every minor version in between.
+Long-term support lines follow the Kubernetes versions of their Talos base; when those reach their end of life upstream, the line moves to a newer Kubernetes version in a patch release, and the release notes say so in advance.
+
+### Dates published in advance
+
+The releases page lists, for every supported version, the date of its first release and the date on which its support ends.
+An end-of-support date is published at least a year before it comes, and every release note repeats it, so that nobody learns about it from a failed security scan.
+
+### Deadlines for security fixes
+
+When a vulnerability affects a supported version, we publish a fixed release within a deadline that depends on its severity under CVSS:
+
+| Severity | Fixed release within |
+|---|---|
+| Critical | 7 days |
+| High | 30 days |
+| Medium and low | the next regular patch release |
+
+The deadline starts when the vulnerability becomes known to the maintainers, through a report under [SECURITY.md](../../SECURITY.md) or a public advisory.
+Every long-term support line gets the fix within the same deadline as the current version.
+
+### SBOM and VEX
+
+Every release ships an SBOM of its images, signed with cosign, and a VEX document next to it.
+The VEX document states, for each known CVE in a component of the image, whether it affects HeimdallOS, and why not when it does not: for example, because the vulnerable code is not built or cannot be reached.
+A scanner that reads VEX then reports only the vulnerabilities that matter, instead of every CVE in every package.
 
 ## Fixes from Talos
 
