@@ -810,6 +810,7 @@ RUN <<END
     # the orderly_reboot call by the kernel (e.g. hyper-v restart request) will call '/sbin/reboot'
     ln -s init /rootfs/usr/bin/reboot
     ln -s init /rootfs/usr/bin/dashboard
+    ln -s init /rootfs/usr/bin/nodeapi
     # sandboxd is PID 1 of the sandbox PID+mount namespace, re-exec'd by machined
     ln -s init /rootfs/usr/bin/sandboxd
 END
@@ -903,6 +904,7 @@ RUN <<END
     # the orderly_reboot call by the kernel (e.g. hyper-v restart request) will call '/sbin/reboot'
     ln -s init /rootfs/usr/bin/reboot
     ln -s init /rootfs/usr/bin/dashboard
+    ln -s init /rootfs/usr/bin/nodeapi
     # sandboxd is PID 1 of the sandbox PID+mount namespace, re-exec'd by machined
     ln -s init /rootfs/usr/bin/sandboxd
 END

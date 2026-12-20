@@ -879,6 +879,9 @@ const (
 	// CgroupDashboard is the cgroup name for dashboard process.
 	CgroupDashboard = CgroupSystem + "/dashboard"
 
+	// CgroupNodeAPI is the cgroup name for the nodeapi process.
+	CgroupNodeAPI = CgroupSystem + "/nodeapi"
+
 	// CgroupSystemSandbox is the cgroup name for the sandbox processe for the CRI workloads.
 	CgroupSystemSandbox = CgroupSystem + "/sandbox"
 
@@ -988,6 +991,16 @@ const (
 
 	// CgroupDashboardMillicores is the CPU weight for the dashboard process.
 	CgroupDashboardMillicores = 200
+
+	// CgroupNodeAPIReservedMemory is the hard memory protection for the nodeapi process.
+	CgroupNodeAPIReservedMemory = 16 * 1024 * 1024
+
+	// CgroupNodeAPIMaxMemory is the hard memory limit for the nodeapi process: twice apid's,
+	// because nodeapi also holds a Kubernetes client.
+	CgroupNodeAPIMaxMemory = 256 * 1024 * 1024
+
+	// CgroupNodeAPIMillicores is the CPU weight for the nodeapi process.
+	CgroupNodeAPIMillicores = 500
 
 	// CgroupKubepods is the root cgroup for all pods run by the kubelet.
 	CgroupKubepods = "kubepods"
@@ -1327,6 +1340,9 @@ const (
 
 	// DashboardMaxProcs is the maximum number of GOMAXPROCS for dashboard.
 	DashboardMaxProcs = 2
+
+	// NodeAPIMaxProcs is the maximum number of GOMAXPROCS for nodeapi.
+	NodeAPIMaxProcs = 2
 
 	// APIAuthzRoleMetadataKey is the gRPC metadata key used to submit a role with os:impersonator.
 	APIAuthzRoleMetadataKey = "talos-role"
