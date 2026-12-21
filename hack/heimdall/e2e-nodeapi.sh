@@ -150,6 +150,21 @@ refused "no" kubectl auth can-i create "upgrades.${GROUP}" --as="${READER}"
 refused "is forbidden" kubectl create -f "${WORK}/reset-confirmed.yaml" --dry-run=server --as="${READER}"
 refused "is forbidden" kubectl create -f "${WORK}/reset-confirmed.yaml" --as="${READER}"
 
+# An upgrade to an image that the registry does not have is refused with the error of the node.
+if [[ -n "${NODEAPI_UPGRADE_IMAGE:-}" ]]; then
+  cat > "${WORK}/upgrade-missing.yaml" <<EOF
+apiVersion: ${GROUP}/v1alpha1
+kind: Upgrade
+metadata:
+  generateName: upgrade-
+spec:
+  nodeName: ${WORKER}
+  image: ${NODEAPI_UPGRADE_IMAGE%:*}:does-not-exist
+EOF
+  run cat "${WORK}/upgrade-missing.yaml"
+  refused "refused the upgrade" kubectl create -f "${WORK}/upgrade-missing.yaml"
+fi
+
 # A reboot through the API: the worker comes back with a new boot ID.
 BOOT_ID="$(kubectl get node "${WORKER}" -o jsonpath='{.status.nodeInfo.bootID}')"
 cat > "${WORK}/reboot.yaml" <<EOF
