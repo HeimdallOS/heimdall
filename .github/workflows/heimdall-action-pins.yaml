@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Fails when a workflow pins an action to a commit that the action's
+# repository never published. hack/heimdall/check-action-pins.sh explains
+# why such a pin is dangerous. The weekly run catches a tag or a branch that
+# disappeared after the pin was added.
+name: action-pins
+"on":
+  pull_request:
+    paths:
+      - .github/workflows/**
+      - hack/heimdall/check-action-pins.sh
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/**
+      - hack/heimdall/check-action-pins.sh
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  action-pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: check that pinned actions come from published commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: hack/heimdall/check-action-pins.sh

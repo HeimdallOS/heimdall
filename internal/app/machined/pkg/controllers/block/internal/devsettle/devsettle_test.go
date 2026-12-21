@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -130,6 +131,8 @@ func (fs *fakeSysfs) settler() *devsettle.Settler {
 	}
 }
 
+// The tests run with a fake clock, so that the timing doesn't depend on how busy the machine is.
+//
 // enumerate runs f (which pokes the fake sysfs the way the kernel would) in the background, and
 // makes sure it is done before the test completes.
 func (fs *fakeSysfs) enumerate(f func()) {
@@ -140,6 +143,9 @@ func (fs *fakeSysfs) enumerate(f func()) {
 	go func() {
 		defer close(done)
 
+		// stay between two polls, so that the settler never reads a half-written device
+		time.Sleep(fs.settler().PollInterval / 2)
+
 		f()
 	}()
 }
@@ -147,345 +153,377 @@ func (fs *fakeSysfs) enumerate(f func()) {
 func TestNoAsyncTransports(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	virtio := fs.addVirtioPCIDevice("0000:00:05.0", "0x010000") // virtio-blk
-	fs.addClassDevice(virtio, "block", "vda")
-	fs.addPCIDevice("0000:00:02.0", "0x030000") // VGA
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		virtio := fs.addVirtioPCIDevice("0000:00:05.0", "0x010000") // virtio-blk
+		fs.addClassDevice(virtio, "block", "vda")
+		fs.addPCIDevice("0000:00:02.0", "0x030000") // VGA
 
-	start := time.Now()
+		start := time.Now()
 
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
 
-	// nothing asynchronous in sight: no waiting, not even the quiet period
-	require.Less(t, time.Since(start), 50*time.Millisecond)
+		// nothing asynchronous in sight: no waiting, not even the quiet period
+		require.Less(t, time.Since(start), 50*time.Millisecond)
+	})
 }
 
 func TestUnprobedStorageController(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	fs.addPCIDevice("0000:00:1f.2", "0x010601") // AHCI, the driver is not bound yet, so no SCSI hosts
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		fs.addPCIDevice("0000:00:1f.2", "0x010601") // AHCI, the driver is not bound yet, so no SCSI hosts
 
-	start := time.Now()
+		start := time.Now()
 
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
 
-	// a storage controller without class devices might still be probing: the quiet period applies
-	require.Greater(t, time.Since(start), 200*time.Millisecond)
-	require.Less(t, time.Since(start), time.Second)
+		// a storage controller without class devices might still be probing: the quiet period applies
+		require.GreaterOrEqual(t, time.Since(start), 200*time.Millisecond)
+		require.Less(t, time.Since(start), time.Second)
+	})
 }
 
 func TestWaitForLateNVMeController(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	pci := fs.addPCIDevice("0000:01:00.0", "0x010802")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		pci := fs.addPCIDevice("0000:01:00.0", "0x010802")
 
-	// the NVMe driver probes asynchronously: the controller class device shows up after the settler starts
-	fs.enumerate(func() {
-		time.Sleep(100 * time.Millisecond)
+		// the NVMe driver probes asynchronously: the controller class device shows up after the settler starts
+		fs.enumerate(func() {
+			time.Sleep(100 * time.Millisecond)
 
-		ctrl := fs.addClassDevice(pci, "nvme", "nvme0")
-		fs.setAttr(ctrl, "state", "connecting")
+			ctrl := fs.addClassDevice(pci, "nvme", "nvme0")
+			fs.setAttr(ctrl, "state", "connecting")
 
-		time.Sleep(300 * time.Millisecond)
+			time.Sleep(300 * time.Millisecond)
 
-		fs.setAttr(ctrl, "state", "live")
-		fs.addClassDevice(ctrl, "block", "nvme0n1")
+			fs.setAttr(ctrl, "state", "live")
+			fs.addClassDevice(ctrl, "block", "nvme0n1")
+		})
+
+		start := time.Now()
+
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+
+		require.GreaterOrEqual(t, time.Since(start), 400*time.Millisecond)
+		require.Less(t, time.Since(start), 2*time.Second)
 	})
-
-	start := time.Now()
-
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
-
-	require.Greater(t, time.Since(start), 400*time.Millisecond)
-	require.Less(t, time.Since(start), 2*time.Second)
 }
 
 func TestQuietPeriod(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	ahci := fs.addPCIDevice("0000:00:1f.2", "0x010601")
-	fs.addClassDevice(ahci, "scsi_host", "host0")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		ahci := fs.addPCIDevice("0000:00:1f.2", "0x010601")
+		fs.addClassDevice(ahci, "scsi_host", "host0")
 
-	start := time.Now()
+		start := time.Now()
 
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
 
-	// a SCSI host is scanned asynchronously, so the quiet period applies, but nothing else
-	require.Greater(t, time.Since(start), 200*time.Millisecond)
-	require.Less(t, time.Since(start), time.Second)
+		// a SCSI host is scanned asynchronously, so the quiet period applies, but nothing else
+		require.GreaterOrEqual(t, time.Since(start), 200*time.Millisecond)
+		require.Less(t, time.Since(start), time.Second)
+	})
 }
 
 func TestQuietPeriodRestarts(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	ahci := fs.addPCIDevice("0000:00:1f.2", "0x010601")
-	fs.addClassDevice(ahci, "scsi_host", "host0")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		ahci := fs.addPCIDevice("0000:00:1f.2", "0x010601")
+		fs.addClassDevice(ahci, "scsi_host", "host0")
 
-	// the disks show up one by one while the settler is waiting
-	fs.enumerate(func() {
-		time.Sleep(100 * time.Millisecond)
+		// the disks show up one by one while the settler is waiting
+		fs.enumerate(func() {
+			time.Sleep(100 * time.Millisecond)
 
-		fs.addClassDevice(ahci, "block", "sda")
+			fs.addClassDevice(ahci, "block", "sda")
 
-		time.Sleep(150 * time.Millisecond)
+			time.Sleep(150 * time.Millisecond)
 
-		fs.addClassDevice(ahci, "block", "sdb")
+			fs.addClassDevice(ahci, "block", "sdb")
+		})
+
+		start := time.Now()
+
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+
+		// the quiet period restarts each time a device appears
+		require.GreaterOrEqual(t, time.Since(start), 450*time.Millisecond)
+		require.Less(t, time.Since(start), 2*time.Second)
 	})
-
-	start := time.Now()
-
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
-
-	// the quiet period restarts each time a device appears
-	require.Greater(t, time.Since(start), 450*time.Millisecond)
-	require.Less(t, time.Since(start), 2*time.Second)
 }
 
 func TestWaitForModuleInit(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	raid := fs.addPCIDevice("0000:03:00.0", "0x010400")
-	fs.addClassDevice(raid, "scsi_host", "host0")
-	fs.addModule("megaraid_sas", "coming")
-	fs.addModule("sd_mod", "live")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		raid := fs.addPCIDevice("0000:03:00.0", "0x010400")
+		fs.addClassDevice(raid, "scsi_host", "host0")
+		fs.addModule("megaraid_sas", "coming")
+		fs.addModule("sd_mod", "live")
 
-	// the RAID controller module is initializing its firmware
-	fs.enumerate(func() {
-		time.Sleep(300 * time.Millisecond)
+		// the RAID controller module is initializing its firmware
+		fs.enumerate(func() {
+			time.Sleep(300 * time.Millisecond)
 
-		fs.addModule("megaraid_sas", "live")
+			fs.addModule("megaraid_sas", "live")
+		})
+
+		start := time.Now()
+
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+
+		require.GreaterOrEqual(t, time.Since(start), 300*time.Millisecond)
+		require.Less(t, time.Since(start), 5*time.Second)
 	})
-
-	start := time.Now()
-
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
-
-	require.Greater(t, time.Since(start), 300*time.Millisecond)
-	require.Less(t, time.Since(start), 5*time.Second)
 }
 
 func TestWaitForHostControllerDriver(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	controller := fs.addPCIDevice("0000:04:00.3", "0x0c0330")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		controller := fs.addPCIDevice("0000:04:00.3", "0x0c0330")
 
-	// the xHCI module is loaded (and the root hub registered) only after the settler starts waiting
-	fs.enumerate(func() {
-		time.Sleep(300 * time.Millisecond)
+		// the xHCI module is loaded (and the root hub registered) only after the settler starts waiting
+		fs.enumerate(func() {
+			time.Sleep(300 * time.Millisecond)
 
-		fs.bindDriver(controller, "xhci_hcd")
-		fs.addUSBDevice(controller, "usb1")
+			fs.bindDriver(controller, "xhci_hcd")
+			fs.addUSBDevice(controller, "usb1")
+		})
+
+		start := time.Now()
+
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+
+		require.GreaterOrEqual(t, time.Since(start), 300*time.Millisecond)
+		require.Less(t, time.Since(start), 5*time.Second)
 	})
-
-	start := time.Now()
-
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
-
-	require.Greater(t, time.Since(start), 300*time.Millisecond)
-	require.Less(t, time.Since(start), 5*time.Second)
 }
 
 func TestWaitForMassStorage(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	controller := fs.addPCIDevice("0000:04:00.3", "0x0c0330")
-	fs.bindDriver(controller, "xhci_hcd")
-	rootHub := fs.addUSBDevice(controller, "usb1")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		controller := fs.addPCIDevice("0000:04:00.3", "0x0c0330")
+		fs.bindDriver(controller, "xhci_hcd")
+		rootHub := fs.addUSBDevice(controller, "usb1")
 
-	// the USB disk is enumerated, then usb-storage binds to it, then the SCSI scan creates the block device
-	fs.enumerate(func() {
-		time.Sleep(50 * time.Millisecond)
+		// the USB disk is enumerated, then usb-storage binds to it, then the SCSI scan creates the block device
+		fs.enumerate(func() {
+			time.Sleep(50 * time.Millisecond)
 
-		device := fs.addUSBDevice(rootHub, "1-1")
-		iface := fs.addUSBDevice(device, "1-1:1.0")
-		fs.setAttr(iface, "bInterfaceClass", "08")
+			device := fs.addUSBDevice(rootHub, "1-1")
+			iface := fs.addUSBDevice(device, "1-1:1.0")
+			fs.setAttr(iface, "bInterfaceClass", "08")
 
-		time.Sleep(100 * time.Millisecond)
+			time.Sleep(100 * time.Millisecond)
 
-		fs.bindDriver(iface, "usb-storage")
+			fs.bindDriver(iface, "usb-storage")
 
-		time.Sleep(300 * time.Millisecond)
+			time.Sleep(300 * time.Millisecond)
 
-		fs.addBlockDevice(iface, "sda")
+			fs.addBlockDevice(iface, "sda")
+		})
+
+		start := time.Now()
+
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+
+		// must not return before the block device shows up
+		require.GreaterOrEqual(t, time.Since(start), 450*time.Millisecond)
+		require.Less(t, time.Since(start), 5*time.Second)
 	})
-
-	start := time.Now()
-
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
-
-	// must not return before the block device shows up
-	require.Greater(t, time.Since(start), 450*time.Millisecond)
-	require.Less(t, time.Since(start), 5*time.Second)
 }
 
 func TestWaitForMMCCard(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	sdhci := filepath.Join(fs.root, "devices", "platform", "1000fff000.mmc")
-	host := fs.addClassDevice(sdhci, "mmc_host", "mmc0")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		sdhci := filepath.Join(fs.root, "devices", "platform", "1000fff000.mmc")
+		host := fs.addClassDevice(sdhci, "mmc_host", "mmc0")
 
-	// the SD card takes a while to initialize, then the block device shows up
-	fs.enumerate(func() {
-		time.Sleep(400 * time.Millisecond)
+		// the SD card takes a while to initialize, then the block device shows up
+		fs.enumerate(func() {
+			time.Sleep(400 * time.Millisecond)
 
-		card := fs.addMMCCard(host, "mmc0:aaaa")
+			card := fs.addMMCCard(host, "mmc0:aaaa")
 
-		time.Sleep(50 * time.Millisecond)
+			time.Sleep(50 * time.Millisecond)
 
-		fs.addClassDevice(card, "block", "mmcblk0")
+			fs.addClassDevice(card, "block", "mmcblk0")
+		})
+
+		start := time.Now()
+
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+
+		// must not return before the card shows up
+		require.GreaterOrEqual(t, time.Since(start), 450*time.Millisecond)
+		require.Less(t, time.Since(start), 2*time.Second)
 	})
-
-	start := time.Now()
-
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
-
-	// must not return before the card shows up
-	require.Greater(t, time.Since(start), 450*time.Millisecond)
-	require.Less(t, time.Since(start), 2*time.Second)
 }
 
 func TestMMCEmptySlot(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	sdhci := filepath.Join(fs.root, "devices", "platform", "1000fff000.mmc")
-	fs.addClassDevice(sdhci, "mmc_host", "mmc0")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		sdhci := filepath.Join(fs.root, "devices", "platform", "1000fff000.mmc")
+		fs.addClassDevice(sdhci, "mmc_host", "mmc0")
 
-	// no card ever shows up: the empty slot is given up on after MMCCardTimeout, not the full Timeout
-	settler := fs.settler()
-	settler.MMCCardTimeout = 300 * time.Millisecond
+		// no card ever shows up: the empty slot is given up on after MMCCardTimeout, not the full Timeout
+		settler := fs.settler()
+		settler.MMCCardTimeout = 300 * time.Millisecond
 
-	start := time.Now()
+		start := time.Now()
 
-	require.NoError(t, settler.Wait(context.Background(), zaptest.NewLogger(t)))
+		require.NoError(t, settler.Wait(context.Background(), zaptest.NewLogger(t)))
 
-	require.Greater(t, time.Since(start), 300*time.Millisecond)
-	require.Less(t, time.Since(start), 2*time.Second)
+		require.GreaterOrEqual(t, time.Since(start), 300*time.Millisecond)
+		require.Less(t, time.Since(start), 2*time.Second)
+	})
 }
 
 func TestMultipleEmptyMMCSlots(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
 
-	for i := range 4 {
-		sdhci := filepath.Join(fs.root, "devices", "platform", fmt.Sprintf("%d.mmc", i))
-		fs.addClassDevice(sdhci, "mmc_host", fmt.Sprintf("mmc%d", i))
-	}
+		for i := range 4 {
+			sdhci := filepath.Join(fs.root, "devices", "platform", fmt.Sprintf("%d.mmc", i))
+			fs.addClassDevice(sdhci, "mmc_host", fmt.Sprintf("mmc%d", i))
+		}
 
-	// the empty slots are given up on concurrently, not one after another
-	settler := fs.settler()
-	settler.MMCCardTimeout = 300 * time.Millisecond
+		// the empty slots are given up on concurrently, not one after another
+		settler := fs.settler()
+		settler.MMCCardTimeout = 300 * time.Millisecond
 
-	start := time.Now()
+		start := time.Now()
 
-	require.NoError(t, settler.Wait(context.Background(), zaptest.NewLogger(t)))
+		require.NoError(t, settler.Wait(context.Background(), zaptest.NewLogger(t)))
 
-	require.Greater(t, time.Since(start), 300*time.Millisecond)
-	require.Less(t, time.Since(start), time.Second)
+		require.GreaterOrEqual(t, time.Since(start), 300*time.Millisecond)
+		require.Less(t, time.Since(start), time.Second)
+	})
 }
 
 func TestWaitForNVMe(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	pci := fs.addPCIDevice("0000:01:00.0", "0x010802")
-	ctrl := fs.addClassDevice(pci, "nvme", "nvme0")
-	fs.setAttr(ctrl, "state", "connecting")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		pci := fs.addPCIDevice("0000:01:00.0", "0x010802")
+		ctrl := fs.addClassDevice(pci, "nvme", "nvme0")
+		fs.setAttr(ctrl, "state", "connecting")
 
-	// the controller goes live, then the namespace is scanned
-	fs.enumerate(func() {
-		time.Sleep(300 * time.Millisecond)
+		// the controller goes live, then the namespace is scanned
+		fs.enumerate(func() {
+			time.Sleep(300 * time.Millisecond)
 
-		fs.setAttr(ctrl, "state", "live")
+			fs.setAttr(ctrl, "state", "live")
 
-		time.Sleep(50 * time.Millisecond)
+			time.Sleep(50 * time.Millisecond)
 
-		fs.addClassDevice(ctrl, "block", "nvme0n1")
+			fs.addClassDevice(ctrl, "block", "nvme0n1")
+		})
+
+		start := time.Now()
+
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+
+		require.GreaterOrEqual(t, time.Since(start), 350*time.Millisecond)
+		require.Less(t, time.Since(start), 2*time.Second)
 	})
-
-	start := time.Now()
-
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
-
-	require.Greater(t, time.Since(start), 350*time.Millisecond)
-	require.Less(t, time.Since(start), 2*time.Second)
 }
 
 func TestDeadNVMe(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	pci := fs.addPCIDevice("0000:01:00.0", "0x010802")
-	ctrl := fs.addClassDevice(pci, "nvme", "nvme0")
-	fs.setAttr(ctrl, "state", "dead")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		pci := fs.addPCIDevice("0000:01:00.0", "0x010802")
+		ctrl := fs.addClassDevice(pci, "nvme", "nvme0")
+		fs.setAttr(ctrl, "state", "dead")
 
-	start := time.Now()
+		start := time.Now()
 
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
 
-	// a dead controller is not waited for: only the quiet period
-	require.Less(t, time.Since(start), time.Second)
+		// a dead controller is not waited for: only the quiet period
+		require.Less(t, time.Since(start), time.Second)
+	})
 }
 
 func TestTimeout(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	controller := fs.addPCIDevice("0000:04:00.3", "0x0c0330")
-	fs.bindDriver(controller, "xhci_hcd")
-	rootHub := fs.addUSBDevice(controller, "usb1")
-	device := fs.addUSBDevice(rootHub, "1-1")
-	iface := fs.addUSBDevice(device, "1-1:1.0")
-	fs.setAttr(iface, "bInterfaceClass", "08")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		controller := fs.addPCIDevice("0000:04:00.3", "0x0c0330")
+		fs.bindDriver(controller, "xhci_hcd")
+		rootHub := fs.addUSBDevice(controller, "usb1")
+		device := fs.addUSBDevice(rootHub, "1-1")
+		iface := fs.addUSBDevice(device, "1-1:1.0")
+		fs.setAttr(iface, "bInterfaceClass", "08")
 
-	// the block device never shows up: the settler gives up instead of holding the boot forever
-	settler := fs.settler()
-	settler.Timeout = 300 * time.Millisecond
+		// the block device never shows up: the settler gives up instead of holding the boot forever
+		settler := fs.settler()
+		settler.Timeout = 300 * time.Millisecond
 
-	start := time.Now()
+		start := time.Now()
 
-	require.NoError(t, settler.Wait(context.Background(), zaptest.NewLogger(t)))
+		require.NoError(t, settler.Wait(context.Background(), zaptest.NewLogger(t)))
 
-	require.Greater(t, time.Since(start), 300*time.Millisecond)
-	require.Less(t, time.Since(start), 5*time.Second)
+		require.GreaterOrEqual(t, time.Since(start), 300*time.Millisecond)
+		require.Less(t, time.Since(start), 5*time.Second)
+	})
 }
 
 func TestIgnoresNonStorageInterfaces(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	controller := fs.addPCIDevice("0000:04:00.3", "0x0c0330")
-	fs.bindDriver(controller, "xhci_hcd")
-	rootHub := fs.addUSBDevice(controller, "usb1")
-	device := fs.addUSBDevice(rootHub, "1-1")
-	iface := fs.addUSBDevice(device, "1-1:1.0")
-	fs.setAttr(iface, "bInterfaceClass", "03") // HID, no block device expected, no driver bound either
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		controller := fs.addPCIDevice("0000:04:00.3", "0x0c0330")
+		fs.bindDriver(controller, "xhci_hcd")
+		rootHub := fs.addUSBDevice(controller, "usb1")
+		device := fs.addUSBDevice(rootHub, "1-1")
+		iface := fs.addUSBDevice(device, "1-1:1.0")
+		fs.setAttr(iface, "bInterfaceClass", "03") // HID, no block device expected, no driver bound either
 
-	start := time.Now()
+		start := time.Now()
 
-	require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
+		require.NoError(t, fs.settler().Wait(context.Background(), zaptest.NewLogger(t)))
 
-	// only the quiet period, no timeout
-	require.Less(t, time.Since(start), time.Second)
+		// only the quiet period, no timeout
+		require.Less(t, time.Since(start), time.Second)
+	})
 }
 
 func TestContextCanceled(t *testing.T) {
 	t.Parallel()
 
-	fs := newFakeSysfs(t)
-	fs.addPCIDevice("0000:04:00.3", "0x0c0330")
+	synctest.Test(t, func(t *testing.T) {
+		fs := newFakeSysfs(t)
+		fs.addPCIDevice("0000:04:00.3", "0x0c0330")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
 
-	require.ErrorIs(t, fs.settler().Wait(ctx, zaptest.NewLogger(t)), context.DeadlineExceeded)
+		require.ErrorIs(t, fs.settler().Wait(ctx, zaptest.NewLogger(t)), context.DeadlineExceeded)
+	})
 }

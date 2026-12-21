@@ -337,9 +337,9 @@ func (suite *ManagerSuite) TestReconcile() {
 			asrt.Equal(nethelpers.ChainPriorityFilter, spec.Priority)
 			asrt.Equal(nethelpers.VerdictAccept, spec.Policy)
 
-			asrt.Len(spec.Rules, 5)
+			asrt.Len(spec.Rules, 7)
 
-			if len(spec.Rules) != 5 {
+			if len(spec.Rules) != 7 {
 				return
 			}
 
@@ -384,6 +384,31 @@ func (suite *ManagerSuite) TestReconcile() {
 				spec.Rules[2],
 			)
 
+			// the in-cluster discovery service stays outside KubeSpan in both directions
+			discoveryPort := []network.PortRange{{Lo: constants.DiscoveryServicePort, Hi: constants.DiscoveryServicePort}}
+
+			asrt.Equal(
+				network.NfTablesRule{
+					MatchLayer4: &network.NfTablesLayer4Match{
+						Protocol:             nethelpers.ProtocolTCP,
+						MatchDestinationPort: &network.NfTablesPortMatch{Ranges: discoveryPort},
+					},
+					Verdict: new(nethelpers.VerdictAccept),
+				},
+				spec.Rules[3],
+			)
+
+			asrt.Equal(
+				network.NfTablesRule{
+					MatchLayer4: &network.NfTablesLayer4Match{
+						Protocol:        nethelpers.ProtocolTCP,
+						MatchSourcePort: &network.NfTablesPortMatch{Ranges: discoveryPort},
+					},
+					Verdict: new(nethelpers.VerdictAccept),
+				},
+				spec.Rules[4],
+			)
+
 			asrt.Equal(
 				network.NfTablesRule{
 					MatchDestinationAddress: &network.NfTablesAddressMatch{
@@ -397,7 +422,7 @@ func (suite *ManagerSuite) TestReconcile() {
 						MTU: uint16(cfg.TypedSpec().MTU),
 					},
 				},
-				spec.Rules[3],
+				spec.Rules[5],
 			)
 
 			asrt.Equal(
@@ -415,7 +440,7 @@ func (suite *ManagerSuite) TestReconcile() {
 					},
 					Verdict: new(nethelpers.VerdictAccept),
 				},
-				spec.Rules[4],
+				spec.Rules[6],
 			)
 		},
 	)

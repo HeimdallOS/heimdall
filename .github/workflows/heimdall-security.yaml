@@ -21,18 +21,20 @@ jobs:
     continue-on-error: true
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           # The images are built with the Go release in the TOOLS image, not the
           # minimum version in go.mod; scan the standard library of that release.
           go-version: "1.27.5"
       - name: find vulnerable code paths
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
+          # govulncheck v1.11.0, pinned by commit. It downloads the vulnerability
+          # database when it runs, so the pin only fixes the checker itself.
+          go install golang.org/x/vuln/cmd/govulncheck@039e9e7ff8de846d324f0c5d818718b35cb10194
           "$(go env GOPATH)/bin/govulncheck" ./...
   osv-scanner:
     runs-on: ubuntu-latest
@@ -42,7 +44,7 @@ jobs:
       security-events: write
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: scan dependencies
@@ -56,7 +58,7 @@ jobs:
           ./osv-scanner scan source --config osv-scanner.toml --no-call-analysis=go --recursive .
       - name: upload results
         if: always() && github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         with:
           sarif_file: osv.sarif
           category: osv-scanner
@@ -69,19 +71,19 @@ jobs:
       security-events: write
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
       - name: initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         with:
           languages: go
           build-mode: autobuild
       - name: analyze
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         with:
           category: codeql-go

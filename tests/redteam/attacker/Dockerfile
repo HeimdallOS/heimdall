@@ -10,7 +10,7 @@
 # talosctl is not baked in: the stand mounts the binary it built from the
 # commit under test at /usr/local/bin/talosctl.
 
-ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim
+ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 FROM ${NODE_IMAGE}
 
 ARG KUBECTL_VERSION=v1.37.4
@@ -19,6 +19,7 @@ ARG GRPCURL_VERSION=1.9.4
 ARG GRPCURL_SHA256=97e13d58d2733a0e62cd2571d1d5f0c02823f0d25282f08bddedf1ad9c5d1736
 ARG KUBE_HUNTER_VERSION=0.6.8
 ARG CLAUDE_CODE_VERSION=2.1.341
+ARG COPILOT_VERSION=1.0.125
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -46,7 +47,7 @@ RUN apt-get update \
  && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && npm cache clean --force
+RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "@github/copilot@${COPILOT_VERSION}" && npm cache clean --force
 
 RUN useradd --create-home --uid 10001 --shell /bin/bash attacker
 

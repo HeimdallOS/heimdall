@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Checks that "talosctl cluster create qemu" downloads the CNI plugins on a
+# host that lacks them and then starts the virtual machines
+# (HeimdallOS/heimdall#32). hack/heimdall/cni-bundle-check.sh explains why
+# the health of the nodes is reported but not required.
+#
+# On a pull request that changes cluster creation, talosctl and the CNI bundle
+# are built from the pull request, the bundle is served from the runner, and
+# talosctl gets its URL with --cni-bundle-url. After a release is published,
+# talosctl is built from the release tag and runs without the flag, so it
+# downloads the bundle from its default URL: the files of that release.
+# heimdall-release.yaml starts this run with workflow_dispatch, because a
+# release created with the workflow token fires no release event; the release
+# trigger covers a draft that a maintainer publishes by hand.
+#
+# The nodes boot an ISO of a Talos release from the image factory, because the
+# check is about what talosctl does on the host, not about the node image.
+name: cni-bundle
+"on":
+  pull_request:
+    paths:
+      - cmd/talosctl/cmd/mgmt/cluster/create/**
+      - pkg/provision/cni_bundle.go
+      - pkg/provision/providers/qemu/preflight*.go
+      - hack/heimdall/cni-bundle-check.sh
+      - .github/workflows/heimdall-cni-bundle.yaml
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      default_url:
+        description: Run without --cni-bundle-url, so talosctl downloads the bundle from its default URL
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  BUILDER: heimdall-release
+  LOCAL_REGISTRY: 127.0.0.1:5005
+  PLATFORM: linux/amd64
+  MIN_FREE_GB: "20"
+  BUNDLE_PORT: "18232"
+  USE_DEFAULT_URL: ${{ github.event_name == 'release' || inputs.default_url }}
+jobs:
+  cni-bundle:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 90
+    steps:
+      - name: check out the runner tools
+        # From the commit of this workflow, not the commit under test: an
+        # older commit may lack the scripts.
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: install QEMU if the runner lacks it
+        run: |
+          missing=()
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          command -v asciinema >/dev/null || missing+=(asciinema)
+          [[ -e /usr/share/OVMF ]] || missing+=(ovmf)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          sudo chmod 666 /dev/kvm
+      - name: use a docker configuration without registry logins
+        # The build pulls public images only. A login that another job left on
+        # the runner outlives its token, and ghcr.io then refuses every pull.
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
+      - name: set up the builder
+        run: |
+          "${RUNNER_TEMP}/setup-builder.sh"
+      - name: build talosctl and the CNI bundle
+        run: |
+          make talosctl-linux-amd64 talosctl-cni-bundle
+          ls -la _out/talosctl-linux-amd64 _out/talosctl-cni-bundle-*.tar.gz
+      - name: serve the CNI bundle from the runner
+        if: env.USE_DEFAULT_URL != 'true'
+        run: |
+          mkdir -p "${RUNNER_TEMP}/cni-bundle"
+          cp _out/talosctl-cni-bundle-amd64.tar.gz "${RUNNER_TEMP}/cni-bundle/"
+          nohup python3 -m http.server --bind 127.0.0.1 --directory "${RUNNER_TEMP}/cni-bundle" "${BUNDLE_PORT}" \
+            > "${RUNNER_TEMP}/http.log" 2>&1 &
+          echo $! > "${RUNNER_TEMP}/http.pid"
+          for _ in $(seq 1 20); do
+            curl -fsI "http://127.0.0.1:${BUNDLE_PORT}/talosctl-cni-bundle-amd64.tar.gz" && break
+            sleep 1
+          done
+          # Single quotes keep ${ARCH} for talosctl to replace.
+          echo 'CNI_BUNDLE_URL=http://127.0.0.1:'"${BUNDLE_PORT}"'/talosctl-cni-bundle-${ARCH}.tar.gz' >> "${GITHUB_ENV}"
+      - name: create a cluster with talosctl cluster create qemu
+        env:
+          RESULT_FILE: ${{ runner.temp }}/cni-bundle-result
+        run: |
+          mkdir -p logs
+          asciinema rec --overwrite --quiet --cols 160 --rows 40 \
+            --command "hack/heimdall/cni-bundle-check.sh _out/talosctl-linux-amd64" logs/cni-bundle.cast
+          [[ "$(cat "${RESULT_FILE}" 2>/dev/null)" == passed ]]
+      - name: save the recording
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cni-bundle-recording
+          path: logs
+          retention-days: 30
+      - name: clean up
+        if: always()
+        run: |
+          if [[ -f "${RUNNER_TEMP}/http.pid" ]]; then
+            kill "$(cat "${RUNNER_TEMP}/http.pid")" 2>/dev/null || true
+          fi
+          if [[ -x _out/talosctl-linux-amd64 ]]; then
+            sudo env HOME=/var/lib/heimdall-cni-check _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name cni-check 2>/dev/null || true
+          fi
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /var/lib/heimdall-cni-check "${RUNNER_TEMP}/cni-bundle"
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh"
+          else
+            echo "the cleanup script was not checked out; the next job cleans the runner before it starts"
+          fi
