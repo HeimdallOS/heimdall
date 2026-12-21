@@ -12,8 +12,8 @@
 # need, and "fat" (tag vX.Y.Z-fat) that adds clients for Ceph, CIFS, GlusterFS
 # and other storage.
 
-ARG BASE_IMAGE=registry.k8s.io/build-image/debian-base:bookworm-v1.0.9
-ARG ALPINE_IMAGE=alpine:3.22
+ARG BASE_IMAGE=registry.k8s.io/build-image/debian-base:bookworm-v1.0.9@sha256:628de94e72732b63ddd84a79f961ef1045779bb83edd170e8306f4ba28a511e4
+ARG ALPINE_IMAGE=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 ARG SLIM_PACKAGES="ca-certificates libcap2 iptables nftables nfs-common util-linux"
 ARG FAT_PACKAGES="bash ceph-common cifs-utils e2fsprogs ethtool glusterfs-client iproute2 jq procps socat ucf udev xfsprogs"
 

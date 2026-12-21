@@ -135,7 +135,7 @@ talosctl cluster create dev [flags]
       --bad-rtc[=true|false]                          launch VM with bad RTC state
       --cidr string                                   CIDR of the cluster network (IPv4, ULA network for IPv6 is derived in automated way) (default "10.5.0.0/24")
       --cni-bin-path strings                          search path for CNI binaries (default [/home/user/.talos/cni/bin])
-      --cni-bundle-url string                         URL to download CNI bundle from (default "https://github.com/siderolabs/talos/releases/download/v1.15.0-beta.1/talosctl-cni-bundle-${ARCH}.tar.gz")
+      --cni-bundle-url string                         URL or path of the CNI bundle to download when the CNI plugins are missing (${ARCH} is replaced with the host architecture) (default "https://github.com/HeimdallOS/heimdall/releases/latest/download/talosctl-cni-bundle-${ARCH}.tar.gz")
       --cni-cache-dir string                          CNI cache directory path (default "/home/user/.talos/cni/cache")
       --cni-conf-dir string                           CNI config directory path (default "/home/user/.talos/cni/conf.d")
       --config-injection-method string                a method to inject machine config: default is HTTP server, 'metal-iso' to mount an ISO
@@ -241,7 +241,7 @@ talosctl cluster create dev [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -283,7 +283,7 @@ talosctl cluster create docker [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -319,6 +319,7 @@ talosctl cluster create qemu [flags]
 
 ```
       --cidr string                              CIDR of the cluster network (default "10.5.0.0/24")
+      --cni-bundle-url string                    URL or path of the CNI bundle to download when the CNI plugins are missing (${ARCH} is replaced with the host architecture) (default "https://github.com/HeimdallOS/heimdall/releases/latest/download/talosctl-cni-bundle-${ARCH}.tar.gz")
       --config-patch stringArray                 patch generated machineconfigs (applied to all node types), use @file to read a patch from file
       --config-patch-controlplanes stringArray   patch generated machineconfigs (applied to 'controlplane' type)
       --config-patch-workers stringArray         patch generated machineconfigs (applied to 'worker' type)
@@ -344,7 +345,7 @@ talosctl cluster create qemu [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -373,7 +374,7 @@ talosctl cluster destroy [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -408,7 +409,7 @@ talosctl cluster logs [machine] [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -442,7 +443,7 @@ talosctl cluster reboot [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -469,7 +470,7 @@ talosctl cluster show [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -503,7 +504,7 @@ talosctl cluster sync [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -520,7 +521,7 @@ A collection of commands for managing local docker-based or QEMU-based clusters
 
 ```
   -h, --help[=true|false]        help for cluster
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```

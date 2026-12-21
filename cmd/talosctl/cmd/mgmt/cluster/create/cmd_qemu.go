@@ -43,6 +43,7 @@ func init() {
 		qemu.StringVar(&presetOptions.imageFactoryURL, "image-factory-url", constants.ImageFactoryURL, "Image Factory url")
 		qemu.StringVar(&presetOptions.imageFactoryAuth, "image-factory-auth", "", "username:password for authenticating with the Image Factory")
 		qemu.StringSliceVar(&presetOptions.presets, "presets", []string{preset.ISO{}.Name()}, "list of presets to apply")
+		addCNIBundleURLFlag(qemu, &qOps.CniBundleURL)
 
 		return qemu
 	}
@@ -78,6 +79,8 @@ func init() {
 	createQemuCmd.Flags().AddFlagSet(commonFlags)
 	createQemuCmd.Flags().AddFlagSet(getQemuFlags())
 	addOmniJoinTokenFlag(createQemuCmd, &cOps.OmniAPIEndpoint, configPatchFlagName, configPatchWorkerFlagName, configPatchControlPlaneFlagName)
+	// The QEMU provisioner on macOS does not use CNI plugins.
+	hideUnimplementedQemuFlags(createQemuCmd, []string{cniBundleURLFlagName})
 
 	createCmd.AddCommand(createQemuCmd)
 }

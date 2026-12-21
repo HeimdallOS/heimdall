@@ -43,7 +43,7 @@ jobs:
           path: scorecard.sarif
           retention-days: 30
       - name: upload code scanning results
-        uses: github/codeql-action/upload-sarif@61cd654b0ac758aa1152c5dc14394473d3a4dce9 # v3
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: scorecard.sarif
           category: openssf-scorecard

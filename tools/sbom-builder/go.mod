@@ -309,3 +309,7 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.1 // indirect
 )
+
+// github.com/blakesmith/ar has no fixed release for GO-2026-6905; the HeimdallOS fork
+// rejects negative member sizes. Drop this when upstream ships a fix.
+replace github.com/blakesmith/ar => github.com/HeimdallOS/ar v0.1.0

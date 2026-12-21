@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/cosi-project/runtime/pkg/resource"
@@ -75,46 +76,48 @@ func TestTeardownContainerLifecycleRecordsDeadline(t *testing.T) {
 		{name: "taking over", timeout: 10 * time.Minute, existingDeadline: time.Now().Add(time.Minute).Truncate(time.Second)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), test.timeout)
-			t.Cleanup(cancel)
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(t.Context(), test.timeout)
+				t.Cleanup(cancel)
 
-			runtimeState, err := v1alpha1.NewState()
-			require.NoError(t, err)
-
-			resources := runtimeState.V1Alpha2().Resources()
-			lifecycle := containersres.NewContainerLifecycle(containersres.NamespaceName, containersres.ContainerLifecycleID)
-			lifecycle.TypedSpec().ShutdownDeadline = test.existingDeadline
-
-			require.NoError(t, resources.Create(ctx, lifecycle))
-			require.NoError(t, resources.AddFinalizer(ctx, lifecycle.Metadata(), "runtime-controller"))
-
-			if !test.existingDeadline.IsZero() {
-				_, err = resources.Teardown(ctx, lifecycle.Metadata())
+				runtimeState, err := v1alpha1.NewState()
 				require.NoError(t, err)
-			}
 
-			deadlinesC := watchShutdownDeadlines(ctx, t, resources, lifecycle.Metadata())
+				resources := runtimeState.V1Alpha2().Resources()
+				lifecycle := containersres.NewContainerLifecycle(containersres.NamespaceName, containersres.ContainerLifecycleID)
+				lifecycle.TypedSpec().ShutdownDeadline = test.existingDeadline
 
-			start := time.Now()
+				require.NoError(t, resources.Create(ctx, lifecycle))
+				require.NoError(t, resources.AddFinalizer(ctx, lifecycle.Metadata(), "runtime-controller"))
 
-			task, _ := v1alpha1.TeardownContainerLifecycle(runtime.SequenceReboot, nil)
-			require.NoError(t, task(ctx, log.New(io.Discard, "", 0), v1alpha1.NewRuntime(runtimeState, nil, nil)))
-
-			deadlines := <-deadlinesC
-			require.NotEmpty(t, deadlines)
-
-			if test.existingDeadline.IsZero() {
-				timeout := min(test.timeout, constants.ContainerShutdownTimeout)
-
-				assert.WithinRange(t, deadlines[len(deadlines)-1], start.Add(timeout-time.Second), time.Now().Add(timeout))
-			} else {
-				for _, deadline := range deadlines {
-					assert.True(t, deadline.Equal(test.existingDeadline), "deadline %s, expected %s", deadline, test.existingDeadline)
+				if !test.existingDeadline.IsZero() {
+					_, err = resources.Teardown(ctx, lifecycle.Metadata())
+					require.NoError(t, err)
 				}
-			}
 
-			_, err = safe.StateGet[*containersres.ContainerLifecycle](ctx, resources, lifecycle.Metadata())
-			require.True(t, state.IsNotFoundError(err))
+				deadlinesC := watchShutdownDeadlines(ctx, t, resources, lifecycle.Metadata())
+
+				start := time.Now()
+
+				task, _ := v1alpha1.TeardownContainerLifecycle(runtime.SequenceReboot, nil)
+				require.NoError(t, task(ctx, log.New(io.Discard, "", 0), v1alpha1.NewRuntime(runtimeState, nil, nil)))
+
+				deadlines := <-deadlinesC
+				require.NotEmpty(t, deadlines)
+
+				if test.existingDeadline.IsZero() {
+					timeout := min(test.timeout, constants.ContainerShutdownTimeout)
+
+					assert.WithinRange(t, deadlines[len(deadlines)-1], start.Add(timeout-time.Second), time.Now().Add(timeout))
+				} else {
+					for _, deadline := range deadlines {
+						assert.True(t, deadline.Equal(test.existingDeadline), "deadline %s, expected %s", deadline, test.existingDeadline)
+					}
+				}
+
+				_, err = safe.StateGet[*containersres.ContainerLifecycle](ctx, resources, lifecycle.Metadata())
+				require.True(t, state.IsNotFoundError(err))
+			})
 		})
 	}
 }

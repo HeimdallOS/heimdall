@@ -47,6 +47,8 @@ HeimdallOS ${VERSION} is built from commit \`${COMMIT:0:12}\`. HeimdallOS is a c
 
 Download \`talosctl\` for your system from the files of this release (\`talosctl-linux-amd64\`, \`talosctl-linux-arm64\`, \`talosctl-darwin-amd64\` or \`talosctl-darwin-arm64\`). It shows what \`reset\` and \`wipe\` will erase, asks you to confirm, and refuses a reset that would leave etcd without quorum. \`talosctl\` ${COMPAT} from the Talos Linux releases also works, because the API is the same.
 
+\`talosctl-cni-bundle-amd64.tar.gz\` and \`talosctl-cni-bundle-arm64.tar.gz\` hold the CNI plugins that \`talosctl cluster create qemu\` downloads when it starts a local test cluster on a host that lacks them.
+
 \`heimdall-patches-${VERSION}.tar.gz\` holds this release as a series of patches for Talos Linux, for those who build their own Talos with some or all HeimdallOS changes.
 
 To install a new node, boot it from \`metal-amd64.iso\` or write \`metal-amd64.raw.zst\` to its disk, then apply a machine configuration that sets the installer image:
