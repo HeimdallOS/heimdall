@@ -32,10 +32,16 @@ kubectl() {
   "${KUBECTL}" "$@"
 }
 
-# show prints a command as a prompt line, then runs it.
+# show prints a command as a prompt line, then runs it. The command is printed as it is
+# written, with its quotes, so that a reader can copy it.
 show() {
-  printf '\n$ %s\n' "$*"
-  "$@"
+  printf '\n$ %s\n' "$1"
+  eval "$1"
+}
+
+# ready_of prints whether the node reports itself ready through the node API.
+ready_of() {
+  kubectl get nodeinfo "$1" -o jsonpath='{.status.ready}' 2>/dev/null || true
 }
 
 # version_of prints the version a node reports through the node API, or nothing while the API
@@ -44,10 +50,11 @@ version_of() {
   kubectl get nodeinfo "$1" -o jsonpath='{.status.version}' 2>/dev/null || true
 }
 
-# upgrade creates an Upgrade for the node and waits until the node reports the new version and
-# Kubernetes reports it ready.
+# upgrade creates an Upgrade for the node, saved under a file name with the role of the node,
+# and waits until the node reports the new version and Kubernetes reports it ready. For the
+# worker it first shows what a server-side dry run returns.
 upgrade() {
-  local node="$1" file="${WORK}/upgrade-$1.yaml" current=""
+  local node="$1" file="upgrade-$2.yaml" current=""
 
   cat > "${file}" <<EOF
 apiVersion: ${GROUP}/v1alpha1
@@ -59,8 +66,13 @@ spec:
   image: ${IMAGE}
 EOF
 
-  show cat "${file}"
-  show kubectl create -f "${file}" -o jsonpath='{.metadata.name} {.status.phase}: {.status.message}{"\n"}' ||
+  show "cat ${file}"
+
+  if [[ "$2" == worker ]]; then
+    show "kubectl create -f ${file} --dry-run=server -o yaml" || fail "the dry run of the Upgrade of ${node} was refused"
+  fi
+
+  show "kubectl create -f ${file} -o jsonpath='{.metadata.name} {.status.phase}: {.status.message}{\"\\n\"}'" ||
     fail "the Upgrade of ${node} was not accepted"
 
   printf '\n# waiting for %s to report %s\n' "${node}" "${VERSION}"
@@ -75,30 +87,40 @@ EOF
 
   kubectl wait --for=condition=Ready "node/${node}" --timeout=600s >/dev/null ||
     fail "node ${node} is not ready after the upgrade"
+
+  for _ in $(seq 1 60); do
+    [[ "$(ready_of "${node}")" == true ]] && return
+    sleep 5
+  done
+
+  fail "node ${node} does not report itself ready after the upgrade"
 }
+
+cd "${WORK}"
 
 CONTROLPLANE="$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].metadata.name}')"
 WORKER="$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].metadata.name}')"
 
-show kubectl get nodeinfos
+show "kubectl get nodeinfos"
 
 for node in "${WORKER}" "${CONTROLPLANE}"; do
   [[ "$(version_of "${node}")" != "${VERSION}" ]] || fail "node ${node} already runs ${VERSION}, so an upgrade would show nothing"
 done
 
-upgrade "${WORKER}"
-show kubectl get nodeinfos
+upgrade "${WORKER}" worker
+show "kubectl get nodeinfos"
 
-upgrade "${CONTROLPLANE}"
+upgrade "${CONTROLPLANE}" controlplane
 
 # the API service comes back with kube-apiserver on the upgraded control plane node
 kubectl wait --for=condition=Available "apiservice/v1alpha1.${GROUP}" --timeout=600s >/dev/null
-show kubectl get nodeinfos
+show "kubectl get nodeinfos"
 
 for node in "${WORKER}" "${CONTROLPLANE}"; do
   [[ "$(version_of "${node}")" == "${VERSION}" ]] || fail "node ${node} does not report ${VERSION} at the end"
 done
 
+cd /
 rm -rf "${WORK}"
 echo PASS > "${RESULT}"
 printf '\ne2e-nodeapi-upgrade: PASS\n'
