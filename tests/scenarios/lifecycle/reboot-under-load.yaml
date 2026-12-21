@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: lifecycle.reboot-under-load
+title: Reboot every node in turn while the workloads run
+covers:
+  - api.machine.MachineService.Reboot
+  - talosctl.reboot
+  - talosctl.reboot.--drain
+  - talosctl.reboot.--wait
+  - talosctl.reboot.--timeout
+  - talosctl.health
+level: L1
+topology: ha-3cp-3w
+attachable: true
+setup:
+  version: latest
+  workloads: [counter, web, etcd-writer]
+steps:
+  - name: Drain and reboot the workers one by one, then the control plane nodes
+    do: reboot
+    nodes: [worker-1, worker-2, worker-3, cp-1, cp-2, cp-3]
+    args: [--drain]
+    timeout: 20m
+  - do: wait-healthy
+    timeout: 15m
+  - do: expect-etcd
+    count: 3
+success:
+  - do: expect-workload
+    workload: counter
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 99%
+  - web.available >= 99%
+  - etcd.writes-max-gap <= 30s
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 90m
+schedule: [nightly, rc, stand]

@@ -5,6 +5,14 @@
 # integration tests, then publishes the images to ghcr.io/heimdallos, signs
 # them and creates a GitHub release. Nothing is published if the tests fail.
 #
+# Before any release tag is set, every image gets an SBOM per platform and
+# Trivy and Grype scan them. A fixable high or critical vulnerability stops
+# the release unless security/vex/assessments.json covers that exact image
+# digest; the resulting release.openvex.json is attached to every image as a
+# signed attestation and published with the release files. A manual run with
+# dry-run set builds and checks a v0.0.0-test.N candidate the same way, but
+# sets no release tags and creates no release.
+#
 # A pushed v* tag publishes the release. A manual run builds the version
 # given as input and creates a draft release, which a maintainer can delete
 # or publish; the draft does not create a git tag. An edge version, such as
@@ -56,18 +64,19 @@ jobs:
     needs: build-test-publish
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
     env:
       COMMIT: ${{ needs.build-test-publish.outputs.commit }}
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           ref: ${{ needs.build-test-publish.outputs.commit }}
           persist-credentials: false
       - name: download the release files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-files
           path: release-files
@@ -98,3 +107,15 @@ jobs:
           fi
 
           gh release create "${VERSION}" "${flags[@]}" release-files/*
+
+      # A release created with the workflow token starts no workflows, so the
+      # "release: published" trigger of heimdall-cni-bundle.yaml does not fire
+      # for it. A workflow_dispatch event is the exception GitHub allows, so the
+      # check of the published CNI bundle is started here. A draft has no
+      # downloadable files yet: its check starts when a maintainer publishes it.
+      - name: check the CNI bundle of the published release
+        if: github.ref_type == 'tag' || contains(needs.build-test-publish.outputs.version, '-edge.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-test-publish.outputs.version }}
+        run: gh workflow run heimdall-cni-bundle.yaml --repo "${GITHUB_REPOSITORY}" --ref "${VERSION}" -f default_url=true

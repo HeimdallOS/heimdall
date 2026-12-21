@@ -62,7 +62,7 @@ jobs:
         # The cleanup and builder scripts, from the commit of this workflow,
         # not the commit under test: an older commit may lack them. A sparse
         # checkout is small enough to succeed on a nearly full disk.
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           path: runner-tools
@@ -76,7 +76,7 @@ jobs:
           install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           ref: ${{ inputs.ref || github.sha }}
@@ -116,7 +116,6 @@ jobs:
             echo "commit=$(git rev-parse HEAD)"
           } >> "${GITHUB_OUTPUT}"
           {
-            echo "DOCKER_CONFIG=${RUNNER_TEMP}/registry-auth"
             echo "TAG=${build_version}"
             echo "PUBLISH_VERSION=${version}"
             echo "ABBREV_TAG=${build_version}"
@@ -142,6 +141,27 @@ jobs:
           # A cancelled e2e-qemu run can leave its registry on the same port.
           docker rm -f heimdall-release-registry heimdall-e2e-registry 2>/dev/null || true
           docker run -d --name heimdall-release-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: use a docker configuration without registry logins
+        # The build pulls public images and pushes only to the local
+        # registry, so it starts without credentials. A login that another
+        # job left on the runner outlives its token, and ghcr.io then refuses
+        # every pull that carries it. The job keeps the builders and CLI
+        # plugins, and the ghcr.io login made before publication lands in
+        # this directory, which every later step that reads the registry
+        # (evidence, signing, VEX attestation, promotion) uses. The clean-up
+        # step removes it.
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/registry-auth"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
       - name: create a fresh isolated builder
         run: |
           cat > "${RUNNER_TEMP}/isolated-buildkit.toml" <<CONFIG
@@ -159,7 +179,15 @@ jobs:
           docker buildx inspect --bootstrap "${BUILDER}"
       - name: build the kernel, initramfs and test tools
         run: |
-          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle
+          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64
+      - name: build the CNI bundles
+        # talosctl cluster create downloads the CNI plugins for the QEMU
+        # provisioner from the release, so every release carries the bundle
+        # for both host architectures, whatever platforms the images target.
+        # The bundle only copies prebuilt binaries from the package image, so
+        # the arm64 one needs no emulation.
+        run: |
+          make talosctl-cni-bundle PLATFORM=linux/amd64,linux/arm64
       - name: build the installer-base and imager images
         env:
           IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
@@ -209,6 +237,36 @@ jobs:
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
         run: |
           hack/heimdall/e2e-qemu.sh
+      - name: reboot with an unreachable NFS server
+        # The scenario lifecycle.reboot-hung-mount: a worker whose pod writes
+        # to an NFS server that stops answering must still reboot within its
+        # shutdown timeout (3m here) plus five minutes, and the log must name
+        # the step it was stuck in. Nothing is published if it does not.
+        run: |
+          hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
+          sudo env "PATH=${PATH}" W=/tmp/rhn-40 NAME=rhn40 NET=10.5.40 LABEL="${TAG}-timeout-3m" RECORD=1 \
+            TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" \
+            VMLINUZ="${GITHUB_WORKSPACE}/_out/vmlinuz-amd64" INITRAMFS="${GITHUB_WORKSPACE}/_out/initramfs-amd64.xz" \
+            INSTALLER="10.5.40.1:${LOCAL_REGISTRY##*:}/${USERNAME}/installer:${TAG}" REGISTRY_MIRROR="10.5.40.1:${LOCAL_REGISTRY##*:}" \
+            CNI_BUNDLE_URL="${GITHUB_WORKSPACE}/_out/talosctl-cni-bundle-amd64.tar.gz" \
+            SHUTDOWN_TIMEOUT=3m EXPECT_BACK_WITHIN=480 \
+            hack/heimdall/reboot-hung-nfs.sh
+      - name: save the reboot check
+        if: always()
+        run: |
+          mkdir -p reboot-hung-nfs
+          sudo cp -r /tmp/rhn-40/artifacts/. reboot-hung-nfs/ 2>/dev/null || true
+          sudo chown -R "$(id -u)" reboot-hung-nfs
+          sudo rm -rf /tmp/rhn-40
+          if [[ -f reboot-hung-nfs/summary.txt ]]; then
+            { echo "### Reboot with an unreachable NFS server"; echo '```'; cat reboot-hung-nfs/summary.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: reboot-hung-nfs
+          path: reboot-hung-nfs
+          retention-days: 90
       - name: push the images to ghcr.io
         id: push
         env:
@@ -279,7 +337,7 @@ jobs:
         run: hack/heimdall/supply-chain/scan-sboms.sh _out _out/release.openvex.json
       - name: save scan evidence even when publication is blocked
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-security-evidence
           path: |
@@ -299,7 +357,7 @@ jobs:
           COSIGN_YES: "true"
         run: |
           cd _out
-          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst talosctl-cni-bundle-*.tar.gz *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
           sha256sum "${files[@]}" > sha256sum.txt
           sha512sum "${files[@]}" > sha512sum.txt
           for file in "${files[@]}" sha256sum.txt sha512sum.txt; do
@@ -356,7 +414,7 @@ jobs:
             crane tag "${image}" "${TAG}"
           done < _out/images.txt
       - name: upload the release files
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-files
           path: release-files
@@ -370,7 +428,7 @@ jobs:
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-qemu-logs
           path: logs
@@ -380,9 +438,10 @@ jobs:
         run: |
           if [[ -x _out/talosctl-linux-amd64 ]]; then
             sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+            sudo env HOME=/tmp/rhn-40 _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name rhn40 2>/dev/null || true
           fi
           docker rm -f heimdall-release-registry || true
-          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz release-files
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz /tmp/rhn-40 release-files reboot-hung-nfs
           rm -rf "${RUNNER_TEMP}/registry-auth"
           # Earlier runs logged in to the runner's own docker config.
           crane auth logout ghcr.io 2>/dev/null || true

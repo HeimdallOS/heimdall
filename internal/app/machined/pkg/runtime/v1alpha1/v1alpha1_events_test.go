@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"golang.org/x/time/rate"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/pkg/machinery/api/machine"
@@ -75,11 +74,11 @@ func TestEvents_Publish(t *testing.T) {
 
 			got := uint32(0)
 
+			var batch sync.WaitGroup
+
 			for range tt.watchers {
 				if err := e.Watch(func(events <-chan runtime.EventInfo) {
 					defer wg.Done()
-
-					l := rate.NewLimiter(500, tt.cap*8/10)
 
 					for j := range tt.messages {
 						event, ok := <-events
@@ -99,29 +98,35 @@ func TestEvents_Publish(t *testing.T) {
 						}
 
 						atomic.AddUint32(&got, 1)
-
-						_ = l.Wait(t.Context()) //nolint:errcheck
+						batch.Done()
 					}
 				}); err != nil {
 					t.Errorf("Watch error %s", err)
 				}
 			}
 
-			l := rate.NewLimiter(500, tt.cap/2)
-
-			for i := range tt.messages {
-				_ = l.Wait(t.Context()) //nolint:errcheck
-
-				e.Publish(t.Context(), &machine.SequenceEvent{
-					Sequence: strconv.Itoa(i),
-				})
-			}
+			publishInBatches(t, e, &batch, max(tt.cap/2, 1), tt.messages, tt.watchers)
 
 			wg.Wait()
 
 			if got != uint32(tt.messages*tt.watchers) {
 				t.Errorf("Watch() = got %v, want %v", got, tt.messages*tt.watchers)
 			}
+		})
+	}
+}
+
+// publishInBatches publishes the numbered messages, and waits after each batch until every watcher has received it,
+// so that the watchers can't overrun the buffer on a busy machine. The watchers call batch.Done for each message.
+func publishInBatches(t *testing.T, e *Events, batch *sync.WaitGroup, size, messages, watchers int) {
+	for i := range messages {
+		if i%size == 0 {
+			batch.Wait()
+			batch.Add(watchers * min(size, messages-i))
+		}
+
+		e.Publish(t.Context(), &machine.SequenceEvent{
+			Sequence: strconv.Itoa(i),
 		})
 	}
 }

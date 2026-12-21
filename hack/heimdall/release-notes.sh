@@ -45,7 +45,11 @@ HeimdallOS ${VERSION} is built from commit \`${COMMIT:0:12}\`. HeimdallOS is a c
 
 ## Install and upgrade
 
-HeimdallOS does not ship its own command-line client. Use \`talosctl\` ${COMPAT} from the Talos Linux releases: it talks to HeimdallOS nodes through the same API.
+Download \`talosctl\` for your system from the files of this release (\`talosctl-linux-amd64\`, \`talosctl-linux-arm64\`, \`talosctl-darwin-amd64\` or \`talosctl-darwin-arm64\`). It shows what \`reset\` and \`wipe\` will erase, asks you to confirm, and refuses a reset that would leave etcd without quorum. \`talosctl\` ${COMPAT} from the Talos Linux releases also works, because the API is the same.
+
+\`talosctl-cni-bundle-amd64.tar.gz\` and \`talosctl-cni-bundle-arm64.tar.gz\` hold the CNI plugins that \`talosctl cluster create qemu\` downloads when it starts a local test cluster on a host that lacks them.
+
+\`heimdall-patches-${VERSION}.tar.gz\` holds this release as a series of patches for Talos Linux, for those who build their own Talos with some or all HeimdallOS changes.
 
 To install a new node, boot it from \`metal-amd64.iso\` or write \`metal-amd64.raw.zst\` to its disk, then apply a machine configuration that sets the installer image:
 
@@ -81,6 +85,8 @@ cat <<EOF
 
 Every image and every file of this release is signed with Sigstore keyless signing from the release workflow of \`${REPOSITORY}\`. The installer image also carries its SPDX software bill of materials as a signed attestation.
 
+The release files include an SPDX, CycloneDX and Syft software bill of materials for every image and platform, the Trivy and Grype reports the release was checked with, and \`release.openvex.json\`, the OpenVEX document that lists the vulnerabilities the maintainers assessed as not affecting these exact image digests. The release was published only because neither scanner found a fixable high or critical vulnerability that this document does not cover. Every image carries the same document as a signed attestation of type \`https://openvex.dev/ns/v0.2.0\`. The commands below need cosign 3: cosign 2 does not read the attestation bundles that the release workflow writes.
+
 \`\`\`bash
 cosign verify ${INSTALLER} \\
   --certificate-identity-regexp '^https://github.com/${REPOSITORY}/\.github/workflows/heimdall-release\.yaml@' \\
@@ -90,6 +96,11 @@ cosign verify-blob sha256sum.txt --bundle sha256sum.txt.bundle \\
   --certificate-identity-regexp '^https://github.com/${REPOSITORY}/\.github/workflows/heimdall-release\.yaml@' \\
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --check --ignore-missing sha256sum.txt
+
+cosign verify-attestation ${INSTALLER} --type https://openvex.dev/ns/v0.2.0 \\
+  --certificate-identity-regexp '^https://github.com/${REPOSITORY}/\.github/workflows/heimdall-release\.yaml@' \\
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\
+  | jq -r .payload | base64 -d | jq .predicate
 \`\`\`
 
 ## Changes ${SINCE}

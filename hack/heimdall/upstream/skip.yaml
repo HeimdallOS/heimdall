@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+# Explicit HeimdallOS patch SHA -> reviewed reason for dropping it.
+# No upstream paths are skipped: each upstream tag remains the complete base.
+{"commits": {}}

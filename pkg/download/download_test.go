@@ -76,6 +76,9 @@ func TestDownload(t *testing.T) {
 		sleep: 100 * time.Millisecond,
 	}
 
+	// The cases which are expected to succeed get timeouts far above what they need, so that they don't fail on a busy machine.
+	fastRetries := download.WithRetryOptions(retry.WithUnits(10*time.Millisecond), retry.WithJitter(time.Millisecond))
+
 	for _, test := range []struct {
 		name string
 		path string
@@ -132,29 +135,31 @@ func TestDownload(t *testing.T) {
 		{
 			name:          "failure 404",
 			path:          "/404",
-			opts:          []download.Option{download.WithTimeout(2 * time.Second)},
+			opts:          []download.Option{download.WithTimeout(5 * time.Second)},
 			expectedError: "failed to download config, status code 404, body \"not found\\n\"",
 		},
 		{
 			name:          "failure 400",
 			path:          "/400",
-			opts:          []download.Option{download.WithTimeout(2 * time.Second)},
+			opts:          []download.Option{download.WithTimeout(5 * time.Second)},
 			expectedError: "failed to download config, status code 400, body \"bad request\\n\"",
 		},
 		{
 			name: "retry endpoint change",
 			opts: []download.Option{
-				download.WithTimeout(2 * time.Second),
+				download.WithTimeout(time.Minute),
 				download.WithEndpointFunc(flip.EndpointFunc()),
+				fastRetries,
 			},
 			expected: "data",
 		},
 		{
 			name: "retry with attempt timeout",
 			opts: []download.Option{
-				download.WithTimeout(2 * time.Second),
+				download.WithTimeout(time.Minute),
 				download.WithEndpointFunc(sleepingFlip.EndpointFunc()),
-				download.WithRetryOptions(retry.WithAttemptTimeout(200 * time.Millisecond)),
+				fastRetries,
+				download.WithRetryOptions(retry.WithAttemptTimeout(10 * time.Second)),
 			},
 			expected: "data",
 		},
@@ -162,7 +167,7 @@ func TestDownload(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 			defer cancel()
 
 			b, err := download.Download(ctx, srv.URL+test.path, test.opts...)

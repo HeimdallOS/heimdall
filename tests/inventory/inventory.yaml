@@ -7,13 +7,13 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 103
-  config_field: 1267
-  controller: 270
+  config_document: 104
+  config_field: 1268
+  controller: 271
   kernel_arg: 34
   resource: 228
   talosctl_command: 134
-  talosctl_flag: 957
+  talosctl_flag: 958
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -966,6 +966,13 @@ categories:
         hardening options will be added to this document over time.
       apiVersion: v1alpha1
       goType: runtime.SecurityProfileConfigV1Alpha1
+    - id: config.ShutdownConfig
+      name: ShutdownConfig
+      source: pkg/machinery/config/types/runtime/shutdown_config.go:70
+      doc: ShutdownConfig limits how long the node takes to stop before a reboot,
+        a shutdown or an upgrade.
+      apiVersion: v1alpha1
+      goType: runtime.ShutdownConfigV1Alpha1
     - id: config.SideroLinkConfig
       name: SideroLinkConfig
       source: pkg/machinery/config/types/siderolink/siderolink.go:54
@@ -4395,6 +4402,11 @@ categories:
       source: pkg/machinery/config/types/runtime/security_profile_config.go:81
       doc: Enable workload isolation (run the container plane inside the sandbox namespace).
       type: bool
+    - id: config.ShutdownConfig.timeout
+      name: timeout
+      source: pkg/machinery/config/types/runtime/shutdown_config.go:80
+      doc: The longest time the node spends stopping before it reboots or powers off.
+      type: integer
     - id: config.SideroLinkConfig.apiUrl
       name: apiUrl
       source: pkg/machinery/config/types/siderolink/siderolink.go:65
@@ -8729,11 +8741,18 @@ categories:
       goType: cluster.ConfigController
     - id: controller.cluster.DiscoveryServiceController
       name: cluster.DiscoveryServiceController
-      source: internal/app/machined/pkg/controllers/cluster/discovery_service.go:44
+      source: internal/app/machined/pkg/controllers/cluster/discovery_service.go:45
       doc: DiscoveryServiceController pushes Affiliate resources to the discovery
         service registry.
       area: cluster
       goType: cluster.DiscoveryServiceController
+    - id: controller.cluster.DiscoverydController
+      name: cluster.DiscoverydController
+      source: internal/app/machined/pkg/controllers/cluster/discoveryd.go:46
+      doc: DiscoverydController runs the in-cluster discovery service (discoveryd)
+        on control plane nodes.
+      area: cluster
+      goType: cluster.DiscoverydController
     - id: controller.cluster.EndpointController
       name: cluster.EndpointController
       source: internal/app/machined/pkg/controllers/cluster/endpoint.go:23
@@ -9397,7 +9416,7 @@ categories:
       goType: kubespan.IdentityController
     - id: controller.kubespan.ManagerController
       name: kubespan.ManagerController
-      source: internal/app/machined/pkg/controllers/kubespan/manager.go:73
+      source: internal/app/machined/pkg/controllers/kubespan/manager.go:105
       doc: ManagerController sets up Wireguard networking based on KubeSpan configuration,
         watches and updates peer statuses.
       area: kubespan
@@ -12190,7 +12209,7 @@ categories:
         - --talosconfig
     - id: talosctl.cluster
       name: talosctl cluster
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: A collection of commands for managing local docker-based or QEMU-based
         clusters
       flags:
@@ -12199,7 +12218,7 @@ categories:
         - --state
     - id: talosctl.cluster.create
       name: talosctl cluster create
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: Create a local Talos cluster.
       flags:
         - --airgapped
@@ -12310,7 +12329,7 @@ categories:
         - --workers
     - id: talosctl.cluster.create.dev
       name: talosctl cluster create dev
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: Creates a local QEMU-based cluster for Talos development.
       flags:
         - --airgapped
@@ -12445,10 +12464,11 @@ categories:
         - --workers
     - id: talosctl.cluster.create.qemu
       name: talosctl cluster create qemu
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: Create a local QEMU based Talos cluster.
       flags:
         - --cidr
+        - --cni-bundle-url
         - --config-patch
         - --config-patch-controlplanes
         - --config-patch-workers
@@ -14016,439 +14036,441 @@ categories:
       type: string
     - id: talosctl.cluster.--name
       name: talosctl cluster --name
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
-      doc: the name of the cluster
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
+      doc: the name of the cluster; commands other than create use an existing talos-default
+        cluster when no heimdallos-default cluster exists
       type: string
     - id: talosctl.cluster.--remote-endpoint
       name: talosctl cluster --remote-endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: host:port of a talosctl remote-provision-launch server to delegate provisioning
         to; when set, no local QEMU is required
       type: string
     - id: talosctl.cluster.--state
       name: talosctl cluster --state
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: directory path to store cluster state
       type: string
     - id: talosctl.cluster.create.--airgapped
       name: talosctl cluster create --airgapped
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: limit VM network access to the provisioning network only
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--arch
       name: talosctl cluster create --arch
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: cluster architecture
       type: string
       hidden: true
     - id: talosctl.cluster.create.--bad-rtc
       name: talosctl cluster create --bad-rtc
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: launch VM with bad RTC state
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--cidr
       name: talosctl cluster create --cidr
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: CIDR of the cluster network (IPv4, ULA network for IPv6 is derived in automated
         way)
       type: string
       hidden: true
     - id: talosctl.cluster.create.--cni-bin-path
       name: talosctl cluster create --cni-bin-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: search path for CNI binaries
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--cni-bundle-url
       name: talosctl cluster create --cni-bundle-url
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: URL to download CNI bundle from
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
+      doc: URL or path of the CNI bundle to download when the CNI plugins are missing
+        (${ARCH} is replaced with the host architecture)
       type: string
       hidden: true
     - id: talosctl.cluster.create.--cni-cache-dir
       name: talosctl cluster create --cni-cache-dir
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: CNI cache directory path
       type: string
       hidden: true
     - id: talosctl.cluster.create.--cni-conf-dir
       name: talosctl cluster create --cni-conf-dir
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: CNI config directory path
       type: string
       hidden: true
     - id: talosctl.cluster.create.--config-injection-method
       name: talosctl cluster create --config-injection-method
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'a method to inject machine config: default is HTTP server, ''metal-iso''
         to mount an ISO'
       type: string
       hidden: true
     - id: talosctl.cluster.create.--config-patch
       name: talosctl cluster create --config-patch
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: patch generated machineconfigs (applied to all node types), use @file to
         read a patch from file
       type: stringArray
       hidden: true
     - id: talosctl.cluster.create.--config-patch-control-plane
       name: talosctl cluster create --config-patch-control-plane
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: patch generated machineconfigs (applied to 'controlplane' type)
       type: stringArray
       hidden: true
     - id: talosctl.cluster.create.--config-patch-worker
       name: talosctl cluster create --config-patch-worker
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: patch generated machineconfigs (applied to 'worker' type)
       type: stringArray
       hidden: true
     - id: talosctl.cluster.create.--control-plane-port
       name: talosctl cluster create --control-plane-port
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: control plane port (load balancer and local API port)
       type: int
       hidden: true
     - id: talosctl.cluster.create.--controlplanes
       name: talosctl cluster create --controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the number of controlplanes to create
       type: int
       hidden: true
     - id: talosctl.cluster.create.--cpus
       name: talosctl cluster create --cpus
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the share of CPUs as fraction for each control plane/VM
       type: string
       hidden: true
     - id: talosctl.cluster.create.--cpus-workers
       name: talosctl cluster create --cpus-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the share of CPUs as fraction for each worker/VM
       type: string
       hidden: true
     - id: talosctl.cluster.create.--custom-cni-url
       name: talosctl cluster create --custom-cni-url
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: install custom CNI from the URL (Talos cluster)
       type: string
       hidden: true
     - id: talosctl.cluster.create.--disable-dhcp-hostname
       name: talosctl cluster create --disable-dhcp-hostname
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip announcing hostname via DHCP
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--disk
       name: talosctl cluster create --disk
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: default limit on disk size in MB (each VM)
       type: int
       hidden: true
     - id: talosctl.cluster.create.--disk-block-size
       name: talosctl cluster create --disk-block-size
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: disk block size
       type: uint
       hidden: true
     - id: talosctl.cluster.create.--disk-driver
       name: talosctl cluster create --disk-driver
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: driver for the primary (system) disks (virtio, ide, ahci, scsi, nvme, megaraid,
         usb, mmc)
       type: string
       hidden: true
     - id: talosctl.cluster.create.--disk-encryption-key-types
       name: talosctl cluster create --disk-encryption-key-types
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: encryption key types to use for disk encryption (uuid, kms)
       type: stringArray
       hidden: true
     - id: talosctl.cluster.create.--disk-image-path
       name: talosctl cluster create --disk-image-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: disk image to use
       type: string
       hidden: true
     - id: talosctl.cluster.create.--disk-preallocate
       name: talosctl cluster create --disk-preallocate
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: whether disk space should be preallocated
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--dns-domain
       name: talosctl cluster create --dns-domain
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the dns domain to use for cluster
       type: string
       hidden: true
     - id: talosctl.cluster.create.--encrypt-ephemeral
       name: talosctl cluster create --encrypt-ephemeral
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable ephemeral partition encryption
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--encrypt-state
       name: talosctl cluster create --encrypt-state
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable state partition encryption
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--encrypt-user-volumes
       name: talosctl cluster create --encrypt-user-volumes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable ephemeral partition encryption
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--endpoint
       name: talosctl cluster create --endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: use endpoint instead of provider defaults
       type: string
       hidden: true
     - id: talosctl.cluster.create.--extra-boot-kernel-args
       name: talosctl cluster create --extra-boot-kernel-args
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: add extra kernel args to the initial boot from vmlinuz and initramfs
       type: string
       hidden: true
     - id: talosctl.cluster.create.--extra-disks
       name: talosctl cluster create --extra-disks
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: number of extra disks to create for each worker VM
       type: int
       hidden: true
     - id: talosctl.cluster.create.--extra-disks-drivers
       name: talosctl cluster create --extra-disks-drivers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: driver for each extra disk (virtio, ide, ahci, scsi, nvme, megaraid, usb,
         mmc, virtiofs)
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--extra-disks-on-controlplanes
       name: talosctl cluster create --extra-disks-on-controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: attach the extra disks to controlplane machines as well (by default they
         are attached only to workers)
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--extra-disks-serials
       name: talosctl cluster create --extra-disks-serials
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: serials for each extra disk
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--extra-disks-size
       name: talosctl cluster create --extra-disks-size
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: default limit on disk size in MB (each VM)
       type: int
       hidden: true
     - id: talosctl.cluster.create.--extra-disks-tags
       name: talosctl cluster create --extra-disks-tags
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: tags for each extra disk (only used by virtiofs)
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--extra-uefi-search-paths
       name: talosctl cluster create --extra-uefi-search-paths
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: additional search paths for UEFI firmware (only applies when UEFI is enabled)
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--image-cache-path
       name: talosctl cluster create --image-cache-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: path to image cache
       type: string
       hidden: true
     - id: talosctl.cluster.create.--image-cache-port
       name: talosctl cluster create --image-cache-port
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: port on which to serve image cache
       type: uint16
       hidden: true
     - id: talosctl.cluster.create.--image-cache-tls-cert-file
       name: talosctl cluster create --image-cache-tls-cert-file
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: path to image cache TLS cert
       type: string
       hidden: true
     - id: talosctl.cluster.create.--image-cache-tls-key-file
       name: talosctl cluster create --image-cache-tls-key-file
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: path to image cache TLS key
       type: string
       hidden: true
     - id: talosctl.cluster.create.--init-node-as-endpoint
       name: talosctl cluster create --init-node-as-endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: use init node as endpoint instead of any load balancer endpoint
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--initrd-path
       name: talosctl cluster create --initrd-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: initramfs image to use
       type: string
       hidden: true
     - id: talosctl.cluster.create.--install-image
       name: talosctl cluster create --install-image
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the installer image to use
       type: string
       hidden: true
     - id: talosctl.cluster.create.--ipv4
       name: talosctl cluster create --ipv4
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable IPv4 network in the cluster
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--ipv6
       name: talosctl cluster create --ipv6
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable IPv6 network in the cluster
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--ipxe-boot-script
       name: talosctl cluster create --ipxe-boot-script
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: iPXE boot script (URL) to use
       type: string
       hidden: true
     - id: talosctl.cluster.create.--iso-path
       name: talosctl cluster create --iso-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the ISO path to use for the initial boot
       type: string
       hidden: true
     - id: talosctl.cluster.create.--kubeprism-port
       name: talosctl cluster create --kubeprism-port
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: KubePrism port (set to 0 to disable)
       type: int
       hidden: true
     - id: talosctl.cluster.create.--kubernetes-version
       name: talosctl cluster create --kubernetes-version
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: desired kubernetes version to run
       type: string
       hidden: true
     - id: talosctl.cluster.create.--memory
       name: talosctl cluster create --memory
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the limit on memory usage for each control plane/VM
       type: string(mb,gb)
       hidden: true
     - id: talosctl.cluster.create.--memory-workers
       name: talosctl cluster create --memory-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the limit on memory usage for each worker/VM
       type: string(mb,gb)
       hidden: true
     - id: talosctl.cluster.create.--mtu
       name: talosctl cluster create --mtu
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: MTU of the cluster network
       type: int
       hidden: true
     - id: talosctl.cluster.create.--nameservers
       name: talosctl cluster create --nameservers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: list of nameservers to use
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--no-masquerade-cidrs
       name: talosctl cluster create --no-masquerade-cidrs
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: list of CIDRs to exclude from NAT
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--numa-nodes
       name: talosctl cluster create --numa-nodes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: number of NUMA nodes per VM (0 preserves the default topology)
       type: int
       hidden: true
     - id: talosctl.cluster.create.--omni-api-endpoint
       name: talosctl cluster create --omni-api-endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the Omni API endpoint (must include a scheme, a hostname and a join token,
         e.g. 'https://siderolink.omni.example?jointoken=foobar')
       type: string
       hidden: true
     - id: talosctl.cluster.create.--primary-disks
       name: talosctl cluster create --primary-disks
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: number of primary disks to create for each VM (each sized by --disk)
       type: int
       hidden: true
     - id: talosctl.cluster.create.--provisioner
       name: talosctl cluster create --provisioner
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: cluster provisioner to use
       type: string
       hidden: true
     - id: talosctl.cluster.create.--registry-insecure-skip-verify
       name: talosctl cluster create --registry-insecure-skip-verify
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: list of registry hostnames to skip TLS verification for
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--registry-mirror
       name: talosctl cluster create --registry-mirror
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'list of registry mirrors to use in format: <registry host>=<mirror URL>'
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--skip-etcd-k8s
       name: talosctl cluster create --skip-etcd-k8s
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip etcd and Kubernetes machine configuration (experimental)
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--skip-injecting-config
       name: talosctl cluster create --skip-injecting-config
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip injecting config from embedded metadata server, write config files
         to current directory
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--skip-injecting-extra-cmdline
       name: talosctl cluster create --skip-injecting-extra-cmdline
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip injecting extra kernel cmdline parameters via EFI vars through bootloader
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--skip-k8s-node-readiness-check
       name: talosctl cluster create --skip-k8s-node-readiness-check
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip k8s node readiness checks
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--skip-kubeconfig
       name: talosctl cluster create --skip-kubeconfig
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip merging kubeconfig from the created cluster
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--skip-unattended-install-config
       name: talosctl cluster create --skip-unattended-install-config
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip generating UnattendedInstallConfig document
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--talos-version
       name: talosctl cluster create --talos-version
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the desired Talos version to generate config for
       type: string
       hidden: true
     - id: talosctl.cluster.create.--talosconfig
       name: talosctl cluster create --talosconfig
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: The location to save the generated Talos configuration file to. Defaults
         to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and
         '/var/run/secrets/talos.dev/config' in order.
@@ -14456,785 +14478,786 @@ categories:
       hidden: true
     - id: talosctl.cluster.create.--uki-path
       name: talosctl cluster create --uki-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the UKI image path to use for the initial boot
       type: string
       hidden: true
     - id: talosctl.cluster.create.--usb-path
       name: talosctl cluster create --usb-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the USB stick image path to use for the initial boot
       type: string
       hidden: true
     - id: talosctl.cluster.create.--use-vip
       name: talosctl cluster create --use-vip
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: use a virtual IP for the controlplane endpoint instead of the loadbalancer
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--user-volumes
       name: talosctl cluster create --user-volumes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'list of user volumes to create for each VM in format: <name1>:<size1>:<name2>:<size2>'
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.--vmlinuz-path
       name: talosctl cluster create --vmlinuz-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the compressed kernel image to use
       type: string
       hidden: true
     - id: talosctl.cluster.create.--wait
       name: talosctl cluster create --wait
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: wait for the cluster to be ready before returning
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--wait-timeout
       name: talosctl cluster create --wait-timeout
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: timeout to wait for the cluster to be ready
       type: duration
       hidden: true
     - id: talosctl.cluster.create.--wireguard-cidr
       name: talosctl cluster create --wireguard-cidr
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: CIDR of the wireguard network
       type: string
       hidden: true
     - id: talosctl.cluster.create.--with-apply-config
       name: talosctl cluster create --with-apply-config
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable apply config when the VM is starting in maintenance mode
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-bgp
       name: talosctl cluster create --with-bgp
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: run an embedded GoBGP fabric peer on the bridge gateway for testing native
         BGP
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-bgp-clos
       name: talosctl cluster create --with-bgp-clos
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'full-CLOS BGP test: nodes have only dedicated unnumbered fabric uplinks
         to a host fabric peer, reachable via a BGP loopback'
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-bootloader
       name: talosctl cluster create --with-bootloader
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable bootloader to load kernel and initramfs from disk image after install
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-cluster-discovery
       name: talosctl cluster create --with-cluster-discovery
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable cluster discovery
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-debug
       name: talosctl cluster create --with-debug
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable debug in Talos config to send service logs to the console
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-firewall
       name: talosctl cluster create --with-firewall
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: inject firewall rules into the cluster, value is default policy - accept/block
       type: string
       hidden: true
     - id: talosctl.cluster.create.--with-init-node
       name: talosctl cluster create --with-init-node
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: create the cluster with an init node
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-iommu
       name: talosctl cluster create --with-iommu
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable IOMMU support, this also add a new PCI root port and an interface
         attached to it
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-ipmi
       name: talosctl cluster create --with-ipmi
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable BMC (IPMI) emulation using QEMU's built-in BMC simulator (amd64
         only)
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-json-logs
       name: talosctl cluster create --with-json-logs
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable JSON logs receiver and configure Talos to send logs there
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-kubespan
       name: talosctl cluster create --with-kubespan
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable KubeSpan system
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-lldp
       name: talosctl cluster create --with-lldp
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: run a continuous LLDP receive-test advertiser on the QEMU host
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-network-bandwidth
       name: talosctl cluster create --with-network-bandwidth
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: specify bandwidth restriction (in kbps) on the bridge interface
       type: int
       hidden: true
     - id: talosctl.cluster.create.--with-network-chaos
       name: talosctl cluster create --with-network-chaos
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable to use network chaos parameters
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-network-jitter
       name: talosctl cluster create --with-network-jitter
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: specify jitter on the bridge interface
       type: duration
       hidden: true
     - id: talosctl.cluster.create.--with-network-latency
       name: talosctl cluster create --with-network-latency
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: specify latency on the bridge interface
       type: duration
       hidden: true
     - id: talosctl.cluster.create.--with-network-packet-corrupt
       name: talosctl cluster create --with-network-packet-corrupt
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'specify percent of corrupt packets on the bridge interface. e.g. 50% =
         0.50 (default: 0.0)'
       type: float64
       hidden: true
     - id: talosctl.cluster.create.--with-network-packet-loss
       name: talosctl cluster create --with-network-packet-loss
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'specify percent of packet loss on the bridge interface. e.g. 50% = 0.50
         (default: 0.0)'
       type: float64
       hidden: true
     - id: talosctl.cluster.create.--with-network-packet-reorder
       name: talosctl cluster create --with-network-packet-reorder
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'specify percent of reordered packets on the bridge interface. e.g. 50%
         = 0.50 (default: 0.0)'
       type: float64
       hidden: true
     - id: talosctl.cluster.create.--with-nfs
       name: talosctl cluster create --with-nfs
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: run an embedded userspace NFS server and mount NFSv3 and NFSv4 test volumes
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-pqc
       name: talosctl cluster create --with-pqc
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: generate post-quantum (ML-DSA) certificate authorities for the PKIs which
         support it (currently Talos API only)
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-siderolink
       name: talosctl cluster create --with-siderolink
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enables the use of siderolink agent as configuration apply mechanism. `true`
         or `wireguard` enables the agent, `tunnel` enables the agent with grpc tunneling
       type: agent
       hidden: true
     - id: talosctl.cluster.create.--with-static-endpoints
       name: talosctl cluster create --with-static-endpoints
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: generate a StaticEndpointsConfig document listing the IPs of all controlplane
         nodes and apply it to all nodes
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-tpm1_2
       name: talosctl cluster create --with-tpm1_2
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable TPM 1.2 emulation support using swtpm
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-tpm2
       name: talosctl cluster create --with-tpm2
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable TPM 2.0 emulation support using swtpm
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-uefi
       name: talosctl cluster create --with-uefi
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable UEFI on x86_64 architecture
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--with-uuid-hostnames
       name: talosctl cluster create --with-uuid-hostnames
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: use machine UUIDs as default hostnames
       type: bool
       hidden: true
     - id: talosctl.cluster.create.--workers
       name: talosctl cluster create --workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the number of workers to create
       type: int
       hidden: true
     - id: talosctl.cluster.create.dev.--airgapped
       name: talosctl cluster create dev --airgapped
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: limit VM network access to the provisioning network only
       type: bool
     - id: talosctl.cluster.create.dev.--arch
       name: talosctl cluster create dev --arch
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: cluster architecture
       type: string
     - id: talosctl.cluster.create.dev.--bad-rtc
       name: talosctl cluster create dev --bad-rtc
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: launch VM with bad RTC state
       type: bool
     - id: talosctl.cluster.create.dev.--cidr
       name: talosctl cluster create dev --cidr
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: CIDR of the cluster network (IPv4, ULA network for IPv6 is derived in automated
         way)
       type: string
     - id: talosctl.cluster.create.dev.--cni-bin-path
       name: talosctl cluster create dev --cni-bin-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: search path for CNI binaries
       type: stringSlice
     - id: talosctl.cluster.create.dev.--cni-bundle-url
       name: talosctl cluster create dev --cni-bundle-url
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
-      doc: URL to download CNI bundle from
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
+      doc: URL or path of the CNI bundle to download when the CNI plugins are missing
+        (${ARCH} is replaced with the host architecture)
       type: string
     - id: talosctl.cluster.create.dev.--cni-cache-dir
       name: talosctl cluster create dev --cni-cache-dir
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: CNI cache directory path
       type: string
     - id: talosctl.cluster.create.dev.--cni-conf-dir
       name: talosctl cluster create dev --cni-conf-dir
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: CNI config directory path
       type: string
     - id: talosctl.cluster.create.dev.--config-injection-method
       name: talosctl cluster create dev --config-injection-method
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'a method to inject machine config: default is HTTP server, ''metal-iso''
         to mount an ISO'
       type: string
     - id: talosctl.cluster.create.dev.--config-patch
       name: talosctl cluster create dev --config-patch
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: patch generated machineconfigs (applied to all node types), use @file to
         read a patch from file
       type: stringArray
     - id: talosctl.cluster.create.dev.--config-patch-control-plane
       name: talosctl cluster create dev --config-patch-control-plane
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: patch generated machineconfigs (applied to 'controlplane' type)
       type: stringArray
     - id: talosctl.cluster.create.dev.--config-patch-worker
       name: talosctl cluster create dev --config-patch-worker
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: patch generated machineconfigs (applied to 'worker' type)
       type: stringArray
     - id: talosctl.cluster.create.dev.--control-plane-port
       name: talosctl cluster create dev --control-plane-port
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: control plane port (load balancer and local API port)
       type: int
     - id: talosctl.cluster.create.dev.--controlplanes
       name: talosctl cluster create dev --controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the number of controlplanes to create
       type: int
     - id: talosctl.cluster.create.dev.--cpus
       name: talosctl cluster create dev --cpus
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the share of CPUs as fraction for each control plane/VM
       type: string
     - id: talosctl.cluster.create.dev.--cpus-workers
       name: talosctl cluster create dev --cpus-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the share of CPUs as fraction for each worker/VM
       type: string
     - id: talosctl.cluster.create.dev.--custom-cni-url
       name: talosctl cluster create dev --custom-cni-url
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: install custom CNI from the URL (Talos cluster)
       type: string
     - id: talosctl.cluster.create.dev.--disable-dhcp-hostname
       name: talosctl cluster create dev --disable-dhcp-hostname
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip announcing hostname via DHCP
       type: bool
     - id: talosctl.cluster.create.dev.--disk
       name: talosctl cluster create dev --disk
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: default limit on disk size in MB (each VM)
       type: int
     - id: talosctl.cluster.create.dev.--disk-block-size
       name: talosctl cluster create dev --disk-block-size
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: disk block size
       type: uint
     - id: talosctl.cluster.create.dev.--disk-driver
       name: talosctl cluster create dev --disk-driver
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: driver for the primary (system) disks (virtio, ide, ahci, scsi, nvme, megaraid,
         usb, mmc)
       type: string
     - id: talosctl.cluster.create.dev.--disk-encryption-key-types
       name: talosctl cluster create dev --disk-encryption-key-types
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: encryption key types to use for disk encryption (uuid, kms)
       type: stringArray
     - id: talosctl.cluster.create.dev.--disk-image-path
       name: talosctl cluster create dev --disk-image-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: disk image to use
       type: string
     - id: talosctl.cluster.create.dev.--disk-preallocate
       name: talosctl cluster create dev --disk-preallocate
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: whether disk space should be preallocated
       type: bool
     - id: talosctl.cluster.create.dev.--dns-domain
       name: talosctl cluster create dev --dns-domain
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the dns domain to use for cluster
       type: string
     - id: talosctl.cluster.create.dev.--encrypt-ephemeral
       name: talosctl cluster create dev --encrypt-ephemeral
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable ephemeral partition encryption
       type: bool
     - id: talosctl.cluster.create.dev.--encrypt-state
       name: talosctl cluster create dev --encrypt-state
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable state partition encryption
       type: bool
     - id: talosctl.cluster.create.dev.--encrypt-user-volumes
       name: talosctl cluster create dev --encrypt-user-volumes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable ephemeral partition encryption
       type: bool
     - id: talosctl.cluster.create.dev.--endpoint
       name: talosctl cluster create dev --endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: use endpoint instead of provider defaults
       type: string
     - id: talosctl.cluster.create.dev.--extra-boot-kernel-args
       name: talosctl cluster create dev --extra-boot-kernel-args
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: add extra kernel args to the initial boot from vmlinuz and initramfs
       type: string
     - id: talosctl.cluster.create.dev.--extra-disks
       name: talosctl cluster create dev --extra-disks
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: number of extra disks to create for each worker VM
       type: int
     - id: talosctl.cluster.create.dev.--extra-disks-drivers
       name: talosctl cluster create dev --extra-disks-drivers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: driver for each extra disk (virtio, ide, ahci, scsi, nvme, megaraid, usb,
         mmc, virtiofs)
       type: stringSlice
     - id: talosctl.cluster.create.dev.--extra-disks-on-controlplanes
       name: talosctl cluster create dev --extra-disks-on-controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: attach the extra disks to controlplane machines as well (by default they
         are attached only to workers)
       type: bool
     - id: talosctl.cluster.create.dev.--extra-disks-serials
       name: talosctl cluster create dev --extra-disks-serials
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: serials for each extra disk
       type: stringSlice
     - id: talosctl.cluster.create.dev.--extra-disks-size
       name: talosctl cluster create dev --extra-disks-size
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: default limit on disk size in MB (each VM)
       type: int
     - id: talosctl.cluster.create.dev.--extra-disks-tags
       name: talosctl cluster create dev --extra-disks-tags
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: tags for each extra disk (only used by virtiofs)
       type: stringSlice
     - id: talosctl.cluster.create.dev.--extra-uefi-search-paths
       name: talosctl cluster create dev --extra-uefi-search-paths
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: additional search paths for UEFI firmware (only applies when UEFI is enabled)
       type: stringSlice
     - id: talosctl.cluster.create.dev.--image-cache-path
       name: talosctl cluster create dev --image-cache-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: path to image cache
       type: string
     - id: talosctl.cluster.create.dev.--image-cache-port
       name: talosctl cluster create dev --image-cache-port
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: port on which to serve image cache
       type: uint16
     - id: talosctl.cluster.create.dev.--image-cache-tls-cert-file
       name: talosctl cluster create dev --image-cache-tls-cert-file
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: path to image cache TLS cert
       type: string
     - id: talosctl.cluster.create.dev.--image-cache-tls-key-file
       name: talosctl cluster create dev --image-cache-tls-key-file
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: path to image cache TLS key
       type: string
     - id: talosctl.cluster.create.dev.--init-node-as-endpoint
       name: talosctl cluster create dev --init-node-as-endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: use init node as endpoint instead of any load balancer endpoint
       type: bool
     - id: talosctl.cluster.create.dev.--initrd-path
       name: talosctl cluster create dev --initrd-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: initramfs image to use
       type: string
     - id: talosctl.cluster.create.dev.--install-image
       name: talosctl cluster create dev --install-image
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the installer image to use
       type: string
     - id: talosctl.cluster.create.dev.--ipv4
       name: talosctl cluster create dev --ipv4
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable IPv4 network in the cluster
       type: bool
     - id: talosctl.cluster.create.dev.--ipv6
       name: talosctl cluster create dev --ipv6
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable IPv6 network in the cluster
       type: bool
     - id: talosctl.cluster.create.dev.--ipxe-boot-script
       name: talosctl cluster create dev --ipxe-boot-script
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: iPXE boot script (URL) to use
       type: string
     - id: talosctl.cluster.create.dev.--iso-path
       name: talosctl cluster create dev --iso-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the ISO path to use for the initial boot
       type: string
     - id: talosctl.cluster.create.dev.--kubeprism-port
       name: talosctl cluster create dev --kubeprism-port
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: KubePrism port (set to 0 to disable)
       type: int
     - id: talosctl.cluster.create.dev.--kubernetes-version
       name: talosctl cluster create dev --kubernetes-version
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: desired kubernetes version to run
       type: string
     - id: talosctl.cluster.create.dev.--memory
       name: talosctl cluster create dev --memory
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the limit on memory usage for each control plane/VM
       type: string(mb,gb)
     - id: talosctl.cluster.create.dev.--memory-workers
       name: talosctl cluster create dev --memory-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the limit on memory usage for each worker/VM
       type: string(mb,gb)
     - id: talosctl.cluster.create.dev.--mtu
       name: talosctl cluster create dev --mtu
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: MTU of the cluster network
       type: int
     - id: talosctl.cluster.create.dev.--nameservers
       name: talosctl cluster create dev --nameservers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: list of nameservers to use
       type: stringSlice
     - id: talosctl.cluster.create.dev.--no-masquerade-cidrs
       name: talosctl cluster create dev --no-masquerade-cidrs
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: list of CIDRs to exclude from NAT
       type: stringSlice
     - id: talosctl.cluster.create.dev.--numa-nodes
       name: talosctl cluster create dev --numa-nodes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: number of NUMA nodes per VM (0 preserves the default topology)
       type: int
     - id: talosctl.cluster.create.dev.--omni-api-endpoint
       name: talosctl cluster create dev --omni-api-endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the Omni API endpoint (must include a scheme, a hostname and a join token,
         e.g. 'https://siderolink.omni.example?jointoken=foobar')
       type: string
     - id: talosctl.cluster.create.dev.--primary-disks
       name: talosctl cluster create dev --primary-disks
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: number of primary disks to create for each VM (each sized by --disk)
       type: int
     - id: talosctl.cluster.create.dev.--provisioner
       name: talosctl cluster create dev --provisioner
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: cluster provisioner to use
       type: string
       hidden: true
     - id: talosctl.cluster.create.dev.--registry-insecure-skip-verify
       name: talosctl cluster create dev --registry-insecure-skip-verify
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: list of registry hostnames to skip TLS verification for
       type: stringSlice
     - id: talosctl.cluster.create.dev.--registry-mirror
       name: talosctl cluster create dev --registry-mirror
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'list of registry mirrors to use in format: <registry host>=<mirror URL>'
       type: stringSlice
     - id: talosctl.cluster.create.dev.--skip-etcd-k8s
       name: talosctl cluster create dev --skip-etcd-k8s
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip etcd and Kubernetes machine configuration (experimental)
       type: bool
     - id: talosctl.cluster.create.dev.--skip-injecting-config
       name: talosctl cluster create dev --skip-injecting-config
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip injecting config from embedded metadata server, write config files
         to current directory
       type: bool
     - id: talosctl.cluster.create.dev.--skip-injecting-extra-cmdline
       name: talosctl cluster create dev --skip-injecting-extra-cmdline
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip injecting extra kernel cmdline parameters via EFI vars through bootloader
       type: bool
     - id: talosctl.cluster.create.dev.--skip-k8s-node-readiness-check
       name: talosctl cluster create dev --skip-k8s-node-readiness-check
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip k8s node readiness checks
       type: bool
     - id: talosctl.cluster.create.dev.--skip-kubeconfig
       name: talosctl cluster create dev --skip-kubeconfig
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip merging kubeconfig from the created cluster
       type: bool
     - id: talosctl.cluster.create.dev.--skip-unattended-install-config
       name: talosctl cluster create dev --skip-unattended-install-config
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: skip generating UnattendedInstallConfig document
       type: bool
     - id: talosctl.cluster.create.dev.--talos-version
       name: talosctl cluster create dev --talos-version
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the desired Talos version to generate config for
       type: string
     - id: talosctl.cluster.create.dev.--talosconfig
       name: talosctl cluster create dev --talosconfig
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: The location to save the generated Talos configuration file to. Defaults
         to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and
         '/var/run/secrets/talos.dev/config' in order.
       type: string
     - id: talosctl.cluster.create.dev.--uki-path
       name: talosctl cluster create dev --uki-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the UKI image path to use for the initial boot
       type: string
     - id: talosctl.cluster.create.dev.--usb-path
       name: talosctl cluster create dev --usb-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the USB stick image path to use for the initial boot
       type: string
     - id: talosctl.cluster.create.dev.--use-vip
       name: talosctl cluster create dev --use-vip
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: use a virtual IP for the controlplane endpoint instead of the loadbalancer
       type: bool
     - id: talosctl.cluster.create.dev.--user-volumes
       name: talosctl cluster create dev --user-volumes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'list of user volumes to create for each VM in format: <name1>:<size1>:<name2>:<size2>'
       type: stringSlice
     - id: talosctl.cluster.create.dev.--vmlinuz-path
       name: talosctl cluster create dev --vmlinuz-path
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the compressed kernel image to use
       type: string
     - id: talosctl.cluster.create.dev.--wait
       name: talosctl cluster create dev --wait
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: wait for the cluster to be ready before returning
       type: bool
     - id: talosctl.cluster.create.dev.--wait-timeout
       name: talosctl cluster create dev --wait-timeout
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: timeout to wait for the cluster to be ready
       type: duration
     - id: talosctl.cluster.create.dev.--wireguard-cidr
       name: talosctl cluster create dev --wireguard-cidr
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: CIDR of the wireguard network
       type: string
     - id: talosctl.cluster.create.dev.--with-apply-config
       name: talosctl cluster create dev --with-apply-config
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable apply config when the VM is starting in maintenance mode
       type: bool
     - id: talosctl.cluster.create.dev.--with-bgp
       name: talosctl cluster create dev --with-bgp
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: run an embedded GoBGP fabric peer on the bridge gateway for testing native
         BGP
       type: bool
     - id: talosctl.cluster.create.dev.--with-bgp-clos
       name: talosctl cluster create dev --with-bgp-clos
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'full-CLOS BGP test: nodes have only dedicated unnumbered fabric uplinks
         to a host fabric peer, reachable via a BGP loopback'
       type: bool
     - id: talosctl.cluster.create.dev.--with-bootloader
       name: talosctl cluster create dev --with-bootloader
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable bootloader to load kernel and initramfs from disk image after install
       type: bool
     - id: talosctl.cluster.create.dev.--with-cluster-discovery
       name: talosctl cluster create dev --with-cluster-discovery
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable cluster discovery
       type: bool
     - id: talosctl.cluster.create.dev.--with-debug
       name: talosctl cluster create dev --with-debug
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable debug in Talos config to send service logs to the console
       type: bool
     - id: talosctl.cluster.create.dev.--with-firewall
       name: talosctl cluster create dev --with-firewall
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: inject firewall rules into the cluster, value is default policy - accept/block
       type: string
     - id: talosctl.cluster.create.dev.--with-init-node
       name: talosctl cluster create dev --with-init-node
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: create the cluster with an init node
       type: bool
     - id: talosctl.cluster.create.dev.--with-iommu
       name: talosctl cluster create dev --with-iommu
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable IOMMU support, this also add a new PCI root port and an interface
         attached to it
       type: bool
     - id: talosctl.cluster.create.dev.--with-ipmi
       name: talosctl cluster create dev --with-ipmi
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable BMC (IPMI) emulation using QEMU's built-in BMC simulator (amd64
         only)
       type: bool
     - id: talosctl.cluster.create.dev.--with-json-logs
       name: talosctl cluster create dev --with-json-logs
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable JSON logs receiver and configure Talos to send logs there
       type: bool
     - id: talosctl.cluster.create.dev.--with-kubespan
       name: talosctl cluster create dev --with-kubespan
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable KubeSpan system
       type: bool
     - id: talosctl.cluster.create.dev.--with-lldp
       name: talosctl cluster create dev --with-lldp
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: run a continuous LLDP receive-test advertiser on the QEMU host
       type: bool
     - id: talosctl.cluster.create.dev.--with-network-bandwidth
       name: talosctl cluster create dev --with-network-bandwidth
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: specify bandwidth restriction (in kbps) on the bridge interface
       type: int
     - id: talosctl.cluster.create.dev.--with-network-chaos
       name: talosctl cluster create dev --with-network-chaos
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable to use network chaos parameters
       type: bool
     - id: talosctl.cluster.create.dev.--with-network-jitter
       name: talosctl cluster create dev --with-network-jitter
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: specify jitter on the bridge interface
       type: duration
     - id: talosctl.cluster.create.dev.--with-network-latency
       name: talosctl cluster create dev --with-network-latency
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: specify latency on the bridge interface
       type: duration
     - id: talosctl.cluster.create.dev.--with-network-packet-corrupt
       name: talosctl cluster create dev --with-network-packet-corrupt
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'specify percent of corrupt packets on the bridge interface. e.g. 50% =
         0.50 (default: 0.0)'
       type: float64
     - id: talosctl.cluster.create.dev.--with-network-packet-loss
       name: talosctl cluster create dev --with-network-packet-loss
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'specify percent of packet loss on the bridge interface. e.g. 50% = 0.50
         (default: 0.0)'
       type: float64
     - id: talosctl.cluster.create.dev.--with-network-packet-reorder
       name: talosctl cluster create dev --with-network-packet-reorder
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: 'specify percent of reordered packets on the bridge interface. e.g. 50%
         = 0.50 (default: 0.0)'
       type: float64
     - id: talosctl.cluster.create.dev.--with-nfs
       name: talosctl cluster create dev --with-nfs
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: run an embedded userspace NFS server and mount NFSv3 and NFSv4 test volumes
       type: bool
     - id: talosctl.cluster.create.dev.--with-pqc
       name: talosctl cluster create dev --with-pqc
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: generate post-quantum (ML-DSA) certificate authorities for the PKIs which
         support it (currently Talos API only)
       type: bool
     - id: talosctl.cluster.create.dev.--with-siderolink
       name: talosctl cluster create dev --with-siderolink
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enables the use of siderolink agent as configuration apply mechanism. `true`
         or `wireguard` enables the agent, `tunnel` enables the agent with grpc tunneling
       type: agent
     - id: talosctl.cluster.create.dev.--with-static-endpoints
       name: talosctl cluster create dev --with-static-endpoints
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: generate a StaticEndpointsConfig document listing the IPs of all controlplane
         nodes and apply it to all nodes
       type: bool
     - id: talosctl.cluster.create.dev.--with-tpm1_2
       name: talosctl cluster create dev --with-tpm1_2
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable TPM 1.2 emulation support using swtpm
       type: bool
     - id: talosctl.cluster.create.dev.--with-tpm2
       name: talosctl cluster create dev --with-tpm2
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable TPM 2.0 emulation support using swtpm
       type: bool
     - id: talosctl.cluster.create.dev.--with-uefi
       name: talosctl cluster create dev --with-uefi
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: enable UEFI on x86_64 architecture
       type: bool
     - id: talosctl.cluster.create.dev.--with-uuid-hostnames
       name: talosctl cluster create dev --with-uuid-hostnames
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: use machine UUIDs as default hostnames
       type: bool
     - id: talosctl.cluster.create.dev.--workers
       name: talosctl cluster create dev --workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:292
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_dev.go:291
       doc: the number of workers to create
       type: int
     - id: talosctl.cluster.create.docker.--config-patch
@@ -15342,121 +15365,127 @@ categories:
       type: int
     - id: talosctl.cluster.create.qemu.--cidr
       name: talosctl cluster create qemu --cidr
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: CIDR of the cluster network
+      type: string
+    - id: talosctl.cluster.create.qemu.--cni-bundle-url
+      name: talosctl cluster create qemu --cni-bundle-url
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
+      doc: URL or path of the CNI bundle to download when the CNI plugins are missing
+        (${ARCH} is replaced with the host architecture)
       type: string
     - id: talosctl.cluster.create.qemu.--config-patch
       name: talosctl cluster create qemu --config-patch
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: patch generated machineconfigs (applied to all node types), use @file to
         read a patch from file
       type: stringArray
     - id: talosctl.cluster.create.qemu.--config-patch-controlplanes
       name: talosctl cluster create qemu --config-patch-controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: patch generated machineconfigs (applied to 'controlplane' type)
       type: stringArray
     - id: talosctl.cluster.create.qemu.--config-patch-workers
       name: talosctl cluster create qemu --config-patch-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: patch generated machineconfigs (applied to 'worker' type)
       type: stringArray
     - id: talosctl.cluster.create.qemu.--controlplanes
       name: talosctl cluster create qemu --controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: the number of controlplanes to create
       type: int
     - id: talosctl.cluster.create.qemu.--cpus-controlplanes
       name: talosctl cluster create qemu --cpus-controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: the share of CPUs as fraction for each control plane/VM
       type: string
     - id: talosctl.cluster.create.qemu.--cpus-workers
       name: talosctl cluster create qemu --cpus-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: the share of CPUs as fraction for each worker/VM
       type: string
     - id: talosctl.cluster.create.qemu.--disks
       name: talosctl cluster create qemu --disks
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: 'list of disks to create in format "<driver1>:<size1>", drivers: virtio,
         ide, ahci, scsi, nvme, megaraid, usb, mmc, virtiofs (disks after the first
         one are added only to worker machines)'
       type: disks
     - id: talosctl.cluster.create.qemu.--image-factory-auth
       name: talosctl cluster create qemu --image-factory-auth
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: username:password for authenticating with the Image Factory
       type: string
     - id: talosctl.cluster.create.qemu.--image-factory-url
       name: talosctl cluster create qemu --image-factory-url
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: Image Factory url
       type: string
     - id: talosctl.cluster.create.qemu.--kubernetes-version
       name: talosctl cluster create qemu --kubernetes-version
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: desired kubernetes version to run
       type: string
     - id: talosctl.cluster.create.qemu.--memory-controlplanes
       name: talosctl cluster create qemu --memory-controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: the limit on memory usage for each control plane/VM
       type: string(mb,gb)
     - id: talosctl.cluster.create.qemu.--memory-workers
       name: talosctl cluster create qemu --memory-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: the limit on memory usage for each worker/VM
       type: string(mb,gb)
     - id: talosctl.cluster.create.qemu.--mtu
       name: talosctl cluster create qemu --mtu
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: MTU of the cluster network
       type: int
       hidden: true
     - id: talosctl.cluster.create.qemu.--omni-api-endpoint
       name: talosctl cluster create qemu --omni-api-endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: the Omni API endpoint (must include a scheme, a hostname and a join token,
         e.g. 'https://siderolink.omni.example?jointoken=foobar')
       type: string
     - id: talosctl.cluster.create.qemu.--presets
       name: talosctl cluster create qemu --presets
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: list of presets to apply
       type: stringSlice
     - id: talosctl.cluster.create.qemu.--registry-mirror
       name: talosctl cluster create qemu --registry-mirror
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: 'list of registry mirrors to use in format: <registry host>=<mirror URL>'
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.qemu.--schematic-id
       name: talosctl cluster create qemu --schematic-id
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: Image Factory schematic id (defaults to an empty schematic)
       type: string
     - id: talosctl.cluster.create.qemu.--talos-version
       name: talosctl cluster create qemu --talos-version
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: the desired talos version
       type: string
     - id: talosctl.cluster.create.qemu.--talosconfig-destination
       name: talosctl cluster create qemu --talosconfig-destination
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: The location to save the generated Talos configuration file to. Defaults
         to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and
         '/var/run/secrets/talos.dev/config' in order.
       type: string
     - id: talosctl.cluster.create.qemu.--with-pqc
       name: talosctl cluster create qemu --with-pqc
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: generate post-quantum (ML-DSA) certificate authorities for the PKIs which
         support it (currently Talos API only)
       type: bool
     - id: talosctl.cluster.create.qemu.--workers
       name: talosctl cluster create qemu --workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:68
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_qemu.go:69
       doc: the number of workers to create
       type: int
     - id: talosctl.cluster.destroy.--force
@@ -16401,7 +16430,8 @@ categories:
       name: talosctl gen config --in-cluster-discovery
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: point cluster discovery at the discovery service on the control plane (the
-        cluster endpoint host, port 3000) instead of the hosted service
+        cluster endpoint host, port 3000); with false, the configuration has no discovery
+        service endpoint
       type: bool
     - id: talosctl.gen.config.--install-disk
       name: talosctl gen config --install-disk
@@ -17230,7 +17260,8 @@ categories:
       name: talosctl machineconfig gen --in-cluster-discovery
       source: cmd/talosctl/cmd/mgmt/gen/config.go:100
       doc: point cluster discovery at the discovery service on the control plane (the
-        cluster endpoint host, port 3000) instead of the hosted service
+        cluster endpoint host, port 3000); with false, the configuration has no discovery
+        service endpoint
       type: bool
     - id: talosctl.machineconfig.gen.--install-disk
       name: talosctl machineconfig gen --install-disk

@@ -59,6 +59,7 @@ KNOWN_STATE_GLOBS=(
   "${DEFAULT_STATE_DIR}"
   /var/lib/heimdall-scenarios/clusters
   '/var/lib/heimdall-redteam/stand/*/clusters'
+  /var/lib/heimdall-cni-check/.talos/clusters
 )
 
 # Local registries the workflows start; --all-clusters removes them.

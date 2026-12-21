@@ -399,6 +399,16 @@ func (container *Container) UnattendedInstallConfig() config.UnattendedInstallCo
 	return matching[0]
 }
 
+// ShutdownConfig implements config.Config interface.
+func (container *Container) ShutdownConfig() config.ShutdownConfig {
+	matching := findMatchingDocs[config.ShutdownConfig](container.documents)
+	if len(matching) == 0 {
+		return nil
+	}
+
+	return matching[0]
+}
+
 // NetworkRules implements config.Config interface.
 func (container *Container) NetworkRules() config.NetworkRuleConfig {
 	return config.WrapNetworkRuleConfigList(findMatchingDocs[config.NetworkRuleConfigSignal](container.documents)...)

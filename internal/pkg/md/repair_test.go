@@ -89,16 +89,58 @@ func assertRestored(t *testing.T, mdDir string) {
 	assert.Equal(t, "system", readAttr(t, mdDir, "sync_speed_min"))
 }
 
+// waitAttrs waits until the attributes have the given values, and reports whether they did before ctx
+// was done.
+//
+// It has no deadline of its own: the fake kernel reacts to what RepairRange writes, and RepairRange
+// writes it as soon as it gets to run, however long that takes on a busy machine. A wait that gave up
+// after a fixed time let the fake kernel act before the repair was requested; RepairRange then waited
+// for a kernel which had already finished, until the test binary timed out. The test fails on what
+// RepairRange returns instead. It doesn't use t, as it may still run when the test is over.
+func waitAttrs(ctx context.Context, mdDir string, want map[string]string) bool {
+	for {
+		matches := true
+
+		for attr, value := range want {
+			out, err := os.ReadFile(filepath.Join(mdDir, attr))
+			if err != nil || strings.TrimSpace(string(out)) != value {
+				matches = false
+
+				break
+			}
+		}
+
+		if matches {
+			return true
+		}
+
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
 // fakeKernel waits for the repair to be requested, records the sync window, and then calls progress.
-func fakeKernel(t *testing.T, mdDir string, progress func()) <-chan map[string]string {
+//
+// The context passed to progress is done once the test function returns, and the test waits for the
+// fake kernel to stop before its temporary directories are removed.
+func fakeKernel(t *testing.T, mdDir string, progress func(ctx context.Context)) <-chan map[string]string {
 	t.Helper()
 
 	started := make(chan map[string]string, 1)
+	stopped := make(chan struct{})
+	ctx := t.Context()
+
+	t.Cleanup(func() { <-stopped })
 
 	go func() {
-		assert.EventuallyWithT(t, func(c *assert.CollectT) {
-			assert.Equal(c, "repair", readAttr(c, mdDir, "sync_action"))
-		}, 5*time.Second, time.Millisecond)
+		defer close(stopped)
+
+		if !waitAttrs(ctx, mdDir, map[string]string{"sync_action": "repair"}) {
+			return
+		}
 
 		started <- map[string]string{
 			"sync_min":       readAttr(t, mdDir, "sync_min"),
@@ -106,7 +148,7 @@ func fakeKernel(t *testing.T, mdDir string, progress func()) <-chan map[string]s
 			"sync_speed_min": readAttr(t, mdDir, "sync_speed_min"),
 		}
 
-		progress()
+		progress(ctx)
 	}()
 
 	return started
@@ -123,7 +165,7 @@ func TestRepairRange(t *testing.T) {
 		length = 100<<20 + 1
 	)
 
-	started := fakeKernel(t, mdDir, func() {
+	started := fakeKernel(t, mdDir, func(context.Context) {
 		writeAttr(t, mdDir, "sync_completed", "1000 / 2097152")
 		writeAttr(t, mdDir, "mismatch_cnt", "16")
 		// the kernel pauses at sync_max: progress reaches it, but the action stays "repair"
@@ -148,7 +190,7 @@ func TestRepairRangeRestoresLocalSpeedMin(t *testing.T) {
 
 	m, device, mdDir := fakeArray(t, map[string]string{"sync_speed_min": "5000 (local)"})
 
-	fakeKernel(t, mdDir, func() {
+	fakeKernel(t, mdDir, func(context.Context) {
 		writeAttr(t, mdDir, "sync_completed", "4096 / 2097152")
 	})
 
@@ -164,7 +206,7 @@ func TestRepairRangeStopped(t *testing.T) {
 	m, device, mdDir := fakeArray(t, nil)
 
 	// something else stops the repair before it reaches the end of the range
-	fakeKernel(t, mdDir, func() {
+	fakeKernel(t, mdDir, func(context.Context) {
 		writeAttr(t, mdDir, "sync_action", "idle")
 	})
 
@@ -181,7 +223,7 @@ func TestRepairRangeReplaced(t *testing.T) {
 
 	// a member was added just before the repair was requested, so the kernel runs a recovery instead,
 	// which pauses at sync_max as well
-	fakeKernel(t, mdDir, func() {
+	fakeKernel(t, mdDir, func(context.Context) {
 		writeAttr(t, mdDir, "sync_action", "recover")
 		writeAttr(t, mdDir, "sync_completed", "4096 / 2097152")
 	})
@@ -201,17 +243,14 @@ func TestRepairRangeReplacedByResync(t *testing.T) {
 
 	m, device, mdDir := fakeArray(t, nil)
 
-	done := make(chan struct{})
-	defer close(done)
-
-	fakeKernel(t, mdDir, func() {
+	fakeKernel(t, mdDir, func(ctx context.Context) {
 		for {
 			if readAttr(t, mdDir, "sync_action") != "resync" {
 				writeAttr(t, mdDir, "sync_action", "resync")
 			}
 
 			select {
-			case <-done:
+			case <-ctx.Done():
 				return
 			case <-time.After(time.Millisecond):
 			}
@@ -240,12 +279,18 @@ func TestRepairRangeStale(t *testing.T) {
 		"sync_speed_min": repairSpeedMin + " (local)",
 	})
 
+	ctx := t.Context()
+	stopped := make(chan struct{})
+
+	t.Cleanup(func() { <-stopped })
+
 	go func() {
+		defer close(stopped)
+
 		// the new repair is requested once the stale one is stopped
-		assert.EventuallyWithT(t, func(c *assert.CollectT) {
-			assert.Equal(c, "4096", readAttr(c, mdDir, "sync_max"))
-			assert.Equal(c, "repair", readAttr(c, mdDir, "sync_action"))
-		}, 5*time.Second, time.Millisecond)
+		if !waitAttrs(ctx, mdDir, map[string]string{"sync_max": "4096", "sync_action": "repair"}) {
+			return
+		}
 
 		writeAttr(t, mdDir, "mismatch_cnt", "8")
 		writeAttr(t, mdDir, "sync_completed", "4096 / 2097152")
@@ -265,7 +310,7 @@ func TestRepairRangeTimeout(t *testing.T) {
 	m, device, mdDir := fakeArray(t, nil)
 
 	// the repair never makes progress
-	fakeKernel(t, mdDir, func() {})
+	fakeKernel(t, mdDir, func(context.Context) {})
 
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
