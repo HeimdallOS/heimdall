@@ -42,6 +42,29 @@ Run `heimdall-compat.yaml` with `workflow_dispatch` to repeat the check.
 For open pull requests, it also runs after a successful
 unit workflow when configuration, runtime, generator, or corpus paths changed.
 It tests the PR merge commit and does not enqueue a second runner job alongside
-the unit suite. Fork pull requests need a maintainer-run check on a trusted branch.
-Client command and ecosystem matrices are separate checks; this corpus alone
-does not establish their compatibility.
+the unit suite.
+The full suite runs weekly and after successful tagged releases. Manual dispatch
+selects `corpus`, `clients`, `ecosystem`, `capi`, or `full`, and accepts a published
+OS release tag. Release-triggered runs wait for release jobs to finish and use
+the tag's artifacts. Weekly runs select the latest published HeimdallOS tag.
+
+The client matrix pins upstream 1.15.0-rc.0 and 1.14.8. It generates configurations,
+bootstraps single-node clusters, checks health, takes etcd snapshots, reads logs
+and dmesg, upgrades Kubernetes from 1.36.0 to 1.36.1, and reinstalls the same OS
+version through the upgrade API. Reinstallation does not establish an OS version
+transition. The previous-minor client's explicit Kubernetes-upgrade refusal is
+reported as unsupported under issue #123; all other command errors fail.
+Upstream clients without `reset --dry-run` never receive a destructive reset.
+
+Ecosystem checks use released Terraform provider, talhelper and talm binaries.
+CAPI uses released bootstrap/control-plane controllers in a disposable kind
+management cluster, then validates and applies their generated configuration to
+QEMU. Its minimal infrastructure objects represent an externally provisioned
+node; this is the generation/apply fallback, not a full infrastructure lifecycle.
+Omni is outside the matrix.
+
+The workflow uploads only the terminal recording, target metadata and built
+client. Private machine configurations, credentials, snapshots and Terraform
+state are removed after each case. The site importer reads command markers and
+uses `scripts/import-run.py` to propose entries under `/reports`; it does not
+infer compatibility from a green job alone.

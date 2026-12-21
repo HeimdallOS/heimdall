@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+clusterName: compat
+endpoint: https://172.28.70.2:6443
+talosVersion: v1.14.8
+kubernetesVersion: v1.36.0
+imageFactory:
+  installerURLTmpl: ghcr.io/heimdallos/installer:v1.15.0-heimdall.1
+nodes:
+  - hostname: compat-cp
+    ipAddress: 172.28.70.2
+    controlPlane: true
+    installDisk: /dev/vda

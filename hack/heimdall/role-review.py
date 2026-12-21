@@ -6,7 +6,6 @@ import base64
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import tempfile
 from urllib.parse import quote
@@ -24,19 +23,29 @@ def api(path, method="GET", data=None):
     return json.loads(result.stdout)
 
 
+def sensitive_path(path):
+    if path.startswith(("api/", "pkg/machinery/api/", "pkg/machinery/config/",
+                        "pkg/imager/", "internal/app/nodeapi/",
+                        "internal/app/apid/", "internal/app/machined/")):
+        return True
+    if not path.startswith(("cmd/", "internal/", "pkg/", "hack/", ".github/")):
+        return False
+    return any(part.startswith(("reset", "upgrade", "reboot", "boot", "install", "secureboot", "zboot"))
+               for part in path.split("/")[1:])
+
+
 def select_roles(files):
     roles = set()
     other = 0
-    sensitive = re.compile(r"(^internal/app/nodeapi/|^api/|^pkg/machinery/config/|"
-                           r"^internal/app/machined/|^internal/app/installer/|"
-                           r"(^|/)(reset|upgrade|boot|install)[^/]*\.)")
     for item in files:
         paths = [item["filename"], item.get("previous_filename", "")]
-        if any(sensitive.search(path) for path in paths):
+        sensitive = any(sensitive_path(path) for path in paths)
+        tooling = any(path.startswith((".github/", "hack/")) for path in paths)
+        if sensitive:
             roles.update(("security", "sre"))
-        elif any(path.startswith((".github/", "hack/")) for path in paths):
+        if tooling:
             roles.add("red-team")
-        else:
+        if not sensitive and not tooling:
             other += item.get("changes", 0)
     if other > 200:
         roles.add("maintainer")
@@ -125,7 +134,7 @@ def review(repo, number):
                 body.append(f"\n**{role}**: {len(findings)} findings with verified source quotes.")
                 for finding in findings:
                     body.append("\n" + json.dumps(finding, ensure_ascii=True))
-            except (subprocess.SubprocessError, ValueError, TypeError, KeyError):
+            except (subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
                 body.append(f"\n**{role}**: review unavailable; no verdict.")
         if omitted:
             body.append(f"\nCoverage incomplete: {len(omitted)} files omitted (removed, binary, or context limit).")
