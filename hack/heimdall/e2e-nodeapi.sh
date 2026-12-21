@@ -4,8 +4,10 @@
 #
 # Checks the node.heimdallos.dev API on a running cluster with nothing but
 # kubectl: reading node state, reading a service log, the safety rules of
-# resets, Kubernetes RBAC for a restricted service account, a reboot, and the
-# audit log entry the reset requests leave.
+# resets, Kubernetes RBAC for a restricted service account, a reboot, the
+# audit log entry the reset requests leave, and, when NODEAPI_UPGRADE_IMAGE
+# names an installer image, the upgrade of a worker and the control plane node
+# (e2e-nodeapi-upgrade.sh, recorded to NODEAPI_UPGRADE_CAST).
 #
 # hack/test/e2e-qemu.sh runs it after the integration tests when WITH_TEST
 # names it. It needs KUBECONFIG and KUBECTL; TALOSCTL and TALOSCONFIG are used
@@ -78,7 +80,7 @@ NODES="$(kubectl get nodes --no-headers | wc -l)"
 
 # Reading node state.
 run kubectl api-resources --api-group="${GROUP}" --sort-by=name -o name
-[[ "${LAST}" == *"nodeinfos.${GROUP}"* && "${LAST}" == *"resets.${GROUP}"* ]] || fail "discovery does not list nodeinfos and resets"
+[[ "${LAST}" == *"nodeinfos.${GROUP}"* && "${LAST}" == *"resets.${GROUP}"* && "${LAST}" == *"upgrades.${GROUP}"* ]] || fail "discovery does not list nodeinfos, resets and upgrades"
 
 run kubectl get nodeinfos
 [[ "$(kubectl get nodeinfos --no-headers | wc -l)" -eq "${NODES}" ]] || fail "kubectl get nodeinfos does not list every node"
@@ -144,6 +146,7 @@ run kubectl create clusterrolebinding e2e-node-reader --clusterrole="${GROUP}:re
 READER="system:serviceaccount:default:node-reader"
 run kubectl get nodeinfos --as="${READER}"
 refused "no" kubectl auth can-i create "resets.${GROUP}" --as="${READER}"
+refused "no" kubectl auth can-i create "upgrades.${GROUP}" --as="${READER}"
 refused "is forbidden" kubectl create -f "${WORK}/reset-confirmed.yaml" --dry-run=server --as="${READER}"
 refused "is forbidden" kubectl create -f "${WORK}/reset-confirmed.yaml" --as="${READER}"
 
@@ -182,5 +185,18 @@ fi
 kubectl delete clusterrolebinding e2e-node-reader >/dev/null
 kubectl delete serviceaccount -n default node-reader >/dev/null
 rm -rf "${WORK}"
+
+# Upgrades through the API, last, because they reboot both nodes into another version.
+if [[ -n "${NODEAPI_UPGRADE_IMAGE:-}" ]]; then
+  cast="${NODEAPI_UPGRADE_CAST:-/tmp/e2e/nodeapi-upgrade.cast}"
+  export NODEAPI_UPGRADE_RESULT="${NODEAPI_UPGRADE_RESULT:-/tmp/e2e/nodeapi-upgrade.result}"
+  export KUBECTL
+
+  asciinema rec --quiet --overwrite --cols 120 --rows 36 \
+    --command "hack/heimdall/e2e-nodeapi-upgrade.sh" "${cast}"
+
+  result="$(cat "${NODEAPI_UPGRADE_RESULT}" 2>/dev/null || true)"
+  [[ "${result}" == PASS ]] || fail "the upgrade through the API failed: ${result:-no result was written}"
+fi
 
 echo "e2e-nodeapi: PASS"
