@@ -364,12 +364,18 @@ func (suite *AddressSpecSuite) TestAnnounceIPv6() {
 
 	defer conn.Close() //nolint:errcheck
 
+	// Set the MAC address explicitly: on hosts where udev applies MACAddressPolicy=persistent,
+	// udev replaces the random address of a new veth shortly after it is created, so the
+	// address read right after creation may not be the one the advertisement carries.
+	vethMAC := net.HardwareAddr{0x02, byte(rand.Uint32N(256)), byte(rand.Uint32N(256)), byte(rand.Uint32N(256)), byte(rand.Uint32N(256)), byte(rand.Uint32N(256))}
+
 	data, err := networkadapter.VethSpec(&network.VethSpec{PeerName: peerName}).Encode()
 	suite.Require().NoError(err)
 	suite.Require().NoError(conn.Link.New(&rtnetlink.LinkMessage{
 		Type: unix.ARPHRD_ETHER,
 		Attributes: &rtnetlink.LinkAttributes{
-			Name: vethName,
+			Name:    vethName,
+			Address: vethMAC,
 			Info: &rtnetlink.LinkInfo{
 				Kind: network.LinkKindVeth,
 				Data: &rtnetlink.LinkData{Name: network.LinkKindVeth, Data: data},
@@ -437,7 +443,7 @@ func (suite *AddressSpecSuite) TestAnnounceIPv6() {
 		lla, ok := na.Options[0].(*ndp.LinkLayerAddress)
 		suite.Require().True(ok)
 		suite.Assert().Equal(ndp.Target, lla.Direction)
-		suite.Assert().Equal(vethIface.HardwareAddr, lla.Addr)
+		suite.Assert().Equal(vethMAC, lla.Addr)
 
 		break
 	}
