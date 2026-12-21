@@ -51,7 +51,8 @@ version_of() {
 }
 
 # upgrade creates an Upgrade for the node, saved under a file name with the role of the node,
-# and waits until the node reports the new version and Kubernetes reports it ready. For the
+# and waits until the node reports the new version, Kubernetes reports it ready and the node
+# is schedulable again. For the
 # worker it first shows what a server-side dry run returns.
 upgrade() {
   local node="$1" file="upgrade-$2.yaml" current=""
@@ -89,11 +90,19 @@ EOF
     fail "node ${node} is not ready after the upgrade"
 
   for _ in $(seq 1 60); do
-    [[ "$(ready_of "${node}")" == true ]] && return
+    [[ "$(ready_of "${node}")" == true ]] && break
     sleep 5
   done
 
-  fail "node ${node} does not report itself ready after the upgrade"
+  [[ "$(ready_of "${node}")" == true ]] || fail "node ${node} does not report itself ready after the upgrade"
+
+  # the node cordoned itself for the drain and takes the cordon back once it is up again
+  for _ in $(seq 1 60); do
+    [[ "$(kubectl get node "${node}" -o jsonpath='{.spec.unschedulable}')" != true ]] && return
+    sleep 5
+  done
+
+  fail "node ${node} is still cordoned after the upgrade"
 }
 
 cd "${WORK}"
@@ -115,6 +124,7 @@ upgrade "${CONTROLPLANE}" controlplane
 # the API service comes back with kube-apiserver on the upgraded control plane node
 kubectl wait --for=condition=Available "apiservice/v1alpha1.${GROUP}" --timeout=600s >/dev/null
 show "kubectl get nodeinfos"
+show "kubectl get nodes"
 
 for node in "${WORKER}" "${CONTROLPLANE}"; do
   [[ "$(version_of "${node}")" == "${VERSION}" ]] || fail "node ${node} does not report ${VERSION} at the end"
