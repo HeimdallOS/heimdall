@@ -78,7 +78,9 @@ SOURCE="$1"
 need cpio unsquashfs readelf jq
 
 WORK_DIR="$(mktemp -d)"
-trap 'rm -rf "${WORK_DIR}"' EXIT
+# unsquashfs keeps the read-only modes of the image, so make the tree
+# writable before removing it.
+trap 'chmod -R u+rwX "${WORK_DIR}" 2>/dev/null; rm -rf "${WORK_DIR}"' EXIT
 
 # decompress picks the decompressor by the magic bytes, because the file is
 # named initramfs.xz whatever the compression.
@@ -99,8 +101,39 @@ unpack_initramfs() {
     echo "base-manifest: the initramfs has no rootfs.sqsh" >&2
     exit 1
   }
-  unsquashfs -no-progress -quiet -d "${WORK_DIR}/rootfs" "${WORK_DIR}/initramfs/rootfs.sqsh" >/dev/null
+  SQUASHFS="${WORK_DIR}/initramfs/rootfs.sqsh"
+  unsquashfs -no-progress -quiet -no-xattrs -d "${WORK_DIR}/rootfs" "${SQUASHFS}" >/dev/null
+  # Without root, unsquashfs cannot give files their owners and keeps modes
+  # that deny reading. The paths section reads modes and owners from the
+  # image itself, so the tree may be opened up for the ELF section.
+  chmod -R u+rwX "${WORK_DIR}/rootfs"
   ROOT="${WORK_DIR}/rootfs"
+}
+
+# squashfs_paths prints the paths section from the image metadata: type,
+# octal mode and numeric owner of every entry, as unsquashfs lists them.
+squashfs_paths() {
+  unsquashfs -lln -d "" "${SQUASHFS}" | awk '
+    {
+      perm = $1
+      # The path follows the time; device entries have a "major, minor" size.
+      for (i = 2; i <= NF; i++) if ($i ~ /^[0-9][0-9]:[0-9][0-9]$/) break
+      path = $(i + 1)
+      if (path == "") next
+      type = substr(perm, 1, 1)
+      if (type == "-") type = "f"
+      mode = 0; special = 0
+      for (k = 0; k < 3; k++) {
+        r = substr(perm, 2 + k * 3, 1); w = substr(perm, 3 + k * 3, 1); x = substr(perm, 4 + k * 3, 1)
+        v = (r == "r" ? 4 : 0) + (w == "w" ? 2 : 0) + (x ~ /[xst]/ ? 1 : 0)
+        if (x ~ /[sS]/) special += (k == 0 ? 4 : 2)
+        if (x ~ /[tT]/) special += 1
+        mode = mode * 8 + v
+      }
+      owner = $2; sub("/", ":", owner)
+      if (type == "l") printf "path\t%s\tl\t%o\t%s\t-> %s\n", path, special * 512 + mode, owner, $(i + 3)
+      else printf "path\t%s\t%s\t%o\t%s\n", path, type, special * 512 + mode, owner
+    }' | LC_ALL=C sort -t $'\t' -k2,2
 }
 
 if [[ -d "${SOURCE}" ]]; then
@@ -124,13 +157,17 @@ echo "# arch ${ARCH}"
 
 # Paths: type, mode and owner of every entry; the target of every link.
 echo "## paths"
-find . -mindepth 1 -printf '%P\t%y\t%m\t%u:%g\t%l\n' | LC_ALL=C sort | while IFS=$'\t' read -r path type mode owner target; do
+if [[ -n "${SQUASHFS:-}" ]]; then
+  squashfs_paths
+else
+find . -mindepth 1 -printf '%P\t%y\t%m\t%U:%G\t%l\n' | LC_ALL=C sort | while IFS=$'\t' read -r path type mode owner target; do
   if [[ "${type}" == "l" ]]; then
     printf 'path\t/%s\tl\t%s\t%s\t-> %s\n' "${path}" "${mode}" "${owner}" "${target}"
   else
     printf 'path\t/%s\t%s\t%s\t%s\n' "${path}" "${type}" "${mode}" "${owner}"
   fi
 done
+fi
 
 # ELF: interpreter, SONAME and needed libraries of every regular ELF file.
 echo "## elf"

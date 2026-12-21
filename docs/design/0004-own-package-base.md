@@ -76,8 +76,8 @@ The base manifest makes that dependency explicit and checkable.
 
 ```text
 ## paths
-path	/usr/bin/mkfs.xfs	f	755	root:root
-path	/usr/lib/libc.so	l	777	root:root	-> /usr/lib/ld-musl-x86_64.so.1
+path	/usr/bin/mkfs.xfs	f	755	0:0
+path	/usr/lib/libc.so	l	777	0:0	-> /usr/lib/ld-musl-x86_64.so.1
 ## elf
 elf	/usr/bin/mke2fs	interp	/lib/ld-musl-x86_64.so.1
 elf	/usr/bin/mke2fs	needed	libext2fs.so.2
