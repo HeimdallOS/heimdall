@@ -139,7 +139,8 @@ squashfs_paths() {
 if [[ -d "${SOURCE}" ]]; then
   ROOT="$(cd "${SOURCE}" && pwd)"
 elif [[ -f "${SOURCE}" ]]; then
-  unpack_initramfs "${SOURCE}"
+  # unpack_initramfs reads the file from inside the work directory.
+  unpack_initramfs "$(cd "$(dirname "${SOURCE}")" && pwd)/$(basename "${SOURCE}")"
 else
   need crane
   crane export --platform "linux/${ARCH}" "${SOURCE}" - \
