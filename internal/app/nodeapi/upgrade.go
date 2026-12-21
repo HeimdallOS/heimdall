@@ -50,11 +50,11 @@ func (l *local) createUpgrade(ctx context.Context, k *kind, body []byte, dryRun 
 
 	spec := upgrade.Spec
 
-	if err = l.checkTarget(ctx, k, upgrade.Name, spec.NodeName); err != nil {
+	if err := l.checkTarget(ctx, k, upgrade.Name, spec.NodeName); err != nil {
 		return nil, err
 	}
 
-	if err = l.checkUpgradeQuorum(ctx, k, &upgrade); err != nil {
+	if err := l.checkUpgradeQuorum(ctx, k, &upgrade); err != nil {
 		return nil, err
 	}
 
