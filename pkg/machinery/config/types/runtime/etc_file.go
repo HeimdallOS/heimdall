@@ -174,13 +174,13 @@ func validateEtcFilePath(path string) error {
 	for _, managed := range managedEtcFiles {
 		// a file at a managed file's parent directory path would break writing the managed file
 		if path == managed || strings.HasPrefix(managed, path+"/") {
-			return fmt.Errorf("user etc file %q is managed by Talos", path)
+			return fmt.Errorf("user etc file %q is managed by the operating system", path)
 		}
 	}
 
 	for _, prefix := range managedEtcPrefixes {
 		if path == strings.TrimSuffix(prefix, "/") || strings.HasPrefix(path, prefix) {
-			return fmt.Errorf("user etc file %q is managed by Talos", path)
+			return fmt.Errorf("user etc file %q is managed by the operating system", path)
 		}
 	}
 

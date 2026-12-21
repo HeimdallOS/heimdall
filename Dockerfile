@@ -1266,6 +1266,11 @@ COPY --link --from=imager-image / /
 FROM imager-image-squashed AS imager
 ARG TAG
 ENV VERSION=${TAG}
+# Every build with this imager uses the commit time of the release for its
+# timestamps, so the same inputs give the same bytes. docker run -e
+# SOURCE_DATE_EPOCH=... overrides it.
+ARG SOURCE_DATE_EPOCH
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 LABEL "alpha.talos.dev/version"="${VERSION}"
 LABEL org.opencontainers.image.source=https://github.com/HeimdallOS/heimdall
 ENTRYPOINT ["/bin/imager"]
@@ -1295,6 +1300,13 @@ COPY --link --from=iso-arm64-build /out /
 FROM --platform=${BUILDPLATFORM} iso-${TARGETARCH} AS iso
 
 # The test target performs tests on the source code.
+#
+# The tests keep their files in /tmp, which is a tmpfs. Many of them sync
+# files, unmount filesystems or flush loop devices and wait for that with a
+# deadline; on a runner with a slow disk, such as a VM whose disk is
+# replicated over the network, a single sync took longer than the deadline.
+# The compiled test binaries go to GOTMPDIR on the build cache instead, so
+# that they do not take memory.
 FROM base AS unit-tests-runner
 COPY --link --from=rootfs / /
 COPY --link --from=pkg-ca-certificates / /
@@ -1303,7 +1315,8 @@ ARG TESTPKGS
 ARG UNITTEST_PARALLELISM
 ENV PLATFORM=container
 ARG GO_LDFLAGS
-RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache go test \
+RUN --security=insecure --mount=type=tmpfs,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache mkdir -p /.cache/go-tmp \
+    && GOTMPDIR=/.cache/go-tmp go test \
     -ldflags "${GO_LDFLAGS}" \
     -covermode=atomic -coverprofile=coverage.txt -coverpkg=${TESTPKGS} -p ${UNITTEST_PARALLELISM} ${TESTPKGS}
 FROM scratch AS unit-tests
@@ -1322,7 +1335,8 @@ ENV CGO_ENABLED=1
  # reduce the wait time of TSan to exit after the test is done
 ENV GORACE=atexit_sleep_ms=100
 ARG GO_LDFLAGS
-RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache go test \
+RUN --security=insecure --mount=type=tmpfs,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache mkdir -p /.cache/go-tmp \
+    && GOTMPDIR=/.cache/go-tmp go test \
     -ldflags "${GO_LDFLAGS}" \
     -race -p ${UNITTEST_PARALLELISM} ${TESTPKGS}
 
@@ -1337,7 +1351,8 @@ ENV PLATFORM=container
 ENV GOFIPS140=latest
 ENV GODEBUG=fips140=only
 ARG GO_LDFLAGS
-RUN --security=insecure --mount=type=cache,id=testspace,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache go test \
+RUN --security=insecure --mount=type=tmpfs,target=/tmp --mount=type=cache,target=/.cache,id=talos/.cache mkdir -p /.cache/go-tmp \
+    && GOTMPDIR=/.cache/go-tmp go test \
     -ldflags "${GO_LDFLAGS}" \
     -p ${UNITTEST_PARALLELISM} ${TESTPKGS}
 

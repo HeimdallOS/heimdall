@@ -3,8 +3,8 @@
 #
 # The security stand, nightly: boots a QEMU cluster of every release line in
 # tests/redteam/lines.yaml on our runners and attacks it, first with the
-# deterministic attacks and then, when the CLAUDE_CODE_OAUTH_TOKEN secret is
-# set, with the attacker agent. docs/design/0003-security-stand.md describes
+# deterministic attacks. Weekly and RC rounds enable an attacker agent
+# when a Claude Code or Copilot CLI token is configured. docs/design/0003-security-stand.md describes
 # the stand, its threat model and how findings are handled.
 #
 # Nothing in this workflow publishes a finding. The job log shows counts only,
@@ -12,6 +12,7 @@
 # summary plus, when tests/redteam/recipients.txt lists maintainers, the
 # results encrypted to them.
 name: redteam
+run-name: redteam ${{ github.event.release.tag_name || inputs.release_tag || github.event.workflow_run.id || inputs.round || 'nightly' }}
 "on":
   workflow_dispatch:
     inputs:
@@ -23,18 +24,29 @@ name: redteam
         description: Mission of the attacker agent (a file name in tests/redteam/prompts without .md); empty to take turns
         required: false
         default: ""
-      agent_minutes:
-        description: Time limit of the attacker agent, in minutes
-        required: false
-        default: "60"
+      release_tag:
+        description: Published candidate tag to test with round=rc; empty uses lines.yaml
+        default: ""
+      round:
+        description: Scheduled round to reproduce manually
+        type: choice
+        options: [nightly, weekly, rc]
+        default: nightly
+  release:
+    types: [published]
+  workflow_run:
+    workflows: [release]
+    types: [completed]
   schedule:
     - cron: "17 1 * * *"
+    - cron: "17 3 * * 0"
   pull_request:
     types:
       - labeled
       - synchronize
 permissions:
   contents: read
+  actions: read
 # A label other than redteam, which bots add to pull requests, gets a group
 # of its own, so it does not cancel a round that is running.
 concurrency:
@@ -48,6 +60,14 @@ env:
   # the cleanup.
   MIN_FREE_GB: "20"
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: python3 tests/redteam/agent/test-agent.py
+      - run: cd tests/redteam && python3 -m unittest harness.test_summary test_select_round
   lines:
     # A pull request runs the stand only when a maintainer adds the redteam
     # label, and never from a fork: the jobs run on our own runners.
@@ -59,34 +79,32 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.lines.outputs.matrix }}
+      agent: ${{ steps.lines.outputs.agent }}
+      tag: ${{ steps.lines.outputs.tag }}
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: list the release lines
         id: lines
         env:
-          WANTED: ${{ github.event.inputs.lines }}
-        run: |
-          if [[ -n "${WANTED}" ]]; then
-            matrix="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1].split()))' "${WANTED}")"
-          else
-            matrix="$(python3 tests/redteam/lines.py matrix)"
-          fi
-          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
-          echo "Release lines: ${matrix}"
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tests/redteam/select-round.py
 
   round:
     needs: lines
+    if: needs.lines.outputs.matrix != '[]'
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 240
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         line: ${{ fromJSON(needs.lines.outputs.matrix) }}
     env:
       LINE: ${{ matrix.line }}
+      RELEASE_TAG: ${{ needs.lines.outputs.tag }}
       TALOSCTL: ${{ github.workspace }}/_out/talosctl-linux-amd64
       CNI_BUNDLE: ${{ github.workspace }}/_out/talosctl-cni-bundle-amd64.tar.gz
       ATTACKER_IMAGE: heimdall-redteam-attacker:${{ github.run_id }}
@@ -99,7 +117,7 @@ jobs:
         # From the commit of this workflow, not the commit under test: an
         # older commit may lack the script. A sparse checkout is small enough
         # to succeed on a nearly full disk.
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           path: runner-tools
@@ -113,7 +131,7 @@ jobs:
           install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -153,29 +171,32 @@ jobs:
         run: docker build --progress plain -t "${ATTACKER_IMAGE}" tests/redteam/attacker
       - name: boot the cluster of the release line
         run: |
-          sudo env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" CNI_BUNDLE="${CNI_BUNDLE}" \
+          sudo env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" CNI_BUNDLE="${CNI_BUNDLE}" RELEASE_TAG="${RELEASE_TAG}" \
             tests/redteam/stand/up.sh "${LINE}"
       - name: say whether the attacker agent runs
         env:
-          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.COPILOT_GITHUB_TOKEN != '' }}
         run: |
           if [[ "${HAS_TOKEN}" != "true" ]]; then
-            echo "::notice title=Attacker agent skipped::The repository has no CLAUDE_CODE_OAUTH_TOKEN secret, so this round runs the deterministic attacks only. A maintainer adds the secret under Settings, Secrets and variables, Actions."
+            echo "::notice title=Attacker agent skipped::Neither provider token is configured; deterministic attacks still run."
           fi
       - name: attack
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           AGENT_MISSION: ${{ github.event.inputs.agent_mission }}
-          AGENT_MINUTES: ${{ github.event.inputs.agent_minutes || '60' }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          RUN_AGENT: ${{ needs.lines.outputs.agent }}
+          AGENT_MODEL: claude-sonnet-5-5
+          AGENT_MINUTES: "60"
         run: |
-          sudo --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,AGENT_MISSION,AGENT_MINUTES \
+          sudo --preserve-env=CLAUDE_CODE_OAUTH_TOKEN,COPILOT_GITHUB_TOKEN,RUN_AGENT,AGENT_MODEL,AGENT_MISSION,AGENT_MINUTES \
             env "PATH=${PATH}" TALOSCTL="${TALOSCTL}" ATTACKER_IMAGE="${ATTACKER_IMAGE}" \
             PUBLIC_DIR="${PUBLIC_DIR}" ROUND_ID="run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             tests/redteam/round.sh "${LINE}"
           sudo chown -R "$(id -u)" "${PUBLIC_DIR}"
       - name: save the public summary and the encrypted results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: redteam-${{ matrix.line }}
           path: redteam-public/${{ matrix.line }}
@@ -204,11 +225,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: download the summaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: redteam-*
           path: summaries
@@ -227,7 +248,7 @@ jobs:
             > ../../report/report.json
           python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); [print(s["name"], "-", s["status"]) for s in r["suites"]]' ../../report/report.json
       - name: save the report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: redteam-report
           path: report/report.json

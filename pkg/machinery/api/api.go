@@ -13,6 +13,7 @@ import (
 
 	"github.com/siderolabs/talos/pkg/machinery/api/cluster"
 	"github.com/siderolabs/talos/pkg/machinery/api/common"
+	"github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	"github.com/siderolabs/talos/pkg/machinery/api/inspect"
 	"github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/api/security"
@@ -48,6 +49,7 @@ func TalosAPIdAllAPIs() []protoreflect.FileDescriptor {
 		machine.File_machine_lifecycle_proto,
 		machine.File_machine_lvm_proto,
 		machine.File_machine_md_proto,
+		diagnostics.File_heimdall_diagnostics_diagnostics_proto,
 	)
 }
 

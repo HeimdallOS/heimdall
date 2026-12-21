@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# A stateful counter on a persistent volume. The pod increments a number,
+# writes it to the volume, flushes it to disk and only then publishes it over
+# HTTP, so every value the runner reads has been made durable. After any
+# restart the pod continues from the stored value; a value lower than one the
+# runner has already read means that acknowledged data was lost.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Namespace }}-counter
+  labels:
+    heimdallos.dev/scenario-run: "{{ .RunID }}"
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: scenario-local
+  hostPath:
+    path: /var/heimdall-scenario/{{ .Namespace }}/counter
+    type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: ["{{ .Node }}"]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: counter
+  namespace: {{ .Namespace }}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: scenario-local
+  volumeName: {{ .Namespace }}-counter
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: counter
+  namespace: {{ .Namespace }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: counter}
+  template:
+    metadata:
+      labels: {app: counter}
+    spec:
+      terminationGracePeriodSeconds: 5
+      tolerations:
+        - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: counter
+          image: {{ .Busybox }}
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /www
+              n=$(cat /data/counter 2>/dev/null || echo 0)
+              case "$n" in ''|*[!0-9]*) echo "stored value is corrupt: $n"; exit 1;; esac
+              echo "starting from $n"
+              echo "$n" > /www/counter
+              httpd -f -p 8080 -h /www &
+              while true; do
+                n=$((n+1))
+                echo "$n" > /data/counter.tmp
+                sync
+                mv /data/counter.tmp /data/counter
+                sync
+                echo "$n" > /www/counter
+                sleep 0.5
+              done
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /counter, port: 8080}
+            periodSeconds: 2
+          resources:
+            requests: {cpu: 20m, memory: 16Mi}
+            limits: {memory: 32Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: counter
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: counter
+  namespace: {{ .Namespace }}
+spec:
+  type: NodePort
+  selector: {app: counter}
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: {{ .CounterPort }}

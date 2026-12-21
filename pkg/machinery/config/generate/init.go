@@ -200,7 +200,7 @@ func (in *Input) init() ([]config.Document, error) {
 			DiscoveryEnabled: new(*in.Options.DiscoveryEnabled), //nolint:staticcheck // legacy configuration
 		}
 
-		if in.Options.InClusterDiscovery {
+		if in.useInClusterDiscovery() {
 			endpointURL, err := in.discoveryServiceEndpoint()
 			if err != nil {
 				return nil, err
@@ -234,7 +234,7 @@ func (in *Input) init() ([]config.Document, error) {
 	// Without an endpoint there is no discovery service to point at, so the registry is
 	// left out; see constants.DefaultDiscoveryServiceEndpoint and Options.InClusterDiscovery.
 	if pointer.SafeDeref(in.Options.DiscoveryEnabled) && in.Options.VersionContract.DiscoveryServiceMultidocConfig() &&
-		(in.Options.InClusterDiscovery || constants.DefaultDiscoveryServiceEndpoint != "") {
+		(in.useInClusterDiscovery() || constants.DefaultDiscoveryServiceEndpoint != "") {
 		endpointURL, err := in.discoveryServiceEndpoint()
 		if err != nil {
 			return nil, err

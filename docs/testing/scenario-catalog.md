@@ -152,7 +152,7 @@ Some invariants apply to every scenario without being listed: a node that the sc
 | ID | What it checks |
 |---|---|
 | `lifecycle.reboot-clean` | A reboot under load: pods are evicted and data stays intact |
-| `lifecycle.reboot-hung-mount` | With a hung NFS or RBD mount the node still reboots within the limit, and the log names the step that hung |
+| `lifecycle.reboot-hung-mount` | With a hung NFS or RBD mount the node still reboots within the limit, and the log names the step that hung. `hack/heimdall/reboot-hung-nfs.sh` runs the NFS case on every release candidate in the release workflow and on demand in `heimdall-reboot-hung-nfs.yaml` |
 | `lifecycle.reboot-k8s-api-down` | With the Kubernetes API down, the reboot does not hang |
 | `lifecycle.reboot-force` | The forced mode, and progress shown to the operator |
 | `lifecycle.shutdown-all` | The whole cluster is shut down and started again |

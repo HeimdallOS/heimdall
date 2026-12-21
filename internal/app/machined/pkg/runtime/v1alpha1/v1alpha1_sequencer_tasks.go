@@ -42,6 +42,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/bootloader/options"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/bootloader/sdboot"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/platform"
+	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/shutdown"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/sandboxd"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/services"
@@ -71,6 +72,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 	resourceruntime "github.com/siderolabs/talos/pkg/machinery/resources/runtime"
 	resourcev1alpha1 "github.com/siderolabs/talos/pkg/machinery/resources/v1alpha1"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 	"github.com/siderolabs/talos/pkg/minimal"
 )
 
@@ -157,7 +159,7 @@ func MemorySizeCheck(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) 
 		switch memTotal := pointer.SafeDeref(info.MemTotal) * humanize.KiByte; {
 		case memTotal < minimum:
 			logger.Println("WARNING: memory size is less than recommended")
-			logger.Println("WARNING: Talos may not work properly")
+			logger.Printf("WARNING: %s may not work properly", version.Name)
 			logger.Println("WARNING: minimum memory size is", minimum/humanize.MiByte, "MiB")
 			logger.Println("WARNING: recommended memory size is", recommended/humanize.MiByte, "MiB")
 			logger.Println("WARNING: current total memory size is", memTotal/humanize.MiByte, "MiB")
@@ -202,7 +204,7 @@ func DiskSizeCheck(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 
 		if minimum := minimal.DiskSize(); diskSize < minimum {
 			logger.Println("WARNING: disk size is less than recommended")
-			logger.Println("WARNING: Talos may not work properly")
+			logger.Printf("WARNING: %s may not work properly", version.Name)
 			logger.Println("WARNING: minimum recommended disk size is", minimum/humanize.MiByte, "MiB")
 			logger.Println("WARNING: current total disk size is", diskSize/humanize.MiByte, "MiB")
 		} else {
@@ -342,7 +344,7 @@ func StartAllServices(runtime.Sequence, any) (runtime.TaskExecutionFunc, string)
 			r.State().Platform(),
 			platform.Event{
 				Type:    platform.EventTypeActivate,
-				Message: "Talos is ready for user interaction.",
+				Message: version.Name + " is ready for user interaction.",
 			},
 		)
 
@@ -432,7 +434,8 @@ func StopServicesEphemeral(runtime.Sequence, any) (runtime.TaskExecutionFunc, st
 		// stopping 'cri' service stops everything which depends on it (kubelet, etcd, ...)
 		//
 		// sandboxd holds the same volumes as cri, so it is stopped as well.
-		return system.Services(r).StopWithRevDepenencies(ctx, "cri", "trustd", sandboxd.ServiceID)
+		// discoveryd holds its data directory on the EPHEMERAL volume.
+		return system.Services(r).StopWithRevDepenencies(ctx, "cri", "trustd", sandboxd.ServiceID, constants.DiscoverydServiceID)
 	}, "stopServicesForUpgrade"
 }
 
@@ -717,16 +720,23 @@ func UnmountPodMounts(runtime.Sequence, any) (runtime.TaskExecutionFunc, string)
 
 		var mountpoints []string
 
+		// detachable are the network and block volumes, which are detached if they stay busy
+		detachable := map[string]bool{}
+
 		scanner := bufio.NewScanner(rdr)
 		for scanner.Scan() {
 			fields := strings.Fields(scanner.Text())
 
-			if len(fields) < 2 {
+			if len(fields) < 3 {
 				continue
 			}
 
 			if mountpoint := fields[1]; isPodMount(mountpoint, managed) {
 				mountpoints = append(mountpoints, mountpoint)
+
+				if isNetworkOrBlockVolume(fields[0], fields[2]) {
+					detachable[mountpoint] = true
+				}
 			}
 		}
 
@@ -744,10 +754,13 @@ func UnmountPodMounts(runtime.Sequence, any) (runtime.TaskExecutionFunc, string)
 
 		var unmountErrors *multierror.Error
 
-		for _, mountpoint := range mountpoints {
-			logger.Printf("unmounting %s\n", mountpoint)
+		// the fallbacks of the unmount (forcing it, detaching the mount) are published as task events
+		printer := shutdown.Printer(ctx, r.Events(), logger, "unmountPodMounts")
 
-			if err = mountv3.SafeUnmount(ctx, logger.Printf, mountpoint, false, false); err != nil {
+		for _, mountpoint := range mountpoints {
+			printer("unmounting %s", mountpoint)
+
+			if err = mountv3.SafeUnmount(ctx, printer, mountpoint, false, detachable[mountpoint]); err != nil {
 				if errors.Is(err, syscall.EINVAL) {
 					log.Printf("ignoring unmount error %s: %v", mountpoint, err)
 				} else {
@@ -820,7 +833,12 @@ func UnmountSystemDiskBindMounts(runtime.Sequence, any) (runtime.TaskExecutionFu
 
 // CordonAndDrainNode represents the task for stop all containerd tasks in the
 // k8s.io namespace.
-func CordonAndDrainNode(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
+//
+// The task is skipped when the Kubernetes API does not answer, and it is limited to a share of the
+// shutdown timeout (see shutdown.StepLimit). When the limit passes, a reboot or a shutdown goes on
+// with the node partly drained, while an upgrade fails as before, so that a PodDisruptionBudget
+// which blocks the drain also blocks the upgrade.
+func CordonAndDrainNode(seq runtime.Sequence, _ any) (runtime.TaskExecutionFunc, string) {
 	return func(ctx context.Context, logger *log.Logger, r runtime.Runtime) (err error) {
 		// skip not exist error as it means that the node hasn't fully joined yet
 		if _, err = os.Stat("/var/lib/kubelet/pki/kubelet-client-current.pem"); err != nil {
@@ -837,12 +855,6 @@ func CordonAndDrainNode(runtime.Sequence, any) (runtime.TaskExecutionFunc, strin
 			return err
 		}
 
-		// controllers will automatically cordon the node when the node enters appropriate phase,
-		// so here we just wait for the node to be cordoned
-		if err = waitForNodeCordoned(ctx, logger, r, nodename); err != nil {
-			return err
-		}
-
 		var kubeHelper *kubernetes.Client
 
 		if kubeHelper, err = kubernetes.NewClientFromKubeletKubeconfig(); err != nil {
@@ -851,7 +863,32 @@ func CordonAndDrainNode(runtime.Sequence, any) (runtime.TaskExecutionFunc, strin
 
 		defer kubeHelper.Close() //nolint:errcheck
 
-		return kubeHelper.Drain(ctx, nodename)
+		if err = probeKubernetesAPI(ctx, kubeHelper, nodename); err != nil {
+			shutdown.Progress(ctx, r.Events(), logger, "cordonAndDrainNode",
+				"skipped cordoning and draining the node: the Kubernetes API did not answer within %s: %s", shutdown.KubernetesAPIProbeTimeout, err)
+
+			return nil
+		}
+
+		limit := shutdown.StepLimit(shutdown.Timeout(r.Config()))
+
+		err = shutdown.RunWithLimit(ctx, limit, func(ctx context.Context) error {
+			// controllers will automatically cordon the node when the node enters appropriate phase,
+			// so here we just wait for the node to be cordoned
+			if err := waitForNodeCordoned(ctx, logger, r, nodename); err != nil {
+				return err
+			}
+
+			return kubeHelper.Drain(ctx, nodename)
+		})
+		if errors.Is(err, shutdown.ErrLimitExceeded) && seq != runtime.SequenceUpgrade {
+			shutdown.Progress(ctx, r.Events(), logger, "cordonAndDrainNode",
+				"stopped draining the node after %s, the time limit of this step, the %s goes on with the pods left on the node: %s", limit, seq, err)
+
+			return nil
+		}
+
+		return err
 	}, "cordonAndDrainNode"
 }
 
@@ -882,20 +919,26 @@ func waitForNodeCordoned(ctx context.Context, logger *log.Logger, r runtime.Runt
 }
 
 // LeaveEtcd represents the task for removing a control plane node from etcd.
+//
+// The member removal is retried while the etcd cluster is not healthy, for up to a share of the
+// shutdown timeout (see shutdown.StepLimit).
 func LeaveEtcd(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 	return func(ctx context.Context, logger *log.Logger, r runtime.Runtime) (err error) {
-		// the member removal is retried while the etcd cluster is not healthy
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		defer cancel()
+		limit := shutdown.StepLimit(shutdown.Timeout(r.Config()))
+
+		shutdown.Progress(ctx, r.Events(), logger, "leaveEtcd", "removing this node from the etcd cluster, waiting for up to %s", limit)
 
 		// leaving the cluster is performed by the etcd membership controller
-		if err = etcd.RequestLeave(ctx, r.State().V1Alpha2().Resources()); err != nil {
+		err = shutdown.RunWithLimit(ctx, limit, func(ctx context.Context) error {
+			return etcd.RequestLeave(ctx, r.State().V1Alpha2().Resources())
+		})
+		if err != nil {
 			if errors.Is(err, etcd.ErrNotReady) {
 				// etcd is not running, so there is nothing to leave
 				return nil
 			}
 
-			return fmt.Errorf("failed to leave cluster: %w", err)
+			return fmt.Errorf("failed to leave the etcd cluster, check its health with 'talosctl etcd status': %w", err)
 		}
 
 		return nil
@@ -1344,7 +1387,7 @@ func Reboot(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 			r.State().Platform(),
 			platform.Event{
 				Type:    platform.EventTypeRebooted,
-				Message: "Talos rebooted.",
+				Message: version.Name + " rebooted.",
 			},
 		)
 
@@ -1355,13 +1398,7 @@ func Reboot(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 // Shutdown represents the Shutdown task.
 func Shutdown(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 	return func(ctx context.Context, logger *log.Logger, r runtime.Runtime) (err error) {
-		cmd := unix.LINUX_REBOOT_CMD_POWER_OFF
-
-		if p := procfs.ProcCmdline().Get(constants.KernelParamShutdown).First(); p != nil {
-			if *p == "halt" {
-				cmd = unix.LINUX_REBOOT_CMD_HALT
-			}
-		}
+		cmd := shutdownCmd()
 
 		r.Events().Publish(ctx, &machineapi.RestartEvent{
 			Cmd: int64(cmd),
@@ -1369,6 +1406,15 @@ func Shutdown(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 
 		return runtime.RebootError{Cmd: cmd}
 	}, "shutdown"
+}
+
+// shutdownCmd returns the reboot command of a shutdown: power off, or halt if the kernel command line asks for it.
+func shutdownCmd() int {
+	if p := procfs.ProcCmdline().Get(constants.KernelParamShutdown).First(); p != nil && *p == "halt" {
+		return unix.LINUX_REBOOT_CMD_HALT
+	}
+
+	return unix.LINUX_REBOOT_CMD_POWER_OFF
 }
 
 // haltIfInstalled halts the boot process if Talos is installed to disk but booted from ISO.
@@ -1381,7 +1427,7 @@ func haltIfInstalled(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) 
 		defer timer.Stop()
 
 		for {
-			logger.Printf("Talos is already installed to disk but booted from another media and %s kernel parameter is set. Please reboot from the disk.", constants.KernelParamHaltIfInstalled)
+			logger.Printf("%s is already installed to disk but booted from another media and %s kernel parameter is set. Please reboot from the disk.", version.Name, constants.KernelParamHaltIfInstalled)
 
 			select {
 			case <-timer.C:
@@ -1448,6 +1494,8 @@ func MountEphemeralPartition(runtime.Sequence, any) (runtime.TaskExecutionFunc, 
 func UnmountEphemeralPartition(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 	return func(ctx context.Context, logger *log.Logger, r runtime.Runtime) error {
 		mountRequest := blockres.NewVolumeMountRequest(blockres.NamespaceName, constants.EphemeralPartitionLabel).Metadata()
+
+		shutdown.Progress(ctx, r.Events(), logger, "unmountEphemeralPartition", "waiting for the EPHEMERAL volume (%s) to be unmounted", constants.EphemeralMountPoint)
 
 		err := r.State().V1Alpha2().Resources().TeardownAndDestroy(ctx, mountRequest)
 		if err != nil {
@@ -1579,7 +1627,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 				return err
 			}
 
-			logger.Printf("installing Talos to disk %s", disk)
+			logger.Printf("installing %s to disk %s", version.Name, disk)
 
 			err = install.RunInstallerContainer(
 				disk,
@@ -1599,7 +1647,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 					r.State().Platform(),
 					platform.Event{
 						Type:    platform.EventTypeFailure,
-						Message: "Talos install failed.",
+						Message: version.Name + " install failed.",
 						Error:   err,
 					},
 				)
@@ -1612,7 +1660,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 				r.State().Platform(),
 				platform.Event{
 					Type:    platform.EventTypeInstalled,
-					Message: "Talos installed successfully.",
+					Message: version.Name + " installed successfully.",
 				},
 			)
 
@@ -1664,7 +1712,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 					r.State().Platform(),
 					platform.Event{
 						Type:    platform.EventTypeFailure,
-						Message: "Talos staged upgrade failed.",
+						Message: version.Name + " staged upgrade failed.",
 						Error:   err,
 					},
 				)
@@ -1680,7 +1728,7 @@ func Install(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 				r.State().Platform(),
 				platform.Event{
 					Type:    platform.EventTypeUpgraded,
-					Message: "Talos staged upgrade successful.",
+					Message: version.Name + " staged upgrade successful.",
 				},
 			)
 

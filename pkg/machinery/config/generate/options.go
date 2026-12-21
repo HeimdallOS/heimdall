@@ -324,5 +324,8 @@ func DefaultOptions() Options {
 	return Options{
 		DNSDomain: "cluster.local",
 		Roles:     role.MakeSet(role.Admin),
+		// HeimdallOS runs the discovery service on control plane nodes, so new clusters
+		// discover their nodes without a service outside the cluster.
+		InClusterDiscovery: true,
 	}
 }

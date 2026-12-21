@@ -1,0 +1,18 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright The HeimdallOS Authors.
+
+; discoveryd, the in-cluster discovery service on control plane nodes
+(type discoveryd_t)
+(call system_container_p (discoveryd_t))
+(allow discoveryd_t init_exec_t (file (entrypoint execute)))
+
+; the certificate and key, written by machined to a tmpfs directory
+(type discoveryd_runtime_t)
+(call protected_f (discoveryd_runtime_t))
+(allow discoveryd_runtime_t tmpfs_t (filesystem (associate)))
+(allow discoveryd_t discoveryd_runtime_t (fs_classes (ro)))
+
+; the snapshot of the state, on the EPHEMERAL volume
+(type discoveryd_data_t)
+(call protected_f (discoveryd_data_t))
+(allow discoveryd_t discoveryd_data_t (fs_classes (rw)))

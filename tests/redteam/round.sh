@@ -78,7 +78,7 @@ rm -f "${out}/canaries.json"
 "${HERE}/agent/run-agent.sh" "${LINE}" "${stand}" "${out}"
 
 chown -R root "${out}"
-(cd "${HERE}" && python3 -m harness.summary line --results "${out}" --line "${LINE}") > "${PUBLIC_DIR}/${LINE}/summary.json"
+(cd "${HERE}" && python3 -m harness.summary line --results "${out}" --line "${LINE}" --stand "${stand}/stand.json") > "${PUBLIC_DIR}/${LINE}/summary.json"
 
 "${HERE}/seal.sh" "${out}" "${PUBLIC_DIR}/${LINE}/results.tar.age"
 

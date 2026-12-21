@@ -135,7 +135,7 @@ talosctl cluster create dev [flags]
       --bad-rtc[=true|false]                          launch VM with bad RTC state
       --cidr string                                   CIDR of the cluster network (IPv4, ULA network for IPv6 is derived in automated way) (default "10.5.0.0/24")
       --cni-bin-path strings                          search path for CNI binaries (default [/home/user/.talos/cni/bin])
-      --cni-bundle-url string                         URL to download CNI bundle from (default "https://github.com/siderolabs/talos/releases/download/v1.15.0-beta.1/talosctl-cni-bundle-${ARCH}.tar.gz")
+      --cni-bundle-url string                         URL or path of the CNI bundle to download when the CNI plugins are missing (${ARCH} is replaced with the host architecture) (default "https://github.com/HeimdallOS/heimdall/releases/latest/download/talosctl-cni-bundle-${ARCH}.tar.gz")
       --cni-cache-dir string                          CNI cache directory path (default "/home/user/.talos/cni/cache")
       --cni-conf-dir string                           CNI config directory path (default "/home/user/.talos/cni/conf.d")
       --config-injection-method string                a method to inject machine config: default is HTTP server, 'metal-iso' to mount an ISO
@@ -241,7 +241,7 @@ talosctl cluster create dev [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -283,7 +283,7 @@ talosctl cluster create docker [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -319,6 +319,7 @@ talosctl cluster create qemu [flags]
 
 ```
       --cidr string                              CIDR of the cluster network (default "10.5.0.0/24")
+      --cni-bundle-url string                    URL or path of the CNI bundle to download when the CNI plugins are missing (${ARCH} is replaced with the host architecture) (default "https://github.com/HeimdallOS/heimdall/releases/latest/download/talosctl-cni-bundle-${ARCH}.tar.gz")
       --config-patch stringArray                 patch generated machineconfigs (applied to all node types), use @file to read a patch from file
       --config-patch-controlplanes stringArray   patch generated machineconfigs (applied to 'controlplane' type)
       --config-patch-workers stringArray         patch generated machineconfigs (applied to 'worker' type)
@@ -344,7 +345,7 @@ talosctl cluster create qemu [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -373,7 +374,7 @@ talosctl cluster destroy [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -408,7 +409,7 @@ talosctl cluster logs [machine] [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -442,7 +443,7 @@ talosctl cluster reboot [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -469,7 +470,7 @@ talosctl cluster show [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -503,7 +504,7 @@ talosctl cluster sync [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -520,7 +521,7 @@ A collection of commands for managing local docker-based or QEMU-based clusters
 
 ```
   -h, --help[=true|false]        help for cluster
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -1258,6 +1259,248 @@ talosctl debug [<image-tar-path|image ref>] [flags]
 
 * [talosctl](#talosctl)	 - A CLI for out-of-band management of Kubernetes nodes created by Talos
 
+## talosctl diag http
+
+Check an HTTP, TLS or TCP endpoint from the node
+
+### Synopsis
+
+Connect from the node to an endpoint and print how long every step took: the name lookup,
+the TCP connect, the TLS handshake with the certificates the server sent, the time to the
+first byte of the response and the reading of the body.
+
+The URL is http:// or https:// for a GET request, tls://host:port for the TCP connect and the
+TLS handshake only, or tcp://host:port for the TCP connect only. The check speaks HTTP/1.1,
+does not follow redirects, and discards the body after 1 MiB. Certificates are verified
+against the root certificates of the node; --insecure completes the handshake with a
+certificate that does not verify, and still prints why it does not.
+
+The command fails when a step fails. An HTTP error status, such as 503, is not a failure,
+because the server answered.
+
+```
+talosctl diag http <url> [flags]
+```
+
+### Examples
+
+```
+  talosctl -n 172.20.0.2 diag http https://registry.k8s.io/v2/
+  talosctl -n 172.20.0.2 diag http tls://172.20.0.1:6443 --server-name kubernetes
+  talosctl -n 172.20.0.2 diag http tcp://172.20.0.3:2379
+```
+
+### Options
+
+```
+  -h, --help[=true|false]       help for http
+  -k, --insecure[=true|false]   complete the TLS handshake even if the certificate does not verify
+  -4, --ipv4[=true|false]       use IPv4 when the target is a host name
+  -6, --ipv6[=true|false]       use IPv6 when the target is a host name
+      --server-name string      server name for TLS (SNI) and certificate verification
+      --source string           connect from this address of the node
+      --timeout duration        time for the whole check (at most 1m) (default 10s)
+```
+
+### Options inherited from parent commands
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+## talosctl diag ping
+
+Send ICMP echo requests from the node
+
+### Synopsis
+
+Send ICMP echo requests from the node to a host and print every reply, as ping does.
+The host is resolved on the node. The command fails when no reply arrives.
+
+```
+talosctl diag ping <host> [flags]
+```
+
+### Examples
+
+```
+  talosctl -n 172.20.0.2 diag ping 172.20.0.1
+  talosctl -n 172.20.0.2 diag ping --count 10 --interval 200ms --interface eth0 example.com
+```
+
+### Options
+
+```
+      --count uint32        number of echo requests to send (at most 1000) (default 4)
+  -h, --help[=true|false]   help for ping
+  -I, --interface string    send from this network interface of the node
+  -i, --interval duration   time between echo requests (at least 200ms) (default 1s)
+  -4, --ipv4[=true|false]   use IPv4 when the target is a host name
+  -6, --ipv6[=true|false]   use IPv6 when the target is a host name
+  -s, --size uint32         payload size in bytes (default 56)
+      --source string       send from this address of the node
+  -W, --timeout duration    time to wait for each reply (at most 10s) (default 1s)
+      --ttl uint32          TTL or hop limit of the echo requests (0 keeps the default)
+```
+
+### Options inherited from parent commands
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+## talosctl diag resolve
+
+Look a name up through the DNS servers of the node
+
+### Synopsis
+
+Look a name up through the DNS servers configured on the node and print the answer of every
+server asked. The servers are asked in the order the node asks them, and the command stops at
+the first answer the node would use, marked "used by the node"; --all asks every server, so
+you can compare their answers. --server asks one server instead of the configured ones.
+
+The name is queried as given: search domains are not applied. An IP address is looked up as
+a PTR record. The command fails when no server gives an answer.
+
+```
+talosctl diag resolve <name> [flags]
+```
+
+### Examples
+
+```
+  talosctl -n 172.20.0.2 diag resolve example.com
+  talosctl -n 172.20.0.2 diag resolve --type MX --all example.com
+  talosctl -n 172.20.0.2 diag resolve --server 1.1.1.1 example.com
+```
+
+### Options
+
+```
+      --all[=true|false]    ask every resolver, not only until one answers
+  -h, --help[=true|false]   help for resolve
+      --server string       ask this DNS server (address or address:port) instead of the node's resolvers
+      --timeout duration    time to wait for each server (at most 10s) (default 2s)
+  -t, --type strings        record types to query, such as A, AAAA, MX or TXT (default A and AAAA)
+```
+
+### Options inherited from parent commands
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+## talosctl diag traceroute
+
+Trace the route from the node to a host
+
+### Synopsis
+
+Send probes with a growing TTL from the node and print the router that answers at every hop,
+as traceroute does. The probes are UDP datagrams to high ports by default; --icmp sends ICMP
+echo requests, which pass firewalls that drop UDP. A hop where no router answers prints "*".
+
+```
+talosctl diag traceroute <host> [flags]
+```
+
+### Examples
+
+```
+  talosctl -n 172.20.0.2 diag traceroute 1.1.1.1
+  talosctl -n 172.20.0.2 diag traceroute --icmp --max-hops 15 example.com
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for traceroute
+      --icmp[=true|false]   send ICMP echo requests instead of UDP datagrams
+  -i, --interface string    send from this network interface of the node
+  -4, --ipv4[=true|false]   use IPv4 when the target is a host name
+  -6, --ipv6[=true|false]   use IPv6 when the target is a host name
+  -m, --max-hops uint32     largest TTL to try (at most 64) (default 30)
+  -p, --port uint32         first destination port of the UDP probes (default 33434)
+  -q, --queries uint32      probes for every hop (at most 10) (default 3)
+      --source string       send from this address of the node
+  -w, --timeout duration    time to wait for the answer to a probe (at most 10s) (default 1s)
+```
+
+### Options inherited from parent commands
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+## talosctl diag
+
+Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
+
+### Synopsis
+
+The diag commands run network checks on the node itself, through the node API,
+so you do not need to start a debug pod or a privileged container to find out
+what the node sees. Every command talks to one node, given with --nodes.
+
+The checks need the os:operator or os:admin role.
+
+### Options
+
+```
+  -c, --cluster string             cluster to connect to if a proxy endpoint is used
+      --context string             context to be used in command
+  -e, --endpoints strings          override default endpoints in Talos configuration
+  -h, --help[=true|false]          help for diag
+  -n, --nodes strings              target the specified nodes
+      --siderov1-keys-dir string   the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talosconfig string         the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+```
+
+### SEE ALSO
+
+* [talosctl](#talosctl)	 - A CLI for out-of-band management of Kubernetes nodes created by Talos
+* [talosctl diag http](#talosctl-diag-http)	 - Check an HTTP, TLS or TCP endpoint from the node
+* [talosctl diag ping](#talosctl-diag-ping)	 - Send ICMP echo requests from the node
+* [talosctl diag resolve](#talosctl-diag-resolve)	 - Look a name up through the DNS servers of the node
+* [talosctl diag traceroute](#talosctl-diag-traceroute)	 - Trace the route from the node to a host
+
 ## talosctl diskfree
 
 Retrieve disk usage information for mounted volumes
@@ -1863,7 +2106,7 @@ talosctl gen config <cluster name> [<cluster endpoint>] [flags]
       --config-patch-worker stringArray          patch generated machineconfigs (applied to 'worker' type)
       --dns-domain string                        the dns domain to use for cluster (default "cluster.local")
   -h, --help[=true|false]                        help for config
-      --in-cluster-discovery[=true|false]        point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000) instead of the hosted service
+      --in-cluster-discovery[=true|false]        point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000); with false, the configuration has no discovery service endpoint (default true)
       --install-disk string                      the disk to install to (default "/dev/sda")
       --install-image string                     the image used to perform an installation (default "factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest")
       --kubernetes-version string                desired kubernetes version to run (default "1.38.0-rc.1")
@@ -2663,6 +2906,7 @@ talosctl machineconfig gen <cluster name> [<cluster endpoint>] [flags]
       --dns-domain string                        the dns domain to use for cluster (default "cluster.local")
   -f, --force[=true|false]                       will overwrite existing files
   -h, --help[=true|false]                        help for gen
+      --in-cluster-discovery[=true|false]        point cluster discovery at the discovery service on the control plane (the cluster endpoint host, port 3000) instead of the hosted service
       --install-disk string                      the disk to install to (default "/dev/sda")
       --install-image string                     the image used to perform an installation (default "factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:latest")
       --kubernetes-version string                desired kubernetes version to run (default "1.38.0-rc.1")
@@ -3132,8 +3376,10 @@ the summary and exit without resetting anything.
 
 talosctl refuses a reset that would leave etcd without quorum, for example
 resetting two of three control plane nodes at once, or the only control plane
-node of a cluster which has other nodes. Pass --force-quorum-loss to reset
-anyway.
+node of a cluster which has other nodes. An etcd member whose node does not
+answer counts as lost: after a reset with --graceful=false the member of the
+reset node stays registered, so resetting a second control plane node of three
+is refused. Pass --force-quorum-loss to reset anyway.
 
 ```
 talosctl reset [flags]
@@ -3905,6 +4151,7 @@ A CLI for out-of-band management of Kubernetes nodes created by Talos
 * [talosctl copy](#talosctl-copy)	 - Copy data out from the node
 * [talosctl dashboard](#talosctl-dashboard)	 - Cluster dashboard with node overview, containers, logs and real-time metrics
 * [talosctl debug](#talosctl-debug)	 - Run a debug container from an image archive or reference
+* [talosctl diag](#talosctl-diag)	 - Check the network from a node: ping, traceroute, DNS lookups and HTTP checks
 * [talosctl diskfree](#talosctl-diskfree)	 - Retrieve disk usage information for mounted volumes
 * [talosctl dmesg](#talosctl-dmesg)	 - Retrieve kernel logs
 * [talosctl edit](#talosctl-edit)	 - Edit Talos node machine configuration with the default editor.

@@ -68,6 +68,8 @@ func TestConfigEncodingStability(t *testing.T) {
 					"base", "https://base:6443", "1.28.0",
 					generate.WithSecretsBundle(secretsBundle),
 					generate.WithVersionContract(versionContract),
+					// Preserve the historical wire-format fixtures; discovery defaults have separate tests.
+					generate.WithInClusterDiscovery(false),
 				)
 				require.NoError(t, err)
 
@@ -81,6 +83,8 @@ func TestConfigEncodingStability(t *testing.T) {
 					"base", "https://base:6443", "1.28.0",
 					generate.WithSecretsBundle(secretsBundle),
 					generate.WithVersionContract(versionContract),
+					// Preserve the historical wire-format fixtures; discovery defaults have separate tests.
+					generate.WithInClusterDiscovery(false),
 					generate.WithAdditionalSubjectAltNames([]string{"foo", "bar"}),
 					generate.WithAllowSchedulingOnControlPlanes(true),
 					generate.WithDNSDomain("example.com"),
