@@ -127,6 +127,7 @@ func collectInventory(root string) (Inventory, error) {
 
 	inv.Categories[categoryTalosctlCommand] = commands
 	inv.Categories[categoryTalosctlFlag] = flags
+
 	if inv.Categories[categoryNodeAPIResource], err = collectNodeAPI(ix); err != nil {
 		return Inventory{}, fmt.Errorf("collecting node API resources: %w", err)
 	}

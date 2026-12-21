@@ -39,7 +39,7 @@ type Server struct {
 // NewServer creates the server for the node machine runs on.
 func NewServer(machine Machine, logger *zap.Logger) *Server {
 	s := &Server{
-		local:  &local{machine: machine},
+		local:  &local{machine: machine, logger: logger},
 		creds:  &credentials{st: machine.Resources()},
 		logger: logger,
 	}

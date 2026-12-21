@@ -16,6 +16,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	yaml "go.yaml.in/yaml/v4"
+	"go.uber.org/zap"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	sigsyaml "sigs.k8s.io/yaml"
 
@@ -65,6 +66,7 @@ type object = map[string]any
 // local answers requests about the node nodeapi runs on.
 type local struct {
 	machine Machine
+	logger  *zap.Logger
 }
 
 // nodeName is the Kubernetes name of this node, which is also the prefix of the names of its objects.

@@ -99,7 +99,6 @@ var readVerbs = []string{verbGet, verbList}
 // handwrittenKinds are served by code in this package; generated kinds never take their names.
 func handwrittenKinds() []*kind {
 	return []*kind{
-		{Plural: resourceUpgrades, Singular: "upgrade", Kind: "Upgrade", Verbs: []string{verbCreate}},
 		{
 			Plural:   resourceNodeInfos,
 			Singular: "nodeinfo",
@@ -149,6 +148,12 @@ func handwrittenKinds() []*kind {
 			Plural:   resourceResets,
 			Singular: "reset",
 			Kind:     "Reset",
+			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:   resourceUpgrades,
+			Singular: "upgrade",
+			Kind:     "Upgrade",
 			Verbs:    []string{verbCreate},
 		},
 	}

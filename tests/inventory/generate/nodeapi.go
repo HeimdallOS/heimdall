@@ -11,11 +11,14 @@ import (
 // collectNodeAPI lists handwritten resources; COSI types remain in resource.
 func collectNodeAPI(ix *sourceIndex) ([]Item, error) {
 	const directory = "internal/app/nodeapi"
+
 	var items []Item
+
 	for _, declaration := range ix.dir(directory).consts {
 		if !strings.HasPrefix(declaration.name, "resource") || declaration.value == "" {
 			continue
 		}
+
 		items = append(items, Item{
 			ID:         "nodeapi." + declaration.value,
 			Name:       declaration.value,
@@ -23,8 +26,10 @@ func collectNodeAPI(ix *sourceIndex) ([]Item, error) {
 			Source:     ix.location(declaration.pos),
 		})
 	}
+
 	if len(items) == 0 {
 		return nil, fmt.Errorf("no handwritten node API resource constants found in %s", directory)
 	}
+
 	return items, nil
 }

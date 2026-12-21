@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/cosi-project/runtime/pkg/resource/meta"
 	"github.com/cosi-project/runtime/pkg/state"
@@ -52,6 +53,8 @@ type fakeMachine struct {
 	etcdMembers []*machineapi.EtcdMember
 	// downURLs are the etcd client URLs of members that do not answer
 	downURLs []string
+	// upgradeDelay is how long an upgrade request takes, as machined pulls the image first
+	upgradeDelay time.Duration
 
 	mu       sync.Mutex
 	reboots  []*machineapi.RebootRequest
