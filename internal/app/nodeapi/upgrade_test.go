@@ -223,3 +223,17 @@ func TestUpgradeSlowPull(t *testing.T) { //nolint:paralleltest // changes upgrad
 
 	assert.Eventually(t, func() bool { return len(node.upgradeRequests()) == 1 }, 5*time.Second, 20*time.Millisecond)
 }
+
+// TestUpgradeRefusedWhenEtcdIsUnknown: a node whose type cannot be read may run an etcd member,
+// so the upgrade is refused while its etcd member list cannot be read.
+func TestUpgradeRefusedWhenEtcdIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	node := newNode(t, "node-1", machine.TypeUnknown)
+	s := NewServer(node, zaptest.NewLogger(t))
+
+	w := serve(t, s, nodeRequest(http.MethodPost, upgradePath, "os:admin", upgradeBody(`"nodeName":"node-1","image":"`+upgradeImage+`"`)))
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "the etcd member list cannot be read")
+	assert.Empty(t, node.upgradeRequests())
+}

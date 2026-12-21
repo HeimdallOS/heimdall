@@ -16,6 +16,7 @@ import (
 
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/destructive"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
@@ -173,7 +174,9 @@ func (l *local) checkUpgradeQuorum(ctx context.Context, k *kind, upgrade *Upgrad
 	spec := upgrade.Spec
 
 	facts := destructive.CollectNodeFacts(ctx, spec.NodeName, factsClient{l})
-	if !facts.MachineType.IsControlPlane() {
+
+	// a node whose type cannot be read may run an etcd member, so only a known worker is skipped
+	if facts.MachineType == machine.TypeWorker {
 		return nil
 	}
 
