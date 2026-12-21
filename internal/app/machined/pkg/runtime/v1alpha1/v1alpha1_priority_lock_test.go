@@ -38,7 +38,8 @@ func TestPriorityLock(t *testing.T) {
 	default:
 	}
 
-	_, err = lock.Lock(ctx, time.Millisecond, 1)
+	// the call fails right away, the timeout only has to be long enough to not expire first on a busy machine
+	_, err = lock.Lock(ctx, time.Second, 1)
 	require.Error(err)
 	require.EqualError(err, runtime.ErrLocked.Error())
 

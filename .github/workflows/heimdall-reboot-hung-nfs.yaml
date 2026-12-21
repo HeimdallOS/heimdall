@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Reboots a worker whose pod writes to a hard NFS mount while the NFS server
+# is unreachable (hack/heimdall/reboot-hung-nfs.sh, the NFS case of the
+# scenario lifecycle.reboot-hung-mount). Each entry of the
+# timeouts input creates its own QEMU cluster: "default" leaves the
+# ShutdownConfig document out, a duration such as 3m sets its timeout.
+#
+# A manual run tests a published release when the version input is set, and
+# otherwise builds the images of the branch it runs on. A pull request with
+# the reboot-hung-nfs label builds its head and expects every worker back
+# within its shutdown timeout plus five minutes. The release workflow runs the
+# same script on the candidate before it publishes anything.
+name: reboot-hung-nfs
+"on":
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published HeimdallOS release to test, e.g. v1.15.0-heimdall.2; empty builds the branch
+        default: ""
+      timeouts:
+        description: Comma-separated shutdown timeouts, one cluster each; "default" omits the ShutdownConfig document
+        default: default,3m
+      expect:
+        description: Fail unless each worker is back within its timeout plus five minutes
+        type: boolean
+        default: true
+  pull_request:
+    types:
+      - labeled
+      - synchronize
+permissions:
+  contents: read
+env:
+  LOCAL_REGISTRY: 127.0.0.1:5005
+  USERNAME: heimdallos
+  PLATFORM: linux/amd64
+  BUILDER: heimdall-release
+  MIN_FREE_GB: "20"
+  VERSION: ${{ inputs.version }}
+  TIMEOUTS: ${{ inputs.timeouts || 'default,3m' }}
+  EXPECT: ${{ github.event_name == 'pull_request' || inputs.expect }}
+jobs:
+  reboot-hung-nfs:
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'reboot-hung-nfs')
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 300
+    # On the job, not the workflow: a run skipped for a pull request without
+    # the label must not cancel the run that the label started.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: remove files left by an earlier run
+        run: sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/rhn-*
+      - name: check out the runner tools
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          path: runner-tools
+          sparse-checkout: hack/heimdall
+          persist-credentials: false
+      - name: check free disk space
+        run: |
+          install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
+          "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: install kubectl, crane and the host packages
+        run: |
+          hack/heimdall/install-ci-tools.sh "${RUNNER_TEMP}/bin"
+          hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
+          command -v iptables >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends iptables; }
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: download the release ${{ inputs.version }}
+        if: env.VERSION != ''
+        run: |
+          mkdir -p _out
+          for file in talosctl-linux-amd64 vmlinuz-amd64 initramfs-amd64.xz sha256sum.txt sha256sum-clients.txt; do
+            curl -fsSL --retry 5 --retry-all-errors -o "_out/${file}" \
+              "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${VERSION}/${file}"
+          done
+          (cd _out && cat sha256sum.txt sha256sum-clients.txt | sha256sum --check --ignore-missing)
+          chmod +x _out/talosctl-linux-amd64
+          # A release carries no CNI bundle; the plugins are the same as in
+          # the upstream release candidate of the same minor.
+          {
+            echo "INSTALLER=ghcr.io/heimdallos/installer:${VERSION}"
+            echo "CNI_BUNDLE_URL=https://github.com/siderolabs/talos/releases/download/v1.15.0-rc.0/talosctl-cni-bundle-amd64.tar.gz"
+            echo "REGISTRY_MIRROR="
+          } >> "${GITHUB_ENV}"
+      - name: start the local registry
+        if: env.VERSION == ''
+        run: |
+          docker rm -f heimdall-e2e-registry heimdall-release-registry 2>/dev/null || true
+          docker run -d --name heimdall-e2e-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: use a docker configuration without registry logins
+        # See heimdall-e2e-qemu.yaml: a login another job left behind makes
+        # ghcr.io refuse the public pulls of the build.
+        if: env.VERSION == ''
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/docker-config"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
+      - name: build the kernel, initramfs, talosctl and the installer
+        if: env.VERSION == ''
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: |
+          tag="v1.15.0-nfs.${GITHUB_RUN_NUMBER}"
+          export TAG="${tag}" ABBREV_TAG="${tag}" SHA="$(git rev-parse --short=8 HEAD)"
+          "${RUNNER_TEMP}/setup-builder.sh"
+          make kernel initramfs talosctl-linux-amd64 talosctl-cni-bundle
+          make installer-base imager PUSH=true
+          make installer
+          docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
+          # The clusters reach the registry through the gateway of their own
+          # network, which the script names.
+          {
+            echo "INSTALLER=@GATEWAY@:${LOCAL_REGISTRY##*:}/${USERNAME}/installer:${tag}"
+            echo "CNI_BUNDLE_URL=${GITHUB_WORKSPACE}/_out/talosctl-cni-bundle-amd64.tar.gz"
+            echo "REGISTRY_MIRROR=@GATEWAY@:${LOCAL_REGISTRY##*:}"
+          } >> "${GITHUB_ENV}"
+      - name: reboot with an unreachable NFS server
+        run: |
+          status=0
+          net=40
+          IFS=',' read -ra timeouts <<< "${TIMEOUTS}"
+          for timeout in "${timeouts[@]}"; do
+            timeout="$(echo "${timeout}" | tr -d '[:space:]')"
+            label="${VERSION:-branch}-timeout-${timeout}"
+            gateway="10.5.${net}.1"
+            expect=""
+            shutdown_timeout=""
+            seconds=600
+            if [[ "${timeout}" != default ]]; then
+              shutdown_timeout="${timeout}"
+              seconds="$(python3 -c 'import re,sys; m=re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?", sys.argv[1]); print(int(m[1] or 0)*3600+int(m[2] or 0)*60+int(m[3] or 0))' "${timeout}")"
+            fi
+            if [[ "${EXPECT}" == true ]]; then
+              expect=$(( seconds + 300 ))
+            fi
+            echo "::group::${label}"
+            sudo env "PATH=${PATH}" W="/tmp/rhn-${net}" NAME="rhn${net}" NET="10.5.${net}" LABEL="${label}" RECORD=1 \
+              TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" \
+              VMLINUZ="${GITHUB_WORKSPACE}/_out/vmlinuz-amd64" INITRAMFS="${GITHUB_WORKSPACE}/_out/initramfs-amd64.xz" \
+              INSTALLER="${INSTALLER//@GATEWAY@/${gateway}}" REGISTRY_MIRROR="${REGISTRY_MIRROR//@GATEWAY@/${gateway}}" \
+              CNI_BUNDLE_URL="${CNI_BUNDLE_URL}" SHUTDOWN_TIMEOUT="${shutdown_timeout}" EXPECT_BACK_WITHIN="${expect}" \
+              hack/heimdall/reboot-hung-nfs.sh || status=1
+            echo "::endgroup::"
+            mkdir -p "results/${label}"
+            sudo cp -r "/tmp/rhn-${net}/artifacts/." "results/${label}/" 2>/dev/null || true
+            sudo chown -R "$(id -u)" results
+            if [[ -f "results/${label}/summary.txt" ]]; then
+              { echo "### ${label}"; echo '```'; cat "results/${label}/summary.txt"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+            fi
+            sudo rm -rf "/tmp/rhn-${net}"
+            net=$(( net + 1 ))
+          done
+          exit "${status}"
+      - name: save the logs and the recordings
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: reboot-hung-nfs
+          path: results
+          retention-days: 90
+      - name: clean up
+        if: always()
+        run: |
+          for dir in /tmp/rhn-*; do
+            [[ -d "${dir}" ]] || continue
+            name="rhn${dir##*-}"
+            sudo env HOME="${dir}" "${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" cluster destroy --provisioner qemu --name "${name}" 2>/dev/null || true
+          done
+          docker rm -f heimdall-e2e-registry 2>/dev/null || true
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/rhn-*
+      - name: free disk space on the runner
+        if: always()
+        run: |
+          if [[ -x "${RUNNER_TEMP}/runner-cleanup.sh" ]]; then
+            "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters
+          fi

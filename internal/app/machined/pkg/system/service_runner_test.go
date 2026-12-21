@@ -98,6 +98,11 @@ func (suite *ServiceRunnerSuite) TestFullFlowHealthy() {
 			return retry.ExpectedErrorf("service should be healthy")
 		}
 
+		// the event for the health change is published after the health state is updated
+		if len(sr.GetEventHistory(1000)) < 5 {
+			return retry.ExpectedErrorf("health change event should be published")
+		}
+
 		return nil
 	}))
 

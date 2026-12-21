@@ -47,6 +47,24 @@ func mountHungFUSE(t *testing.T, target string) {
 	t.Cleanup(func() { unix.Unmount(target, unix.MNT_DETACH) }) //nolint:errcheck
 }
 
+// pinMount keeps the mount on target busy until the end of the test.
+//
+// In the tests, the sync which SafeUnmount abandons on timeout is blocked in opening the hung
+// filesystem, and the unmount with the force flag aborts the FUSE connection, which fails that open.
+// Whether the failed open releases the mount before the kernel checks it for users depends on
+// scheduling, so without another user the forced unmount sometimes succeeds and sometimes fails with
+// EBUSY. A descriptor opened with O_PATH holds the mount without sending a request to the FUSE
+// filesystem, so the forced unmount always fails with EBUSY, as it does for a network filesystem
+// whose stuck clients the force flag cannot release.
+func pinMount(t *testing.T, target string) {
+	t.Helper()
+
+	fd, err := unix.Open(target, unix.O_PATH|unix.O_CLOEXEC, 0)
+	require.NoError(t, err)
+
+	t.Cleanup(func() { unix.Close(fd) }) //nolint:errcheck
+}
+
 func isMountPoint(t *testing.T, target string) bool {
 	t.Helper()
 
@@ -105,6 +123,7 @@ func TestSafeUnmountHungFilesystem(t *testing.T) {
 			}
 
 			mountHungFUSE(t, hung)
+			pinMount(t, hung)
 
 			var messages []string
 
@@ -135,6 +154,7 @@ func TestSafeUnmountHungFilesystemCanceled(t *testing.T) {
 	target := t.TempDir()
 
 	mountHungFUSE(t, target)
+	pinMount(t, target)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -152,8 +172,8 @@ func TestSafeUnmountHungFilesystemCanceled(t *testing.T) {
 		}
 	}
 
-	// the forced attempt fails (EBUSY: the abandoned sync still holds the mount) or observes
-	// the cancellation, either way the target must not be detached on cancellation
+	// the forced attempt fails (EBUSY: the mount is pinned) or observes the cancellation,
+	// either way the target must not be detached on cancellation
 	require.Error(t, SafeUnmount(ctx, printer, target, false, false))
 
 	assert.True(t, isMountPoint(t, target))

@@ -69,6 +69,38 @@ var neighborDiscoveryExemptRule = network.NfTablesRule{
 	Verdict: new(nethelpers.VerdictAccept),
 }
 
+// discoveryServiceExemptRules keep the traffic of the in-cluster discovery service (TCP port
+// constants.DiscoveryServicePort, in both directions) outside KubeSpan.
+//
+// The discovery service is how a node learns the WireGuard keys of its peers. With forced
+// routing, a control plane node that already knows a new node would send the answers of its
+// discovery service through a tunnel which the new node cannot open yet, so the new node never
+// learns the keys. Answers sent from a virtual IP would also come through the tunnel of the node
+// that holds the address now, which the peers do not accept from it. The records are encrypted
+// end to end and the connection uses TLS, so the traffic does not need the tunnel.
+//
+// The rules are shared across reconcile loops, so they must not be modified.
+var discoveryServiceExemptRules = []network.NfTablesRule{
+	{
+		MatchLayer4: &network.NfTablesLayer4Match{
+			Protocol: nethelpers.ProtocolTCP,
+			MatchDestinationPort: &network.NfTablesPortMatch{
+				Ranges: []network.PortRange{{Lo: constants.DiscoveryServicePort, Hi: constants.DiscoveryServicePort}},
+			},
+		},
+		Verdict: new(nethelpers.VerdictAccept),
+	},
+	{
+		MatchLayer4: &network.NfTablesLayer4Match{
+			Protocol: nethelpers.ProtocolTCP,
+			MatchSourcePort: &network.NfTablesPortMatch{
+				Ranges: []network.PortRange{{Lo: constants.DiscoveryServicePort, Hi: constants.DiscoveryServicePort}},
+			},
+		},
+		Verdict: new(nethelpers.VerdictAccept),
+	},
+}
+
 // ManagerController sets up Wireguard networking based on KubeSpan configuration, watches and updates peer statuses.
 type ManagerController struct {
 	WireguardClientFactory WireguardClientFactory
@@ -431,7 +463,7 @@ func (ctrl *ManagerController) Run(ctx context.Context, r controller.Runtime, lo
 				spec.Priority = nethelpers.ChainPriorityFilter
 				spec.Policy = nethelpers.VerdictAccept
 
-				spec.Rules = []network.NfTablesRule{
+				spec.Rules = slices.Concat([]network.NfTablesRule{
 					{
 						MatchMark: &network.NfTablesMark{
 							Mask:  constants.KubeSpanDefaultFirewallMask,
@@ -446,6 +478,9 @@ func (ctrl *ManagerController) Run(ctx context.Context, r controller.Runtime, lo
 						Verdict: new(nethelpers.VerdictAccept),
 					},
 					neighborDiscoveryExemptRule,
+				},
+					discoveryServiceExemptRules,
+					[]network.NfTablesRule{
 					{
 						MatchDestinationAddress: &network.NfTablesAddressMatch{
 							IncludeSubnets: routedIPsSet.Prefixes(),
@@ -464,7 +499,7 @@ func (ctrl *ManagerController) Run(ctx context.Context, r controller.Runtime, lo
 						},
 						Verdict: new(nethelpers.VerdictAccept),
 					},
-				}
+				})
 
 				return nil
 			},

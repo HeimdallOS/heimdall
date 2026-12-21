@@ -342,8 +342,16 @@ func (a *nodeTracker) handleEvent(event client.Event) error {
 		})
 
 	case *machineapi.TaskEvent:
+		message := fmt.Sprintf("task: %s action: %v", safeout.String(msg.GetTask()), msg.GetAction())
+
+		// a task event with a message reports the progress of a running task: the step it waits for,
+		// a step it skipped or a fallback it took, and the elapsed time of a reboot or a shutdown
+		if msg.GetMessage() != "" {
+			message = fmt.Sprintf("task: %s: %s", safeout.String(msg.GetTask()), safeout.String(msg.GetMessage()))
+		}
+
 		a.update(reporter.Update{
-			Message: fmt.Sprintf("task: %s action: %v", safeout.String(msg.GetTask()), msg.GetAction()),
+			Message: message,
 			Status:  reporter.StatusRunning,
 		})
 

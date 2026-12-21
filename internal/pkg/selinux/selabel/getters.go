@@ -34,6 +34,9 @@ func Apid() string { return labels.Apid.String() }
 // Trustd returns the label of trustd.
 func Trustd() string { return labels.Trustd.String() }
 
+// Discoveryd returns the label of discoveryd, the in-cluster discovery service.
+func Discoveryd() string { return labels.Discoveryd.String() }
+
 // Installer returns the label of the installer.
 func Installer() string { return labels.Installer.String() }
 
@@ -177,6 +180,12 @@ func EtcdPKI() string { return labels.EtcdPKI.String() }
 
 // EtcdData returns the label of the data directory of etcd.
 func EtcdData() string { return labels.EtcdData.String() }
+
+// DiscoverydRuntime returns the label of the directory with the certificate and key of discoveryd.
+func DiscoverydRuntime() string { return labels.DiscoverydRuntime.String() }
+
+// DiscoverydData returns the label of the directory discoveryd saves its state to.
+func DiscoverydData() string { return labels.DiscoverydData.String() }
 
 // NullDevice returns the label of /dev/null and /dev/zero.
 func NullDevice() string { return labels.NullDevice.String() }

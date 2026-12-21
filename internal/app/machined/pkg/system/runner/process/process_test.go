@@ -169,13 +169,12 @@ func (suite *ProcessSuite) TestRunRestartFailed() {
 		return logContents
 	}
 
-	for range 20 {
-		time.Sleep(100 * time.Millisecond)
+	// each run logs a line, wait for a few restarts however long they take
+	suite.Require().Eventually(func() bool {
+		logContents, err := os.ReadFile(filepath.Join(suite.tmpDir, "restarter.log"))
 
-		if len(fetchLog()) > 20 {
-			break
-		}
-	}
+		return err == nil && len(logContents) >= 20
+	}, time.Minute, 10*time.Millisecond)
 
 	f, err := os.Create(testFile)
 	suite.Assert().NoError(err)
@@ -724,7 +723,7 @@ func (suite *ProcessSuite) TestSandboxStopSignal() {
 
 	select {
 	case <-launcher.launched:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		suite.Fail("launch did not happen")
 	}
 
@@ -733,7 +732,7 @@ func (suite *ProcessSuite) TestSandboxStopSignal() {
 	select {
 	case err := <-done:
 		suite.Assert().NoError(err)
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		suite.Fail("Run did not return after Stop")
 	}
 

@@ -100,7 +100,6 @@ func getCreateCmd(cmdName string, hidden bool) *cobra.Command {
 		cniBinPathFlag                  = "cni-bin-path"
 		cniConfDirFlag                  = "cni-conf-dir"
 		cniCacheDirFlag                 = "cni-cache-dir"
-		cniBundleURLFlag                = "cni-bundle-url"
 		badRTCFlag                      = "bad-rtc"
 		extraBootKernelArgsFlag         = "extra-boot-kernel-args"
 		dhcpSkipHostnameFlag            = "disable-dhcp-hostname"
@@ -145,7 +144,7 @@ func getCreateCmd(cmdName string, hidden bool) *cobra.Command {
 		cniBinPathFlag,
 		cniConfDirFlag,
 		cniCacheDirFlag,
-		cniBundleURLFlag,
+		cniBundleURLFlagName,
 		badRTCFlag,
 		networkChaosFlag,
 		jitterFlag,
@@ -247,7 +246,7 @@ func getCreateCmd(cmdName string, hidden bool) *cobra.Command {
 		qemu.StringSliceVar(&qOps.CniBinPath, cniBinPathFlag, qOps.CniBinPath, "search path for CNI binaries")
 		qemu.StringVar(&qOps.CniConfDir, cniConfDirFlag, qOps.CniConfDir, "CNI config directory path")
 		qemu.StringVar(&qOps.CniCacheDir, cniCacheDirFlag, qOps.CniCacheDir, "CNI cache directory path")
-		qemu.StringVar(&qOps.CniBundleURL, cniBundleURLFlag, qOps.CniBundleURL, "URL to download CNI bundle from")
+		addCNIBundleURLFlag(qemu, &qOps.CniBundleURL)
 		qemu.BoolVar(&qOps.EncryptStatePartition, encryptStatePartitionFlag, qOps.EncryptStatePartition, "enable state partition encryption")
 		qemu.BoolVar(&qOps.EncryptEphemeralPartition, encryptEphemeralPartitionFlag, qOps.EncryptEphemeralPartition, "enable ephemeral partition encryption")
 		qemu.BoolVar(&qOps.EncryptUserVolumes, encryptUserVolumeFlag, qOps.EncryptUserVolumes, "enable ephemeral partition encryption")

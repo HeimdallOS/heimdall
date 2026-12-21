@@ -5,6 +5,14 @@
 # integration tests, then publishes the images to ghcr.io/heimdallos, signs
 # them and creates a GitHub release. Nothing is published if the tests fail.
 #
+# Before any release tag is set, every image gets an SBOM per platform and
+# Trivy and Grype scan them. A fixable high or critical vulnerability stops
+# the release unless security/vex/assessments.json covers that exact image
+# digest; the resulting release.openvex.json is attached to every image as a
+# signed attestation and published with the release files. A manual run with
+# dry-run set builds and checks a v0.0.0-test.N candidate the same way, but
+# sets no release tags and creates no release.
+#
 # A pushed v* tag publishes the release. A manual run builds the version
 # given as input and creates a draft release, which a maintainer can delete
 # or publish; the draft does not create a git tag. An edge version, such as
@@ -24,6 +32,10 @@ name: release
       version:
         description: Version to build, for example v1.15.0-heimdall.1
         required: true
+      dry-run:
+        description: Build and verify a v0.0.0-test.N candidate without promoting tags or creating a release
+        type: boolean
+        default: false
       platform:
         description: Target platforms, comma separated
         default: linux/amd64
@@ -68,7 +80,7 @@ jobs:
         # The cleanup and builder scripts, from the commit of this workflow,
         # not the commit under test: an older commit may lack them. A sparse
         # checkout is small enough to succeed on a nearly full disk.
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           path: runner-tools
@@ -82,7 +94,7 @@ jobs:
           install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           ref: ${{ inputs.ref || github.sha }}
@@ -91,6 +103,7 @@ jobs:
         id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             version="${GITHUB_REF_NAME}"
@@ -103,13 +116,21 @@ jobs:
             exit 1
           fi
 
+          if [[ "${DRY_RUN}" == true && ! "${version}" =~ ^v0\.0\.0-test\.[0-9]+$ ]]; then
+            echo '::error::dry-run requires a unique v0.0.0-test.N version'
+            exit 1
+          fi
+
+          build_version="$(python3 hack/heimdall/supply-chain/build-version.py "${version}" "${DRY_RUN:-false}" "$(cat pkg/machinery/gendata/data/tag)")"
+          echo "Publication version: ${version}; OS build version: ${build_version}"
           {
             echo "version=${version}"
             echo "commit=$(git rev-parse HEAD)"
           } >> "${GITHUB_OUTPUT}"
           {
-            echo "TAG=${version}"
-            echo "ABBREV_TAG=${version}"
+            echo "TAG=${build_version}"
+            echo "PUBLISH_VERSION=${version}"
+            echo "ABBREV_TAG=${build_version}"
             echo "SHA=$(git rev-parse --short=8 HEAD)"
           } >> "${GITHUB_ENV}"
       - name: install crane and cosign
@@ -132,6 +153,27 @@ jobs:
           # A cancelled e2e-qemu run can leave its registry on the same port.
           docker rm -f heimdall-release-registry heimdall-e2e-registry 2>/dev/null || true
           docker run -d --name heimdall-release-registry -p "0.0.0.0:${LOCAL_REGISTRY##*:}:5000" registry:2
+      - name: use a docker configuration without registry logins
+        # The build pulls public images and pushes only to the local
+        # registry, so it starts without credentials. A login that another
+        # job left on the runner outlives its token, and ghcr.io then refuses
+        # every pull that carries it. The job keeps the builders and CLI
+        # plugins, and the ghcr.io login made before publication lands in
+        # this directory, which every later step that reads the registry
+        # (evidence, signing, VEX attestation, promotion) uses. The clean-up
+        # step removes it.
+        run: |
+          source="${DOCKER_CONFIG:-${HOME}/.docker}"
+          target="${RUNNER_TEMP}/registry-auth"
+          rm -rf "${target}"
+          mkdir -p "${target}"
+          echo '{}' > "${target}/config.json"
+          for dir in buildx cli-plugins contexts; do
+            if [[ -d "${source}/${dir}" ]]; then
+              cp -a "${source}/${dir}" "${target}/"
+            fi
+          done
+          echo "DOCKER_CONFIG=${target}" >> "${GITHUB_ENV}"
       - name: set up the builder
         # The builder is kept between runs and collects its own garbage after
         # every build, so its cache cannot fill the disk while the job runs.
@@ -139,7 +181,15 @@ jobs:
           "${RUNNER_TEMP}/setup-builder.sh"
       - name: build the kernel, initramfs and test tools
         run: |
-          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle
+          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64
+      - name: build the CNI bundles
+        # talosctl cluster create downloads the CNI plugins for the QEMU
+        # provisioner from the release, so every release carries the bundle
+        # for both host architectures, whatever platforms the images target.
+        # The bundle only copies prebuilt binaries from the package image, so
+        # the arm64 one needs no emulation.
+        run: |
+          make talosctl-cni-bundle PLATFORM=linux/amd64,linux/arm64
       - name: build the installer-base and imager images
         env:
           IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
@@ -189,6 +239,36 @@ jobs:
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
         run: |
           hack/heimdall/e2e-qemu.sh
+      - name: reboot with an unreachable NFS server
+        # The scenario lifecycle.reboot-hung-mount: a worker whose pod writes
+        # to an NFS server that stops answering must still reboot within its
+        # shutdown timeout (3m here) plus five minutes, and the log must name
+        # the step it was stuck in. Nothing is published if it does not.
+        run: |
+          hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
+          sudo env "PATH=${PATH}" W=/tmp/rhn-40 NAME=rhn40 NET=10.5.40 LABEL="${TAG}-timeout-3m" RECORD=1 \
+            TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" \
+            VMLINUZ="${GITHUB_WORKSPACE}/_out/vmlinuz-amd64" INITRAMFS="${GITHUB_WORKSPACE}/_out/initramfs-amd64.xz" \
+            INSTALLER="10.5.40.1:${LOCAL_REGISTRY##*:}/${USERNAME}/installer:${TAG}" REGISTRY_MIRROR="10.5.40.1:${LOCAL_REGISTRY##*:}" \
+            CNI_BUNDLE_URL="${GITHUB_WORKSPACE}/_out/talosctl-cni-bundle-amd64.tar.gz" \
+            SHUTDOWN_TIMEOUT=3m EXPECT_BACK_WITHIN=480 \
+            hack/heimdall/reboot-hung-nfs.sh
+      - name: save the reboot check
+        if: always()
+        run: |
+          mkdir -p reboot-hung-nfs
+          sudo cp -r /tmp/rhn-40/artifacts/. reboot-hung-nfs/ 2>/dev/null || true
+          sudo chown -R "$(id -u)" reboot-hung-nfs
+          sudo rm -rf /tmp/rhn-40
+          if [[ -f reboot-hung-nfs/summary.txt ]]; then
+            { echo "### Reboot with an unreachable NFS server"; echo '```'; cat reboot-hung-nfs/summary.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: reboot-hung-nfs
+          path: reboot-hung-nfs
+          retention-days: 90
       - name: push the images to ghcr.io
         id: push
         env:
@@ -203,11 +283,29 @@ jobs:
           : > _out/images.txt
           for image in installer installer-base imager; do
             source="${LOCAL_REGISTRY}/${USERNAME}/${image}:${TAG}"
-            target="${REGISTRY}/${USERNAME}/${image}:${TAG}"
-            crane copy "${source}" "${target}"
-            echo "${target}@$(crane digest "${target}")" >> _out/images.txt
+            target="${REGISTRY}/${USERNAME}/${image}:${PUBLISH_VERSION}"
+            candidate="${target}-candidate.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+            crane copy "${source}" "${candidate}"
+            digest="$(crane digest "${candidate}")"
+            echo "${target}@${digest}" >> _out/images.txt
+            echo "${image//-/_}=${target}@${digest}" >> "${GITHUB_OUTPUT}"
           done
           cat _out/images.txt
+      - name: platform evidence for installer
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
+        with:
+          image: ${{ steps.push.outputs.installer }}
+          output-directory: _out/evidence
+      - name: platform evidence for installer-base
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
+        with:
+          image: ${{ steps.push.outputs.installer_base }}
+          output-directory: _out/evidence
+      - name: platform evidence for imager
+        uses: HeimdallOS/.github/actions/image-evidence@503039a241f68b65a42053a733996c5013a67b41
+        with:
+          image: ${{ steps.push.outputs.imager }}
+          output-directory: _out/evidence
       - name: sign the images and attach the SBOM
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/registry-auth
@@ -218,15 +316,47 @@ jobs:
           done < _out/images.txt
 
           installer="$(grep "/installer:" _out/images.txt)"
-          for sbom in _out/heimdall-amd64.spdx.json; do
+          for sbom in _out/heimdall-*.spdx.json; do
             hack/heimdall/retry.sh cosign attest --type spdxjson --predicate "${sbom}" "${installer}"
           done
+      - name: prepare release VEX and scanner inputs
+        run: |
+          cp _out/evidence/*.spdx.json _out/evidence/*.cdx.json _out/evidence/*.syft.json _out/
+          : > _out/kernel-inventory.jsonl
+          while IFS=$'\t' read -r subject platform name; do
+            if [[ "${subject}" == ghcr.io/heimdallos/imager@* ]]; then
+              crane export "${subject}" - | python3 hack/heimdall/supply-chain/kernel-inventory.py "${subject}" >> _out/kernel-inventory.jsonl
+            fi
+          done < _out/evidence/platforms.tsv
+          python3 hack/heimdall/supply-chain/release-vex.py security/vex/assessments.json "${PUBLISH_VERSION}" _out/release.openvex.json \
+            security/vex/kernel-7.3.8-evidence.json _out/kernel-inventory.jsonl
+          hack/heimdall/supply-chain/install-scanners.sh "${RUNNER_TEMP}/scanner-bin"
+          echo "${RUNNER_TEMP}/scanner-bin" >> "${GITHUB_PATH}"
+      - name: gate fixable high and critical findings
+        run: hack/heimdall/supply-chain/scan-sboms.sh _out _out/release.openvex.json
+      - name: save scan evidence even when publication is blocked
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-security-evidence
+          path: |
+            _out/*.json
+            _out/evidence/platforms.tsv
+          retention-days: 30
+      - name: attest and verify release VEX
+        run: |
+          while read -r image; do
+            cosign attest --yes --type https://openvex.dev/ns/v0.2.0 --predicate _out/release.openvex.json "${image}"
+            cosign verify-attestation --type https://openvex.dev/ns/v0.2.0 \
+              --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "${image}" > /dev/null
+          done < _out/images.txt
       - name: checksums and file signatures
         env:
           COSIGN_YES: "true"
         run: |
           cd _out
-          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst heimdall-*.spdx.json images.txt)
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst talosctl-cni-bundle-*.tar.gz *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
           sha256sum "${files[@]}" > sha256sum.txt
           sha512sum "${files[@]}" > sha512sum.txt
           for file in "${files[@]}" sha256sum.txt sha512sum.txt; do
@@ -235,8 +365,18 @@ jobs:
           mkdir -p ../release-files
           cp "${files[@]}" sha256sum.txt sha512sum.txt ./*.bundle ../release-files/
           ls -la ../release-files
+      - name: verify signatures and attestations before publication
+        env:
+          SIGNING_IDENTITY: https://github.com/${{ github.workflow_ref }}
+        run: hack/heimdall/verify-release.sh release-files "${SIGNING_IDENTITY}"
+      - name: promote verified image digests to release tags
+        if: ${{ !inputs.dry-run }}
+        run: |
+          while read -r image; do
+            crane tag "${image}" "${TAG}"
+          done < _out/images.txt
       - name: upload the release files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-files
           path: release-files
@@ -250,7 +390,7 @@ jobs:
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-qemu-logs
           path: logs
@@ -260,9 +400,10 @@ jobs:
         run: |
           if [[ -x _out/talosctl-linux-amd64 ]]; then
             sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name e2e-qemu 2>/dev/null || true
+            sudo env HOME=/tmp/rhn-40 _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name rhn40 2>/dev/null || true
           fi
           docker rm -f heimdall-release-registry || true
-          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz release-files
+          sudo rm -rf "${GITHUB_WORKSPACE}/_out" /tmp/e2e /tmp/logs-*.tar.gz /tmp/rhn-40 release-files reboot-hung-nfs
           rm -rf "${RUNNER_TEMP}/registry-auth"
           # Earlier runs logged in to the runner's own docker config.
           crane auth logout ghcr.io 2>/dev/null || true
@@ -276,21 +417,23 @@ jobs:
           fi
 
   release:
+    if: ${{ !inputs.dry-run }}
     needs: build-test-publish
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
     env:
       COMMIT: ${{ needs.build-test-publish.outputs.commit }}
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           ref: ${{ needs.build-test-publish.outputs.commit }}
           persist-credentials: false
       - name: download the release files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-files
           path: release-files
@@ -321,3 +464,15 @@ jobs:
           fi
 
           gh release create "${VERSION}" "${flags[@]}" release-files/*
+
+      # A release created with the workflow token starts no workflows, so the
+      # "release: published" trigger of heimdall-cni-bundle.yaml does not fire
+      # for it. A workflow_dispatch event is the exception GitHub allows, so the
+      # check of the published CNI bundle is started here. A draft has no
+      # downloadable files yet: its check starts when a maintainer publishes it.
+      - name: check the CNI bundle of the published release
+        if: github.ref_type == 'tag' || contains(needs.build-test-publish.outputs.version, '-edge.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-test-publish.outputs.version }}
+        run: gh workflow run heimdall-cni-bundle.yaml --repo "${GITHUB_REPOSITORY}" --ref "${VERSION}" -f default_url=true
