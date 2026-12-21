@@ -17,6 +17,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -148,81 +149,84 @@ func TestRun(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			require := require.New(t)
-			assert := assert.New(t)
-
-			e := NewEvents(1000, 10)
-
 			t.Setenv("PLATFORM", "container")
 
-			s, err := NewState()
-			require.NoError(err)
+			// the fake clock keeps the short timeouts from expiring early on a busy machine
+			synctest.Test(t, func(t *testing.T) {
+				require := require.New(t)
+				assert := assert.New(t)
 
-			sequencer := &mockSequencer{
-				calls:  map[runtime.Sequence]int{},
-				phases: map[runtime.Sequence]PhaseList{},
-			}
+				e := NewEvents(1000, 10)
 
-			var (
-				eg     errgroup.Group
-				doneCh = make(chan struct{})
-			)
+				s, err := NewState()
+				require.NoError(err)
 
-			sequencer.phases[tt.from] = sequencer.phases[tt.from].
-				Append(tt.from.String(), sequencer.trackCall(tt.from.String(), doneCh)).
-				Append("wait", wait)
-
-			sequencer.phases[tt.to] = sequencer.phases[tt.to].Append(tt.to.String(), sequencer.trackCall(tt.to.String(), nil))
-
-			l := logging.NewCircularBufferLoggingManager(log.New(os.Stdout, "machined fallback logger: ", log.Flags()))
-
-			r := NewRuntime(s, e, l)
-
-			controller := Controller{
-				r:            r,
-				s:            sequencer,
-				priorityLock: NewPriorityLock[runtime.Sequence](),
-			}
-
-			ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond*200)
-			defer cancel()
-
-			eg.Go(func() error {
-				t.Logf("starting %s sequence", tt.from.String())
-
-				seqErr := controller.Run(ctx, tt.from, tt.dataFrom)
-
-				t.Logf("sequence %s finished with error: %v", tt.from.String(), seqErr)
-
-				return seqErr
-			})
-
-			eg.Go(func() error {
-				select {
-				case <-doneCh:
-				case <-time.After(time.Second):
-					return fmt.Errorf("timed out waiting for %s sequence to start", tt.from.String())
+				sequencer := &mockSequencer{
+					calls:  map[runtime.Sequence]int{},
+					phases: map[runtime.Sequence]PhaseList{},
 				}
 
-				t.Logf("starting %s sequence", tt.to.String())
+				var (
+					eg     errgroup.Group
+					doneCh = make(chan struct{})
+				)
 
-				seqErr := controller.Run(ctx, tt.to, tt.dataTo)
+				sequencer.phases[tt.from] = sequencer.phases[tt.from].
+					Append(tt.from.String(), sequencer.trackCall(tt.from.String(), doneCh)).
+					Append("wait", wait)
 
-				t.Logf("sequence %s finished with error: %v", tt.to.String(), seqErr)
+				sequencer.phases[tt.to] = sequencer.phases[tt.to].Append(tt.to.String(), sequencer.trackCall(tt.to.String(), nil))
 
-				return seqErr
+				l := logging.NewCircularBufferLoggingManager(log.New(os.Stdout, "machined fallback logger: ", log.Flags()))
+
+				r := NewRuntime(s, e, l)
+
+				controller := Controller{
+					r:            r,
+					s:            sequencer,
+					priorityLock: NewPriorityLock[runtime.Sequence](),
+				}
+
+				ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond*200)
+				defer cancel()
+
+				eg.Go(func() error {
+					t.Logf("starting %s sequence", tt.from.String())
+
+					seqErr := controller.Run(ctx, tt.from, tt.dataFrom)
+
+					t.Logf("sequence %s finished with error: %v", tt.from.String(), seqErr)
+
+					return seqErr
+				})
+
+				eg.Go(func() error {
+					select {
+					case <-doneCh:
+					case <-time.After(time.Second):
+						return fmt.Errorf("timed out waiting for %s sequence to start", tt.from.String())
+					}
+
+					t.Logf("starting %s sequence", tt.to.String())
+
+					seqErr := controller.Run(ctx, tt.to, tt.dataTo)
+
+					t.Logf("sequence %s finished with error: %v", tt.to.String(), seqErr)
+
+					return seqErr
+				})
+
+				require.ErrorIs(eg.Wait(), tt.expectError)
+
+				if errors.Is(tt.expectError, runtime.ErrLocked) {
+					return
+				}
+
+				sequencer.callsMu.Lock()
+				defer sequencer.callsMu.Unlock()
+
+				assert.Equal(1, sequencer.calls[tt.to])
 			})
-
-			require.ErrorIs(eg.Wait(), tt.expectError)
-
-			if errors.Is(tt.expectError, runtime.ErrLocked) {
-				return
-			}
-
-			sequencer.callsMu.Lock()
-			defer sequencer.callsMu.Unlock()
-
-			assert.Equal(1, sequencer.calls[tt.to])
 		})
 	}
 }

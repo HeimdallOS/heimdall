@@ -63,7 +63,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - run: python3 tests/redteam/agent/test-agent.py
@@ -83,7 +83,7 @@ jobs:
       tag: ${{ steps.lines.outputs.tag }}
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: list the release lines
@@ -117,7 +117,7 @@ jobs:
         # From the commit of this workflow, not the commit under test: an
         # older commit may lack the script. A sparse checkout is small enough
         # to succeed on a nearly full disk.
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           path: runner-tools
@@ -131,7 +131,7 @@ jobs:
           install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -196,7 +196,7 @@ jobs:
           sudo chown -R "$(id -u)" "${PUBLIC_DIR}"
       - name: save the public summary and the encrypted results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: redteam-${{ matrix.line }}
           path: redteam-public/${{ matrix.line }}
@@ -225,11 +225,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: download the summaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: redteam-*
           path: summaries
@@ -248,7 +248,7 @@ jobs:
             > ../../report/report.json
           python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); [print(s["name"], "-", s["status"]) for s in r["suites"]]' ../../report/report.json
       - name: save the report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: redteam-report
           path: report/report.json

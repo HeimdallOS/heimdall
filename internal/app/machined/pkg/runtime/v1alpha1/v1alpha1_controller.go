@@ -20,6 +20,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
+	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/shutdown"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/logging"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/acpi"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha2"
@@ -150,6 +151,9 @@ func (c *Controller) Run(ctx context.Context, seq runtime.Sequence, data any, se
 	}
 
 	err = c.run(ctx, seq, phases, data)
+
+	shutdown.Default().SequenceFinished(seq.String(), err)
+
 	if err != nil {
 		code := common.Code_FATAL
 

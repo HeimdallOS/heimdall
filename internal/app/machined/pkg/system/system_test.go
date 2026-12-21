@@ -47,34 +47,50 @@ func newRuntime(t *testing.T) runtime.Runtime {
 
 type SystemServicesSuite struct {
 	suite.Suite
+
+	services *system.Singleton
+}
+
+// SetupTest gives every test its own services instance. The tests used to share the process-wide one, which
+// TestStopWithRevDeps shuts down: after that, every service the next run of the suite loaded was ignored, and the
+// suite failed under -count or -shuffle.
+func (suite *SystemServicesSuite) SetupTest() {
+	suite.services = system.NewServices(newRuntime(suite.T()))
+}
+
+func (suite *SystemServicesSuite) TearDownTest() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	suite.services.Shutdown(ctx)
 }
 
 func (suite *SystemServicesSuite) TestStartShutdown() {
-	system.Services(newRuntime(suite.T())).LoadAndStart(
+	suite.services.LoadAndStart(
 		&MockService{name: "containerd"},
 		&MockService{name: "trustd", dependencies: []string{"containerd"}},
 		&MockService{name: "machined", dependencies: []string{"containerd", "trustd"}},
 	)
 	time.Sleep(10 * time.Millisecond)
 
-	suite.Require().NoError(system.Services(nil).Unload(context.Background(), "trustd", "notrunning"))
+	suite.Require().NoError(suite.services.Unload(context.Background(), "trustd", "notrunning"))
 }
 
 func (suite *SystemServicesSuite) TestStartStop() {
-	system.Services(newRuntime(suite.T())).LoadAndStart(
+	suite.services.LoadAndStart(
 		&MockService{name: "yolo"},
 	)
 
 	time.Sleep(10 * time.Millisecond)
 
-	err := system.Services(nil).Stop(
+	err := suite.services.Stop(
 		context.TODO(), "yolo",
 	)
 	suite.Assert().NoError(err)
 }
 
 func (suite *SystemServicesSuite) TestStopWithRevDeps() {
-	system.Services(newRuntime(suite.T())).LoadAndStart(
+	suite.services.LoadAndStart(
 		&MockService{name: "cri"},
 		&MockService{name: "networkd", dependencies: []string{"cri"}},
 		&MockService{name: "vland", dependencies: []string{"networkd"}},
@@ -82,21 +98,21 @@ func (suite *SystemServicesSuite) TestStopWithRevDeps() {
 	time.Sleep(10 * time.Millisecond)
 
 	// stopping cri should stop all services
-	suite.Require().NoError(system.Services(newRuntime(suite.T())).StopWithRevDepenencies(context.Background(), "cri"))
+	suite.Require().NoError(suite.services.StopWithRevDepenencies(context.Background(), "cri"))
 
 	// no services should be running
 	for _, name := range []string{"cri", "networkd", "vland"} {
-		svc, running, err := system.Services(nil).IsRunning(name)
+		svc, running, err := suite.services.IsRunning(name)
 		suite.Require().NoError(err)
 		suite.Assert().NotNil(svc)
 		suite.Assert().False(running)
 	}
 
-	system.Services(nil).Shutdown(context.TODO())
+	suite.services.Shutdown(context.TODO())
 }
 
-func serviceState(id string) string {
-	for _, svcRunner := range system.Services(nil).List() {
+func (suite *SystemServicesSuite) serviceState(id string) string {
+	for _, svcRunner := range suite.services.List() {
 		if proto := svcRunner.AsProto(); proto.Id == id {
 			return proto.State
 		}
@@ -111,13 +127,13 @@ func serviceState(id string) string {
 func (suite *SystemServicesSuite) TestStopDuringCondition() {
 	cond := NewMockCondition("test condition")
 
-	system.Services(newRuntime(suite.T())).LoadAndStart(
+	suite.services.LoadAndStart(
 		&MockService{name: "stopcond", condition: cond},
 	)
 
 	// wait until the service is waiting on the condition
 	suite.Require().NoError(retry.Constant(time.Minute, retry.WithUnits(10*time.Millisecond)).Retry(func() error {
-		if state := serviceState("stopcond"); state != events.StateWaiting.String() {
+		if state := suite.serviceState("stopcond"); state != events.StateWaiting.String() {
 			return retry.ExpectedErrorf("service should be waiting, got %q", state)
 		}
 
@@ -126,9 +142,9 @@ func (suite *SystemServicesSuite) TestStopDuringCondition() {
 
 	// stopping the service while it waits on the condition should be a clean
 	// stop, not a failure (it used to stick in StateFailed)
-	suite.Require().NoError(system.Services(nil).Stop(context.Background(), "stopcond"))
+	suite.Require().NoError(suite.services.Stop(context.Background(), "stopcond"))
 
-	suite.Assert().Equal(events.StateFinished.String(), serviceState("stopcond"))
+	suite.Assert().Equal(events.StateFinished.String(), suite.serviceState("stopcond"))
 }
 
 // TestStartAfterStopFailed verifies that stopping a service which has already failed
@@ -136,11 +152,11 @@ func (suite *SystemServicesSuite) TestStopDuringCondition() {
 func (suite *SystemServicesSuite) TestStartAfterStopFailed() {
 	svc := &MockService{name: "stopfailed", preError: errors.New("pre failed")}
 
-	system.Services(newRuntime(suite.T())).LoadAndStart(svc)
+	suite.services.LoadAndStart(svc)
 
 	waitForState := func(expected events.ServiceState) {
 		suite.Require().NoError(retry.Constant(time.Minute, retry.WithUnits(10*time.Millisecond)).Retry(func() error {
-			if state := serviceState("stopfailed"); state != expected.String() {
+			if state := suite.serviceState("stopfailed"); state != expected.String() {
 				return retry.ExpectedErrorf("service should be %s, got %q", expected, state)
 			}
 
@@ -151,25 +167,25 @@ func (suite *SystemServicesSuite) TestStartAfterStopFailed() {
 	waitForState(events.StateFailed)
 
 	// the service is not running, so there is nothing to stop
-	suite.Require().NoError(system.Services(nil).Stop(context.Background(), "stopfailed"))
+	suite.Require().NoError(suite.services.Stop(context.Background(), "stopfailed"))
 
-	state, err := system.Services(nil).GetState("stopfailed")
+	state, err := suite.services.GetState("stopfailed")
 	suite.Require().NoError(err)
 	suite.Assert().Equal(events.StateFailed, state)
 
 	// the failure is fixed, and the service is started again
 	svc.preError = nil
 
-	suite.Require().NoError(system.Services(nil).Start("stopfailed"))
+	suite.Require().NoError(suite.services.Start("stopfailed"))
 
 	waitForState(events.StateRunning)
 
 	// the service keeps running
 	time.Sleep(100 * time.Millisecond)
 
-	suite.Assert().Equal(events.StateRunning.String(), serviceState("stopfailed"))
+	suite.Assert().Equal(events.StateRunning.String(), suite.serviceState("stopfailed"))
 
-	suite.Require().NoError(system.Services(nil).Stop(context.Background(), "stopfailed"))
+	suite.Require().NoError(suite.services.Stop(context.Background(), "stopfailed"))
 }
 
 func TestSystemServicesSuite(t *testing.T) {

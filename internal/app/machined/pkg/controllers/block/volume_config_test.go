@@ -55,7 +55,9 @@ func TestVolumeConfigSuite(t *testing.T) {
 	t.Parallel()
 
 	suite.Run(t, &VolumeConfigSuite{
-		Timeout: 3 * time.Second,
+		// The deadline covers the whole test, not one assertion. The controller syncs
+		// META to disk, and three seconds ran out on CI runners with slow disks.
+		Timeout: 30 * time.Second,
 		AfterSetup: func(suite *ctest.DefaultSuite) {
 			tmpDir := suite.T().TempDir()
 			path := filepath.Join(tmpDir, "meta")
@@ -171,6 +173,7 @@ func (suite *VolumeConfigSuite) TestReconcileDefaults() {
 		constants.CRIContainerdVolumeID,
 		constants.KubeletDataVolumeID,
 		"/var/lib/cni",
+		constants.DiscoverydDataPath,
 		constants.SeccompProfilesDirectory,
 		constants.KubernetesAuditLogDir,
 		"/var/run/lock",
