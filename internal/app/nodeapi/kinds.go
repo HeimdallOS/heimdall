@@ -32,6 +32,7 @@ const (
 	resourceEtcdMembers  = "etcdmembers"
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
+	resourceUpgrades     = "upgrades"
 
 	subresourceLog = "log"
 )
@@ -74,7 +75,7 @@ func (k *kind) nodeRole(verb string) role.Role {
 	switch {
 	case verb != verbCreate:
 		return role.Reader
-	case k.Plural == resourceResets:
+	case k.Plural == resourceResets || k.Plural == resourceUpgrades:
 		return role.Admin
 	default:
 		return role.Operator
@@ -147,6 +148,12 @@ func handwrittenKinds() []*kind {
 			Plural:   resourceResets,
 			Singular: "reset",
 			Kind:     "Reset",
+			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:   resourceUpgrades,
+			Singular: "upgrade",
+			Kind:     "Upgrade",
 			Verbs:    []string{verbCreate},
 		},
 	}

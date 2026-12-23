@@ -57,7 +57,7 @@ jobs:
         # The cleanup and builder scripts, from the commit of this workflow,
         # not the commit under test: an older commit may lack them. A sparse
         # checkout is small enough to succeed on a nearly full disk.
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           path: runner-tools
@@ -71,7 +71,7 @@ jobs:
           install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -137,6 +137,22 @@ jobs:
         run: |
           make installer-base imager PUSH=true
           make installer
+      - name: build the installer to upgrade to
+        # The node API test upgrades both nodes with kubectl. The cluster boots the
+        # version built above and upgrades to this one, which differs only in its
+        # version, so kubectl get nodeinfos shows that the upgrade happened.
+        if: >-
+          (inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu') == 'qemu'
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: |
+          upgrade_tag="${TAG}-upgrade"
+          make installer-base imager PUSH=true TAG="${upgrade_tag}" ABBREV_TAG="${upgrade_tag}"
+          make installer TAG="${upgrade_tag}" ABBREV_TAG="${upgrade_tag}"
+          {
+            echo "NODEAPI_UPGRADE_IMAGE=${CLUSTER_REGISTRY}/${USERNAME}/installer:${upgrade_tag}"
+            echo "NODEAPI_UPGRADE_VERSION=${upgrade_tag}"
+          } >> "${GITHUB_ENV}"
       - name: free the build cache before booting the cluster
         # The images are already in the local registry, and the cluster
         # disks grow while the tests run, so the cluster gets the space the
@@ -181,10 +197,11 @@ jobs:
           sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/branding.cast logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/nodeapi-upgrade.cast logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-qemu-logs
           path: logs

@@ -11,6 +11,7 @@ counts:
   config_field: 1268
   controller: 271
   kernel_arg: 34
+  nodeapi_resource: 6
   resource: 228
   talosctl_command: 134
   talosctl_flag: 958
@@ -10581,6 +10582,31 @@ categories:
       source: pkg/machinery/constants/constants.go:134
       doc: KernelParamVlan is the kernel parameter for specifying vlan for the interface.
       goType: constants.KernelParamVlan
+  nodeapi_resource:
+    - id: nodeapi.etcdmembers
+      name: etcdmembers
+      source: internal/app/nodeapi/kinds.go:32
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.nodeinfos
+      name: nodeinfos
+      source: internal/app/nodeapi/kinds.go:30
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.nodeservices
+      name: nodeservices
+      source: internal/app/nodeapi/kinds.go:31
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.reboots
+      name: reboots
+      source: internal/app/nodeapi/kinds.go:33
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.resets
+      name: resets
+      source: internal/app/nodeapi/kinds.go:34
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.upgrades
+      name: upgrades
+      source: internal/app/nodeapi/kinds.go:35
+      apiVersion: node.heimdallos.dev/v1alpha1
   resource:
     - id: resource.APIServerConfigs.kubernetes.talos.dev
       name: APIServerConfigs.kubernetes.talos.dev
@@ -12209,7 +12235,7 @@ categories:
         - --talosconfig
     - id: talosctl.cluster
       name: talosctl cluster
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: A collection of commands for managing local docker-based or QEMU-based
         clusters
       flags:
@@ -14036,18 +14062,19 @@ categories:
       type: string
     - id: talosctl.cluster.--name
       name: talosctl cluster --name
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
-      doc: the name of the cluster
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
+      doc: the name of the cluster; commands other than create use an existing talos-default
+        cluster when no heimdallos-default cluster exists
       type: string
     - id: talosctl.cluster.--remote-endpoint
       name: talosctl cluster --remote-endpoint
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: host:port of a talosctl remote-provision-launch server to delegate provisioning
         to; when set, no local QEMU is required
       type: string
     - id: talosctl.cluster.--state
       name: talosctl cluster --state
-      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:24
+      source: cmd/talosctl/cmd/mgmt/cluster/cluster.go:34
       doc: directory path to store cluster state
       type: string
     - id: talosctl.cluster.create.--airgapped

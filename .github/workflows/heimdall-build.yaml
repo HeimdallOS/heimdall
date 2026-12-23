@@ -37,12 +37,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
+  build-and-test:
     runs-on: [self-hosted, heimdall, kvm]
     timeout-minutes: 180
     steps:
+      - name: give the workspace back to the runner user
+        # A job that runs a container as root can leave root-owned files in
+        # the workspace. actions/checkout runs as the runner user, cannot
+        # delete them, and fails, so take ownership back before it starts.
+        run: |
+          if [[ -d "${GITHUB_WORKSPACE}" ]]; then
+            sudo chown -R "$(id -u):$(id -g)" "${GITHUB_WORKSPACE}"
+          fi
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false

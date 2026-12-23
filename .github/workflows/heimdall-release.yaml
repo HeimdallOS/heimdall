@@ -80,7 +80,7 @@ jobs:
         # The cleanup and builder scripts, from the commit of this workflow,
         # not the commit under test: an older commit may lack them. A sparse
         # checkout is small enough to succeed on a nearly full disk.
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           path: runner-tools
@@ -94,7 +94,7 @@ jobs:
           install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh runner-tools/hack/heimdall/setup-builder.sh "${RUNNER_TEMP}/"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           ref: ${{ inputs.ref || github.sha }}
@@ -263,7 +263,7 @@ jobs:
           if [[ -f reboot-hung-nfs/summary.txt ]]; then
             { echo "### Reboot with an unreachable NFS server"; echo '```'; cat reboot-hung-nfs/summary.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: reboot-hung-nfs
@@ -376,7 +376,7 @@ jobs:
             crane tag "${image}" "${TAG}"
           done < _out/images.txt
       - name: upload the release files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-files
           path: release-files
@@ -390,7 +390,7 @@ jobs:
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-qemu-logs
           path: logs
@@ -421,18 +421,19 @@ jobs:
     needs: build-test-publish
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
     env:
       COMMIT: ${{ needs.build-test-publish.outputs.commit }}
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           ref: ${{ needs.build-test-publish.outputs.commit }}
           persist-credentials: false
       - name: download the release files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-files
           path: release-files
@@ -463,3 +464,15 @@ jobs:
           fi
 
           gh release create "${VERSION}" "${flags[@]}" release-files/*
+
+      # A release created with the workflow token starts no workflows, so the
+      # "release: published" trigger of heimdall-cni-bundle.yaml does not fire
+      # for it. A workflow_dispatch event is the exception GitHub allows, so the
+      # check of the published CNI bundle is started here. A draft has no
+      # downloadable files yet: its check starts when a maintainer publishes it.
+      - name: check the CNI bundle of the published release
+        if: github.ref_type == 'tag' || contains(needs.build-test-publish.outputs.version, '-edge.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-test-publish.outputs.version }}
+        run: gh workflow run heimdall-cni-bundle.yaml --repo "${GITHUB_REPOSITORY}" --ref "${VERSION}" -f default_url=true

@@ -1,0 +1,2 @@
+# Python writes bytecode caches next to the sources when tests run locally.
+__pycache__/

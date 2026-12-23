@@ -51,7 +51,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: pick the scenarios
@@ -70,7 +70,7 @@ jobs:
         # From the commit of this workflow, not the commit under test: an
         # older commit may lack the script. A sparse checkout is small enough
         # to succeed on a nearly full disk.
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           path: runner-tools
@@ -84,7 +84,7 @@ jobs:
           install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -97,7 +97,7 @@ jobs:
       - name: build talosctl and the CNI bundle
         run: make talosctl-linux-amd64 talosctl-cni-bundle
       - name: set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: false
@@ -109,7 +109,7 @@ jobs:
           go build -o _out/scenario-runner ./tests/scenarios/runner/
           _out/scenario-runner validate tests/scenarios
       - name: save the tools
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scenario-tools
           overwrite: true
@@ -152,7 +152,7 @@ jobs:
         # From the commit of this workflow, not the commit under test: an
         # older commit may lack the script. A sparse checkout is small enough
         # to succeed on a nearly full disk.
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           path: runner-tools
@@ -166,11 +166,11 @@ jobs:
           install -m 0755 runner-tools/hack/heimdall/runner-cleanup.sh "${RUNNER_TEMP}/runner-cleanup.sh"
           "${RUNNER_TEMP}/runner-cleanup.sh" --all-clusters --min-free "${MIN_FREE_GB}"
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: fetch the tools
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: scenario-tools
           path: _out
@@ -254,7 +254,7 @@ jobs:
       - name: save the recording
         id: recording
         if: always() && steps.collect.outputs.dir != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: recording-${{ matrix.id }}
           overwrite: true
@@ -270,7 +270,7 @@ jobs:
           mv "${DIR}/verdict.json.new" "${DIR}/verdict.json"
       - name: save the verdict and the logs
         if: always() && steps.collect.outputs.dir != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scenario-${{ matrix.id }}
           overwrite: true
@@ -301,16 +301,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: fetch the tools
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: scenario-tools
           path: _out
       - name: fetch the verdicts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: scenario-*
           path: verdicts
@@ -347,7 +347,7 @@ jobs:
             jq -r '"Verified live: \(.coverage.verified_live.covered) of \(.coverage.verified_live.total) inventory elements (\(.coverage.percent)%)."' "scenario-report/${id}.json"
           } >> "${GITHUB_STEP_SUMMARY}"
       - name: save the report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scenario-report
           overwrite: true

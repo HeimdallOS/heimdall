@@ -241,7 +241,7 @@ talosctl cluster create dev [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -283,7 +283,7 @@ talosctl cluster create docker [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -345,7 +345,7 @@ talosctl cluster create qemu [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -374,7 +374,7 @@ talosctl cluster destroy [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -409,7 +409,7 @@ talosctl cluster logs [machine] [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -443,7 +443,7 @@ talosctl cluster reboot [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -470,7 +470,7 @@ talosctl cluster show [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -504,7 +504,7 @@ talosctl cluster sync [flags]
 ### Options inherited from parent commands
 
 ```
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```
@@ -521,7 +521,7 @@ A collection of commands for managing local docker-based or QEMU-based clusters
 
 ```
   -h, --help[=true|false]        help for cluster
-      --name string              the name of the cluster (default "talos-default")
+      --name string              the name of the cluster; commands other than create use an existing talos-default cluster when no heimdallos-default cluster exists (default "heimdallos-default")
       --remote-endpoint string   host:port of a talosctl remote-provision-launch server to delegate provisioning to; when set, no local QEMU is required
       --state string             directory path to store cluster state (default "/home/user/.talos/clusters")
 ```

@@ -181,6 +181,39 @@ type ResetSpec struct {
 	UserDisksToWipe []string `json:"userDisksToWipe,omitempty"`
 }
 
+// Upgrade asks a node to install another HeimdallOS version from an installer image and to
+// reboot into it.
+type Upgrade struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+
+	Spec   UpgradeSpec   `json:"spec"`
+	Status UpgradeStatus `json:"status,omitzero"`
+}
+
+// UpgradeSpec says which node is upgraded and to which installer image.
+type UpgradeSpec struct {
+	// NodeName is the Kubernetes name of the node to upgrade.
+	NodeName string `json:"nodeName"`
+	// Image is the installer image to install, such as ghcr.io/heimdallos/installer:v1.15.0-heimdall.3.
+	Image string `json:"image"`
+	// Stage writes the upgrade to the disk and applies it at the next reboot instead of rebooting now.
+	Stage bool `json:"stage,omitempty"`
+	// RebootMode is default or powercycle; empty means default.
+	RebootMode string `json:"rebootMode,omitempty"`
+	// AllowQuorumLoss lets the upgrade of a control plane node go ahead when etcd would lose
+	// quorum while the node reboots.
+	AllowQuorumLoss bool `json:"allowQuorumLoss,omitempty"`
+}
+
+// UpgradeStatus is the result of an upgrade request.
+type UpgradeStatus struct {
+	ActionStatus `json:",inline"`
+
+	// FromVersion is the HeimdallOS version the node ran when it accepted the upgrade.
+	FromVersion string `json:"fromVersion,omitempty"`
+}
+
 // ActionStatus is the result of creating an action.
 type ActionStatus struct {
 	// Phase is Accepted when the node started the action, DryRun for a server-side dry run.

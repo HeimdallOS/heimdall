@@ -625,3 +625,7 @@ require (
 	mvdan.cc/xurls/v2 v2.6.0 // indirect
 	pluginrpc.com/pluginrpc v0.6.0 // indirect
 )
+
+// github.com/blakesmith/ar has no fixed release for GO-2026-6905; the HeimdallOS fork
+// rejects negative member sizes. Drop this when upstream ships a fix.
+replace github.com/blakesmith/ar => github.com/HeimdallOS/ar v0.1.0
