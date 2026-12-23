@@ -13077,7 +13077,7 @@ categories:
         - --talosconfig
     - id: talosctl.image.cache-cert-gen
       name: talosctl image cache-cert-gen
-      source: cmd/talosctl/cmd/talos/image.go:933
+      source: cmd/talosctl/cmd/talos/image.go:945
       doc: Generate TLS certificates and CA patch required for securing image cache
         to Talos communication
       flags:
@@ -13088,7 +13088,7 @@ categories:
         - --tls-key-file
     - id: talosctl.image.cache-create
       name: talosctl image cache-create
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: Create a cache of images in OCI format into a directory
       flags:
         - --cosign-signatures
@@ -13101,7 +13101,7 @@ categories:
         - --platform
     - id: talosctl.image.cache-serve
       name: talosctl image cache-serve
-      source: cmd/talosctl/cmd/talos/image.go:804
+      source: cmd/talosctl/cmd/talos/image.go:816
       doc: Serve an OCI image cache directory over HTTP(S) as a container registry
       flags:
         - --address
@@ -13111,7 +13111,7 @@ categories:
         - --tls-key-file
     - id: talosctl.image.integration
       name: talosctl image integration
-      source: cmd/talosctl/cmd/talos/image.go:633
+      source: cmd/talosctl/cmd/talos/image.go:645
       doc: List the integration images used by k8s in Talos
       flags:
         - --installer-tag
@@ -13151,7 +13151,7 @@ categories:
         - rm
     - id: talosctl.image.talos-bundle
       name: talosctl image talos-bundle
-      source: cmd/talosctl/cmd/talos/image.go:552
+      source: cmd/talosctl/cmd/talos/image.go:560
       doc: List the default system images and extensions used for Talos
       flags:
         - --extensions
@@ -16802,109 +16802,109 @@ categories:
       type: string
     - id: talosctl.image.cache-cert-gen.--advertised-address
       name: talosctl image cache-cert-gen --advertised-address
-      source: cmd/talosctl/cmd/talos/image.go:933
+      source: cmd/talosctl/cmd/talos/image.go:945
       doc: The addresses to advertise.
       type: ipSlice
     - id: talosctl.image.cache-cert-gen.--advertised-name
       name: talosctl image cache-cert-gen --advertised-name
-      source: cmd/talosctl/cmd/talos/image.go:933
+      source: cmd/talosctl/cmd/talos/image.go:945
       doc: The DNS names to advertise.
       type: stringSlice
     - id: talosctl.image.cache-cert-gen.--tls-ca-file
       name: talosctl image cache-cert-gen --tls-ca-file
-      source: cmd/talosctl/cmd/talos/image.go:933
+      source: cmd/talosctl/cmd/talos/image.go:945
       doc: TLS certificate authority file
       type: string
     - id: talosctl.image.cache-cert-gen.--tls-cert-file
       name: talosctl image cache-cert-gen --tls-cert-file
-      source: cmd/talosctl/cmd/talos/image.go:933
+      source: cmd/talosctl/cmd/talos/image.go:945
       doc: TLS certificate file to use for serving
       type: string
     - id: talosctl.image.cache-cert-gen.--tls-key-file
       name: talosctl image cache-cert-gen --tls-key-file
-      source: cmd/talosctl/cmd/talos/image.go:933
+      source: cmd/talosctl/cmd/talos/image.go:945
       doc: TLS key file to use for serving
       type: string
     - id: talosctl.image.cache-create.--cosign-signatures
       name: talosctl image cache-create --cosign-signatures
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: pull and cache cosign signatures for images
       type: bool
     - id: talosctl.image.cache-create.--force
       name: talosctl image cache-create --force
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: force overwrite of existing image cache
       type: bool
     - id: talosctl.image.cache-create.--image-cache-path
       name: talosctl image cache-create --image-cache-path
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: directory to save the image cache in OCI format
       type: string
     - id: talosctl.image.cache-create.--image-layer-cache-path
       name: talosctl image cache-create --image-layer-cache-path
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: directory to save the image layer cache
       type: string
     - id: talosctl.image.cache-create.--images
       name: talosctl image cache-create --images
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: images to cache
       type: stringSlice
     - id: talosctl.image.cache-create.--insecure
       name: talosctl image cache-create --insecure
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: allow insecure registries
       type: bool
     - id: talosctl.image.cache-create.--layout
       name: talosctl image cache-create --layout
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: 'Specifies the cache layout format: "oci" for an OCI image layout directory,
         or "flat" for a registry-like flat file structure'
       type: string
     - id: talosctl.image.cache-create.--platform
       name: talosctl image cache-create --platform
-      source: cmd/talosctl/cmd/talos/image.go:735
+      source: cmd/talosctl/cmd/talos/image.go:747
       doc: platform(s) to cache (e.g. linux/amd64,linux/arm64), or "all" to cache
         every platform in the image index
       type: stringSlice
     - id: talosctl.image.cache-serve.--address
       name: talosctl image cache-serve --address
-      source: cmd/talosctl/cmd/talos/image.go:804
+      source: cmd/talosctl/cmd/talos/image.go:816
       doc: address to serve the registry on
       type: string
     - id: talosctl.image.cache-serve.--image-cache-path
       name: talosctl image cache-serve --image-cache-path
-      source: cmd/talosctl/cmd/talos/image.go:804
+      source: cmd/talosctl/cmd/talos/image.go:816
       doc: directory to save the image cache in flat format
       type: string
     - id: talosctl.image.cache-serve.--mirror
       name: talosctl image cache-serve --mirror
-      source: cmd/talosctl/cmd/talos/image.go:804
+      source: cmd/talosctl/cmd/talos/image.go:816
       doc: list of registry mirrors to add to the Talos config patch
       type: stringSlice
     - id: talosctl.image.cache-serve.--tls-cert-file
       name: talosctl image cache-serve --tls-cert-file
-      source: cmd/talosctl/cmd/talos/image.go:804
+      source: cmd/talosctl/cmd/talos/image.go:816
       doc: TLS certificate file to use for serving
       type: string
     - id: talosctl.image.cache-serve.--tls-key-file
       name: talosctl image cache-serve --tls-key-file
-      source: cmd/talosctl/cmd/talos/image.go:804
+      source: cmd/talosctl/cmd/talos/image.go:816
       doc: TLS key file to use for serving
       type: string
     - id: talosctl.image.integration.--installer-tag
       name: talosctl image integration --installer-tag
-      source: cmd/talosctl/cmd/talos/image.go:633
+      source: cmd/talosctl/cmd/talos/image.go:645
       doc: tag of the installer image to use
       type: string
     - id: talosctl.image.integration.--registry-and-user
       name: talosctl image integration --registry-and-user
-      source: cmd/talosctl/cmd/talos/image.go:633
+      source: cmd/talosctl/cmd/talos/image.go:645
       doc: registry and user to use for the images
       type: string
     - id: talosctl.image.integration.--talos-tag
       name: talosctl image integration --talos-tag
-      source: cmd/talosctl/cmd/talos/image.go:633
+      source: cmd/talosctl/cmd/talos/image.go:645
       doc: tag of the installer image to use
       type: string
     - id: talosctl.image.k8s-bundle.--coredns-version
@@ -16934,12 +16934,12 @@ categories:
       type: semver
     - id: talosctl.image.talos-bundle.--extensions
       name: talosctl image talos-bundle --extensions
-      source: cmd/talosctl/cmd/talos/image.go:552
+      source: cmd/talosctl/cmd/talos/image.go:560
       doc: Include images that belong to Talos extensions
       type: bool
     - id: talosctl.image.talos-bundle.--overlays
       name: talosctl image talos-bundle --overlays
-      source: cmd/talosctl/cmd/talos/image.go:552
+      source: cmd/talosctl/cmd/talos/image.go:560
       doc: Include images that belong to Talos overlays
       type: bool
     - id: talosctl.inject.serviceaccount.--file

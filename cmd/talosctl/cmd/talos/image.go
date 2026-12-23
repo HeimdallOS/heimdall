@@ -540,9 +540,17 @@ var imageTalosBundleCmd = &cobra.Command{
 				return fmt.Errorf("invalid argument %q: tag must be a valid semver", tag)
 			}
 
-			if !ver.GTE(talosBundleMinimumVersion) || !ver.LT(maximumVersion) {
+			// HeimdallOS starts at its own first release line, so a version of
+			// Talos that predates the fork was never released under its name.
+			minimumVersion := talosBundleMinimumVersion
+
+			if images.Username != "siderolabs" {
+				minimumVersion = heimdallBundleMinimumVersion
+			}
+
+			if !ver.GTE(minimumVersion) || !ver.LT(maximumVersion) {
 				return fmt.Errorf(
-					"invalid tag %q: must be between v%s (inclusive) and v%s (exclusive)", tag, talosBundleMinimumVersion, maximumVersion,
+					"invalid tag %q: must be between v%s (inclusive) and v%s (exclusive)", tag, minimumVersion, maximumVersion,
 				)
 			}
 
@@ -619,6 +627,10 @@ var imageTalosBundleCmd = &cobra.Command{
 var (
 	// talosBundleMinimumVersion is the minimum version for which the talos-bundle command is supported.
 	talosBundleMinimumVersion = semver.MustParse("1.11.0-alpha.0")
+
+	// heimdallBundleMinimumVersion is the first version HeimdallOS released:
+	// the fork starts at Talos 1.15, so it has no images for anything older.
+	heimdallBundleMinimumVersion = semver.MustParse("1.15.0-alpha.0")
 
 	// talosLegacyInstallerMaximumVersion is the maximum version for which the legacy installer image is included in the talos-bundle output.
 	talosLegacyInstallerMaximumVersion = semver.MustParse("1.14.0-alpha.0")
