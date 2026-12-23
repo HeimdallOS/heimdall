@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: compatibility
+"on":
+  schedule:
+    - cron: '17 7 * * 0'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Compatibility suite to run
+        type: choice
+        options: [full, corpus, clients, ecosystem, capi]
+        default: full
+      os-version:
+        description: Published HeimdallOS release (empty selects latest stable tag)
+        required: false
+  workflow_run:
+    workflows: [build-and-test, release]
+    types: [completed]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: heimdall-compat
+  cancel-in-progress: false
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+      ref: ${{ steps.select.outputs.ref }}
+      suite: ${{ steps.select.outputs.suite }}
+      version: ${{ steps.select.outputs.version }}
+    steps:
+      - uses: actions/github-script@v7
+        id: select
+        env:
+          REQUESTED_SUITE: ${{ inputs.suite }}
+          REQUESTED_VERSION: ${{ inputs.os-version }}
+        with:
+          script: |
+            let ref = context.sha;
+            let suite = process.env.REQUESTED_SUITE || 'full';
+            let version = process.env.REQUESTED_VERSION;
+            const releaseTag = /^v\d+\.\d+\.\d+-heimdall\.\d+$/;
+            if (context.eventName === 'workflow_run') {
+              const run = context.payload.workflow_run;
+              if (run.conclusion !== 'success') return;
+              if (run.path === '.github/workflows/heimdall-release.yaml') {
+                // Wait for the tagged release to finish so its jobs and assets take priority.
+                if (run.event !== 'push' || !releaseTag.test(run.head_branch)) return;
+                version = run.head_branch;
+                ref = run.head_sha;
+              } else {
+                if (run.path !== '.github/workflows/heimdall-build.yaml' || run.event !== 'pull_request') return;
+                const prs = run.pull_requests.length ? run.pull_requests :
+                  (await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                    ...context.repo, commit_sha: run.head_sha
+                  })).data;
+                if (!prs.length) return;
+                const {data: pr} = await github.rest.pulls.get({...context.repo, pull_number: prs[0].number});
+                if (pr.state !== 'open' || pr.head.sha !== run.head_sha) return;
+                const files = await github.paginate(github.rest.pulls.listFiles, {
+                  ...context.repo, pull_number: pr.number, per_page: 100
+                });
+                const relevant = /^(pkg\/machinery\/config\/|internal\/app\/machined\/pkg\/(runtime|controllers\/config)\/|cmd\/talosctl\/cmd\/mgmt\/(gen|machineconfig)\/|cmd\/talosctl\/cmd\/talos\/apply-config|tests\/compat\/|hack\/heimdall\/compat-|\.github\/workflows\/heimdall-compat\.yaml$)/;
+                if (!files.some(file => relevant.test(file.filename))) return;
+                ref = pr.merge_commit_sha;
+                if (!ref) throw new Error('The pull request has no test merge commit');
+                suite = 'corpus';
+              }
+            }
+            if (!version) {
+              const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
+              const release = releases.find(item => !item.draft && releaseTag.test(item.tag_name));
+              if (!release) throw new Error('No published HeimdallOS release was found');
+              version = release.tag_name;
+            }
+            if (!releaseTag.test(version)) throw new Error('Expected a published vX.Y.Z-heimdall.N tag');
+            const {data: release} = await github.rest.repos.getReleaseByTag({...context.repo, tag: version});
+            if (release.draft) throw new Error('The requested release is still a draft');
+            core.setOutput('run', 'true');
+            core.setOutput('ref', ref);
+            core.setOutput('suite', suite);
+            core.setOutput('version', version);
+  check:
+    needs: select
+    if: needs.select.outputs.run == 'true'
+    runs-on: [self-hosted, heimdall, kvm]
+    timeout-minutes: 180
+    env:
+      COMPAT_SUITE: ${{ needs.select.outputs.suite }}
+      COMPAT_OS_VERSION: ${{ needs.select.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.select.outputs.ref }}
+          persist-credentials: false
+      - name: record test target
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, pathlib, subprocess
+          metadata = {
+              "$comment": "SPDX-License-Identifier: Apache-2.0; Copyright The HeimdallOS Authors.",
+              "schema": 1,
+              "version": os.environ["COMPAT_OS_VERSION"],
+              "suite": os.environ["COMPAT_SUITE"],
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+          }
+          path = pathlib.Path(os.environ["RUNNER_TEMP"]) / ("compat-" + os.environ["GITHUB_RUN_ID"] + ".json")
+          path.write_text(json.dumps(metadata) + "\n", encoding="utf-8")
+          PYTHON
+      - name: isolate Docker credentials
+        run: |
+          job_docker_config="${RUNNER_TEMP}/compat-docker-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          install -d -m 0700 "${job_docker_config}"
+          printf '{"auths":{}}\n' > "${job_docker_config}/config.json"
+          printf 'DOCKER_CONFIG=%s\n' "${job_docker_config}" >> "${GITHUB_ENV}"
+      - uses: docker/setup-buildx-action@v3
+      - name: build client
+        run: make talosctl
+      - name: install QEMU and recording tools
+        run: |
+          missing=()
+          command -v asciinema >/dev/null || missing+=(asciinema)
+          command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-system-x86)
+          command -v qemu-img >/dev/null || missing+=(qemu-utils)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+      - name: fetch verified release assets and tools
+        run: |
+          export COMPAT_RELEASE_DIR="${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"
+          echo "COMPAT_RELEASE_DIR=${COMPAT_RELEASE_DIR}" >> "${GITHUB_ENV}"
+          echo "TALOSCTL=${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" >> "${GITHUB_ENV}"
+          if [[ "${COMPAT_SUITE}" == corpus ]]; then
+            bash hack/heimdall/compat-fetch.sh
+          else
+            COMPAT_SUITE=full bash hack/heimdall/compat-fetch.sh
+          fi
+      - name: run compatibility checks
+        run: |
+          export COMPAT_EXIT="${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.exit"
+          asciinema rec --overwrite --command \
+            'sudo --preserve-env=TALOSCTL,COMPAT_RELEASE_DIR,COMPAT_SUITE,COMPAT_OS_VERSION bash hack/heimdall/compat-run.sh; result=$?; printf "%s\n" "$result" > "$COMPAT_EXIT"; exit "$result"' \
+            "${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.cast"
+          asciinema cat "${RUNNER_TEMP}/compat-${GITHUB_RUN_ID}.cast"
+          result="$(cat "${COMPAT_EXIT}")"
+          rm "${COMPAT_EXIT}"
+          exit "${result}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility-recording
+          path: |
+            ${{ runner.temp }}/compat-${{ github.run_id }}.cast
+            ${{ runner.temp }}/compat-${{ github.run_id }}.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility-client
+          path: _out/talosctl-linux-amd64
+          if-no-files-found: warn
+      - name: remove downloaded assets
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/compat-assets-${GITHUB_RUN_ID}"

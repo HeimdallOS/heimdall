@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+machine:
+  network:
+    interfaces:
+      - interface: eth0
+        dhcp: true
+        vlans:
+          - vlanId: 120
+            addresses: [192.0.2.20/24]
