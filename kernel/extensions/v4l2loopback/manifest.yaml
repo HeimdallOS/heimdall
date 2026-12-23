@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+version: v1alpha1
+metadata:
+  name: v4l2loopback
+  version: 0.15.4-heimdall-test
+  author: The HeimdallOS Authors
+  description: Virtual video device module; test only with the matching kernel package and signing certificate.
+  compatibility:
+    talos:
+      version: '>= v1.15.0-alpha.0'

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+# Applied after upstream's kernel patches.
+0001-objtool-signal-stack.patch
