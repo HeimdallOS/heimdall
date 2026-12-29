@@ -27,6 +27,17 @@ IMAGES_FILE="${3:-}"
 # reachable v* tag, if any, is a previous HeimdallOS release.
 PREVIOUS="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${COMMIT}^" 2>/dev/null || true)"
 
+# The Talos release the patch series is merged onto. Its own commits are listed
+# in the Talos release notes, so the change list leaves them out.
+UPSTREAM_COMMIT="$(sed -nE 's/^  "commit": "([0-9a-f]{40})",$/\1/p' hack/heimdall/upstream/base.json)"
+UPSTREAM_TAG="$(sed -nE 's/^  "tag": "([^"]+)",$/\1/p' hack/heimdall/upstream/base.json)"
+EXCLUDE=()
+BASED_ON=""
+if [[ -n "${UPSTREAM_COMMIT}" ]] && git merge-base --is-ancestor "${UPSTREAM_COMMIT}" "${COMMIT}" 2>/dev/null; then
+  EXCLUDE=("^${UPSTREAM_COMMIT}")
+  BASED_ON=" It is built on Talos Linux ${UPSTREAM_TAG}, whose changes are described in the [Talos ${UPSTREAM_TAG} release notes](https://github.com/siderolabs/talos/releases/tag/${UPSTREAM_TAG}); the change list below covers only HeimdallOS changes."
+fi
+
 if [[ -n "${PREVIOUS}" ]]; then
   RANGE="${PREVIOUS}..${COMMIT}"
   SINCE="since ${PREVIOUS}"
@@ -41,7 +52,7 @@ COMPAT="$(sed -E 's/^v([0-9]+)\.([0-9]+)\..*/\1.\2/' <<< "${VERSION}")"
 INSTALLER="ghcr.io/heimdallos/installer:${VERSION}"
 
 cat <<EOF
-HeimdallOS ${VERSION} is built from commit \`${COMMIT:0:12}\`. HeimdallOS is a community fork of Talos Linux and keeps its API and machine configuration format, so this release works with configurations written for Talos ${COMPAT} and is managed with the same tools.
+HeimdallOS ${VERSION} is built from commit \`${COMMIT:0:12}\`. HeimdallOS is a community fork of Talos Linux and keeps its API and machine configuration format, so this release works with configurations written for Talos ${COMPAT} and is managed with the same tools.${BASED_ON}
 
 ## Install and upgrade
 
@@ -131,7 +142,7 @@ while IFS= read -r subject; do
   esac
 
   SECTIONS[${type}]+="- ${subject}"$'\n'
-done < <(git log --no-merges --format='%s' "${RANGE}")
+done < <(git log --no-merges --format='%s' "${RANGE}" "${EXCLUDE[@]}")
 
 for type in "${ORDER[@]}"; do
   if [[ -n "${SECTIONS[${type}]:-}" ]]; then
