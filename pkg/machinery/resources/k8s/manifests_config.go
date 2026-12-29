@@ -12,6 +12,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/resource/typed"
 
 	"github.com/siderolabs/talos/pkg/machinery/proto"
+	"github.com/siderolabs/talos/pkg/machinery/redactable"
 )
 
 // BootstrapManifestsConfigType is type of BootstrapManifestsConfig resource.
@@ -58,6 +59,7 @@ type BootstrapManifestsConfigSpec struct {
 	FlannelBackendMTU                 uint32         `yaml:"flannelBackendMTU" protobuf:"22"`
 	FlannelBackendExtraConfig         map[string]any `yaml:"flannelBackendExtraConfig" protobuf:"26"`
 	FlannelResources                  Resources      `yaml:"flannelResources" protobuf:"25"`
+	FlannelHealthzPort                uint16         `yaml:"flannelHealthzPort" protobuf:"31"`
 
 	PodSecurityPolicyEnabled bool `yaml:"podSecurityPolicyEnabled" protobuf:"14"`
 
@@ -82,6 +84,7 @@ func (BootstrapManifestsConfigExtension) ResourceDefinition() meta.ResourceDefin
 	return meta.ResourceDefinitionSpec{
 		Type:             BootstrapManifestsConfigType,
 		DefaultNamespace: ControlPlaneNamespaceName,
+		Sensitivity:      meta.Sensitive,
 	}
 }
 
@@ -92,4 +95,7 @@ func init() {
 	if err != nil {
 		panic(err)
 	}
+
+	// the spec is sensitive, but it is safe to be read in the redacted form
+	redactable.Register[BootstrapManifestsConfigSpec, BootstrapManifestsConfigExtension]()
 }

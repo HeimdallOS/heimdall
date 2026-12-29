@@ -15,13 +15,13 @@ import (
 	"strings"
 
 	"github.com/siderolabs/go-pointer"
-	"k8s.io/utils/cpuset"
 
 	"github.com/siderolabs/talos/pkg/machinery/config/config"
 	"github.com/siderolabs/talos/pkg/machinery/config/internal/registry"
 	"github.com/siderolabs/talos/pkg/machinery/config/types/meta"
 	"github.com/siderolabs/talos/pkg/machinery/config/validation"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/internal/cpuset"
 )
 
 // CPUPartitionConfigKind is a CPU partition config document kind.

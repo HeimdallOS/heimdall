@@ -66,6 +66,7 @@ func Namespaces() []NamespaceDefinition {
 // All returns a list of resource types registered in Talos.
 func All() []meta.ResourceWithRD {
 	return []meta.ResourceWithRD{
+		&block.BootDisk{},
 		&block.Device{},
 		&block.DiscoveredVolume{},
 		&block.DiscoveredVolumesStatus{},
@@ -132,6 +133,7 @@ func All() []meta.ResourceWithRD {
 		&hardware.PCIDevice{},
 		&hardware.PCIDriverRebindConfig{},
 		&hardware.PCIDriverRebindStatus{},
+		&hardware.PCRLockStatus{},
 		&hardware.PCRStatus{},
 		&hardware.Processor{},
 		&hardware.SystemInformation{},
@@ -251,7 +253,6 @@ func All() []meta.ResourceWithRD {
 		&runtime.SBOMItem{},
 		&runtime.SecurityState{},
 		&runtime.ServicePID{},
-		&runtime.TrustdServiceConfig{},
 		&runtime.UniqueMachineToken{},
 		&runtime.UnattendedInstallStatus{},
 		&runtime.Version{},

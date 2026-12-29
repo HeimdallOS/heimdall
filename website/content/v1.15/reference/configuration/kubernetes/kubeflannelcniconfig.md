@@ -31,6 +31,7 @@ kubeNetworkPoliciesArgs:
     - --hostname-override=$(MY_NODE_NAME)
     - --v=2
     - --metrics-bind-address=127.0.0.1:9080
+healthzPort: 8081 # Port of the flanneld health check server.
 {{< /highlight >}}
 
 
@@ -41,7 +42,7 @@ kubeNetworkPoliciesArgs:
 |`backendMTU` |uint32 |Transport MTU to be used for the pod network.<br><br>Flannel will subtract encapsulation overhead from this MTU to calculate<br>the MTU of the pod interface.<br>If not set, the default is auto-detection of MTU by Flannel.<br>If KubeSpan is enabled, and the value is not set, defaults to KubeSpan MTU.  | |
 |`backendExtraConfig` |Unstructured |Extra configuration for Flannel backend.<br><br>The content of this field depends on the backend type used.<br>The value of this field will be patched into Flannel configuration 'Backend' section as-is.  | |
 |`resources` |<a href="#KubeFlannelCNIConfig.resources">ResourcesConfig</a> |Resources configuration for Flannel main container.  | |
-|`extraArgs` |[]string |Extra arguments for 'flanneld'. <details><summary>Show example(s)</summary>{{< highlight yaml >}}
+|`extraArgs` |[]string |Extra arguments for 'flanneld'.<br><br>Argument values are not treated as secrets: the command line of every process can be<br>read with the `os:reader` role (`talosctl processes`). Pass secrets in files instead. <details><summary>Show example(s)</summary>{{< highlight yaml >}}
 extraArgs:
     - --iface-can-reach=192.168.1.1
 {{< /highlight >}}</details> | |
@@ -51,6 +52,9 @@ kubeNetworkPoliciesArgs:
     - --hostname-override=$(MY_NODE_NAME)
     - --v=2
     - --metrics-bind-address=127.0.0.1:9080
+{{< /highlight >}}</details> | |
+|`healthzPort` |uint16 |Port of the flanneld health check server.<br><br>When set, flanneld serves `/healthz` and `/readyz` on this port on the host loopback interface (127.0.0.1),<br>and the Flannel pods get liveness and readiness probes, so that a rolling update of the<br>Flannel DaemonSet waits for Flannel to be ready on each node before proceeding to the next one.<br>The port must not be used by any other process on the host network: flanneld fails to start otherwise.<br><br>If not set, the health check server and the probes are disabled.<br>The default value in generated machine configuration is 8081. <details><summary>Show example(s)</summary>{{< highlight yaml >}}
+healthzPort: 8081
 {{< /highlight >}}</details> | |
 
 
