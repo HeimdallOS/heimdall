@@ -28,7 +28,7 @@ EMBED_TARGET ?= embed
 TOOLS_PREFIX ?= ghcr.io/siderolabs/tools
 TOOLS ?= v1.15.0
 PKGS_PREFIX ?= ghcr.io/siderolabs
-PKGS ?= v1.15.0
+PKGS ?= v1.15.0-11-g5d965ca
 GENERATE_VEX_PREFIX ?= ghcr.io/siderolabs/generate-vex
 GENERATE_VEX ?= latest
 
@@ -108,7 +108,7 @@ TALOSCTL_EXECUTABLE := $(PWD)/$(ARTIFACTS)/$(TALOSCTL_DEFAULT_TARGET)-$(ARCH)
 INTEGRATION_TEST := integration-test
 INTEGRATION_TEST_PROVISION_DEFAULT_TARGET := integration-test-provision-$(OPERATING_SYSTEM)
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-KUBECTL_VERSION ?= v1.38.0-rc.1
+KUBECTL_VERSION ?= v1.38.0
 # renovate: datasource=github-releases depName=kastenhq/kubestr
 KUBESTR_VERSION ?= v0.4.49
 # renovate: datasource=github-releases depName=helm/helm
@@ -600,6 +600,10 @@ unit-tests-race: ## Performs unit tests with race detection enabled.
 .PHONY: unit-tests-fips
 unit-tests-fips: ## Performs unit tests with FIPS strict mode.
 	@$(MAKE) target-$@ TARGET_ARGS="--allow security.insecure" PLATFORM=linux/$(ARCH)
+
+.PHONY: kernel-unit-tests
+kernel-unit-tests: ## Builds the image with the unit tests which need a real kernel, run on a Talos node with TEST_MODE=kernel-unit-tests.
+	@$(MAKE) docker-$@ DEST=$(ARTIFACTS) PLATFORM=linux/$(ARCH)
 
 $(INTEGRATION_TEST)-linux-amd64:
 	@$(MAKE) local-$(INTEGRATION_TEST)-linux-amd64 DEST=$(ARTIFACTS) PLATFORM=linux/amd64 WITH_RACE=true PUSH=false

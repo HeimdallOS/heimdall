@@ -90,9 +90,15 @@ type ContainerConfigV1Alpha1 struct {
 	//     Overrides the image's ENTRYPOINT.
 	//
 	//     Unset means the image's own entrypoint is used.
+	//
+	//     Argument values are not treated as secrets: the command line of every process can be
+	//     read with the `os:reader` role (`talosctl processes`). Pass secrets with `environment` or in mounted files instead.
 	ContainerEntrypoint []string `yaml:"entrypoint,omitempty" merge:"replace"`
 	//   description: |
 	//     Overrides the image's CMD.
+	//
+	//     Argument values are not treated as secrets: the command line of every process can be
+	//     read with the `os:reader` role (`talosctl processes`). Pass secrets with `environment` or in mounted files instead.
 	ContainerArgs []string `yaml:"args,omitempty" merge:"replace"`
 	//   description: |
 	//     Overrides the image's WORKDIR.
@@ -290,7 +296,8 @@ func (c *ContainerConfigV1Alpha1) Validate(validation.RuntimeMode, ...validation
 
 	for i, env := range c.ContainerEnvironment {
 		if !strings.Contains(env, "=") {
-			validationErrors = errors.Join(validationErrors, fmt.Errorf("environment[%d]: %q must be in KEY=value form", i, env))
+			// don't include the entry: it might be a secret (e.g. "TOKEN:value")
+			validationErrors = errors.Join(validationErrors, fmt.Errorf("environment[%d]: must be in KEY=value form", i))
 		}
 	}
 

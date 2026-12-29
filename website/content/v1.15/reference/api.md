@@ -327,6 +327,7 @@ description: Talos gRPC API reference.
   
     - [StorageService](#machine.StorageService)
   
+  
 - [resource/config/config.proto](#resource/config/config.proto)
     - [MachineConfigSpec](#resource.config.MachineConfigSpec)
     - [MachineTypeSpec](#resource.config.MachineTypeSpec)
@@ -354,6 +355,7 @@ description: Talos gRPC API reference.
     - [CriImageCacheCopyStatus](#talos.resource.definitions.enums.CriImageCacheCopyStatus)
     - [CriImageCacheStatus](#talos.resource.definitions.enums.CriImageCacheStatus)
     - [EtcdMembershipPhase](#talos.resource.definitions.enums.EtcdMembershipPhase)
+    - [HardwarePCIDriverRebindPhase](#talos.resource.definitions.enums.HardwarePCIDriverRebindPhase)
     - [HypervisorCloudInitPhase](#talos.resource.definitions.enums.HypervisorCloudInitPhase)
     - [HypervisorContentLibraryPhase](#talos.resource.definitions.enums.HypervisorContentLibraryPhase)
     - [HypervisorVirtualMachineDiskPhase](#talos.resource.definitions.enums.HypervisorVirtualMachineDiskPhase)
@@ -426,6 +428,7 @@ description: Talos gRPC API reference.
     - [StorageStoragePoolVolumePhase](#talos.resource.definitions.enums.StorageStoragePoolVolumePhase)
   
 - [resource/definitions/block/block.proto](#resource/definitions/block/block.proto)
+    - [BootDiskSpec](#talos.resource.definitions.block.BootDiskSpec)
     - [DeviceSpec](#talos.resource.definitions.block.DeviceSpec)
     - [DiscoveredVolumeSpec](#talos.resource.definitions.block.DiscoveredVolumeSpec)
     - [DiscoveredVolumesStatusSpec](#talos.resource.definitions.block.DiscoveredVolumesStatusSpec)
@@ -662,7 +665,6 @@ description: Talos gRPC API reference.
     - [SBOMItemSpec](#talos.resource.definitions.runtime.SBOMItemSpec)
     - [SecurityStateSpec](#talos.resource.definitions.runtime.SecurityStateSpec)
     - [ServicePIDSpec](#talos.resource.definitions.runtime.ServicePIDSpec)
-    - [TrustdServiceConfigSpec](#talos.resource.definitions.runtime.TrustdServiceConfigSpec)
     - [UnattendedInstallStatusSpec](#talos.resource.definitions.runtime.UnattendedInstallStatusSpec)
     - [UniqueMachineTokenSpec](#talos.resource.definitions.runtime.UniqueMachineTokenSpec)
     - [UnmetCondition](#talos.resource.definitions.runtime.UnmetCondition)
@@ -6128,6 +6130,21 @@ EtcdMembershipPhase describes the phase of the etcd cluster membership of this m
 
 
 
+<a name="talos.resource.definitions.enums.HardwarePCIDriverRebindPhase"></a>
+
+### HardwarePCIDriverRebindPhase
+HardwarePCIDriverRebindPhase describes the phase of a PCI driver rebind.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PCI_DRIVER_REBIND_PHASE_PENDING | 0 |  |
+| PCI_DRIVER_REBIND_PHASE_MOVING | 1 |  |
+| PCI_DRIVER_REBIND_PHASE_BOUND | 2 |  |
+| PCI_DRIVER_REBIND_PHASE_RELEASING | 3 |  |
+| PCI_DRIVER_REBIND_PHASE_FAILED | 4 |  |
+
+
+
 <a name="talos.resource.definitions.enums.HypervisorCloudInitPhase"></a>
 
 ### HypervisorCloudInitPhase
@@ -6617,7 +6634,9 @@ ICMP and ICMPv6 type numbers overlap, so the constant should be used with the ma
 | ICMP_TYPE_TIMESTAMP_REPLY | 14 |  |
 | ICMP_TYPE_ADDRESS_MASK_REQUEST | 17 |  |
 | ICMP_TYPE_ADDRESS_MASK_REPLY | 18 |  |
-| ICM_PV6_TYPE_NEIGHBOR_SOLICITATION | 135 | ICMPv6 Neighbor Discovery message types (RFC 4861). |
+| ICM_PV6_TYPE_ROUTER_SOLICITATION | 133 | ICMPv6 Neighbor Discovery message types (RFC 4861). |
+| ICM_PV6_TYPE_ROUTER_ADVERTISEMENT | 134 |  |
+| ICM_PV6_TYPE_NEIGHBOR_SOLICITATION | 135 |  |
 | ICM_PV6_TYPE_NEIGHBOR_ADVERTISEMENT | 136 |  |
 | ICM_PV6_TYPE_REDIRECT | 137 |  |
 
@@ -7506,6 +7525,22 @@ StorageStoragePoolVolumePhase describes observed volume attachability, not COSI 
 
 
 
+<a name="talos.resource.definitions.block.BootDiskSpec"></a>
+
+### BootDiskSpec
+BootDiskSpec is the spec for BootDisks resource.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| disk_id | [string](#string) |  |  |
+| dev_path | [string](#string) |  |  |
+
+
+
+
+
+
 <a name="talos.resource.definitions.block.DeviceSpec"></a>
 
 ### DeviceSpec
@@ -7697,6 +7732,7 @@ EncryptionSpec is the spec for volume encryption.
 | block_size | [uint64](#uint64) |  |  |
 | perf_options | [string](#string) | repeated |  |
 | allow_discards | [bool](#bool) |  |  |
+| key_sync_deferred | [bool](#bool) |  | KeySyncDeferred defers the sync of the key slots with the configured keys: the volume is opened with the configured keys, but the key slots are left as is until the sync is no longer deferred. |
 
 
 
@@ -8171,6 +8207,7 @@ VolumeStatusSpec is the spec for VolumeStatus resource.
 | scrub_interval | [google.protobuf.Duration](#google.protobuf.Duration) |  | ScrubInterval is the resolved period at which the volume filesystem should be scrubbed. |
 | trim_options | [TrimOptionsSpec](#talos.resource.definitions.block.TrimOptionsSpec) |  | TrimOptions are the resolved options of the trim operation. |
 | grow | [bool](#bool) |  | Grow indicates whether the volume filesystem should be grown to fill the volume.<br><br>The filesystem is grown on mount, and whenever the volume size changes while mounted. |
+| encryption_key_sync_pending | [bool](#bool) |  | EncryptionKeySyncPending indicates that the volume was opened, but the key slots were not synced yet with the configured keys. |
 
 
 
@@ -9729,6 +9766,7 @@ PCIDriverRebindStatusSpec describes status of rebinded drivers.
 | ----- | ---- | ----- | ----------- |
 | pciid | [string](#string) |  |  |
 | target_driver | [string](#string) |  |  |
+| phase | [talos.resource.definitions.enums.HardwarePCIDriverRebindPhase](#talos.resource.definitions.enums.HardwarePCIDriverRebindPhase) |  |  |
 
 
 
@@ -10078,6 +10116,7 @@ BootstrapManifestsConfigSpec is configuration for bootstrap manifests.
 | proxy_resources | [Resources](#talos.resource.definitions.k8s.Resources) |  |  |
 | proxy_config_checksum | [string](#string) |  |  |
 | flannel_kube_network_policies_args | [string](#string) | repeated |  |
+| flannel_healthz_port | [uint32](#uint32) |  |  |
 
 
 
@@ -11616,21 +11655,6 @@ ServicePIDSpec is the spec for the service PID.
 | ----- | ---- | ----- | ----------- |
 | pid | [int32](#int32) |  | PID is the host PID of the service. |
 | mount_namespace | [string](#string) |  | MountNamespace is the mount namespace of the service. |
-
-
-
-
-
-
-<a name="talos.resource.definitions.runtime.TrustdServiceConfigSpec"></a>
-
-### TrustdServiceConfigSpec
-TrustdServiceConfigSpec describes configuration for Talos trustd service.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| listen_addresses | [common.NetIP](#common.NetIP) | repeated | ListenAddresses is the list of IP addresses (without a port) trustd listens on.<br><br>trustd listens on the fixed trustd port on each of the addresses. The list is derived from the routed node addresses, so it never contains SideroLink addresses, which allows other services (e.g. Omni) to use the trustd port on the SideroLink addresses. |
 
 
 

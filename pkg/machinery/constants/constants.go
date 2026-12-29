@@ -26,7 +26,7 @@ const (
 
 const (
 	// DefaultKernelVersion is the default Linux kernel version.
-	DefaultKernelVersion = "7.3.8-talos"
+	DefaultKernelVersion = "7.3.10-talos"
 
 	// KernelParamConfig is the kernel parameter name for specifying the URL.
 	// to the config.
@@ -371,7 +371,7 @@ const (
 
 	// DefaultKubernetesVersion is the default target version of the control plane.
 	// renovate: datasource=github-releases depName=kubernetes/kubernetes
-	DefaultKubernetesVersion = "1.38.0-rc.1"
+	DefaultKubernetesVersion = "1.38.0"
 
 	// SupportedKubernetesVersions is the number of Kubernetes versions supported by Talos starting from DefaultKubernetesVersion going backwards.
 	SupportedKubernetesVersions = 6
@@ -442,7 +442,7 @@ const (
 
 	// DefaultEtcdVersion is the default target version of etcd.
 	// renovate: datasource=docker depName=registry.k8s.io/etcd
-	DefaultEtcdVersion = "v3.7.4"
+	DefaultEtcdVersion = "v3.7.5"
 
 	// EtcdRootTalosKey is the root etcd key for Talos-specific storage.
 	EtcdRootTalosKey = "talos:v1"
@@ -549,10 +549,10 @@ const (
 	TrustdUserID = 51
 
 	// DefaultContainerdVersion is the default container runtime version.
-	DefaultContainerdVersion = "2.3.8"
+	DefaultContainerdVersion = "2.3.9"
 
 	// RuncVersion is the runc version.
-	RuncVersion = "1.6.0"
+	RuncVersion = "1.6.1"
 
 	// SystemContainerdNamespace is the Containerd namespace for Talos services.
 	SystemContainerdNamespace = "system"
@@ -899,6 +899,11 @@ const (
 	// pids.max of the root is min(kernel.pid_max, kernel.threads-max) minus this reservation, the same
 	// calculation the kubelet applies to kubepods with KubeletSystemReservedPid.
 	CgroupTalosContainersReservedPids = 100
+
+	// TalosContainersDefaultNofile is the default RLIMIT_NOFILE (soft and hard) for containers declared via ContainerConfig.
+	//
+	// It replaces containerd's 1024 default, matching the limit inherited by Kubernetes pods and extension services.
+	TalosContainersDefaultNofile = 1048576
 
 	// CgroupVirtualMachinesRoot is the root name for virtual machine cgroups.
 	CgroupVirtualMachinesRoot = "virtualmachines"
@@ -1344,13 +1349,16 @@ const (
 	// And sign the image using image-signer.
 	//
 	// renovate: datasource=github-releases depName=flannel-io/flannel
-	FlannelVersion = "v0.28.11"
+	FlannelVersion = "v0.29.0"
 
 	// FlannelDefaultBackend is the default backend for flannel.
 	FlannelDefaultBackend = "vxlan"
 
 	// FlannelDefaultBackendPort is the default port for flannel vxlan backend.
 	FlannelDefaultBackendPort = 4789
+
+	// FlannelDefaultHealthzPort is the default port for the flanneld health check server in generated machine configuration.
+	FlannelDefaultHealthzPort = 8081
 
 	// KubeNetworkPoliciesVersion is the version of kube-network-policies when network policies are enabled for flannel.
 	//

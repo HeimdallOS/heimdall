@@ -8,11 +8,11 @@ counts:
   api_method: 81
   api_service: 14
   config_document: 104
-  config_field: 1268
+  config_field: 1269
   controller: 271
   kernel_arg: 34
   nodeapi_resource: 6
-  resource: 228
+  resource: 229
   talosctl_command: 134
   talosctl_flag: 958
 categories:
@@ -743,7 +743,7 @@ categories:
       goType: k8s.KubeExternalManifestConfigV1Alpha1
     - id: config.KubeFlannelCNIConfig
       name: KubeFlannelCNIConfig
-      source: pkg/machinery/config/types/k8s/flannel.go:56
+      source: pkg/machinery/config/types/k8s/flannel.go:58
       doc: Flannel CNI is a simple and easy way to configure a layer 3 network fabric
         designed for Kubernetes. Delete this document to disable Flannel CNI in the
         cluster.
@@ -1203,7 +1203,7 @@ categories:
       type: scalar
     - id: config.BGPInstanceConfig.neighbors[].authPassword
       name: neighbors[].authPassword
-      source: pkg/machinery/config/types/network/bgp.go:189
+      source: pkg/machinery/config/types/network/bgp.go:191
       doc: Password for TCP MD5 signature authentication (RFC 2385) of the BGP session.
         The same password must be configured on the neighbor. Supported for VRF-bound
         BGP instances as well. The password must not exceed 80 bytes. If unset, the
@@ -1213,7 +1213,7 @@ categories:
       type: string
     - id: config.BGPInstanceConfig.neighbors[].bfd
       name: neighbors[].bfd
-      source: pkg/machinery/config/types/network/bgp.go:182
+      source: pkg/machinery/config/types/network/bgp.go:184
       doc: BFD (Bidirectional Forwarding Detection) settings for this neighbor. The
         presence of this block enables BFD; an empty block uses the implementation
         defaults. BFD is supported only when the BGP instance uses the default routing
@@ -1221,28 +1221,29 @@ categories:
       type: object
     - id: config.BGPInstanceConfig.neighbors[].bfd.detectMultiplier
       name: neighbors[].bfd.detectMultiplier
-      source: pkg/machinery/config/types/network/bgp.go:236
+      source: pkg/machinery/config/types/network/bgp.go:242
       doc: BFD detection multiplier. Zero uses the implementation default.
       type: integer
     - id: config.BGPInstanceConfig.neighbors[].bfd.receiveInterval
       name: neighbors[].bfd.receiveInterval
-      source: pkg/machinery/config/types/network/bgp.go:233
+      source: pkg/machinery/config/types/network/bgp.go:239
       doc: Required minimum receive interval. Zero uses the implementation default.
       type: integer
     - id: config.BGPInstanceConfig.neighbors[].bfd.transmitInterval
       name: neighbors[].bfd.transmitInterval
-      source: pkg/machinery/config/types/network/bgp.go:227
+      source: pkg/machinery/config/types/network/bgp.go:233
       doc: Desired minimum transmit interval. Zero uses the implementation default.
       type: integer
     - id: config.BGPInstanceConfig.neighbors[].ebgpMultiHop
       name: neighbors[].ebgpMultiHop
-      source: pkg/machinery/config/types/network/bgp.go:193
-      doc: TTL To be set on BGP packet for eBGPMultiHop feature. Value must be between
-        2 and 255.
+      source: pkg/machinery/config/types/network/bgp.go:199
+      doc: TTL to set on the BGP packets of an eBGP neighbor which is not directly
+        connected (eBGP multihop). Value must be between 2 and 255. If unset, eBGP
+        packets are sent with TTL 1.
       type: integer
     - id: config.BGPInstanceConfig.neighbors[].gracefulRestart
       name: neighbors[].gracefulRestart
-      source: pkg/machinery/config/types/network/bgp.go:203
+      source: pkg/machinery/config/types/network/bgp.go:209
       doc: 'BGP graceful restart (RFC 4724) settings for this neighbor. Talos acts
         as a helper only: when the session with a neighbor that advertised graceful
         restart ends without a hard reset, routes learned from it are retained as
@@ -1255,12 +1256,12 @@ categories:
       type: object
     - id: config.BGPInstanceConfig.neighbors[].gracefulRestart.enabled
       name: neighbors[].gracefulRestart.enabled
-      source: pkg/machinery/config/types/network/bgp.go:210
+      source: pkg/machinery/config/types/network/bgp.go:216
       doc: Enable graceful restart helper mode for this neighbor.
       type: bool
     - id: config.BGPInstanceConfig.neighbors[].gracefulRestart.notification
       name: neighbors[].gracefulRestart.notification
-      source: pkg/machinery/config/types/network/bgp.go:217
+      source: pkg/machinery/config/types/network/bgp.go:223
       doc: Also retain routes when the session ends with a BGP NOTIFICATION message
         other than a hard reset (RFC 8538). It takes effect only when the neighbor
         supports it as well. Without it, routes are retained only when the TCP connection
@@ -1269,7 +1270,7 @@ categories:
       type: bool
     - id: config.BGPInstanceConfig.neighbors[].holdTime
       name: neighbors[].holdTime
-      source: pkg/machinery/config/types/network/bgp.go:177
+      source: pkg/machinery/config/types/network/bgp.go:179
       doc: 'BGP hold time for this neighbor. Zero uses the implementation default.
         The hold time is negotiated when the session is established: a change applies
         to the next session.'
@@ -1282,19 +1283,19 @@ categories:
       type: string
     - id: config.BGPInstanceConfig.neighbors[].localASN
       name: neighbors[].localASN
-      source: pkg/machinery/config/types/network/bgp.go:167
+      source: pkg/machinery/config/types/network/bgp.go:169
       doc: Local ASN override for this neighbor. Zero uses the instance local ASN.
       type: integer
     - id: config.BGPInstanceConfig.neighbors[].passive
       name: neighbors[].passive
-      source: pkg/machinery/config/types/network/bgp.go:170
+      source: pkg/machinery/config/types/network/bgp.go:172
       doc: Wait for the neighbor to establish the connection instead of initiating
         it.
       type: bool
     - id: config.BGPInstanceConfig.neighbors[].peerASN
       name: neighbors[].peerASN
-      source: pkg/machinery/config/types/network/bgp.go:164
-      doc: Expected peer ASN. Zero accepts any ASN advertised by the peer (eBGP "external").
+      source: pkg/machinery/config/types/network/bgp.go:166
+      doc: Expected peer ASN. Zero accepts any ASN advertised by the peer.
       type: integer
     - id: config.BGPInstanceConfig.routeSource
       name: routeSource
@@ -1809,12 +1810,12 @@ categories:
       type: string
     - id: config.ContainerConfig.args
       name: args
-      source: pkg/machinery/config/types/container/container_config.go:96
+      source: pkg/machinery/config/types/container/container_config.go:102
       doc: Overrides the image's CMD.
       type: list
     - id: config.ContainerConfig.dependsOn
       name: dependsOn
-      source: pkg/machinery/config/types/container/container_config.go:131
+      source: pkg/machinery/config/types/container/container_config.go:137
       doc: 'Deprecated: Use `lifecycle.dependsOn` instead.'
       type: object
       deprecated: true
@@ -1857,7 +1858,7 @@ categories:
       undocumented: true
     - id: config.ContainerConfig.devices
       name: devices
-      source: pkg/machinery/config/types/container/container_config.go:118
+      source: pkg/machinery/config/types/container/container_config.go:124
       doc: Devices to hand to the container.
       type: list
     - id: config.ContainerConfig.devices[].rawVolume
@@ -1877,12 +1878,12 @@ categories:
       type: string
     - id: config.ContainerConfig.entrypoint
       name: entrypoint
-      source: pkg/machinery/config/types/container/container_config.go:93
+      source: pkg/machinery/config/types/container/container_config.go:96
       doc: Overrides the image's ENTRYPOINT.
       type: list
     - id: config.ContainerConfig.environment
       name: environment
-      source: pkg/machinery/config/types/container/container_config.go:110
+      source: pkg/machinery/config/types/container/container_config.go:116
       doc: Environment variables, in `KEY=value` form, merged over the image's own
         ENV.
       type: list
@@ -1893,7 +1894,7 @@ categories:
       type: string
     - id: config.ContainerConfig.lifecycle
       name: lifecycle
-      source: pkg/machinery/config/types/container/container_config.go:134
+      source: pkg/machinery/config/types/container/container_config.go:140
       doc: Lifecycle settings for the container.
       type: object
     - id: config.ContainerConfig.lifecycle.dependsOn
@@ -2031,7 +2032,7 @@ categories:
       type: integer
     - id: config.ContainerConfig.mounts
       name: mounts
-      source: pkg/machinery/config/types/container/container_config.go:113
+      source: pkg/machinery/config/types/container/container_config.go:119
       doc: Filesystems to mount into the container.
       type: list
     - id: config.ContainerConfig.mounts[].hostPath
@@ -2129,7 +2130,7 @@ categories:
       type: string
     - id: config.ContainerConfig.network
       name: network
-      source: pkg/machinery/config/types/container/container_config.go:124
+      source: pkg/machinery/config/types/container/container_config.go:130
       doc: Network settings for the container.
       type: object
     - id: config.ContainerConfig.network.mode
@@ -2139,7 +2140,7 @@ categories:
       type: string
     - id: config.ContainerConfig.resources
       name: resources
-      source: pkg/machinery/config/types/container/container_config.go:127
+      source: pkg/machinery/config/types/container/container_config.go:133
       doc: Resource limits, applied as cgroup v2 settings.
       type: object
     - id: config.ContainerConfig.resources.limits
@@ -2164,7 +2165,7 @@ categories:
       type: string
     - id: config.ContainerConfig.runAs
       name: runAs
-      source: pkg/machinery/config/types/container/container_config.go:104
+      source: pkg/machinery/config/types/container/container_config.go:110
       doc: Overrides the image's USER uid and/or gid.
       type: object
     - id: config.ContainerConfig.runAs.gid
@@ -2179,7 +2180,7 @@ categories:
       type: integer
     - id: config.ContainerConfig.security
       name: security
-      source: pkg/machinery/config/types/container/container_config.go:121
+      source: pkg/machinery/config/types/container/container_config.go:127
       doc: Security settings for the container.
       type: object
     - id: config.ContainerConfig.security.capabilities
@@ -2221,7 +2222,7 @@ categories:
       type: scalar
     - id: config.ContainerConfig.workingDir
       name: workingDir
-      source: pkg/machinery/config/types/container/container_config.go:99
+      source: pkg/machinery/config/types/container/container_config.go:105
       doc: Overrides the image's WORKDIR.
       type: string
     - id: config.DHCPv4Config.clientIdentifier
@@ -2436,13 +2437,13 @@ categories:
       type: string
     - id: config.EtcdMemberConfig.advertisedSubnets
       name: advertisedSubnets
-      source: pkg/machinery/config/types/etcd/member.go:104
+      source: pkg/machinery/config/types/etcd/member.go:107
       doc: The `advertisedSubnets` field configures the networks to pick etcd advertised
         IP from.
       type: list
     - id: config.EtcdMemberConfig.extraArgs
       name: extraArgs
-      source: pkg/machinery/config/types/etcd/member.go:94
+      source: pkg/machinery/config/types/etcd/member.go:97
       doc: Extra arguments to supply to etcd.
       type: map
     - id: config.EtcdMemberConfig.image
@@ -2452,7 +2453,7 @@ categories:
       type: string
     - id: config.EtcdMemberConfig.listenSubnets
       name: listenSubnets
-      source: pkg/machinery/config/types/etcd/member.go:115
+      source: pkg/machinery/config/types/etcd/member.go:118
       doc: The `listenSubnets` field configures the networks for the etcd to listen
         for peer and client connections.
       type: list
@@ -2600,8 +2601,12 @@ categories:
       type: object
     - id: config.ExistingVolumeConfig.discovery.volumeSelector.match
       name: discovery.volumeSelector.match
-      source: pkg/machinery/config/types/block/existing_volume_config.go:100
-      doc: The Common Expression Language (CEL) expression to match the volume.
+      source: pkg/machinery/config/types/block/existing_volume_config.go:103
+      doc: 'The Common Expression Language (CEL) expression to match the volume. Besides
+        `volume` and its `disk`, the expression can use `system_disk` (whether the
+        volume is on the system disk) and `boot_disk` (whether the volume is on the
+        disk Talos was booted from: an optional boolean, which is `optional.none()`
+        if the boot disk can''t be determined, e.g. `boot_disk.orValue(false)`).'
       type: scalar
     - id: config.ExistingVolumeConfig.mount
       name: mount
@@ -2610,17 +2615,17 @@ categories:
       type: object
     - id: config.ExistingVolumeConfig.mount.disableAccessTime
       name: mount.disableAccessTime
-      source: pkg/machinery/config/types/block/existing_volume_config.go:118
+      source: pkg/machinery/config/types/block/existing_volume_config.go:121
       doc: If true, disable file access time updates.
       type: bool
     - id: config.ExistingVolumeConfig.mount.readOnly
       name: mount.readOnly
-      source: pkg/machinery/config/types/block/existing_volume_config.go:115
+      source: pkg/machinery/config/types/block/existing_volume_config.go:118
       doc: Mount the volume read-only.
       type: bool
     - id: config.ExistingVolumeConfig.mount.secure
       name: mount.secure
-      source: pkg/machinery/config/types/block/existing_volume_config.go:123
+      source: pkg/machinery/config/types/block/existing_volume_config.go:126
       doc: Enable secure mount options (nosuid, nodev, noexec).
       type: bool
     - id: config.ExistingVolumeConfig.name
@@ -2725,26 +2730,25 @@ categories:
       type: object
     - id: config.ExternalVolumeConfig.mount.nfs.connections
       name: mount.nfs.connections
-      source: pkg/machinery/config/types/block/external_volume_config.go:197
+      source: pkg/machinery/config/types/block/external_volume_config.go:202
       doc: Number of TCP connections to the NFS server. Must be between 1 and 16.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.locking
       name: mount.nfs.locking
-      source: pkg/machinery/config/types/block/external_volume_config.go:175
+      source: pkg/machinery/config/types/block/external_volume_config.go:180
       doc: NFSv3 locking mode. Defaults to local because Talos does not run rpc.statd
         by default.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.mountPort
       name: mount.nfs.mountPort
-      source: pkg/machinery/config/types/block/external_volume_config.go:160
+      source: pkg/machinery/config/types/block/external_volume_config.go:164
       doc: NFS mount protocol port. Only valid with NFSv3. If unset, rpcbind discovery
         is used.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.mountTransport
       name: mount.nfs.mountTransport
-      source: pkg/machinery/config/types/block/external_volume_config.go:169
-      doc: NFS mount transport protocol. Only valid with NFSv3. Must use the same
-        address family as `transport`. If unset, the kernel default is used.
+      source: pkg/machinery/config/types/block/external_volume_config.go:174
+      doc: NFS mount transport protocol. Only valid with NFSv3.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.path
       name: mount.nfs.path
@@ -2753,34 +2757,34 @@ categories:
       type: string
     - id: config.ExternalVolumeConfig.mount.nfs.port
       name: mount.nfs.port
-      source: pkg/machinery/config/types/block/external_volume_config.go:149
+      source: pkg/machinery/config/types/block/external_volume_config.go:151
       doc: NFS server port. If unset, the kernel default is used.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.readSize
       name: mount.nfs.readSize
-      source: pkg/machinery/config/types/block/external_volume_config.go:191
+      source: pkg/machinery/config/types/block/external_volume_config.go:196
       doc: Maximum NFS read request payload in bytes. Must be a multiple of 1024 between
         1024 and 1048576.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.recovery
       name: mount.nfs.recovery
-      source: pkg/machinery/config/types/block/external_volume_config.go:182
+      source: pkg/machinery/config/types/block/external_volume_config.go:187
       doc: Recovery behavior after an NFS request times out. Soft modes can risk data
         corruption.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.reservedPort
       name: mount.nfs.reservedPort
-      source: pkg/machinery/config/types/block/external_volume_config.go:200
+      source: pkg/machinery/config/types/block/external_volume_config.go:205
       doc: Use a privileged source port. The kernel default is used when unset.
       type: bool
     - id: config.ExternalVolumeConfig.mount.nfs.retransmissions
       name: mount.nfs.retransmissions
-      source: pkg/machinery/config/types/block/external_volume_config.go:188
+      source: pkg/machinery/config/types/block/external_volume_config.go:193
       doc: Number of NFS request retransmissions before recovery action is taken.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.security
       name: mount.nfs.security
-      source: pkg/machinery/config/types/block/external_volume_config.go:206
+      source: pkg/machinery/config/types/block/external_volume_config.go:211
       doc: NFS RPC security flavor. Kerberos flavors are not supported because Talos
         does not run rpc.gssd.
       type: integer
@@ -2791,22 +2795,22 @@ categories:
       type: string
     - id: config.ExternalVolumeConfig.mount.nfs.timeout
       name: mount.nfs.timeout
-      source: pkg/machinery/config/types/block/external_volume_config.go:185
+      source: pkg/machinery/config/types/block/external_volume_config.go:190
       doc: NFS request timeout in deciseconds.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.transport
       name: mount.nfs.transport
-      source: pkg/machinery/config/types/block/external_volume_config.go:157
-      doc: NFS transport protocol. If unset, the kernel default is used.
+      source: pkg/machinery/config/types/block/external_volume_config.go:161
+      doc: NFS transport protocol.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.version
       name: mount.nfs.version
-      source: pkg/machinery/config/types/block/external_volume_config.go:146
+      source: pkg/machinery/config/types/block/external_volume_config.go:148
       doc: NFS protocol version.
       type: integer
     - id: config.ExternalVolumeConfig.mount.nfs.writeSize
       name: mount.nfs.writeSize
-      source: pkg/machinery/config/types/block/external_volume_config.go:194
+      source: pkg/machinery/config/types/block/external_volume_config.go:199
       doc: Maximum NFS write request payload in bytes. Must be a multiple of 1024
         between 1024 and 1048576.
       type: integer
@@ -3061,24 +3065,24 @@ categories:
       type: string
     - id: config.KubeAPIServerConfig.apiPort
       name: apiPort
-      source: pkg/machinery/config/types/k8s/apiserver.go:100
+      source: pkg/machinery/config/types/k8s/apiserver.go:103
       doc: The port on which the kube-apiserver will listen for requests.
       type: integer
     - id: config.KubeAPIServerConfig.certExtraSANs
       name: certExtraSANs
-      source: pkg/machinery/config/types/k8s/apiserver.go:107
+      source: pkg/machinery/config/types/k8s/apiserver.go:110
       doc: Provide extra certificate SANs (hostnames, IPs) to add to the kube-apiserver
         serving certificate.
       type: list
     - id: config.KubeAPIServerConfig.env
       name: env
-      source: pkg/machinery/config/types/k8s/apiserver.go:90
+      source: pkg/machinery/config/types/k8s/apiserver.go:93
       doc: The `env` field allows for the addition of environment variables for the
         kube-apiserver.
       type: map
     - id: config.KubeAPIServerConfig.extraArgs
       name: extraArgs
-      source: pkg/machinery/config/types/k8s/apiserver.go:82
+      source: pkg/machinery/config/types/k8s/apiserver.go:85
       doc: Extra command line arguments to supply to the kube-apiserver.
       type: map
     - id: config.KubeAPIServerConfig.image
@@ -3088,7 +3092,7 @@ categories:
       type: string
     - id: config.KubeAPIServerConfig.resources
       name: resources
-      source: pkg/machinery/config/types/k8s/apiserver.go:95
+      source: pkg/machinery/config/types/k8s/apiserver.go:98
       doc: Configure the kube-apiserver resources.
       type: object
     - id: config.KubeAPIServerConfig.resources.limits
@@ -3103,7 +3107,7 @@ categories:
       type: object
     - id: config.KubeAPIServerConfig.startupProbes
       name: startupProbes
-      source: pkg/machinery/config/types/k8s/apiserver.go:112
+      source: pkg/machinery/config/types/k8s/apiserver.go:115
       doc: Enable or disable startup probes for kube-apiserver.
       type: bool
     - id: config.KubeAdmissionControlConfig.configuration
@@ -3210,13 +3214,13 @@ categories:
       type: bool
     - id: config.KubeControllerManagerConfig.env
       name: env
-      source: pkg/machinery/config/types/k8s/controller_manager.go:83
+      source: pkg/machinery/config/types/k8s/controller_manager.go:86
       doc: The `env` field allows for the addition of environment variables for the
         kube-controller-manager.
       type: map
     - id: config.KubeControllerManagerConfig.extraArgs
       name: extraArgs
-      source: pkg/machinery/config/types/k8s/controller_manager.go:75
+      source: pkg/machinery/config/types/k8s/controller_manager.go:78
       doc: Extra command line arguments to supply to the kube-controller-manager.
       type: map
     - id: config.KubeControllerManagerConfig.image
@@ -3226,7 +3230,7 @@ categories:
       type: string
     - id: config.KubeControllerManagerConfig.resources
       name: resources
-      source: pkg/machinery/config/types/k8s/controller_manager.go:88
+      source: pkg/machinery/config/types/k8s/controller_manager.go:91
       doc: Configure the kube-controller-manager resources.
       type: object
     - id: config.KubeControllerManagerConfig.resources.limits
@@ -3280,7 +3284,7 @@ categories:
       type: object
     - id: config.KubeExternalManifestConfig.headers
       name: headers
-      source: pkg/machinery/config/types/k8s/external_manifest.go:61
+      source: pkg/machinery/config/types/k8s/external_manifest.go:63
       doc: Optional HTTP headers to use when downloading the manifest.
       type: map
     - id: config.KubeExternalManifestConfig.name
@@ -3290,50 +3294,55 @@ categories:
       type: string
     - id: config.KubeExternalManifestConfig.url
       name: url
-      source: pkg/machinery/config/types/k8s/external_manifest.go:71
+      source: pkg/machinery/config/types/k8s/external_manifest.go:77
       doc: Kubernetes manifest definition, via the URL to download it from. Please
         note that Talos does not watch URL contents, and might download the manifest
         only once, during the boot.
       type: scalar
     - id: config.KubeFlannelCNIConfig.backendExtraConfig
       name: backendExtraConfig
-      source: pkg/machinery/config/types/k8s/flannel.go:85
+      source: pkg/machinery/config/types/k8s/flannel.go:87
       doc: Extra configuration for Flannel backend.
       type: object
     - id: config.KubeFlannelCNIConfig.backendMTU
       name: backendMTU
-      source: pkg/machinery/config/types/k8s/flannel.go:77
+      source: pkg/machinery/config/types/k8s/flannel.go:79
       doc: Transport MTU to be used for the pod network.
       type: integer
     - id: config.KubeFlannelCNIConfig.backendPort
       name: backendPort
-      source: pkg/machinery/config/types/k8s/flannel.go:69
+      source: pkg/machinery/config/types/k8s/flannel.go:71
       doc: UDP port used by Flannel for encapsulating traffic (if the backend type
         requires encapsulation).
       type: integer
     - id: config.KubeFlannelCNIConfig.backendType
       name: backendType
-      source: pkg/machinery/config/types/k8s/flannel.go:64
+      source: pkg/machinery/config/types/k8s/flannel.go:66
       doc: Type of the Flannel backend to use.
       type: string
     - id: config.KubeFlannelCNIConfig.extraArgs
       name: extraArgs
-      source: pkg/machinery/config/types/k8s/flannel.go:96
+      source: pkg/machinery/config/types/k8s/flannel.go:101
       doc: Extra arguments for 'flanneld'.
       type: list
+    - id: config.KubeFlannelCNIConfig.healthzPort
+      name: healthzPort
+      source: pkg/machinery/config/types/k8s/flannel.go:135
+      doc: Port of the flanneld health check server.
+      type: integer
     - id: config.KubeFlannelCNIConfig.kubeNetworkPoliciesArgs
       name: kubeNetworkPoliciesArgs
-      source: pkg/machinery/config/types/k8s/flannel.go:116
+      source: pkg/machinery/config/types/k8s/flannel.go:121
       doc: Command-line arguments for kube-network-policies.
       type: list
     - id: config.KubeFlannelCNIConfig.kubeNetworkPoliciesEnabled
       name: kubeNetworkPoliciesEnabled
-      source: pkg/machinery/config/types/k8s/flannel.go:101
+      source: pkg/machinery/config/types/k8s/flannel.go:106
       doc: Deploys kube-network-policies along with Flannel.
       type: bool
     - id: config.KubeFlannelCNIConfig.resources
       name: resources
-      source: pkg/machinery/config/types/k8s/flannel.go:90
+      source: pkg/machinery/config/types/k8s/flannel.go:92
       doc: Resources configuration for Flannel main container.
       type: object
     - id: config.KubeFlannelCNIConfig.resources.limits
@@ -3466,7 +3475,7 @@ categories:
       type: bool
     - id: config.KubeProxyConfig.extraArgs
       name: extraArgs
-      source: pkg/machinery/config/types/k8s/proxy.go:97
+      source: pkg/machinery/config/types/k8s/proxy.go:100
       doc: Extra arguments to supply to kube-proxy.
       type: map
     - id: config.KubeProxyConfig.image
@@ -3481,7 +3490,7 @@ categories:
       type: string
     - id: config.KubeProxyConfig.resources
       name: resources
-      source: pkg/machinery/config/types/k8s/proxy.go:102
+      source: pkg/machinery/config/types/k8s/proxy.go:105
       doc: Configure the kube-proxy resources.
       type: object
     - id: config.KubeProxyConfig.resources.limits
@@ -3507,13 +3516,13 @@ categories:
       type: bool
     - id: config.KubeSchedulerConfig.env
       name: env
-      source: pkg/machinery/config/types/k8s/scheduler.go:95
+      source: pkg/machinery/config/types/k8s/scheduler.go:98
       doc: The `env` field allows for the addition of environment variables for the
         kube-scheduler.
       type: map
     - id: config.KubeSchedulerConfig.extraArgs
       name: extraArgs
-      source: pkg/machinery/config/types/k8s/scheduler.go:87
+      source: pkg/machinery/config/types/k8s/scheduler.go:90
       doc: Extra command line arguments to supply to the kube-scheduler.
       type: map
     - id: config.KubeSchedulerConfig.image
@@ -3523,7 +3532,7 @@ categories:
       type: string
     - id: config.KubeSchedulerConfig.resources
       name: resources
-      source: pkg/machinery/config/types/k8s/scheduler.go:100
+      source: pkg/machinery/config/types/k8s/scheduler.go:103
       doc: Configure the kube-scheduler resources.
       type: object
     - id: config.KubeSchedulerConfig.resources.limits
@@ -3642,7 +3651,7 @@ categories:
       type: string
     - id: config.KubeStaticPodConfig.pod
       name: pod
-      source: pkg/machinery/config/types/k8s/static_pod.go:65
+      source: pkg/machinery/config/types/k8s/static_pod.go:68
       doc: Static pods can be used to run components which should be started before
         the Kubernetes control plane is up. Talos doesn't validate the pod definition.
         Updates to this field can be applied without a reboot.
@@ -3660,7 +3669,7 @@ categories:
       type: list
     - id: config.KubeletConfig.clusterDNS
       name: clusterDNS
-      source: pkg/machinery/config/types/k8s/kubelet.go:89
+      source: pkg/machinery/config/types/k8s/kubelet.go:92
       doc: The `ClusterDNS` field is an optional reference to an alternative kubelet
         clusterDNS ip list.
       type: list
@@ -3671,12 +3680,12 @@ categories:
       type: object
     - id: config.KubeletConfig.defaultRuntimeSeccompProfileEnabled
       name: defaultRuntimeSeccompProfileEnabled
-      source: pkg/machinery/config/types/k8s/kubelet.go:97
+      source: pkg/machinery/config/types/k8s/kubelet.go:100
       doc: Enable container runtime default Seccomp profile.
       type: bool
     - id: config.KubeletConfig.extraArgs
       name: extraArgs
-      source: pkg/machinery/config/types/k8s/kubelet.go:86
+      source: pkg/machinery/config/types/k8s/kubelet.go:89
       doc: Extra command line arguments to supply to the kubelet.
       type: map
     - id: config.KubeletConfig.image
@@ -5856,7 +5865,7 @@ categories:
       type: object
     - id: config.v1alpha1.cluster.adminKubeconfig.certLifetime
       name: cluster.adminKubeconfig.certLifetime
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1350
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1353
       doc: Admin kubeconfig certificate lifetime (default is 1 year). Field format
         accepts any Go time.Duration format ('1h' for one hour, '10m' for ten minutes).
       type: integer
@@ -5991,21 +6000,21 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.apiServer.extraVolumes[].hostPath
       name: cluster.apiServer.extraVolumes[].hostPath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2245
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2248
       doc: Path on the host.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.apiServer.extraVolumes[].mountPath
       name: cluster.apiServer.extraVolumes[].mountPath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2250
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2253
       doc: Path in the container.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.apiServer.extraVolumes[].readonly
       name: cluster.apiServer.extraVolumes[].readonly
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2255
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2258
       doc: Mount the volume read only.
       type: bool
       deprecated: true
@@ -6026,14 +6035,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.apiServer.resources.limits
       name: cluster.apiServer.resources.limits
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1560
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1563
       doc: Limits configures the maximum cpu/memory resources a container can use.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.apiServer.resources.requests
       name: cluster.apiServer.resources.requests
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1552
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1555
       doc: Requests configures the reserved cpu/memory resources.
       type: object
       deprecated: true
@@ -6106,21 +6115,21 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.controllerManager.extraVolumes[].hostPath
       name: cluster.controllerManager.extraVolumes[].hostPath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2245
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2248
       doc: Path on the host.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.controllerManager.extraVolumes[].mountPath
       name: cluster.controllerManager.extraVolumes[].mountPath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2250
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2253
       doc: Path in the container.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.controllerManager.extraVolumes[].readonly
       name: cluster.controllerManager.extraVolumes[].readonly
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2255
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2258
       doc: Mount the volume read only.
       type: bool
       deprecated: true
@@ -6141,14 +6150,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.controllerManager.resources.limits
       name: cluster.controllerManager.resources.limits
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1560
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1563
       doc: Limits configures the maximum cpu/memory resources a container can use.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.controllerManager.resources.requests
       name: cluster.controllerManager.resources.requests
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1552
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1555
       doc: Requests configures the reserved cpu/memory resources.
       type: object
       deprecated: true
@@ -6183,7 +6192,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.discovery.enabled
       name: cluster.discovery.enabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2409
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2412
       doc: Enable the cluster membership discovery feature. Cluster discovery is based
         on individual registries which are configured under the registries field.
       type: bool
@@ -6191,14 +6200,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.discovery.registries
       name: cluster.discovery.registries
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2416
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2419
       doc: Configure registries used for cluster member discovery.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.discovery.registries.kubernetes
       name: cluster.discovery.registries.kubernetes
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2435
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2438
       doc: Kubernetes registry uses Kubernetes API server to discover cluster members
         and stores additional information as annotations on the Node resources.
       type: object
@@ -6206,14 +6215,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.discovery.registries.kubernetes.disabled
       name: cluster.discovery.registries.kubernetes.disabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2453
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2456
       doc: Disable Kubernetes discovery registry.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.discovery.registries.service
       name: cluster.discovery.registries.service
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2442
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2445
       doc: Service registry is using an external service to push and pull information
         about cluster members.
       type: object
@@ -6221,14 +6230,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.discovery.registries.service.disabled
       name: cluster.discovery.registries.service.disabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2468
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2471
       doc: Disable external service discovery registry.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.discovery.registries.service.endpoint
       name: cluster.discovery.registries.service.endpoint
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2477
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2480
       doc: External service endpoint.
       type: string
       deprecated: true
@@ -6298,7 +6307,7 @@ categories:
       type: bool
     - id: config.v1alpha1.cluster.externalCloudProvider.manifests
       name: cluster.externalCloudProvider.manifests
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1339
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1342
       doc: A list of urls that point to additional manifests for an external cloud
         provider. These will get automatically deployed as part of the bootstrap.
       type: list
@@ -6477,21 +6486,21 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.scheduler.extraVolumes[].hostPath
       name: cluster.scheduler.extraVolumes[].hostPath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2245
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2248
       doc: Path on the host.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.scheduler.extraVolumes[].mountPath
       name: cluster.scheduler.extraVolumes[].mountPath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2250
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2253
       doc: Path in the container.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.scheduler.extraVolumes[].readonly
       name: cluster.scheduler.extraVolumes[].readonly
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2255
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2258
       doc: Mount the volume read only.
       type: bool
       deprecated: true
@@ -6512,14 +6521,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.cluster.scheduler.resources.limits
       name: cluster.scheduler.resources.limits
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1560
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1563
       doc: Limits configures the maximum cpu/memory resources a container can use.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.cluster.scheduler.resources.requests
       name: cluster.scheduler.resources.requests
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1552
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1555
       doc: Requests configures the reserved cpu/memory resources.
       type: object
       deprecated: true
@@ -6632,28 +6641,28 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.disks[].device
       name: machine.disks[].device
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1359
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1362
       doc: The name of the disk to use.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.disks[].partitions
       name: machine.disks[].partitions
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1361
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1364
       doc: A list of partitions to create on the disk.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.disks[].partitions[].mountpoint
       name: machine.disks[].partitions[].mountpoint
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1419
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1422
       doc: Where to mount the partition.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.disks[].partitions[].size
       name: machine.disks[].partitions[].size
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1416
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1419
       doc: 'The size of partition: either bytes or human readable representation.
         If `size:` is omitted, the partition is sized to occupy the full disk.'
       type: integer
@@ -6674,95 +6683,95 @@ categories:
       type: object
     - id: config.v1alpha1.machine.features.apidCheckExtKeyUsage
       name: machine.features.apidCheckExtKeyUsage
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2142
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2145
       type: bool
       undocumented: true
     - id: config.v1alpha1.machine.features.diskQuotaSupport
       name: machine.features.diskQuotaSupport
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2151
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2154
       doc: Enable XFS project quota support for EPHEMERAL partition and user disks.
         Also enables kubelet tracking of ephemeral disk usage in the kubelet via quota.
       type: bool
     - id: config.v1alpha1.machine.features.hostDNS
       name: machine.features.hostDNS
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2159
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2162
       doc: 'Deprecated: Use ResolverConfig document instead.'
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.hostDNS.enabled
       name: machine.features.hostDNS.enabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2222
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2225
       doc: Enable host DNS caching resolver.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.hostDNS.forwardKubeDNSToHost
       name: machine.features.hostDNS.forwardKubeDNSToHost
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2228
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2231
       doc: Use the host DNS resolver as upstream for Kubernetes CoreDNS pods.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.hostDNS.resolveMemberNames
       name: machine.features.hostDNS.resolveMemberNames
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2234
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2237
       doc: Resolve member hostnames using the host DNS resolver.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.imageCache
       name: machine.features.imageCache
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2163
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2166
       doc: 'Deprecated: Use ImageCacheConfig document instead.'
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.imageCache.localEnabled
       name: machine.features.imageCache.localEnabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2192
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2195
       doc: Enable local image cache.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.kubePrism
       name: machine.features.kubePrism
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2155
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2158
       doc: 'Deprecated: Use KubePrismConfig document instead.'
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.kubePrism.enabled
       name: machine.features.kubePrism.enabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2180
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2183
       doc: Enable KubePrism support - will start local load balancing proxy.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.kubePrism.port
       name: machine.features.kubePrism.port
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2183
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2186
       doc: KubePrism port.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.kubernetesTalosAPIAccess
       name: machine.features.kubernetesTalosAPIAccess
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2140
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2143
       doc: 'Deprecated: use KubeTalosAPIAccessConfig instead.'
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.kubernetesTalosAPIAccess.allowedKubernetesNamespaces
       name: machine.features.kubernetesTalosAPIAccess.allowedKubernetesNamespaces
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2211
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2214
       doc: The list of Kubernetes namespaces Talos API access is available from.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.kubernetesTalosAPIAccess.allowedRoles
       name: machine.features.kubernetesTalosAPIAccess.allowedRoles
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2208
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2211
       doc: The list of Talos API roles which can be granted for access from Kubernetes
         pods.
       type: list
@@ -6770,33 +6779,33 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.features.kubernetesTalosAPIAccess.enabled
       name: machine.features.kubernetesTalosAPIAccess.enabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2203
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2206
       doc: Enable Talos API access from Kubernetes pods.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.nodeAddressSortAlgorithm
       name: machine.features.nodeAddressSortAlgorithm
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2169
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2172
       doc: Select the node address sort algorithm. The 'v1' algorithm sorts addresses
         by the address itself. The 'v2' algorithm prefers more specific prefixes.
         If unset, defaults to 'v1'.
       type: string
     - id: config.v1alpha1.machine.features.rbac
       name: machine.features.rbac
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2132
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2135
       type: bool
       undocumented: true
     - id: config.v1alpha1.machine.features.stableHostname
       name: machine.features.stableHostname
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2136
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2139
       doc: 'Deprecated: use HostConfig instead.'
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.features.trustdCheckExtKeyUsage
       name: machine.features.trustdCheckExtKeyUsage
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2147
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2150
       doc: Enable strict verification of the trustd server certificate on worker nodes.
         When enabled, worker nodes only accept trustd server certificates with the
         trustd-specific extended key usage. This setting has effect only on worker
@@ -6812,28 +6821,28 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.files[].content
       name: machine.files[].content
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1585
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1588
       doc: The contents of the file.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.files[].op
       name: machine.files[].op
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1597
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1600
       doc: The operation to use
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.files[].path
       name: machine.files[].path
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1591
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1594
       doc: The path of the file.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.files[].permissions
       name: machine.files[].permissions
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1589
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1592
       doc: The file's permissions in octal.
       type: integer
       deprecated: true
@@ -6994,21 +7003,21 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.kernel.modules
       name: machine.kernel.modules
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2527
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2530
       doc: Kernel modules to load.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.kernel.modules[].name
       name: machine.kernel.modules[].name
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2540
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2543
       doc: Module name.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.kernel.modules[].parameters
       name: machine.kernel.modules[].parameters
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2545
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2548
       doc: Module parameters, changes applied after reboot.
       type: list
       deprecated: true
@@ -7204,22 +7213,22 @@ categories:
       type: object
     - id: config.v1alpha1.machine.logging.destinations
       name: machine.logging.destinations
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2499
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2502
       doc: Logging destination.
       type: list
     - id: config.v1alpha1.machine.logging.destinations[].endpoint
       name: machine.logging.destinations[].endpoint
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2506
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2509
       doc: Where to send logs. Supported protocols are "tcp" and "udp".
       type: scalar
     - id: config.v1alpha1.machine.logging.destinations[].extraTags
       name: machine.logging.destinations[].extraTags
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2514
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2517
       doc: Extra tags (key-value) pairs to attach to every log message sent.
       type: map
     - id: config.v1alpha1.machine.logging.destinations[].format
       name: machine.logging.destinations[].format
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2511
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2514
       doc: Logs format.
       type: string
     - id: config.v1alpha1.machine.network
@@ -7247,14 +7256,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.extraHostEntries[].aliases
       name: machine.network.extraHostEntries[].aliases
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1607
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1610
       doc: The host alias.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.extraHostEntries[].ip
       name: machine.network.extraHostEntries[].ip
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1605
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1608
       doc: The IP of the host.
       type: string
       deprecated: true
@@ -7275,7 +7284,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].addresses
       name: machine.network.interfaces[].addresses
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1635
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1638
       doc: Assigns static IP addresses to the interface. An address can be specified
         either in proper CIDR notation or as a standalone address (netmask of all
         ones is assumed).
@@ -7284,21 +7293,21 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond
       name: machine.network.interfaces[].bond
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1647
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1650
       doc: Bond specific options.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.adActorSysPrio
       name: machine.network.interfaces[].bond.adActorSysPrio
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1894
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1897
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.adActorSystem
       name: machine.network.interfaces[].bond.adActorSystem
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1818
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1821
       doc: A bond option. Please see the official kernel documentation. Not supported
         at the moment.
       type: string
@@ -7306,35 +7315,35 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.adSelect
       name: machine.network.interfaces[].bond.adSelect
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1842
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1845
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.adUserPortKey
       name: machine.network.interfaces[].bond.adUserPortKey
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1898
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1901
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.allSlavesActive
       name: machine.network.interfaces[].bond.allSlavesActive
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1886
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1889
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.arpAllTargets
       name: machine.network.interfaces[].bond.arpAllTargets
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1826
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1829
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.arpIPTarget
       name: machine.network.interfaces[].bond.arpIPTarget
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1801
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1804
       doc: A bond option. Please see the official kernel documentation. Not supported
         at the moment.
       type: list
@@ -7342,21 +7351,21 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.arpInterval
       name: machine.network.interfaces[].bond.arpInterval
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1858
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1861
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.arpValidate
       name: machine.network.interfaces[].bond.arpValidate
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1822
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1825
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.deviceSelectors
       name: machine.network.interfaces[].bond.deviceSelectors
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1796
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1799
       doc: Picks a network device using the selector. Mutually exclusive with `interfaces`.
         Supports partial match using wildcard syntax.
       type: list
@@ -7364,35 +7373,35 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.deviceSelectors[].busPath
       name: machine.network.interfaces[].bond.deviceSelectors[].busPath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2380
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2383
       doc: PCI, USB bus prefix, supports matching by wildcard.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.deviceSelectors[].driver
       name: machine.network.interfaces[].bond.deviceSelectors[].driver
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2391
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2394
       doc: Kernel driver, supports matching by wildcard.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.deviceSelectors[].hardwareAddr
       name: machine.network.interfaces[].bond.deviceSelectors[].hardwareAddr
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2382
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2385
       doc: Device hardware (MAC) address, supports matching by wildcard.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.deviceSelectors[].pciID
       name: machine.network.interfaces[].bond.deviceSelectors[].pciID
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2389
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2392
       doc: PCI ID (vendor ID, product ID), supports matching by wildcard.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.deviceSelectors[].permanentAddr
       name: machine.network.interfaces[].bond.deviceSelectors[].permanentAddr
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2387
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2390
       doc: Device permanent hardware address, supports matching by wildcard. The permanent
         address doesn't change when the link is enslaved to a bond, so it's recommended
         to use this field for bond members.
@@ -7401,182 +7410,182 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.deviceSelectors[].physical
       name: machine.network.interfaces[].bond.deviceSelectors[].physical
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2393
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2396
       doc: Select only physical devices.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.downdelay
       name: machine.network.interfaces[].bond.downdelay
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1854
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1857
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.failOverMac
       name: machine.network.interfaces[].bond.failOverMac
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1838
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1841
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.interfaces
       name: machine.network.interfaces[].bond.interfaces
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1788
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1791
       doc: The interfaces that make up the bond.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.lacpRate
       name: machine.network.interfaces[].bond.lacpRate
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1813
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1816
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.lpInterval
       name: machine.network.interfaces[].bond.lpInterval
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1870
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1873
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.miimon
       name: machine.network.interfaces[].bond.miimon
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1846
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1849
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.minLinks
       name: machine.network.interfaces[].bond.minLinks
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1866
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1869
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.mode
       name: machine.network.interfaces[].bond.mode
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1805
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1808
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.numPeerNotif
       name: machine.network.interfaces[].bond.numPeerNotif
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1878
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1881
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.packetsPerSlave
       name: machine.network.interfaces[].bond.packetsPerSlave
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1874
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1877
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.peerNotifyDelay
       name: machine.network.interfaces[].bond.peerNotifyDelay
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1902
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1905
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.primary
       name: machine.network.interfaces[].bond.primary
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1830
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1833
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.primaryReselect
       name: machine.network.interfaces[].bond.primaryReselect
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1834
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1837
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.resendIgmp
       name: machine.network.interfaces[].bond.resendIgmp
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1862
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1865
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.tlbDynamicLb
       name: machine.network.interfaces[].bond.tlbDynamicLb
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1882
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1885
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.updelay
       name: machine.network.interfaces[].bond.updelay
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1850
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1853
       doc: A bond option. Please see the official kernel documentation.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.useCarrier
       name: machine.network.interfaces[].bond.useCarrier
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1890
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1893
       doc: A bond option. Please see the official kernel documentation.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bond.xmitHashPolicy
       name: machine.network.interfaces[].bond.xmitHashPolicy
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1809
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1812
       doc: A bond option. Please see the official kernel documentation.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bridge
       name: machine.network.interfaces[].bridge
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1651
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1654
       doc: Bridge specific options.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bridge.interfaces
       name: machine.network.interfaces[].bridge.interfaces
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1926
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1929
       doc: The interfaces that make up the bridge.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bridge.stp
       name: machine.network.interfaces[].bridge.stp
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1930
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1933
       doc: Enable STP on this bridge. Please see the official kernel documentation.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bridge.stp.enabled
       name: machine.network.interfaces[].bridge.stp.enabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1910
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1913
       doc: Whether Spanning Tree Protocol (STP) is enabled.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bridge.vlan
       name: machine.network.interfaces[].bridge.vlan
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1934
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1937
       doc: Enable VLAN-awareness on this bridge. Please see the official kernel documentation.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bridge.vlan.vlanFiltering
       name: machine.network.interfaces[].bridge.vlan.vlanFiltering
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1918
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1921
       doc: Whether VLAN filtering is enabled.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bridgePort
       name: machine.network.interfaces[].bridgePort
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1657
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1660
       doc: Configure this device as a bridge port. This can be used to dynamically
         assign network interfaces to a bridge.
       type: object
@@ -7584,20 +7593,20 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].bridgePort.master
       name: machine.network.interfaces[].bridgePort.master
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1942
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1945
       doc: The name of the bridge master interface
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].cidr
       name: machine.network.interfaces[].cidr
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1637
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1640
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].deviceSelector
       name: machine.network.interfaces[].deviceSelector
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1629
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1632
       doc: Picks a network device using the selector. Mutually exclusive with `interface`.
         Supports partial match using wildcard syntax.
       type: object
@@ -7605,35 +7614,35 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].deviceSelector.busPath
       name: machine.network.interfaces[].deviceSelector.busPath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2380
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2383
       doc: PCI, USB bus prefix, supports matching by wildcard.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].deviceSelector.driver
       name: machine.network.interfaces[].deviceSelector.driver
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2391
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2394
       doc: Kernel driver, supports matching by wildcard.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].deviceSelector.hardwareAddr
       name: machine.network.interfaces[].deviceSelector.hardwareAddr
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2382
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2385
       doc: Device hardware (MAC) address, supports matching by wildcard.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].deviceSelector.pciID
       name: machine.network.interfaces[].deviceSelector.pciID
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2389
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2392
       doc: PCI ID (vendor ID, product ID), supports matching by wildcard.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].deviceSelector.permanentAddr
       name: machine.network.interfaces[].deviceSelector.permanentAddr
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2387
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2390
       doc: Device permanent hardware address, supports matching by wildcard. The permanent
         address doesn't change when the link is enslaved to a bond, so it's recommended
         to use this field for bond members.
@@ -7642,14 +7651,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].deviceSelector.physical
       name: machine.network.interfaces[].deviceSelector.physical
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2393
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2396
       doc: Select only physical devices.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].dhcp
       name: machine.network.interfaces[].dhcp
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1675
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1678
       doc: 'Indicates if DHCP should be used to configure the interface. The following
         DHCP options are supported:'
       type: bool
@@ -7657,42 +7666,42 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].dhcpOptions
       name: machine.network.interfaces[].dhcpOptions
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1687
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1690
       doc: DHCP specific options. `dhcp` *must* be set to true for these to take effect.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].dhcpOptions.duidv6
       name: machine.network.interfaces[].dhcpOptions.duidv6
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1715
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1718
       doc: Set client DUID (hex string).
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].dhcpOptions.ipv4
       name: machine.network.interfaces[].dhcpOptions.ipv4
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1711
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1714
       doc: Enables DHCPv4 protocol for the interface (default is enabled).
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].dhcpOptions.ipv6
       name: machine.network.interfaces[].dhcpOptions.ipv6
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1713
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1716
       doc: Enables DHCPv6 protocol for the interface (default is disabled).
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].dhcpOptions.routeMetric
       name: machine.network.interfaces[].dhcpOptions.routeMetric
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1709
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1712
       doc: The priority of all routes received via DHCP.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].dummy
       name: machine.network.interfaces[].dummy
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1681
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1684
       doc: Indicates if the interface is a dummy interface. `dummy` is used to specify
         that this interface should be a virtual-only, dummy interface.
       type: bool
@@ -7700,21 +7709,21 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].ignore
       name: machine.network.interfaces[].ignore
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1677
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1680
       doc: Indicates if the interface should be ignored (skips configuration).
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].interface
       name: machine.network.interfaces[].interface
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1619
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1622
       doc: The interface name. Mutually exclusive with `deviceSelector`.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].mtu
       name: machine.network.interfaces[].mtu
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1663
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1666
       doc: The interface's MTU. If used in combination with DHCP, this will override
         any MTU settings returned from DHCP server.
       type: integer
@@ -7722,7 +7731,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].routes
       name: machine.network.interfaces[].routes
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1643
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1646
       doc: A list of routes associated with the interface. If used in combination
         with DHCP, these routes will be appended to routes returned by DHCP server.
       type: list
@@ -7730,244 +7739,244 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].routes[].gateway
       name: machine.network.interfaces[].routes[].gateway
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2017
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2020
       doc: The route's gateway (if empty, creates link scope route).
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].routes[].metric
       name: machine.network.interfaces[].routes[].metric
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2021
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2024
       doc: The optional metric for the route.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].routes[].mtu
       name: machine.network.interfaces[].routes[].mtu
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2023
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2026
       doc: The optional MTU for the route.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].routes[].network
       name: machine.network.interfaces[].routes[].network
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2015
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2018
       doc: The route's network (destination).
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].routes[].source
       name: machine.network.interfaces[].routes[].source
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2019
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2022
       doc: The route's source address (optional).
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vip
       name: machine.network.interfaces[].vip
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1701
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1704
       doc: Virtual (shared) IP address configuration.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vip.equinixMetal
       name: machine.network.interfaces[].vip.equinixMetal
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1762
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1765
       doc: Specifies the Equinix Metal API settings to assign VIP to the node.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vip.equinixMetal.apiToken
       name: machine.network.interfaces[].vip.equinixMetal.apiToken
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1772
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1775
       doc: Specifies the Equinix Metal API Token.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vip.hcloud
       name: machine.network.interfaces[].vip.hcloud
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1764
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1767
       doc: Specifies the Hetzner Cloud API settings to assign VIP to the node.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vip.hcloud.apiToken
       name: machine.network.interfaces[].vip.hcloud.apiToken
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1780
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1783
       doc: Specifies the Hetzner Cloud API Token.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vip.ip
       name: machine.network.interfaces[].vip.ip
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1760
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1763
       doc: Specifies the IP address to be used.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans
       name: machine.network.interfaces[].vlans
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1659
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1662
       doc: VLAN specific options.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].addresses
       name: machine.network.interfaces[].vlans[].addresses
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1991
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1994
       doc: The addresses in CIDR notation or as plain IPs to use.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].cidr
       name: machine.network.interfaces[].vlans[].cidr
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1993
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1996
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].dhcp
       name: machine.network.interfaces[].vlans[].dhcp
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1997
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2000
       doc: Indicates if DHCP should be used.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].dhcpOptions
       name: machine.network.interfaces[].vlans[].dhcpOptions
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2007
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2010
       doc: DHCP specific options. `dhcp` *must* be set to true for these to take effect.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].dhcpOptions.duidv6
       name: machine.network.interfaces[].vlans[].dhcpOptions.duidv6
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1715
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1718
       doc: Set client DUID (hex string).
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].dhcpOptions.ipv4
       name: machine.network.interfaces[].vlans[].dhcpOptions.ipv4
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1711
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1714
       doc: Enables DHCPv4 protocol for the interface (default is enabled).
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].dhcpOptions.ipv6
       name: machine.network.interfaces[].vlans[].dhcpOptions.ipv6
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1713
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1716
       doc: Enables DHCPv6 protocol for the interface (default is disabled).
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].dhcpOptions.routeMetric
       name: machine.network.interfaces[].vlans[].dhcpOptions.routeMetric
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1709
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1712
       doc: The priority of all routes received via DHCP.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].mtu
       name: machine.network.interfaces[].vlans[].mtu
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2001
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2004
       doc: The VLAN's MTU.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].routes
       name: machine.network.interfaces[].vlans[].routes
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1995
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1998
       doc: A list of routes associated with the VLAN.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].routes[].gateway
       name: machine.network.interfaces[].vlans[].routes[].gateway
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2017
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2020
       doc: The route's gateway (if empty, creates link scope route).
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].routes[].metric
       name: machine.network.interfaces[].vlans[].routes[].metric
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2021
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2024
       doc: The optional metric for the route.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].routes[].mtu
       name: machine.network.interfaces[].vlans[].routes[].mtu
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2023
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2026
       doc: The optional MTU for the route.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].routes[].network
       name: machine.network.interfaces[].vlans[].routes[].network
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2015
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2018
       doc: The route's network (destination).
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].routes[].source
       name: machine.network.interfaces[].vlans[].routes[].source
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2019
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2022
       doc: The route's source address (optional).
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].vip
       name: machine.network.interfaces[].vlans[].vip
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2003
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2006
       doc: The VLAN's virtual IP address configuration.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].vip.equinixMetal
       name: machine.network.interfaces[].vlans[].vip.equinixMetal
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1762
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1765
       doc: Specifies the Equinix Metal API settings to assign VIP to the node.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].vip.equinixMetal.apiToken
       name: machine.network.interfaces[].vlans[].vip.equinixMetal.apiToken
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1772
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1775
       doc: Specifies the Equinix Metal API Token.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].vip.hcloud
       name: machine.network.interfaces[].vlans[].vip.hcloud
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1764
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1767
       doc: Specifies the Hetzner Cloud API settings to assign VIP to the node.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].vip.hcloud.apiToken
       name: machine.network.interfaces[].vlans[].vip.hcloud.apiToken
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1780
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1783
       doc: Specifies the Hetzner Cloud API Token.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].vip.ip
       name: machine.network.interfaces[].vlans[].vip.ip
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1760
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1763
       doc: Specifies the IP address to be used.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].vlans[].vlanId
       name: machine.network.interfaces[].vlans[].vlanId
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1999
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2002
       doc: The VLAN's ID.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard
       name: machine.network.interfaces[].wireguard
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1696
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1699
       doc: Wireguard specific configuration. Includes things like private key, listen
         port, peers.
       type: object
@@ -7975,28 +7984,28 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard.firewallMark
       name: machine.network.interfaces[].wireguard.firewallMark
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1729
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1732
       doc: Specifies a device's firewall mark.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard.listenPort
       name: machine.network.interfaces[].wireguard.listenPort
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1727
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1730
       doc: Specifies a device's listening port.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard.peers
       name: machine.network.interfaces[].wireguard.peers
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1731
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1734
       doc: Specifies a list of peer configurations to apply to a device.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard.peers[].allowedIPs
       name: machine.network.interfaces[].wireguard.peers[].allowedIPs
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1752
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1755
       doc: AllowedIPs specifies a list of allowed IP addresses in CIDR notation for
         this peer.
       type: list
@@ -8004,14 +8013,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard.peers[].endpoint
       name: machine.network.interfaces[].wireguard.peers[].endpoint
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1743
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1746
       doc: Specifies the endpoint of this peer entry.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard.peers[].persistentKeepaliveInterval
       name: machine.network.interfaces[].wireguard.peers[].persistentKeepaliveInterval
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1750
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1753
       doc: Specifies the persistent keepalive interval for this peer. Field format
         accepts any Go time.Duration format ('1h' for one hour, '10m' for ten minutes).
       type: integer
@@ -8019,7 +8028,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard.peers[].publicKey
       name: machine.network.interfaces[].wireguard.peers[].publicKey
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1741
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1744
       doc: Specifies the public key of this peer. Can be extracted from private key
         by running `wg pubkey < private.key > public.key && cat public.key`.
       type: string
@@ -8027,7 +8036,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.interfaces[].wireguard.privateKey
       name: machine.network.interfaces[].wireguard.privateKey
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1725
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1728
       doc: Specifies a private key configuration (base64 encoded). Can be generated
         by `wg genkey`.
       type: string
@@ -8042,7 +8051,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.kubespan.advertiseKubernetesNetworks
       name: machine.network.kubespan.advertiseKubernetesNetworks
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2321
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2324
       doc: Control whether Kubernetes pod CIDRs are announced over KubeSpan from the
         node. If disabled, CNI handles encapsulating pod-to-pod traffic into some
         node-to-node tunnel, and KubeSpan handles the node-to-node traffic. If enabled,
@@ -8055,7 +8064,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.kubespan.allowDownPeerBypass
       name: machine.network.kubespan.allowDownPeerBypass
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2327
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2330
       doc: 'Skip sending traffic via KubeSpan if the peer connection state is not
         up. This provides configurable choice between connectivity and security: either
         traffic is always forced to go via KubeSpan (even if Wireguard peer connection
@@ -8066,7 +8075,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.kubespan.enabled
       name: machine.network.kubespan.enabled
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2313
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2316
       doc: Enable the KubeSpan feature. Cluster discovery should be enabled with .cluster.discovery.enabled
         for KubeSpan to be enabled.
       type: bool
@@ -8074,14 +8083,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.kubespan.filters
       name: machine.network.kubespan.filters
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2342
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2345
       doc: KubeSpan advanced filtering of network addresses .
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.network.kubespan.filters.endpoints
       name: machine.network.kubespan.filters.endpoints
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2358
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2361
       doc: Filter node addresses which will be advertised as KubeSpan endpoints for
         peer-to-peer Wireguard connections.
       type: list
@@ -8089,7 +8098,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.kubespan.filters.excludeAdvertisedNetworks
       name: machine.network.kubespan.filters.excludeAdvertisedNetworks
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2372
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2375
       doc: Filter networks (e.g., host addresses, pod CIDRs if enabled) which will
         be advertised over KubeSpan.
       type: list
@@ -8097,7 +8106,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.kubespan.harvestExtraEndpoints
       name: machine.network.kubespan.harvestExtraEndpoints
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2333
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2336
       doc: KubeSpan can collect and publish extra endpoints for each member of the
         cluster based on Wireguard endpoint information for each peer. This feature
         is disabled by default, don't enable it with high number of peers (>50) in
@@ -8107,7 +8116,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.network.kubespan.mtu
       name: machine.network.kubespan.mtu
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2337
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2340
       doc: KubeSpan link MTU size. Default value is 1420.
       type: integer
       deprecated: true
@@ -8171,7 +8180,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.auth
       name: machine.registries.config{}.auth
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2061
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2064
       doc: 'The auth configuration for this registry. Note: changes to the registry
         auth will not be picked up by the CRI containerd plugin without a reboot.'
       type: object
@@ -8179,7 +8188,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.auth.auth
       name: machine.registries.config{}.auth.auth
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2079
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2082
       doc: Optional registry authentication. The meaning of each field is the same
         with the corresponding field in [`.docker/config.json`](https://docs.docker.com/engine/api/v1.41/#section/Authentication).
       type: string
@@ -8187,7 +8196,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.auth.identityToken
       name: machine.registries.config{}.auth.identityToken
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2083
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2086
       doc: Optional registry authentication. The meaning of each field is the same
         with the corresponding field in [`.docker/config.json`](https://docs.docker.com/engine/api/v1.41/#section/Authentication).
       type: string
@@ -8195,7 +8204,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.auth.password
       name: machine.registries.config{}.auth.password
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2075
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2078
       doc: Optional registry authentication. The meaning of each field is the same
         with the corresponding field in [`.docker/config.json`](https://docs.docker.com/engine/api/v1.41/#section/Authentication).
       type: string
@@ -8203,7 +8212,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.auth.username
       name: machine.registries.config{}.auth.username
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2071
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2074
       doc: Optional registry authentication. The meaning of each field is the same
         with the corresponding field in [`.docker/config.json`](https://docs.docker.com/engine/api/v1.41/#section/Authentication).
       type: string
@@ -8211,14 +8220,14 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.tls
       name: machine.registries.config{}.tls
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2055
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2058
       doc: The TLS configuration for the registry.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.tls.ca
       name: machine.registries.config{}.tls.ca
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2109
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2112
       doc: CA registry certificate to add the list of trusted certificates. Certificate
         should be base64-encoded.
       type: bytes
@@ -8226,7 +8235,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.tls.clientIdentity
       name: machine.registries.config{}.tls.clientIdentity
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2103
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2106
       doc: Enable mutual TLS authentication with the registry. Client certificate
         and key should be base64-encoded.
       type: scalar
@@ -8234,7 +8243,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.config{}.tls.insecureSkipVerify
       name: machine.registries.config{}.tls.insecureSkipVerify
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2112
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2115
       doc: Skip TLS server certificate verification (not recommended).
       type: bool
       deprecated: true
@@ -8250,7 +8259,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.mirrors{}.endpoints
       name: machine.registries.mirrors{}.endpoints
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2034
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2037
       doc: List of endpoints (URLs) for registry mirrors to use. Endpoint configures
         HTTP/HTTPS access mode, host name, port and path (if path is not set, it defaults
         to `/v2`).
@@ -8259,7 +8268,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.mirrors{}.overridePath
       name: machine.registries.mirrors{}.overridePath
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2039
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2042
       doc: Use the exact path specified for the endpoint (don't append /v2/). This
         setting is often required for setting up multiple mirrors on a single instance
         of a registry.
@@ -8268,7 +8277,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.registries.mirrors{}.skipFallback
       name: machine.registries.mirrors{}.skipFallback
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2043
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2046
       doc: Skip fallback to the upstream endpoint, for example the mirror configuration
         for `docker.io` will not fallback to `registry-1.docker.io`.
       type: bool
@@ -8318,210 +8327,210 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral
       name: machine.systemDiskEncryption.ephemeral
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2124
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2127
       doc: Ephemeral partition encryption.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.blockSize
       name: machine.systemDiskEncryption.ephemeral.blockSize
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1451
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1454
       doc: Defines the encryption sector size.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.cipher
       name: machine.systemDiskEncryption.ephemeral.cipher
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1443
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1446
       doc: Cipher kind to use for the encryption. Depends on the encryption provider.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keySize
       name: machine.systemDiskEncryption.ephemeral.keySize
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1446
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1449
       doc: Defines the encryption key length.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys
       name: machine.systemDiskEncryption.ephemeral.keys
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1433
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1436
       doc: Defines the encryption keys generation and storage method.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys[].kms
       name: machine.systemDiskEncryption.ephemeral.keys[].kms
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1478
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1481
       doc: KMS managed encryption key.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys[].kms.endpoint
       name: machine.systemDiskEncryption.ephemeral.keys[].kms.endpoint
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1514
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1517
       doc: KMS endpoint to Seal/Unseal the key.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys[].nodeID
       name: machine.systemDiskEncryption.ephemeral.keys[].nodeID
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1473
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1476
       doc: Deterministically generated key from the node UUID and PartitionLabel.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys[].slot
       name: machine.systemDiskEncryption.ephemeral.keys[].slot
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1481
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1484
       doc: Key slot number for LUKS2 encryption.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys[].static
       name: machine.systemDiskEncryption.ephemeral.keys[].static
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1470
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1473
       doc: Key which value is stored in the configuration file.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys[].static.passphrase
       name: machine.systemDiskEncryption.ephemeral.keys[].static.passphrase
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1493
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1496
       doc: Defines the static passphrase value.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys[].tpm
       name: machine.systemDiskEncryption.ephemeral.keys[].tpm
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1484
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1487
       doc: Enable TPM based disk encryption.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.keys[].tpm.checkSecurebootStatusOnEnroll
       name: machine.systemDiskEncryption.ephemeral.keys[].tpm.checkSecurebootStatusOnEnroll
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1528
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1531
       doc: Check that Secureboot is enabled in the EFI firmware.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.options
       name: machine.systemDiskEncryption.ephemeral.options
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1461
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1464
       doc: Additional --perf parameters for the LUKS2 encryption.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.ephemeral.provider
       name: machine.systemDiskEncryption.ephemeral.provider
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1430
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1433
       doc: Encryption provider to use for the encryption.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state
       name: machine.systemDiskEncryption.state
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2121
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2124
       doc: State partition encryption.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.blockSize
       name: machine.systemDiskEncryption.state.blockSize
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1451
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1454
       doc: Defines the encryption sector size.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.cipher
       name: machine.systemDiskEncryption.state.cipher
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1443
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1446
       doc: Cipher kind to use for the encryption. Depends on the encryption provider.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keySize
       name: machine.systemDiskEncryption.state.keySize
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1446
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1449
       doc: Defines the encryption key length.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys
       name: machine.systemDiskEncryption.state.keys
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1433
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1436
       doc: Defines the encryption keys generation and storage method.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys[].kms
       name: machine.systemDiskEncryption.state.keys[].kms
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1478
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1481
       doc: KMS managed encryption key.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys[].kms.endpoint
       name: machine.systemDiskEncryption.state.keys[].kms.endpoint
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1514
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1517
       doc: KMS endpoint to Seal/Unseal the key.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys[].nodeID
       name: machine.systemDiskEncryption.state.keys[].nodeID
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1473
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1476
       doc: Deterministically generated key from the node UUID and PartitionLabel.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys[].slot
       name: machine.systemDiskEncryption.state.keys[].slot
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1481
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1484
       doc: Key slot number for LUKS2 encryption.
       type: integer
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys[].static
       name: machine.systemDiskEncryption.state.keys[].static
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1470
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1473
       doc: Key which value is stored in the configuration file.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys[].static.passphrase
       name: machine.systemDiskEncryption.state.keys[].static.passphrase
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1493
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1496
       doc: Defines the static passphrase value.
       type: string
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys[].tpm
       name: machine.systemDiskEncryption.state.keys[].tpm
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1484
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1487
       doc: Enable TPM based disk encryption.
       type: object
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.keys[].tpm.checkSecurebootStatusOnEnroll
       name: machine.systemDiskEncryption.state.keys[].tpm.checkSecurebootStatusOnEnroll
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1528
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1531
       doc: Check that Secureboot is enabled in the EFI firmware.
       type: bool
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.options
       name: machine.systemDiskEncryption.state.options
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1461
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1464
       doc: Additional --perf parameters for the LUKS2 encryption.
       type: list
       deprecated: true
       undocumented: true
     - id: config.v1alpha1.machine.systemDiskEncryption.state.provider
       name: machine.systemDiskEncryption.state.provider
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1430
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:1433
       doc: Encryption provider to use for the encryption.
       type: string
       deprecated: true
@@ -8579,7 +8588,7 @@ categories:
       undocumented: true
     - id: config.v1alpha1.machine.udev.rules
       name: machine.udev.rules
-      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2492
+      source: pkg/machinery/config/types/v1alpha1/v1alpha1_types.go:2495
       doc: List of udev rules to apply to the udev system
       type: list
       deprecated: true
@@ -8597,6 +8606,12 @@ categories:
       doc: Indicates the schema used to decode the contents.
       type: string
   controller:
+    - id: controller.block.BootDiskController
+      name: block.BootDiskController
+      source: internal/app/machined/pkg/controllers/block/boot_disk.go:35
+      doc: BootDiskController detects the disk Talos was booted from.
+      area: block
+      goType: block.BootDiskController
     - id: controller.block.DevicesController
       name: block.DevicesController
       source: internal/app/machined/pkg/controllers/block/devices.go:30
@@ -8677,8 +8692,9 @@ categories:
       goType: block.SymlinksController
     - id: controller.block.SystemDiskController
       name: block.SystemDiskController
-      source: internal/app/machined/pkg/controllers/block/system_disk.go:22
-      doc: SystemDiskController provides a detailed view of blockdevices of type 'disk'.
+      source: internal/app/machined/pkg/controllers/block/system_disk.go:24
+      doc: 'SystemDiskController determines the system disk: the disk of the META
+        volume.'
       area: block
       goType: block.SystemDiskController
     - id: controller.block.UserDiskConfigController
@@ -8690,14 +8706,14 @@ categories:
       goType: block.UserDiskConfigController
     - id: controller.block.VolumeConfigController
       name: block.VolumeConfigController
-      source: internal/app/machined/pkg/controllers/block/volume_config.go:34
+      source: internal/app/machined/pkg/controllers/block/volume_config.go:35
       doc: VolumeConfigController provides volume configuration based on Talos defaults
         and machine configuration.
       area: block
       goType: block.VolumeConfigController
     - id: controller.block.VolumeManagerController
       name: block.VolumeManagerController
-      source: internal/app/machined/pkg/controllers/block/volume_manager.go:40
+      source: internal/app/machined/pkg/controllers/block/volume_manager.go:38
       doc: VolumeManagerController manages volumes in the system, converting VolumeConfig
         resources to VolumeStatuses.
       area: block
@@ -8819,14 +8835,14 @@ categories:
       goType: config.PersistenceController
     - id: controller.containers.ConfigController
       name: containers.ConfigController
-      source: internal/app/machined/pkg/controllers/containers/config.go:32
+      source: internal/app/machined/pkg/controllers/containers/config.go:33
       doc: ConfigController projects ContainerConfig documents into ContainerSpec
         resources.
       area: containers
       goType: containers.ConfigController
     - id: controller.containers.HealthController
       name: containers.HealthController
-      source: internal/app/machined/pkg/controllers/containers/health.go:28
+      source: internal/app/machined/pkg/controllers/containers/health.go:25
       doc: HealthController runs the configured health checks against running container
         instances.
       area: containers
@@ -8839,7 +8855,7 @@ categories:
       goType: containers.ImageController
     - id: controller.containers.InstanceController
       name: containers.InstanceController
-      source: internal/app/machined/pkg/controllers/containers/instance.go:28
+      source: internal/app/machined/pkg/controllers/containers/instance.go:29
       doc: InstanceController creates and replaces the ContainerInstanceSpec for each
         container, one generation per execution.
       area: containers
@@ -8860,7 +8876,7 @@ categories:
       goType: containers.RuntimeController
     - id: controller.containers.StatusController
       name: containers.StatusController
-      source: internal/app/machined/pkg/controllers/containers/status.go:20
+      source: internal/app/machined/pkg/controllers/containers/status.go:21
       doc: StatusController aggregates the per-stage statuses into the user-facing
         ContainerStatus.
       area: containers
@@ -9085,7 +9101,7 @@ categories:
       goType: hardware.PCIDriverRebindConfigController
     - id: controller.hardware.PCIDriverRebindController
       name: hardware.PCIDriverRebindController
-      source: internal/app/machined/pkg/controllers/hardware/pci_driver_rebind.go:33
+      source: internal/app/machined/pkg/controllers/hardware/pci_driver_rebind.go:34
       doc: PCIDriverRebindController binds PCI devices to a specific driver and unbinds
         them from the host driver.
       area: hardware
@@ -9110,7 +9126,7 @@ categories:
       goType: k8s.AddressFilterController
     - id: controller.k8s.ControlPlaneAPIServerController
       name: k8s.ControlPlaneAPIServerController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:242
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:243
       doc: ControlPlaneAPIServerController manages k8s.APIServerConfig based on configuration.
       area: k8s
       goType: k8s.ControlPlaneAPIServerController
@@ -9122,42 +9138,42 @@ categories:
       goType: k8s.ControlPlaneAPIServerFinalController
     - id: controller.k8s.ControlPlaneAdmissionControlController
       name: k8s.ControlPlaneAdmissionControlController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:69
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:70
       doc: ControlPlaneAdmissionControlController manages k8s.AdmissionControlConfig
         based on configuration.
       area: k8s
       goType: k8s.ControlPlaneAdmissionControlController
     - id: controller.k8s.ControlPlaneAuditPolicyController
       name: k8s.ControlPlaneAuditPolicyController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:99
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:100
       doc: ControlPlaneAuditPolicyController manages k8s.AuditPolicyConfig based on
         configuration.
       area: k8s
       goType: k8s.ControlPlaneAuditPolicyController
     - id: controller.k8s.ControlPlaneAuthenticationController
       name: k8s.ControlPlaneAuthenticationController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:124
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:125
       doc: ControlPlaneAuthenticationController manages k8s.AuthenticationConfig based
         on configuration.
       area: k8s
       goType: k8s.ControlPlaneAuthenticationController
     - id: controller.k8s.ControlPlaneAuthorizationController
       name: k8s.ControlPlaneAuthorizationController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:182
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:183
       doc: ControlPlaneAuthorizationController manages k8s.AuthorizationConfig based
         on configuration.
       area: k8s
       goType: k8s.ControlPlaneAuthorizationController
     - id: controller.k8s.ControlPlaneBootstrapManifestsController
       name: k8s.ControlPlaneBootstrapManifestsController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:403
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:404
       doc: ControlPlaneBootstrapManifestsController manages k8s.BootstrapManifestsConfig
         based on configuration.
       area: k8s
       goType: k8s.ControlPlaneBootstrapManifestsController
     - id: controller.k8s.ControlPlaneControllerManagerController
       name: k8s.ControlPlaneControllerManagerController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:309
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:310
       doc: ControlPlaneControllerManagerController manages k8s.ControllerManagerConfig
         based on configuration.
       area: k8s
@@ -9170,14 +9186,14 @@ categories:
       goType: k8s.ControlPlaneControllerManagerFinalController
     - id: controller.k8s.ControlPlaneExtraManifestsController
       name: k8s.ControlPlaneExtraManifestsController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:536
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:568
       doc: ControlPlaneExtraManifestsController manages k8s.ExtraManifestsConfig based
         on configuration.
       area: k8s
       goType: k8s.ControlPlaneExtraManifestsController
     - id: controller.k8s.ControlPlaneSchedulerController
       name: k8s.ControlPlaneSchedulerController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:361
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:362
       doc: ControlPlaneSchedulerController manages k8s.SchedulerConfig based on configuration.
       area: k8s
       goType: k8s.ControlPlaneSchedulerController
@@ -9208,7 +9224,7 @@ categories:
       goType: k8s.EtcdEncryptionConfigController
     - id: controller.k8s.ExtraManifestController
       name: k8s.ExtraManifestController
-      source: internal/app/machined/pkg/controllers/k8s/extra_manifest.go:29
+      source: internal/app/machined/pkg/controllers/k8s/extra_manifest.go:30
       doc: ExtraManifestController renders manifests based on templates and config/secrets.
       area: k8s
       goType: k8s.ExtraManifestController
@@ -9444,7 +9460,7 @@ categories:
       goType: network.AddressEventController
     - id: controller.network.AddressMergeController
       name: network.AddressMergeController
-      source: internal/app/machined/pkg/controllers/network/address_merge.go:19
+      source: internal/app/machined/pkg/controllers/network/address_merge.go:20
       doc: NewAddressMergeController initializes a AddressMergeController.
       area: network
       goType: network.NewAddressMergeController
@@ -9476,7 +9492,7 @@ categories:
       goType: network.BGPInstanceConfigController
     - id: controller.network.DNSResolveCacheController
       name: network.DNSResolveCacheController
-      source: internal/app/machined/pkg/controllers/network/dns_resolve_cache.go:31
+      source: internal/app/machined/pkg/controllers/network/dns_resolve_cache.go:35
       doc: DNSResolveCacheController starts dns server on both udp and tcp ports based
         on finalized network configuration.
       area: network
@@ -9521,7 +9537,7 @@ categories:
       goType: network.EthernetSpecController
     - id: controller.network.EthernetStatusController
       name: network.EthernetStatusController
-      source: internal/app/machined/pkg/controllers/network/ethernet_status.go:27
+      source: internal/app/machined/pkg/controllers/network/ethernet_status.go:29
       doc: EthernetStatusController reports Ethernet link statuses.
       area: network
       goType: network.EthernetStatusController
@@ -9611,7 +9627,7 @@ categories:
       goType: network.NfTablesChainController
     - id: controller.network.NodeAddressController
       name: network.NodeAddressController
-      source: internal/app/machined/pkg/controllers/network/node_address.go:27
+      source: internal/app/machined/pkg/controllers/network/node_address.go:28
       doc: NodeAddressController manages secrets.Etcd based on configuration.
       area: network
       goType: network.NodeAddressController
@@ -10062,15 +10078,6 @@ categories:
         of Talos.
       area: runtime
       goType: runtime.SecurityStateController
-    - id: controller.runtime.TrustdServiceConfigController
-      name: runtime.TrustdServiceConfigController
-      source: internal/app/machined/pkg/controllers/runtime/trustd_service_config.go:28
-      doc: 'TrustdServiceConfigController publishes the addresses trustd listens on:
-        the routed non-Kubernetes node addresses and loopback, not the wildcard, so
-        other services can use the trustd port on the other addresses (e.g. Omni on
-        SideroLink).'
-      area: runtime
-      goType: runtime.TrustdServiceConfigController
     - id: controller.runtime.UdevServiceController
       name: runtime.UdevServiceController
       source: internal/app/machined/pkg/controllers/runtime/udev_service.go:34
@@ -10272,7 +10279,7 @@ categories:
       goType: siderolink.UserspaceWireguardController
     - id: controller.storage.LVMActivationController
       name: storage.LVMActivationController
-      source: internal/app/machined/pkg/controllers/storage/lvm_activation.go:26
+      source: internal/app/machined/pkg/controllers/storage/lvm_activation.go:34
       doc: LVMActivationController activates discovered LVM volume groups.
       area: storage
       goType: storage.LVMActivationController
@@ -10734,6 +10741,12 @@ categories:
       doc: Symlink resource holds a list of stable symlinks to the blockdevice.
       goType: block.Symlink
       namespace: runtime
+    - id: resource.BootDisks.block.talos.dev
+      name: BootDisks.block.talos.dev
+      source: pkg/machinery/resources/block/boot_disk.go:28
+      doc: BootDisk resource holds the disk Talos was booted from.
+      goType: block.BootDisk
+      namespace: runtime
     - id: resource.BootIDs.runtime.talos.dev
       name: BootIDs.runtime.talos.dev
       source: pkg/machinery/resources/runtime/boot_id.go:20
@@ -10742,7 +10755,7 @@ categories:
       namespace: runtime
     - id: resource.BootPartitionStatuses.runtime.talos.dev
       name: BootPartitionStatuses.runtime.talos.dev
-      source: pkg/machinery/resources/runtime/boot_partition_status.go:25
+      source: pkg/machinery/resources/runtime/boot_partition_status.go:27
       doc: BootPartitionStatus resource describes the partition the machine was booted
         from.
       goType: runtime.BootPartitionStatus
@@ -10757,7 +10770,7 @@ categories:
       namespace: runtime
     - id: resource.BootstrapManifestsConfigs.kubernetes.talos.dev
       name: BootstrapManifestsConfigs.kubernetes.talos.dev
-      source: pkg/machinery/resources/k8s/manifests_config.go:24
+      source: pkg/machinery/resources/k8s/manifests_config.go:25
       doc: BootstrapManifestsConfig represents configuration for bootstrap manifests.
       goType: k8s.BootstrapManifestsConfig
       namespace: controlplane
@@ -11666,7 +11679,7 @@ categories:
       namespace: runtime
     - id: resource.NUMATopologies.hardware.talos.dev
       name: NUMATopologies.hardware.talos.dev
-      source: pkg/machinery/resources/hardware/numa_topology.go:24
+      source: pkg/machinery/resources/hardware/numa_topology.go:23
       doc: NUMATopology contains the Linux NUMA inventory. CPU IDs join CPUCore.LogicalCPUs.
       goType: hardware.NUMATopology
       namespace: hardware
@@ -11794,12 +11807,18 @@ categories:
       namespace: hardware
     - id: resource.PCIDriverRebindStatuses.runtime.talos.dev
       name: PCIDriverRebindStatuses.runtime.talos.dev
-      source: pkg/machinery/resources/hardware/pci_driver_rebind_status.go:20
+      source: pkg/machinery/resources/hardware/pci_driver_rebind_status.go:34
       doc: PCIDriverRebindStatus resource holds status of rebinded drivers.
       goType: hardware.PCIDriverRebindStatus
       namespace: hardware
       aliases:
         - pcidriverrebinds
+    - id: resource.PCRLockStatuses.hardware.talos.dev
+      name: PCRLockStatuses.hardware.talos.dev
+      source: pkg/machinery/resources/hardware/pcr_lock_status.go:24
+      doc: PCRLockStatus resource is created once the PCR is locked.
+      goType: hardware.PCRLockStatus
+      namespace: hardware
     - id: resource.PCRStatuses.hardware.talos.dev
       name: PCRStatuses.hardware.talos.dev
       source: pkg/machinery/resources/hardware/pcr_status.go:26
@@ -12024,7 +12043,7 @@ categories:
         - swaps
     - id: resource.SystemDisks.block.talos.dev
       name: SystemDisks.block.talos.dev
-      source: pkg/machinery/resources/block/system_disk.go:20
+      source: pkg/machinery/resources/block/system_disk.go:21
       doc: SystemDisk resource holds ID of the disk which is the Talos system disk.
       goType: block.SystemDisk
       namespace: runtime
@@ -12069,12 +12088,6 @@ categories:
       doc: Trustd contains trustd generated secrets.
       goType: secrets.Trustd
       namespace: secrets
-    - id: resource.TrustdServiceConfigs.runtime.talos.dev
-      name: TrustdServiceConfigs.runtime.talos.dev
-      source: pkg/machinery/resources/runtime/trustd_service_config.go:22
-      doc: TrustdServiceConfig resource holds configuration for Talos trustd service.
-      goType: runtime.TrustdServiceConfig
-      namespace: runtime
     - id: resource.UnattendedInstallStatuses.runtime.talos.dev
       name: UnattendedInstallStatuses.runtime.talos.dev
       source: pkg/machinery/resources/runtime/unattended_install_status.go:37
@@ -12466,7 +12479,7 @@ categories:
         - --workers
     - id: talosctl.cluster.create.docker
       name: talosctl cluster create docker
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: Create a local Docker based kubernetes cluster
       flags:
         - --config-patch
@@ -15288,105 +15301,105 @@ categories:
       type: int
     - id: talosctl.cluster.create.docker.--config-patch
       name: talosctl cluster create docker --config-patch
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: patch generated machineconfigs (applied to all node types), use @file to
         read a patch from file
       type: stringArray
     - id: talosctl.cluster.create.docker.--config-patch-controlplanes
       name: talosctl cluster create docker --config-patch-controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: patch generated machineconfigs (applied to 'controlplane' type)
       type: stringArray
     - id: talosctl.cluster.create.docker.--config-patch-workers
       name: talosctl cluster create docker --config-patch-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: patch generated machineconfigs (applied to 'worker' type)
       type: stringArray
     - id: talosctl.cluster.create.docker.--cpus-controlplanes
       name: talosctl cluster create docker --cpus-controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: the share of CPUs as fraction for each control plane/VM
       type: string
     - id: talosctl.cluster.create.docker.--cpus-workers
       name: talosctl cluster create docker --cpus-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: the share of CPUs as fraction for each worker/VM
       type: string
     - id: talosctl.cluster.create.docker.--disable-ipv6
       name: talosctl cluster create docker --disable-ipv6
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: skip enabling IPv6 in containers
       type: bool
       hidden: true
     - id: talosctl.cluster.create.docker.--exposed-ports
       name: talosctl cluster create docker --exposed-ports
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: comma-separated list of ports/protocols to expose on init node. Ex -p <hostPort>:<containerPort>/<protocol
         (tcp or udp)>
       type: string
     - id: talosctl.cluster.create.docker.--host-ip
       name: talosctl cluster create docker --host-ip
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: Host IP to forward exposed ports to
       type: string
     - id: talosctl.cluster.create.docker.--image
       name: talosctl cluster create docker --image
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: the talos image to run
       type: string
     - id: talosctl.cluster.create.docker.--kubernetes-version
       name: talosctl cluster create docker --kubernetes-version
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: desired kubernetes version to run
       type: string
     - id: talosctl.cluster.create.docker.--memory-controlplanes
       name: talosctl cluster create docker --memory-controlplanes
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: the limit on memory usage for each control plane/VM
       type: string(mb,gb)
     - id: talosctl.cluster.create.docker.--memory-workers
       name: talosctl cluster create docker --memory-workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: the limit on memory usage for each worker/VM
       type: string(mb,gb)
     - id: talosctl.cluster.create.docker.--mount
       name: talosctl cluster create docker --mount
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: attach a mount to the container (docker --mount syntax)
       type: mount
     - id: talosctl.cluster.create.docker.--mtu
       name: talosctl cluster create docker --mtu
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: MTU of the cluster network
       type: int
       hidden: true
     - id: talosctl.cluster.create.docker.--registry-mirror
       name: talosctl cluster create docker --registry-mirror
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: 'list of registry mirrors to use in format: <registry host>=<mirror URL>'
       type: stringSlice
       hidden: true
     - id: talosctl.cluster.create.docker.--subnet
       name: talosctl cluster create docker --subnet
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: Docker network subnet CIDR
       type: string
     - id: talosctl.cluster.create.docker.--talosconfig-destination
       name: talosctl cluster create docker --talosconfig-destination
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: The location to save the generated Talos configuration file to. Defaults
         to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and
         '/var/run/secrets/talos.dev/config' in order.
       type: string
     - id: talosctl.cluster.create.docker.--with-pqc
       name: talosctl cluster create docker --with-pqc
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: generate post-quantum (ML-DSA) certificate authorities for the PKIs which
         support it (currently Talos API only)
       type: bool
     - id: talosctl.cluster.create.docker.--workers
       name: talosctl cluster create docker --workers
-      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:50
+      source: cmd/talosctl/cmd/mgmt/cluster/create/cmd_docker.go:54
       doc: the number of workers to create
       type: int
     - id: talosctl.cluster.create.qemu.--cidr

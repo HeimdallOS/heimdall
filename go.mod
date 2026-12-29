@@ -81,7 +81,7 @@ require (
 	github.com/google/go-tpm v0.9.8
 	github.com/google/nftables v0.3.0
 	github.com/google/uuid v1.6.0
-	github.com/gopacket/gopacket v1.8.1
+	github.com/gopacket/gopacket v1.8.2-0.20261218015704-a7cfc88c003a
 	github.com/gosuri/uiprogress v0.0.1
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4
 	github.com/hashicorp/go-cleanhttp v0.5.2
@@ -92,7 +92,7 @@ require (
 	github.com/jeromer/syslogparser v1.1.0
 	github.com/jsimonetti/rtnetlink/v2 v2.3.1-0.20261201114230-2a87fb8014a4
 	github.com/jxskiss/base62 v1.1.0
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.0
 	github.com/klauspost/cpuid/v2 v2.4.2
 	github.com/linode/go-metadata v0.3.1
 	github.com/marmos91/dittofs v0.36.0
@@ -133,7 +133,7 @@ require (
 	github.com/siderolabs/discovery-client v0.1.15
 	github.com/siderolabs/gen v0.8.8
 	github.com/siderolabs/go-adv v1.0.0
-	github.com/siderolabs/go-blockdevice/v2 v2.0.37
+	github.com/siderolabs/go-blockdevice/v2 v2.0.38
 	github.com/siderolabs/go-circular v0.2.3
 	github.com/siderolabs/go-cmd v0.2.1
 	github.com/siderolabs/go-copy v0.1.0
@@ -155,7 +155,7 @@ require (
 	github.com/siderolabs/net v0.4.0
 	github.com/siderolabs/proto-codec v0.1.4
 	github.com/siderolabs/siderolink v0.3.20
-	github.com/siderolabs/talos/pkg/machinery v1.15.0-beta.1
+	github.com/siderolabs/talos/pkg/machinery v1.15.0
 	github.com/sigstore/protobuf-specs v0.5.3-0.20261112181914-a84bc5ff572a
 	github.com/sigstore/sigstore v1.11.4
 	github.com/sigstore/sigstore-go v1.4.1
@@ -168,10 +168,10 @@ require (
 	github.com/u-root/u-root v0.16.0
 	github.com/ulikunitz/xz v0.5.18
 	github.com/vultr/metadata v1.1.0
-	go.etcd.io/etcd/api/v3 v3.7.4
-	go.etcd.io/etcd/client/pkg/v3 v3.7.4
-	go.etcd.io/etcd/client/v3 v3.7.4
-	go.etcd.io/etcd/etcdutl/v3 v3.7.4
+	go.etcd.io/etcd/api/v3 v3.7.5
+	go.etcd.io/etcd/client/pkg/v3 v3.7.5
+	go.etcd.io/etcd/client/v3 v3.7.5
+	go.etcd.io/etcd/etcdutl/v3 v3.7.5
 	go.uber.org/goleak v1.3.0
 	go.uber.org/zap v1.28.0
 	go.uber.org/zap/exp v0.3.0
@@ -181,27 +181,27 @@ require (
 	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.48.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
 	golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/typ.v4 v4.4.0
-	k8s.io/api v0.38.0-rc.1
-	k8s.io/apiextensions-api v0.38.0-rc.1
-	k8s.io/apimachinery v0.38.0-rc.1
-	k8s.io/apiserver v0.38.0-rc.1
-	k8s.io/client-go v0.38.0-rc.1
-	k8s.io/component-base v0.38.0-rc.1
-	k8s.io/cri-api v0.38.0-rc.1
+	k8s.io/api v0.38.0
+	k8s.io/apiextensions-api v0.38.0
+	k8s.io/apimachinery v0.38.0
+	k8s.io/apiserver v0.38.0
+	k8s.io/client-go v0.38.0
+	k8s.io/component-base v0.38.0
+	k8s.io/cri-api v0.38.0
 	k8s.io/klog/v2 v2.140.0
-	k8s.io/kube-proxy v0.38.0-rc.1
-	k8s.io/kube-scheduler v0.38.0-rc.1
-	k8s.io/kubectl v0.38.0-rc.1
-	k8s.io/kubelet v0.38.0-rc.1
-	k8s.io/pod-security-admission v0.38.0-rc.1
+	k8s.io/kube-proxy v0.38.0
+	k8s.io/kube-scheduler v0.38.0
+	k8s.io/kubectl v0.38.0
+	k8s.io/kubelet v0.38.0
+	k8s.io/pod-security-admission v0.38.0
 	k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
 	kernel.org/pub/linux/libs/security/libcap/cap v1.2.78
 	sigs.k8s.io/hydrophone v0.8.0
@@ -440,8 +440,8 @@ require (
 	github.com/youmark/pkcs8 v0.0.0-20240726163527-a2c0da244d78 // indirect
 	github.com/zalando/go-keyring v0.2.8 // indirect
 	go.etcd.io/bbolt v1.5.1 // indirect
-	go.etcd.io/etcd/pkg/v3 v3.7.4 // indirect
-	go.etcd.io/etcd/server/v3 v3.7.4 // indirect
+	go.etcd.io/etcd/pkg/v3 v3.7.5 // indirect
+	go.etcd.io/etcd/server/v3 v3.7.5 // indirect
 	go.etcd.io/raft/v3 v3.7.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.73.0 // indirect
@@ -468,7 +468,7 @@ require (
 	gorm.io/driver/postgres v1.6.3 // indirect
 	gorm.io/gorm v1.31.2 // indirect
 	k8s.io/apiextensions-apiserver v0.38.0-beta.0 // indirect
-	k8s.io/cli-runtime v0.38.0-rc.1 // indirect
+	k8s.io/cli-runtime v0.38.0 // indirect
 	k8s.io/kube-openapi v0.0.0-20261124193638-7c5f465a2be7 // indirect
 	k8s.io/streaming v0.39.0-alpha.0 // indirect
 	kernel.org/pub/linux/libs/security/libcap/psx v1.2.78 // indirect
