@@ -45,9 +45,9 @@ class LicenseProvenanceTest(unittest.TestCase):
         self.script = self.root / "check-licenses.sh"
         # Pin the fixture's real upstream commit, preserving the production trust
         # model. There is deliberately no caller-controlled production override.
-        self.assertEqual(SCRIPT.count("UPSTREAM_BASE=" + ANCHOR), 1)
-        self.script.write_text(SCRIPT.replace("UPSTREAM_BASE=" + ANCHOR,
-                                              "UPSTREAM_BASE=" + self.anchor))
+        self.assertEqual(SCRIPT.count("  " + ANCHOR + " #"), 1)
+        self.script.write_text(SCRIPT.replace("  " + ANCHOR + " #",
+                                              "  " + self.anchor + " #"))
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo,
@@ -106,6 +106,35 @@ class LicenseProvenanceTest(unittest.TestCase):
         self.commit("restore merge-only upstream bytes")
         self.assertIn("byte-identical upstream file in commit " + merged,
                       self.check(True))
+
+    def release_tag(self, sign):
+        """Upstream release line from the old commit with one new MPL file."""
+        self.git("checkout", "-q", "--detach", self.old)
+        self.write("release.proto", MPL + "// Added on the release line.\n")
+        self.git("add", "-A")
+        args = ["commit", "-q", "-m", "upstream release commit"]
+        if sign:
+            args.insert(2, "-s")
+        self.git(*args)
+        tag = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "-")
+        return tag
+
+    def test_merged_release_tag_brings_unsigned_upstream_files(self):
+        tag = self.release_tag(sign=False)
+        second = "  b56a020b643a687ead2080f28d8eceaf88e34185 #"
+        self.assertEqual(SCRIPT.count(second), 1)
+        self.script.write_text(self.script.read_text().replace(second, "  " + tag + " #"))
+        self.git("merge", "-q", "--no-ff", "-m", "merge the release tag", tag)
+        output = self.check(True)
+        self.assertIn("byte-identical upstream file in commit " + tag, output)
+
+    def test_unreviewed_release_tag_is_not_trusted(self):
+        tag = self.release_tag(sign=False)
+        self.git("merge", "-q", "--no-ff", "-m", "merge an unreviewed tag", tag)
+        output = self.check(False)
+        self.assertIn("has no 'Signed-off-by", output)
+        self.assertIn("release.proto: added MPL file does not match", output)
 
     def test_changed_mpl_copy_fails_despite_git_similarity(self):
         self.write("upstream.proto", self.current)
