@@ -20,7 +20,6 @@ name: catalog
   push:
     branches:
       - main
-      - feat/cozystack-catalog
     paths: &paths
       - marketplace/**
       - cmd/heimdall-provisioner/**
