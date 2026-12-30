@@ -325,18 +325,32 @@ worker() {
 
 logged() { outer logs deployment/demo-provisioner | grep -- "$1"; }
 
+# disk_usage <machine>: the bytes of the host's disk that the machine's pod uses.
+disk_usage() {
+  kind_kubectl get --raw /api/v1/nodes/heimdallos-control-plane/proxy/stats/summary |
+    python3 -c 'import json, sys; print(max(p.get("ephemeral-storage", {}).get("usedBytes", 0) for p in json.load(sys.stdin)["pods"] if sys.argv[1] in p["podRef"]["name"]))' "$1"
+}
+
+# uses_disk <machine> <bytes> says how much the pod uses, for the log of a failure.
+uses_disk() {
+  local used
+  used="$(disk_usage "$1")"
+  echo "the pod of $1 uses ${used} bytes, expected more than $2"
+  [ "${used}" -gt "$2" ]
+}
+
 # What the pods write is in the machine's disk, a file that counts for the
 # machine's own pod. The host must not evict it for that.
 fill_disk() {
-  local before used
+  local before
   before="$(instance demo-0) $(instance demo-worker-0)"
   inner run writer --image=registry.k8s.io/e2e-test-images/agnhost:2.53 --restart=Never \
     --overrides='{"spec":{"nodeName":"demo-worker-0"}}' --command -- sh -c 'dd if=/dev/urandom of=/tmp/data bs=1M count=3072 && sync && sleep 90'
   wait_for 600 pod_succeeded writer
-  used="$(kind_kubectl get --raw /api/v1/nodes/heimdallos-control-plane/proxy/stats/summary |
-    python3 -c 'import json, sys; print(max(p.get("ephemeral-storage", {}).get("usedBytes", 0) for p in json.load(sys.stdin)["pods"] if "demo-worker-0" in p["podRef"]["name"]))')"
-  say "the pod of demo-worker-0 uses ${used} bytes of the host's disk"
-  [ "${used}" -gt 3221225472 ] || fail "the disk of the machine does not count for its pod, or was not filled"
+  # The kubelet measures volumes about once a minute, so the first answer can be old.
+  # If it stays low, the disk does not count for the pod of the machine, or was not filled.
+  wait_for 300 uses_disk demo-worker-0 3221225472
+  say "the pod of demo-worker-0 uses $(disk_usage demo-worker-0) bytes of the host's disk"
   outer get pods -l kubevirt.io=virt-launcher -o custom-columns='NAME:.metadata.name,LIMITS:.spec.containers[*].resources.limits.ephemeral-storage,REASON:.status.reason'
   [ "${before}" = "$(instance demo-0) $(instance demo-worker-0)" ] || fail "a machine was replaced while its disk filled"
   ! outer get events -o custom-columns=REASON:.reason --no-headers | grep -x Evicted || fail "the host evicted a machine"
