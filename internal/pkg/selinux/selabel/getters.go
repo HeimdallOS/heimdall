@@ -193,6 +193,9 @@ func EtcdData() string { return labels.EtcdData.String() }
 // DiscoverydRuntime returns the label of the directory with the certificate and key of discoveryd.
 func DiscoverydRuntime() string { return labels.DiscoverydRuntime.String() }
 
+// MetricsdRuntime returns the label of the directory with the certificate and key of metricsd.
+func MetricsdRuntime() string { return labels.MetricsdRuntime.String() }
+
 // DiscoverydData returns the label of the directory discoveryd saves its state to.
 func DiscoverydData() string { return labels.DiscoverydData.String() }
 

@@ -5,6 +5,7 @@ package metricsd_test
 
 import (
 	"context"
+	"crypto/tls"
 	"io"
 	"net"
 	"net/http"
@@ -21,7 +22,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/metricsd/collector"
 )
 
-func startServer(t *testing.T, listen string, allowed ...string) string {
+func startServer(t *testing.T, listen string, tlsConfig *tls.Config, allowed ...string) string {
 	t.Helper()
 
 	logger := zaptest.NewLogger(t)
@@ -48,7 +49,7 @@ func startServer(t *testing.T, listen string, allowed ...string) string {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 
-	go func() { done <- metricsd.NewServer(registry, prefixes, logger).Run(ctx, listener) }()
+	go func() { done <- metricsd.NewServer(registry, prefixes, tlsConfig, logger).Run(ctx, listener) }()
 
 	t.Cleanup(func() {
 		cancel()
@@ -64,16 +65,16 @@ func startServer(t *testing.T, listen string, allowed ...string) string {
 	_, port, err := net.SplitHostPort(listener.Addr().String())
 	require.NoError(t, err)
 
-	return "http://" + net.JoinHostPort("127.0.0.1", port)
+	return net.JoinHostPort("127.0.0.1", port)
 }
 
-func get(t *testing.T, url string) (int, string, error) {
+func get(t *testing.T, url string, tlsConfig *tls.Config) (int, string, error) {
 	t.Helper()
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
 	require.NoError(t, err)
 
-	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: tlsConfig}}
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -100,9 +101,9 @@ func TestServer(t *testing.T) {
 		{name: "no subnets", listen: "127.0.0.1:0"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			url := startServer(t, test.listen, test.allowed...)
+			address := startServer(t, test.listen, nil, test.allowed...)
 
-			status, body, err := get(t, url+"/metrics")
+			status, body, err := get(t, "http://"+address+"/metrics", nil)
 
 			if !test.served {
 				require.Error(t, err)
@@ -114,7 +115,7 @@ func TestServer(t *testing.T) {
 			assert.Equal(t, http.StatusOK, status)
 			assert.Contains(t, body, "\nnode_load1 0.52\n")
 
-			status, _, err = get(t, url+"/debug/pprof/")
+			status, _, err = get(t, "http://"+address+"/debug/pprof/", nil)
 			require.NoError(t, err)
 			assert.Equal(t, http.StatusNotFound, status)
 		})

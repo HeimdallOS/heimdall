@@ -36,6 +36,7 @@ func TestRegisterResource(t *testing.T) {
 		&secrets.OSRoot{},
 		&secrets.Trustd{},
 		&secrets.DiscoveryService{},
+		&secrets.NodeMetrics{},
 	} {
 		assert.NoError(t, resourceRegistry.Register(ctx, resource))
 	}

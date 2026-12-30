@@ -6,6 +6,7 @@ package metricsd
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -35,17 +36,21 @@ const (
 
 // Server serves the metrics on /metrics.
 type Server struct {
-	gatherer prometheus.Gatherer
-	logger   *zap.Logger
-	allowed  []netip.Prefix
+	gatherer  prometheus.Gatherer
+	logger    *zap.Logger
+	allowed   []netip.Prefix
+	tlsConfig *tls.Config
 }
 
 // NewServer creates a server that accepts connections from the allowed subnets only.
-func NewServer(gatherer prometheus.Gatherer, allowed []netip.Prefix, logger *zap.Logger) *Server {
+//
+// It speaks plain HTTP if there is no TLS configuration.
+func NewServer(gatherer prometheus.Gatherer, allowed []netip.Prefix, tlsConfig *tls.Config, logger *zap.Logger) *Server {
 	return &Server{
-		gatherer: gatherer,
-		allowed:  allowed,
-		logger:   logger,
+		gatherer:  gatherer,
+		allowed:   allowed,
+		tlsConfig: tlsConfig,
+		logger:    logger,
 	}
 }
 
@@ -54,6 +59,13 @@ func (s *Server) Run(ctx context.Context, listeners ...net.Listener) error {
 	errorLog, err := zap.NewStdLogAt(s.logger, zap.WarnLevel)
 	if err != nil {
 		return fmt.Errorf("creating the error log: %w", err)
+	}
+
+	// Every handshake that fails ends up here, and so does the health check of machined, which only
+	// connects. The client gets the reason too.
+	connectionLog, err := zap.NewStdLogAt(s.logger, zap.DebugLevel)
+	if err != nil {
+		return fmt.Errorf("creating the connection log: %w", err)
 	}
 
 	mux := http.NewServeMux()
@@ -67,7 +79,8 @@ func (s *Server) Run(ctx context.Context, listeners ...net.Listener) error {
 
 	server := &http.Server{
 		Handler:           mux,
-		ErrorLog:          errorLog,
+		TLSConfig:         s.tlsConfig,
+		ErrorLog:          connectionLog,
 		ReadHeaderTimeout: headerTimeout,
 		ReadTimeout:       headerTimeout,
 		WriteTimeout:      scrapeTimeout + headerTimeout,
@@ -79,7 +92,7 @@ func (s *Server) Run(ctx context.Context, listeners ...net.Listener) error {
 
 	for _, listener := range listeners {
 		eg.Go(func() error {
-			err := server.Serve(&filteredListener{Listener: listener, server: s})
+			err := s.serve(server, &filteredListener{Listener: listener, server: s})
 			if errors.Is(err, http.ErrServerClosed) {
 				return nil
 			}
@@ -102,6 +115,14 @@ func (s *Server) Run(ctx context.Context, listeners ...net.Listener) error {
 	})
 
 	return eg.Wait() //nolint:wrapcheck // the functions above wrap their errors
+}
+
+func (s *Server) serve(server *http.Server, listener net.Listener) error {
+	if s.tlsConfig != nil {
+		return server.ServeTLS(listener, "", "") //nolint:wrapcheck // the caller does
+	}
+
+	return server.Serve(listener) //nolint:wrapcheck // the caller does
 }
 
 func (s *Server) isAllowed(addr net.Addr) bool {

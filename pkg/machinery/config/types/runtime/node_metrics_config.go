@@ -6,6 +6,8 @@ package runtime
 //docgen:jsonschema
 
 import (
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -82,6 +84,23 @@ type NodeMetricsConfigV1Alpha1 struct {
 	//       type: string
 	//       pattern: ^[0-9a-fA-F.:]+/\d{1,3}$
 	MetricsAllowedSubnets []meta.Prefix `yaml:"allowedSubnets" merge:"replace"`
+	//   description: |
+	//     Serve the metrics over HTTPS. Without this section the node uses plain HTTP.
+	//
+	//     The machine CA signs the certificate of the node, and its only name is `metricsd`. Prometheus
+	//     needs the certificate of the machine CA in `ca_file`, and `server_name: metricsd`.
+	MetricsTLS *NodeMetricsTLSConfig `yaml:"tls,omitempty"`
+}
+
+// NodeMetricsTLSConfig describes how the node serves its metrics over HTTPS.
+type NodeMetricsTLSConfig struct {
+	//   description: |
+	//     The CA certificates of the clients, PEM encoded. Only clients with a certificate from one of
+	//     them can read the metrics. Without it, clients need no certificate.
+	//
+	//     Use a separate CA, not the machine CA: a client certificate from the machine CA can also open
+	//     the API of the node.
+	TLSClientCA string `yaml:"clientCA,omitempty"`
 }
 
 // NewNodeMetricsConfigV1Alpha1 creates a new node metrics config document.
@@ -118,11 +137,25 @@ func (s *NodeMetricsConfigV1Alpha1) AllowedSubnets() []netip.Prefix {
 	return xslices.Map(s.MetricsAllowedSubnets, func(subnet meta.Prefix) netip.Prefix { return subnet.Prefix })
 }
 
+// TLSEnabled implements config.NodeMetricsConfig interface.
+func (s *NodeMetricsConfigV1Alpha1) TLSEnabled() bool {
+	return s.MetricsTLS != nil
+}
+
+// ClientCA implements config.NodeMetricsConfig interface.
+func (s *NodeMetricsConfigV1Alpha1) ClientCA() string {
+	if s.MetricsTLS == nil {
+		return ""
+	}
+
+	return s.MetricsTLS.TLSClientCA
+}
+
 // Validate implements config.Validator interface.
 func (s *NodeMetricsConfigV1Alpha1) Validate(validation.RuntimeMode, ...validation.Option) ([]string, error) {
 	warnings, err := s.validateAllowedSubnets()
 
-	return warnings, errors.Join(s.validateListenAddresses(), err)
+	return warnings, errors.Join(s.validateListenAddresses(), err, s.validateClientCA())
 }
 
 func (s *NodeMetricsConfigV1Alpha1) validateListenAddresses() error {
@@ -192,4 +225,27 @@ func (s *NodeMetricsConfigV1Alpha1) validateAllowedSubnets() ([]string, error) {
 	}
 
 	return warnings, errors.Join(errs...)
+}
+
+func (s *NodeMetricsConfigV1Alpha1) validateClientCA() error {
+	if s.ClientCA() == "" {
+		return nil
+	}
+
+	if err := meta.AssertValidPEM([]byte(s.ClientCA()), meta.PEMTypeCertificate); err != nil {
+		return fmt.Errorf("tls.clientCA: %w", err)
+	}
+
+	for block, rest := pem.Decode([]byte(s.ClientCA())); block != nil; block, rest = pem.Decode(rest) {
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return fmt.Errorf("tls.clientCA: %w", err)
+		}
+
+		if !cert.IsCA {
+			return fmt.Errorf("tls.clientCA: %q is not a CA certificate", cert.Subject)
+		}
+	}
+
+	return nil
 }

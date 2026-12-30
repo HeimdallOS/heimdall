@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"testing"
 
+	"github.com/siderolabs/crypto/x509"
 	"github.com/siderolabs/gen/xslices"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -175,6 +176,66 @@ func TestNodeMetricsConfigValidate(t *testing.T) {
 			}
 
 			require.NoError(t, err)
+		})
+	}
+}
+
+func TestNodeMetricsConfigTLS(t *testing.T) {
+	t.Parallel()
+
+	const base = "apiVersion: v1alpha1\nkind: NodeMetricsConfig\nlistenAddresses: ['0.0.0.0:9100']\nallowedSubnets: [10.0.0.0/8]\n"
+
+	provider, err := configloader.NewFromBytes([]byte(base))
+	require.NoError(t, err)
+	assert.False(t, provider.NodeMetricsConfig().TLSEnabled())
+
+	// an empty section is enough, and it survives a round trip
+	provider, err = configloader.NewFromBytes([]byte(base + "tls: {}\n"))
+	require.NoError(t, err)
+
+	encoded, err := provider.Bytes()
+	require.NoError(t, err)
+
+	provider, err = configloader.NewFromBytes(encoded)
+	require.NoError(t, err)
+	assert.True(t, provider.NodeMetricsConfig().TLSEnabled())
+	assert.Empty(t, provider.NodeMetricsConfig().ClientCA())
+
+	ca, err := x509.NewSelfSignedCertificateAuthority(x509.ECDSA(true))
+	require.NoError(t, err)
+
+	leaf, err := x509.NewKeyPair(ca, x509.CommonName("prometheus"))
+	require.NoError(t, err)
+
+	leafPEM := x509.NewCertificateAndKeyFromKeyPair(leaf)
+
+	for _, test := range []struct {
+		name          string
+		clientCA      string
+		expectedError string
+	}{
+		{name: "CA", clientCA: string(ca.CrtPEM)},
+		{name: "bundle", clientCA: string(ca.CrtPEM) + string(ca.CrtPEM)},
+		{name: "garbage", clientCA: "prometheus", expectedError: "tls.clientCA: no PEM blocks found"},
+		{name: "key", clientCA: string(ca.CrtPEM) + string(ca.KeyPEM), expectedError: "tls.clientCA: unexpected PEM block type"},
+		{name: "leaf", clientCA: string(leafPEM.Crt), expectedError: "tls.clientCA: \"CN=prometheus\" is not a CA certificate"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := nodeMetricsConfig([]string{"0.0.0.0:9100"}, []string{"10.0.0.0/8"})
+			cfg.MetricsTLS = &runtime.NodeMetricsTLSConfig{TLSClientCA: test.clientCA}
+
+			_, err := cfg.Validate(validationMode{})
+
+			if test.expectedError != "" {
+				require.ErrorContains(t, err, test.expectedError)
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, test.clientCA, cfg.ClientCA())
 		})
 	}
 }

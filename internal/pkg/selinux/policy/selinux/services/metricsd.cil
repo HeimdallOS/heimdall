@@ -10,3 +10,9 @@
 ; Talk to machined: the list of services
 (allow metricsd_t machine_socket_t (sock_file (write)))
 (allow metricsd_t init_t (unix_stream_socket (connectto)))
+
+; the certificate, the key and the client CA, written by machined to a tmpfs directory
+(type metricsd_runtime_t)
+(call protected_f (metricsd_runtime_t))
+(allow metricsd_runtime_t tmpfs_t (filesystem (associate)))
+(allow metricsd_t metricsd_runtime_t (fs_classes (ro)))

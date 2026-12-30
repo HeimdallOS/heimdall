@@ -884,10 +884,42 @@ func (NodeMetricsConfigV1Alpha1) Doc() *encoder.Doc {
 				Description: "The subnets that may connect, at least one.\n\nThe node closes connections from other addresses without an answer.",
 				Comments:    [3]string{"" /* encoder.HeadComment */, "The subnets that may connect, at least one." /* encoder.LineComment */, "" /* encoder.FootComment */},
 			},
+			{
+				Name:        "tls",
+				Type:        "NodeMetricsTLSConfig",
+				Note:        "",
+				Description: "Serve the metrics over HTTPS. Without this section the node uses plain HTTP.\n\nThe machine CA signs the certificate of the node, and its only name is `metricsd`. Prometheus\nneeds the certificate of the machine CA in `ca_file`, and `server_name: metricsd`.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Serve the metrics over HTTPS. Without this section the node uses plain HTTP." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
 		},
 	}
 
 	doc.AddExample("", exampleNodeMetricsConfigV1Alpha1())
+
+	return doc
+}
+
+func (NodeMetricsTLSConfig) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "NodeMetricsTLSConfig",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "NodeMetricsTLSConfig describes how the node serves its metrics over HTTPS." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "NodeMetricsTLSConfig describes how the node serves its metrics over HTTPS.",
+		AppearsIn: []encoder.Appearance{
+			{
+				TypeName:  "NodeMetricsConfigV1Alpha1",
+				FieldName: "tls",
+			},
+		},
+		Fields: []encoder.Doc{
+			{
+				Name:        "clientCA",
+				Type:        "string",
+				Note:        "",
+				Description: "The CA certificates of the clients, PEM encoded. Only clients with a certificate from one of\nthem can read the metrics. Without it, clients need no certificate.\n\nUse a separate CA, not the machine CA: a client certificate from the machine CA can also open\nthe API of the node.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "The CA certificates of the clients, PEM encoded. Only clients with a certificate from one of" /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
 
 	return doc
 }
@@ -923,6 +955,7 @@ func GetFileDoc() *encoder.FileDoc {
 			WorkloadMemoryResource{}.Doc(),
 			ShutdownConfigV1Alpha1{}.Doc(),
 			NodeMetricsConfigV1Alpha1{}.Doc(),
+			NodeMetricsTLSConfig{}.Doc(),
 		},
 	}
 }

@@ -242,5 +242,9 @@ func (o *NodeMetricsConfigV1Alpha1) DeepCopy() *NodeMetricsConfigV1Alpha1 {
 		cp.MetricsAllowedSubnets = make([]meta.Prefix, len(o.MetricsAllowedSubnets))
 		copy(cp.MetricsAllowedSubnets, o.MetricsAllowedSubnets)
 	}
+	if o.MetricsTLS != nil {
+		cp.MetricsTLS = new(NodeMetricsTLSConfig)
+		*cp.MetricsTLS = *o.MetricsTLS
+	}
 	return &cp
 }

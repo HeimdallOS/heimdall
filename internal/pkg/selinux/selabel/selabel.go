@@ -182,6 +182,9 @@ type LabelDirectory struct {
 	// DiscoverydData is the label of the directory discoveryd saves its state to.
 	DiscoverydData Label `yaml:"discoveryd_data"`
 
+	// MetricsdRuntime is the label of the directory with the certificate and key of metricsd.
+	MetricsdRuntime Label `yaml:"metricsd_runtime"`
+
 	// NullDevice is the label of /dev/null and /dev/zero.
 	NullDevice Label `yaml:"null_device"`
 	// RTCDevice is the label of the real-time clock devices.
@@ -277,6 +280,8 @@ var labels = LabelDirectory{
 
 	DiscoverydRuntime: file("discoveryd_runtime_t"),
 	DiscoverydData:    file("discoveryd_data_t"),
+
+	MetricsdRuntime: file("metricsd_runtime_t"),
 
 	NullDevice: file("null_device_t"),
 	RTCDevice:  file("rtc_device_t"),

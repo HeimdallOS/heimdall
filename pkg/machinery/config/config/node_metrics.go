@@ -13,4 +13,8 @@ type NodeMetricsConfig interface {
 	ListenAddresses() []netip.AddrPort
 	// AllowedSubnets are the subnets that may connect.
 	AllowedSubnets() []netip.Prefix
+	// TLSEnabled tells whether the node serves the metrics over HTTPS.
+	TLSEnabled() bool
+	// ClientCA is the PEM encoded CA of the clients. If it is empty, clients need no certificate.
+	ClientCA() string
 }

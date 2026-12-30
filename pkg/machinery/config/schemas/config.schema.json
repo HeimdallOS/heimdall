@@ -8385,6 +8385,13 @@
           "description": "The subnets that may connect, at least one.\n\nThe node closes connections from other addresses without an answer.\n",
           "markdownDescription": "The subnets that may connect, at least one.\n\nThe node closes connections from other addresses without an answer.",
           "x-intellij-html-description": "\u003cp\u003eThe subnets that may connect, at least one.\u003c/p\u003e\n\n\u003cp\u003eThe node closes connections from other addresses without an answer.\u003c/p\u003e\n"
+        },
+        "tls": {
+          "$ref": "#/$defs/runtime.NodeMetricsTLSConfig",
+          "title": "tls",
+          "description": "Serve the metrics over HTTPS. Without this section the node uses plain HTTP.\n\nThe machine CA signs the certificate of the node, and its only name is metricsd. Prometheus\nneeds the certificate of the machine CA in ca_file, and server_name: metricsd.\n",
+          "markdownDescription": "Serve the metrics over HTTPS. Without this section the node uses plain HTTP.\n\nThe machine CA signs the certificate of the node, and its only name is `metricsd`. Prometheus\nneeds the certificate of the machine CA in `ca_file`, and `server_name: metricsd`.",
+          "x-intellij-html-description": "\u003cp\u003eServe the metrics over HTTPS. Without this section the node uses plain HTTP.\u003c/p\u003e\n\n\u003cp\u003eThe machine CA signs the certificate of the node, and its only name is \u003ccode\u003emetricsd\u003c/code\u003e. Prometheus\nneeds the certificate of the machine CA in \u003ccode\u003eca_file\u003c/code\u003e, and \u003ccode\u003eserver_name: metricsd\u003c/code\u003e.\u003c/p\u003e\n"
         }
       },
       "additionalProperties": false,
@@ -8394,6 +8401,20 @@
         "kind"
       ],
       "description": "NodeMetricsConfig is a node metrics config document.\\nNodeMetricsConfig makes the node serve its operating system metrics to Prometheus.\\n\\nThe metrics are available at `/metrics` under the names that node-exporter uses, so that existing\\ndashboards and alerts keep working. They cover CPU, memory, pressure, disks, filesystems, network,\\nclock and the state of the services.\\n\\nWithout this document the node does not serve them.\\n"
+    },
+    "runtime.NodeMetricsTLSConfig": {
+      "properties": {
+        "clientCA": {
+          "type": "string",
+          "title": "clientCA",
+          "description": "The CA certificates of the clients, PEM encoded. Only clients with a certificate from one of\nthem can read the metrics. Without it, clients need no certificate.\n\nUse a separate CA, not the machine CA: a client certificate from the machine CA can also open\nthe API of the node.\n",
+          "markdownDescription": "The CA certificates of the clients, PEM encoded. Only clients with a certificate from one of\nthem can read the metrics. Without it, clients need no certificate.\n\nUse a separate CA, not the machine CA: a client certificate from the machine CA can also open\nthe API of the node.",
+          "x-intellij-html-description": "\u003cp\u003eThe CA certificates of the clients, PEM encoded. Only clients with a certificate from one of\nthem can read the metrics. Without it, clients need no certificate.\u003c/p\u003e\n\n\u003cp\u003eUse a separate CA, not the machine CA: a client certificate from the machine CA can also open\nthe API of the node.\u003c/p\u003e\n"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "NodeMetricsTLSConfig describes how the node serves its metrics over HTTPS."
     },
     "runtime.OOMV1Alpha1": {
       "properties": {

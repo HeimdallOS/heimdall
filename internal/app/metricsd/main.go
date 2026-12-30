@@ -5,6 +5,7 @@ package metricsd
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -46,8 +48,10 @@ func Main() {
 }
 
 type arguments struct {
-	listen  []netip.AddrPort
-	allowed []netip.Prefix
+	listen   []netip.AddrPort
+	allowed  []netip.Prefix
+	tls      bool
+	clientCA bool
 }
 
 func parseArguments(args []string) (arguments, error) {
@@ -68,6 +72,9 @@ func parseArguments(args []string) (arguments, error) {
 		return err //nolint:wrapcheck // as above
 	})
 
+	flags.BoolVar(&result.tls, "tls", false, "serve HTTPS with the certificate from machined")
+	flags.BoolVar(&result.clientCA, "client-ca", false, "ask clients for a certificate from the CA that machined provides")
+
 	if err := flags.Parse(args); err != nil {
 		return arguments{}, fmt.Errorf("reading the arguments: %w", err)
 	}
@@ -76,7 +83,27 @@ func parseArguments(args []string) (arguments, error) {
 		return arguments{}, errors.New("metricsd needs at least one --listen and one --allow")
 	}
 
+	if result.clientCA && !result.tls {
+		return arguments{}, errors.New("--client-ca needs --tls")
+	}
+
 	return result, nil
+}
+
+// tlsConfig returns nil if the arguments do not ask for TLS.
+func (a arguments) tlsConfig() (*tls.Config, error) {
+	if !a.tls {
+		return nil, nil
+	}
+
+	file := func(name string) string { return filepath.Join(constants.MetricsdRuntimePath, name) }
+
+	clientCA := ""
+	if a.clientCA {
+		clientCA = file(constants.MetricsdClientCAFilename)
+	}
+
+	return NewTLSConfig(file(constants.MetricsdCertFilename), file(constants.MetricsdKeyFilename), clientCA)
 }
 
 func run(commandLine []string, logger *zap.Logger) error {
@@ -116,6 +143,11 @@ func run(commandLine []string, logger *zap.Logger) error {
 		return fmt.Errorf("registering the metrics: %w", err)
 	}
 
+	tlsConfig, err := args.tlsConfig()
+	if err != nil {
+		return err
+	}
+
 	listeners := make([]net.Listener, 0, len(args.listen))
 
 	for _, address := range args.listen {
@@ -127,7 +159,7 @@ func run(commandLine []string, logger *zap.Logger) error {
 		listeners = append(listeners, listener)
 	}
 
-	return NewServer(registry, args.allowed, logger).Run(ctx, listeners...)
+	return NewServer(registry, args.allowed, tlsConfig, logger).Run(ctx, listeners...)
 }
 
 // machinedServices lists the services with the reader role, the only one machined lets metricsd use.
