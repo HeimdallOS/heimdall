@@ -63,8 +63,8 @@ func (n *NodeAPI) Volumes(runtime.Runtime) []string {
 
 // Runner implements the Service interface.
 //
-// It runs as root without capabilities: the etcd quorum check before a reset reads the client
-// certificate of the local etcd member, which only root may read (HeimdallOS/heimdall#191).
+// It runs as root without capabilities: an upgrade pulls the installer image through the socket of
+// the system containerd, which only root may open (HeimdallOS/heimdall#191).
 func (n *NodeAPI) Runner(r runtime.Runtime) (runner.Runner, error) {
 	return restart.New(
 		process.NewRunner(

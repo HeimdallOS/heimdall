@@ -11,6 +11,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
@@ -22,6 +23,7 @@ import (
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	etcdres "github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 	"github.com/siderolabs/talos/pkg/machinery/role"
 )
 
@@ -114,12 +116,18 @@ func (m *machinedSocket) EtcdMembers(ctx context.Context) ([]*machineapi.EtcdMem
 // EtcdMemberStatus asks the etcd member at the client URL for its status and returns an error
 // when it does not answer or reports errors.
 //
-// The machine API reports the status of the local member only, so this asks etcd directly with
-// the client certificate of the local member, which is why nodeapi runs as root for now.
+// The machine API reports the status of the local member only, so this asks etcd directly, with
+// the client credentials machined keeps in its state. The same credentials on disk belong to the
+// etcd user, and nodeapi has no capability that lets root read them.
 func (m *machinedSocket) EtcdMemberStatus(ctx context.Context, clientURL string) error {
-	etcdClient, err := etcd.NewLocalClient(ctx)
+	clientSpec, err := safe.StateGetByID[*etcdres.ClientSpec](ctx, m.state, etcdres.ClientSpecID)
 	if err != nil {
-		return fmt.Errorf("connecting to the local etcd member: %w", err)
+		return fmt.Errorf("reading the etcd client credentials: %w", err)
+	}
+
+	etcdClient, err := etcd.NewClientFromSpec(ctx, clientSpec.TypedSpec(), []string{clientURL})
+	if err != nil {
+		return fmt.Errorf("creating a client for the etcd member at %s: %w", clientURL, err)
 	}
 
 	defer etcdClient.Close() //nolint:errcheck
