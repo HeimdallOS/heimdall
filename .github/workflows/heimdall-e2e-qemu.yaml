@@ -24,6 +24,10 @@ name: e2e-qemu
           - qemu
           - discovery
         default: qemu
+      kubernetes:
+        description: "version of Kubernetes for the cluster, the default of the release if empty"
+        type: string
+        default: ""
   pull_request:
     types:
       - labeled
@@ -180,6 +184,7 @@ jobs:
           # Leave the node disks sparse. Preallocated, they take about 30 GB
           # of the runner disk at once, most of which the nodes never write.
           WITH_DISK_PREALLOCATE: "false"
+          KUBERNETES_VERSION: ${{ inputs.kubernetes }}
           # A node booted by SeaBIOS does not start from a UKI, so the UKI
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.
