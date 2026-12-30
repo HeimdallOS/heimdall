@@ -5,7 +5,6 @@ package collector
 
 import (
 	"fmt"
-	"strconv"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -17,12 +16,12 @@ func (c *Collector) collectFileDescriptors(e emitter) error {
 			return fmt.Errorf("%d fields instead of 3", len(fields))
 		}
 
-		allocated, err := strconv.ParseFloat(fields[0], 64)
+		allocated, err := parseNumber(fields[0])
 		if err != nil {
 			return err
 		}
 
-		maximum, err := strconv.ParseFloat(fields[2], 64)
+		maximum, err := parseNumber(fields[2])
 		if err != nil {
 			return err
 		}
@@ -38,7 +37,7 @@ func collectUname(e emitter) error {
 	var u unix.Utsname
 
 	if err := unix.Uname(&u); err != nil {
-		return err
+		return fmt.Errorf("reading the kernel version: %w", err)
 	}
 
 	e.gauge("uname_info", "Kernel and host name of the node. The value is always 1.", 1,
@@ -69,7 +68,7 @@ func collectClock(e emitter) error {
 
 	state, err := unix.Adjtimex(&t)
 	if err != nil {
-		return err
+		return fmt.Errorf("reading the state of the clock: %w", err)
 	}
 
 	const (

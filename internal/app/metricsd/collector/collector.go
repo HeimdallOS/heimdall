@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -20,20 +21,18 @@ import (
 	"github.com/prometheus/procfs/blockdevice"
 	"github.com/prometheus/procfs/sysfs"
 	"go.uber.org/zap"
+	"golang.org/x/sys/unix"
 )
-
-const namespace = "node_"
 
 // Collector is a prometheus.Collector for the metrics of the node.
 //
-// A source that fails is logged and reported in node_scrape_collector_success. It does not
-// affect the other sources.
+// A source that fails is reported in node_scrape_collector_success and does not affect the other
+// sources. The log says when it starts and stops failing.
 type Collector struct {
 	logger  *zap.Logger
 	sources []source
 
 	procPath string
-	sysPath  string
 
 	proc  procfs.FS
 	sys   sysfs.FS
@@ -41,57 +40,83 @@ type Collector struct {
 
 	cpuMu    sync.Mutex
 	cpuTimes map[int64]cpuTimes
+
+	statfs        func(path string, stat *unix.Statfs_t) error
+	statfsTimeout time.Duration
+	statfsMu      sync.Mutex
+	statfsStuck   map[string]struct{}
+
+	services ServiceLister
+}
+
+// Options are the sources of the metrics.
+type Options struct {
+	// ProcPath and SysPath are the mounts of procfs and sysfs.
+	ProcPath string
+	SysPath  string
+	// Services lists the services of the node.
+	Services ServiceLister
 }
 
 type source struct {
 	name    string
 	collect func(emitter) error
+	// failing is set while the source fails, so that only changes are logged: a source can fail for
+	// as long as the node runs, and a client decides how often it scrapes
+	failing *atomic.Bool
 }
 
-// New creates a Collector that reads the given mounts of procfs and sysfs.
-func New(procPath, sysPath string, logger *zap.Logger) (*Collector, error) {
-	proc, err := procfs.NewFS(procPath)
+// New creates a Collector.
+func New(opts Options, logger *zap.Logger) (*Collector, error) {
+	proc, err := procfs.NewFS(opts.ProcPath)
 	if err != nil {
 		return nil, fmt.Errorf("opening procfs: %w", err)
 	}
 
-	sys, err := sysfs.NewFS(sysPath)
+	sys, err := sysfs.NewFS(opts.SysPath)
 	if err != nil {
 		return nil, fmt.Errorf("opening sysfs: %w", err)
 	}
 
-	block, err := blockdevice.NewFS(procPath, sysPath)
+	block, err := blockdevice.NewFS(opts.ProcPath, opts.SysPath)
 	if err != nil {
 		return nil, fmt.Errorf("opening block devices: %w", err)
 	}
 
 	c := &Collector{
-		logger:   logger,
-		procPath: procPath,
-		sysPath:  sysPath,
-		proc:     proc,
-		sys:      sys,
-		block:    block,
-		cpuTimes: map[int64]cpuTimes{},
+		logger:        logger,
+		procPath:      opts.ProcPath,
+		proc:          proc,
+		sys:           sys,
+		block:         block,
+		cpuTimes:      map[int64]cpuTimes{},
+		statfs:        unix.Statfs,
+		statfsTimeout: statfsTimeout,
+		statfsStuck:   map[string]struct{}{},
+		services:      opts.Services,
 	}
 
-	c.sources = []source{
-		{"conntrack", c.collectConntrack},
-		{"cpu", c.collectCPU},
-		{"diskstats", c.collectDisks},
-		{"filefd", c.collectFileDescriptors},
-		{"loadavg", c.collectLoad},
-		{"meminfo", c.collectMemory},
-		{"netclass", c.collectInterfaces},
-		{"netdev", c.collectTraffic},
-		{"netstat", c.collectProtocols},
-		{"pressure", c.collectPressure},
-		{"sockstat", c.collectSockets},
-		{"stat", c.collectKernel},
-		{"time", collectTime},
-		{"timex", collectClock},
-		{"uname", collectUname},
-		{"vmstat", c.collectVM},
+	for name, collect := range map[string]func(emitter) error{
+		"conntrack":  c.collectConntrack,
+		"cpu":        c.collectCPU,
+		"diskstats":  c.collectDisks,
+		"filefd":     c.collectFileDescriptors,
+		"filesystem": c.collectFilesystems,
+		"loadavg":    c.collectLoad,
+		"meminfo":    c.collectMemory,
+		"netclass":   c.collectInterfaces,
+		"netdev":     c.collectTraffic,
+		"netstat":    c.collectProtocols,
+		"pressure":   c.collectPressure,
+		"sockstat":   c.collectSockets,
+		"stat":       c.collectKernel,
+		"systemd":    c.collectServices,
+		"time":       collectTime,
+		"timex":      collectClock,
+		"uname":      collectUname,
+		"vmstat":     c.collectVM,
+	} {
+		c.sources = append(c.sources, source{name: name, collect: collect, failing: new(atomic.Bool)})
 	}
 
 	return c, nil
@@ -105,16 +130,21 @@ func (c *Collector) Describe(chan<- *prometheus.Desc) {}
 
 // Collect implements prometheus.Collector.
 func (c *Collector) Collect(ch chan<- prometheus.Metric) {
-	e := emitter{ch}
+	e := emitter{ch: ch, namespace: "node_"}
 
 	for _, s := range c.sources {
 		start := time.Now()
 		success := 1.0
 
-		if err := s.collect(e); err != nil {
-			c.logger.Warn("failed to collect metrics", zap.String("collector", s.name), zap.Error(err))
-
+		err := s.collect(e)
+		if err != nil {
 			success = 0
+		}
+
+		if wasFailing := s.failing.Swap(err != nil); err != nil && !wasFailing {
+			c.logger.Warn("failed to collect metrics", zap.String("collector", s.name), zap.Error(err))
+		} else if err == nil && wasFailing {
+			c.logger.Info("collecting metrics again", zap.String("collector", s.name))
 		}
 
 		e.gauge("scrape_collector_duration_seconds", "Time the collector took.", time.Since(start).Seconds(), "collector", s.name)
@@ -128,7 +158,8 @@ func (c *Collector) procFile(name string) string {
 
 // emitter sends metrics. The labels alternate between names and values.
 type emitter struct {
-	ch chan<- prometheus.Metric
+	ch        chan<- prometheus.Metric
+	namespace string
 }
 
 func (e emitter) counter(name, help string, value float64, labels ...string) {
@@ -153,7 +184,7 @@ func (e emitter) send(valueType prometheus.ValueType, name, help string, value f
 		values = append(values, strings.ToValidUTF8(labels[i+1], "\uFFFD"))
 	}
 
-	desc := prometheus.NewDesc(namespace+name, help, names, nil)
+	desc := prometheus.NewDesc(e.namespace+name, help, names, nil)
 
 	metric, err := prometheus.NewConstMetric(desc, valueType, value, values...)
 	if err != nil {

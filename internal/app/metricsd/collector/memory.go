@@ -67,7 +67,7 @@ func (c *Collector) collectPressure(e emitter) error {
 		case errors.Is(err, fs.ErrNotExist), errors.Is(err, unix.EOPNOTSUPP): // not built into the kernel, or switched off
 			continue
 		case err != nil:
-			return err
+			return fmt.Errorf("reading the pressure of %s: %w", resource, err)
 		}
 
 		const microseconds = 1e6
@@ -89,7 +89,7 @@ func (c *Collector) collectPressure(e emitter) error {
 func eachLine(path string, f func(fields []string) error) error {
 	file, err := os.Open(path)
 	if err != nil {
-		return err
+		return fmt.Errorf("opening a file of the kernel: %w", err)
 	}
 
 	defer file.Close() //nolint:errcheck
@@ -107,7 +107,11 @@ func eachLine(path string, f func(fields []string) error) error {
 		}
 	}
 
-	return scanner.Err()
+	if err = scanner.Err(); err != nil {
+		return fmt.Errorf("reading %s: %w", path, err)
+	}
+
+	return nil
 }
 
 // fieldValue returns the number in the second field.
@@ -116,5 +120,14 @@ func fieldValue(fields []string) (float64, error) {
 		return 0, fmt.Errorf("no value for %q", fields[0])
 	}
 
-	return strconv.ParseFloat(fields[1], 64)
+	return parseNumber(fields[1])
+}
+
+func parseNumber(s string) (float64, error) {
+	number, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0, fmt.Errorf("parsing a number: %w", err)
+	}
+
+	return number, nil
 }

@@ -11,7 +11,6 @@ import (
 	"net"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/prometheus/procfs"
@@ -21,7 +20,7 @@ import (
 func (c *Collector) collectTraffic(e emitter) error {
 	devices, err := c.proc.NetDev()
 	if err != nil {
-		return err
+		return fmt.Errorf("reading the traffic of the interfaces: %w", err)
 	}
 
 	for _, d := range devices {
@@ -56,7 +55,7 @@ func (c *Collector) collectTraffic(e emitter) error {
 func (c *Collector) collectInterfaces(e emitter) error {
 	devices, err := c.sys.NetClassDevices()
 	if err != nil {
-		return err
+		return fmt.Errorf("listing the interfaces: %w", err)
 	}
 
 	for _, device := range devices {
@@ -66,7 +65,7 @@ func (c *Collector) collectInterfaces(e emitter) error {
 		case errors.Is(err, fs.ErrNotExist): // removed since the directory was listed, as with the interface of a pod
 			continue
 		case err != nil:
-			return err
+			return fmt.Errorf("reading the interface %s: %w", device, err)
 		}
 
 		emitInterface(e, iface)
@@ -150,7 +149,7 @@ func (c *Collector) collectProtocols(e emitter) error {
 			return nil
 		}
 
-		number, err := strconv.ParseFloat(value, 64)
+		number, err := parseNumber(value)
 		if err != nil {
 			return err
 		}
@@ -189,7 +188,7 @@ func (c *Collector) collectProtocols(e emitter) error {
 func eachProtocolField(path string, f func(protocol, field, value string) error) error {
 	file, err := os.Open(path)
 	if err != nil {
-		return err
+		return fmt.Errorf("opening a file of the kernel: %w", err)
 	}
 
 	defer file.Close() //nolint:errcheck
@@ -216,13 +215,17 @@ func eachProtocolField(path string, f func(protocol, field, value string) error)
 		}
 	}
 
-	return scanner.Err()
+	if err = scanner.Err(); err != nil {
+		return fmt.Errorf("reading %s: %w", path, err)
+	}
+
+	return nil
 }
 
 func (c *Collector) collectSockets(e emitter) error {
 	v4, err := c.proc.NetSockstat()
 	if err != nil {
-		return err
+		return fmt.Errorf("reading the IPv4 sockets: %w", err)
 	}
 
 	if v4.Used != nil {
@@ -237,7 +240,7 @@ func (c *Collector) collectSockets(e emitter) error {
 	case errors.Is(err, fs.ErrNotExist): // IPv6 is switched off
 		return nil
 	case err != nil:
-		return err
+		return fmt.Errorf("reading the IPv6 sockets: %w", err)
 	}
 
 	emitSockets(e, v6)
@@ -279,7 +282,7 @@ func (c *Collector) collectConntrack(e emitter) error {
 		{"nf_conntrack_max", "nf_conntrack_entries_limit", "Size of the connection tracking table."},
 	} {
 		err := eachLine(c.procFile("sys/net/netfilter/"+m.file), func(fields []string) error {
-			value, err := strconv.ParseFloat(fields[0], 64)
+			value, err := parseNumber(fields[0])
 			if err != nil {
 				return err
 			}
@@ -303,7 +306,7 @@ func (c *Collector) collectConntrack(e emitter) error {
 	case errors.Is(err, fs.ErrNotExist): // the kernel is built without this file
 		return nil
 	case err != nil:
-		return err
+		return fmt.Errorf("reading the connection tracking statistics: %w", err)
 	}
 
 	var total procfs.ConntrackStatEntry

@@ -3,7 +3,10 @@
 
 package collector
 
-import "regexp"
+import (
+	"fmt"
+	"regexp"
+)
 
 // ignoredDisks are partitions, and devices without a disk behind them.
 var ignoredDisks = regexp.MustCompile(`^(z?ram|loop|fd|(h|s|v|xv)d[a-z]|nvme\d+n\d+p)\d+$`)
@@ -11,7 +14,7 @@ var ignoredDisks = regexp.MustCompile(`^(z?ram|loop|fd|(h|s|v|xv)d[a-z]|nvme\d+n
 func (c *Collector) collectDisks(e emitter) error {
 	disks, err := c.block.ProcDiskstats()
 	if err != nil {
-		return err
+		return fmt.Errorf("reading the disk statistics: %w", err)
 	}
 
 	const (

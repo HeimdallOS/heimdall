@@ -26,7 +26,11 @@ func startServer(t *testing.T, listen string, allowed ...string) string {
 
 	logger := zaptest.NewLogger(t)
 
-	c, err := collector.New("collector/testdata/proc", "collector/testdata/sys", logger)
+	c, err := collector.New(collector.Options{
+		ProcPath: "collector/testdata/proc",
+		SysPath:  "collector/testdata/sys",
+		Services: func(context.Context) ([]collector.Service, error) { return nil, nil },
+	}, logger)
 	require.NoError(t, err)
 
 	registry := prometheus.NewRegistry()
@@ -66,7 +70,7 @@ func startServer(t *testing.T, listen string, allowed ...string) string {
 func get(t *testing.T, url string) (int, string, error) {
 	t.Helper()
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
 	require.NoError(t, err)
 
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}

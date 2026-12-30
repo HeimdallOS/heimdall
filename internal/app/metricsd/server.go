@@ -53,7 +53,7 @@ func NewServer(gatherer prometheus.Gatherer, allowed []netip.Prefix, logger *zap
 func (s *Server) Run(ctx context.Context, listeners ...net.Listener) error {
 	errorLog, err := zap.NewStdLogAt(s.logger, zap.WarnLevel)
 	if err != nil {
-		return err
+		return fmt.Errorf("creating the error log: %w", err)
 	}
 
 	mux := http.NewServeMux()
@@ -101,7 +101,7 @@ func (s *Server) Run(ctx context.Context, listeners ...net.Listener) error {
 		return nil
 	})
 
-	return eg.Wait()
+	return eg.Wait() //nolint:wrapcheck // the functions above wrap their errors
 }
 
 func (s *Server) isAllowed(addr net.Addr) bool {
@@ -129,7 +129,7 @@ func (l *filteredListener) Accept() (net.Conn, error) {
 	for {
 		conn, err := l.Listener.Accept()
 		if err != nil {
-			return nil, err
+			return nil, err //nolint:wrapcheck // http.Server looks for a net.Error to retry after a temporary one
 		}
 
 		if l.server.isAllowed(conn.RemoteAddr()) {

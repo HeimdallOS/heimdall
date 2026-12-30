@@ -1,0 +1,13 @@
+22 1 0:20 / / ro,relatime shared:1 - overlay overlay rw,lowerdir=/a:/b
+23 22 0:5 / /dev rw,nosuid shared:2 - devtmpfs devtmpfs rw,size=1997564k
+24 22 0:21 / /proc rw,nosuid shared:3 - proc proc rw
+25 22 0:24 / /run rw,nosuid,nodev shared:4 - tmpfs tmpfs rw,size=803032k
+26 25 0:44 / /run/containerd/io.containerd.grpc.v1.cri/sandboxes/abc/shm rw,nosuid shared:5 - tmpfs shm rw,size=65536k
+27 22 254:4 / /system/state rw,nosuid shared:6 - xfs /dev/vda4 rw,attr2
+28 22 254:5 / /var rw,nosuid shared:7 - xfs /dev/vda5 rw,attr2,prjquota
+29 28 254:5 /lib/etcd /var/lib/etcd rw,nosuid shared:7 - xfs /dev/vda5 rw,attr2,prjquota
+30 28 254:16 / /var/mnt/my\040disk ro,nosuid shared:8 - ext4 /dev/vdb ro
+31 28 254:32 / /var/mnt/broken rw,nosuid shared:9 - xfs /dev/vdc rw,attr2
+32 28 0:60 / /var/mnt/share rw shared:10 - nfs4 192.0.2.10:/export rw,vers=4.2
+33 28 254:48 / /var/lib/kubelet/pods/abc/volumes/pvc rw shared:11 - ext4 /dev/vdd rw
+34 28 254:5 / /var rw,nosuid shared:7 - xfs /dev/vda5 rw,attr2,prjquota

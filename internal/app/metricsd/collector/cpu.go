@@ -5,6 +5,7 @@ package collector
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"strconv"
 
@@ -27,7 +28,7 @@ const (
 func (c *Collector) collectCPU(e emitter) error {
 	stat, err := c.proc.Stat()
 	if err != nil {
-		return err
+		return fmt.Errorf("reading the kernel statistics: %w", err)
 	}
 
 	for cpu, times := range c.monotonicCPUTimes(stat.CPU) {
@@ -75,7 +76,7 @@ func (c *Collector) monotonicCPUTimes(stats map[int64]procfs.CPUStat) map[int64]
 func (c *Collector) collectOnlineCPUs(e emitter) error {
 	cpus, err := c.sys.CPUs()
 	if err != nil {
-		return err
+		return fmt.Errorf("listing the CPUs: %w", err)
 	}
 
 	for _, cpu := range cpus {
@@ -85,7 +86,7 @@ func (c *Collector) collectOnlineCPUs(e emitter) error {
 		case errors.Is(err, fs.ErrNotExist): // the CPU can't be switched off
 			continue
 		case err != nil:
-			return err
+			return fmt.Errorf("reading the state of CPU %s: %w", cpu.Number(), err)
 		}
 
 		value := 0.0
@@ -102,7 +103,7 @@ func (c *Collector) collectOnlineCPUs(e emitter) error {
 func (c *Collector) collectLoad(e emitter) error {
 	load, err := c.proc.LoadAvg()
 	if err != nil {
-		return err
+		return fmt.Errorf("reading the load average: %w", err)
 	}
 
 	e.gauge("load1", "Load average over 1 minute.", load.Load1)
@@ -115,7 +116,7 @@ func (c *Collector) collectLoad(e emitter) error {
 func (c *Collector) collectKernel(e emitter) error {
 	stat, err := c.proc.Stat()
 	if err != nil {
-		return err
+		return fmt.Errorf("reading the kernel statistics: %w", err)
 	}
 
 	e.gauge("boot_time_seconds", "Time when the node booted, in Unix time.", float64(stat.BootTime))

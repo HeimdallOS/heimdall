@@ -4,19 +4,25 @@
 package collector_test
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
+	"github.com/siderolabs/gen/xslices"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest"
+	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/siderolabs/talos/internal/app/metricsd/collector"
 )
@@ -47,14 +53,31 @@ var newFields = []string{
 	"node_memory_SecPageTables_bytes",
 }
 
+// otherTests are the metrics that this file does not compare with node-exporter: filesystem sizes come
+// from system calls, and services from machined.
+var otherTests = []string{
+	"heimdall_service_",
+	"node_filesystem_",
+	"node_systemd_",
+}
+
 func hasPrefix(name string, prefixes []string) bool {
 	return slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(name, prefix) })
+}
+
+func listServices(context.Context) ([]collector.Service, error) {
+	return []collector.Service{
+		{ID: "etcd", State: "Running", Healthy: new(false)},
+		{ID: "kubelet", State: "Running", Healthy: new(true)},
+		{ID: "ext-example", State: "Failed"},
+		{ID: "trustd", State: "Waiting"},
+	}, nil
 }
 
 func gather(t *testing.T, procPath, sysPath string) map[string]*dto.MetricFamily {
 	t.Helper()
 
-	c, err := collector.New(procPath, sysPath, zaptest.NewLogger(t))
+	c, err := collector.New(collector.Options{ProcPath: procPath, SysPath: sysPath, Services: listServices}, zaptest.NewLogger(t))
 	require.NoError(t, err)
 
 	registry := prometheus.NewPedanticRegistry()
@@ -139,13 +162,18 @@ func TestSameAsNodeExporter(t *testing.T) {
 			continue
 		}
 
-		assert.InDeltaMapValues(t, series(want), series(got), 1e-6, name)
+		wantSeries, gotSeries := series(want), series(got)
+
+		delete(gotSeries, "collector=filesystem")
+		delete(gotSeries, "collector=systemd")
+
+		assert.InDeltaMapValues(t, wantSeries, gotSeries, 1e-6, name)
 	}
 
 	var additional []string
 
 	for name := range actual {
-		if _, ok := expected[name]; !ok {
+		if _, ok := expected[name]; !ok && !hasPrefix(name, otherTests) {
 			additional = append(additional, name)
 		}
 	}
@@ -176,6 +204,33 @@ func TestMissingFiles(t *testing.T) {
 	assert.InDelta(t, 1, success["collector=conntrack"], 0)
 }
 
+func TestServices(t *testing.T) {
+	actual := gather(t, "testdata/proc", "testdata/sys")
+
+	active := map[string]string{}
+
+	for labels, value := range series(actual["node_systemd_unit_state"]) {
+		if value == 1 {
+			name, state, _ := strings.Cut(labels, ",")
+			active[name] = state
+		}
+	}
+
+	assert.Equal(t, map[string]string{
+		"name=etcd.service":        "state=active,type=simple",
+		"name=ext-example.service": "state=failed,type=simple",
+		"name=kubelet.service":     "state=active,type=simple",
+		"name=trustd.service":      "state=activating,type=simple",
+	}, active)
+
+	assert.Len(t, actual["node_systemd_unit_state"].GetMetric(), 4*5)
+
+	assert.Equal(t, map[string]float64{
+		"name=etcd.service":    0,
+		"name=kubelet.service": 1,
+	}, series(actual["heimdall_service_healthy"]))
+}
+
 // TestThisSystem reads the files of the system that runs the test.
 func TestThisSystem(t *testing.T) {
 	actual := gather(t, "/proc", "/sys")
@@ -183,4 +238,37 @@ func TestThisSystem(t *testing.T) {
 	for name, value := range series(actual["node_scrape_collector_success"]) {
 		assert.InDelta(t, 1, value, 0, name)
 	}
+}
+
+// TestFailureLog checks that a source that keeps failing does not fill the log.
+func TestFailureLog(t *testing.T) {
+	core, logs := observer.New(zap.InfoLevel)
+
+	var down atomic.Bool
+
+	c, err := collector.New(collector.Options{
+		ProcPath: "testdata/proc",
+		SysPath:  "testdata/sys",
+		Services: func(context.Context) ([]collector.Service, error) {
+			if down.Load() {
+				return nil, errors.New("machined does not answer")
+			}
+
+			return nil, nil
+		},
+	}, zap.New(core))
+	require.NoError(t, err)
+
+	registry := prometheus.NewRegistry()
+	require.NoError(t, registry.Register(c))
+
+	for _, state := range []bool{false, true, true, true, false, false} {
+		down.Store(state)
+
+		_, err = registry.Gather()
+		require.NoError(t, err)
+	}
+
+	messages := xslices.Map(logs.FilterField(zap.String("collector", "systemd")).All(), func(entry observer.LoggedEntry) string { return entry.Message })
+	assert.Equal(t, []string{"failed to collect metrics", "collecting metrics again"}, messages)
 }
