@@ -22,6 +22,9 @@ func Udev() string { return labels.Udev.String() }
 // Dashboard returns the label of the dashboard.
 func Dashboard() string { return labels.Dashboard.String() }
 
+// NodeAPI returns the label of nodeapi, the server of the node.heimdallos.dev API group.
+func NodeAPI() string { return labels.NodeAPI.String() }
+
 // SysContainerd returns the label of the system containerd.
 func SysContainerd() string { return labels.SysContainerd.String() }
 

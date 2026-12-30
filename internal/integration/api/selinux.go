@@ -310,6 +310,11 @@ func (suite *SELinuxSuite) TestProcessLabels() {
 						suite.getLabel(nodeCtx, p.Pid),
 						selabel.Dashboard(),
 					)
+				case "nodeapi":
+					suite.Require().Contains(
+						suite.getLabel(nodeCtx, p.Pid),
+						selabel.NodeAPI(),
+					)
 				case "containerd":
 					if strings.Contains(p.Args, "/system/run/containerd") {
 						suite.Require().Contains(

@@ -17,6 +17,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/restart"
 	"github.com/siderolabs/talos/internal/app/nodeapi"
 	"github.com/siderolabs/talos/internal/pkg/capability"
+	"github.com/siderolabs/talos/internal/pkg/selinux/selabel"
 	"github.com/siderolabs/talos/pkg/conditions"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 )
@@ -76,6 +77,7 @@ func (n *NodeAPI) Runner(r runtime.Runtime) (runner.Runner, error) {
 			runner.WithEnv([]string{constants.EnvNodeAPIGomemlimit()}),
 			runner.WithOOMScoreAdj(-400),
 			runner.WithDroppedCapabilities(capability.AllCapabilitiesSetLowercase()),
+			runner.WithSelinuxLabel(selabel.NodeAPI()),
 			runner.WithCgroupPath(constants.CgroupNodeAPI),
 		),
 		restart.WithType(restart.Forever),

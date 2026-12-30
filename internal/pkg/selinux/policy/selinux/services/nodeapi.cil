@@ -1,0 +1,15 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright The HeimdallOS Authors.
+
+; nodeapi, the server of the node.heimdallos.dev API group. It faces the network, so it gets
+; access to the two sockets below and to nothing else that a host service does not have already.
+(type nodeapi_t)
+(call service_p (nodeapi_t init_exec_t))
+
+; Talk to machined: the COSI state and the machine API
+(allow nodeapi_t machine_socket_t (sock_file (write)))
+(allow nodeapi_t init_t (unix_stream_socket (connectto)))
+
+; Pull the installer image before an upgrade
+(allow nodeapi_t sys_containerd_socket_t (sock_file (write)))
+(allow nodeapi_t sys_containerd_t (unix_stream_socket (connectto)))

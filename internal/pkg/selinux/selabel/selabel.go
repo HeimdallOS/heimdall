@@ -56,6 +56,8 @@ type LabelDirectory struct {
 	Udev Label `yaml:"udev"`
 	// Dashboard is the label of the dashboard.
 	Dashboard Label `yaml:"dashboard"`
+	// NodeAPI is the label of nodeapi, the server of the node.heimdallos.dev API group.
+	NodeAPI Label `yaml:"nodeapi"`
 	// SysContainerd is the label of the system containerd.
 	SysContainerd Label `yaml:"sys_containerd"`
 	// PodContainerd is the label of the CRI containerd.
@@ -206,6 +208,7 @@ var labels = LabelDirectory{
 	Sandboxd:               process("sandboxd_t"),
 	Udev:                   process("udev_t"),
 	Dashboard:              process("dashboard_t"),
+	NodeAPI:                process("nodeapi_t"),
 	SysContainerd:          process("sys_containerd_t"),
 	PodContainerd:          process("pod_containerd_t"),
 	Apid:                   process("apid_t"),
