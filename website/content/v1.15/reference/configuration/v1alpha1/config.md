@@ -200,6 +200,7 @@ externalCloudProvider:
         - https://raw.githubusercontent.com/kubernetes/cloud-provider-aws/v1.20.0-alpha.0/manifests/rbac.yaml
         - https://raw.githubusercontent.com/kubernetes/cloud-provider-aws/v1.20.0-alpha.0/manifests/aws-cloud-controller-manager-daemonset.yaml
 {{< /highlight >}}</details> | |
+|`orderedManifests` |bool |Apply bootstrap manifests in configuration order.<br>Apply extraManifests first, then inlineManifests, then external and inline manifest documents in document order.<br>Wait up to one minute for each CustomResourceDefinition to become established before applying the next object.<br>By default, bootstrap sorts namespaces and custom resource definitions first and does not wait.  | |
 |`adminKubeconfig` |<a href="#Config.cluster.adminKubeconfig">AdminKubeconfigConfig</a> |Settings for admin kubeconfig generation.<br>Certificate lifetime can be configured. <details><summary>Show example(s)</summary>{{< highlight yaml >}}
 adminKubeconfig:
     certLifetime: 1h0m0s # Admin kubeconfig certificate lifetime (default is 1 year).

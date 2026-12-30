@@ -210,6 +210,13 @@ func (ClusterConfig) Doc() *encoder.Doc {
 			{},
 			{},
 			{
+				Name:        "orderedManifests",
+				Type:        "bool",
+				Note:        "",
+				Description: "Apply bootstrap manifests in configuration order.\nApply extraManifests first, then inlineManifests, then external and inline manifest documents in document order.\nWait up to one minute for each CustomResourceDefinition to become established before applying the next object.\nBy default, bootstrap sorts namespaces and custom resource definitions first and does not wait.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Apply bootstrap manifests in configuration order." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
 				Name:        "adminKubeconfig",
 				Type:        "AdminKubeconfigConfig",
 				Note:        "",
@@ -223,7 +230,7 @@ func (ClusterConfig) Doc() *encoder.Doc {
 
 	doc.Fields[5].AddExample("Bootstrap token example (do not use in production!).", "wlzjyw.bei2zfylhs2by0wd")
 	doc.Fields[19].AddExample("", clusterExternalCloudProviderConfigExample())
-	doc.Fields[23].AddExample("", clusterAdminKubeconfigExample())
+	doc.Fields[24].AddExample("", clusterAdminKubeconfigExample())
 
 	return doc
 }

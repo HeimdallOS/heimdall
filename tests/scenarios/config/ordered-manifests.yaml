@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: config.ordered-manifests
+title: Bootstrap a custom resource immediately after its definition
+covers:
+  - config.v1alpha1.cluster.orderedManifests
+  - config.v1alpha1.cluster.inlineManifests
+  - controller.k8s.ControlPlaneExtraManifestsController
+  - controller.k8s.ExtraManifestController
+  - controller.k8s.ManifestApplyController
+level: L1
+topology: single
+attachable: false
+setup:
+  version: latest
+  controlplane-patches:
+    - |
+      cluster:
+        orderedManifests: true
+        inlineManifests:
+          - name: z-definition
+            contents: |
+              apiVersion: apiextensions.k8s.io/v1
+              kind: CustomResourceDefinition
+              metadata:
+                name: widgets.example.org
+              spec:
+                group: example.org
+                scope: Cluster
+                names:
+                  kind: Widget
+                  singular: widget
+                  plural: widgets
+                versions:
+                  - name: v1
+                    served: true
+                    storage: true
+                    schema:
+                      openAPIV3Schema:
+                        type: object
+          - name: a-widget
+            contents: |
+              apiVersion: example.org/v1
+              kind: Widget
+              metadata:
+                name: bootstrap
+steps:
+  - name: The API server has established the definition
+    do: kubectl
+    args: [wait, --for=condition=Established, crd/widgets.example.org, --timeout=60s]
+    timeout: 2m
+success:
+  - name: Bootstrap created the widget without a second apply
+    do: kubectl
+    args: [get, widgets.example.org, bootstrap, -o, name]
+    output-contains: [widget.example.org/bootstrap]
+    timeout: 1m
+duration: 20m
+schedule: [rc, stand]

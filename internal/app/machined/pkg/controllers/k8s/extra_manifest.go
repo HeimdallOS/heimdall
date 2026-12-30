@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/cosi-project/runtime/pkg/controller"
 	"github.com/cosi-project/runtime/pkg/resource"
@@ -112,6 +113,11 @@ func (ctrl *ExtraManifestController) Run(ctx context.Context, r controller.Runti
 
 			id, err = ctrl.process(ctx, r, logger, manifest)
 			if err != nil {
+				// A later manifest can depend on this download.
+				if strings.HasPrefix(manifest.Priority, orderedPriority) {
+					return fmt.Errorf("preparing manifest %q: %w", manifest.Name, err)
+				}
+
 				multiErr = multierror.Append(multiErr, err)
 			}
 

@@ -587,20 +587,15 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 					})
 				}
 
+				if ordered, enabled := orderedManifests(machineConfig.Container().Documents(), names); enabled {
+					spec.ExtraManifests = append(spec.ExtraManifests, ordered...)
+					*res.TypedSpec() = spec
+
+					return nil
+				}
+
 				for _, manifest := range cfgProvider.K8sExternalManifestConfigs() {
-					name := manifest.Name()
-
-					if name == manifest.URL() {
-						// the v1alpha1 extra manifests are named after their URL
-						name = names.fromURL(name)
-					}
-
-					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
-						Name:         name,
-						URL:          manifest.URL(),
-						Priority:     "99", // make sure extra manifests come last
-						ExtraHeaders: manifest.Headers(),
-					})
+					spec.ExtraManifests = append(spec.ExtraManifests, externalManifest(manifest, names))
 				}
 
 				for _, manifest := range cfgProvider.K8sInlineManifestConfigs() {
@@ -617,6 +612,21 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 			},
 		},
 	)
+}
+
+func externalManifest(manifest talosconfig.K8sExternalManifestConfig, names manifestNamer) k8s.ExtraManifest {
+	name := manifest.Name()
+	if name == manifest.URL() {
+		// the v1alpha1 extra manifests are named after their URL
+		name = names.fromURL(name)
+	}
+
+	return k8s.ExtraManifest{
+		Name:         name,
+		URL:          manifest.URL(),
+		Priority:     "99", // make sure extra manifests come last
+		ExtraHeaders: manifest.Headers(),
+	}
 }
 
 func convertVolumes(volumes []talosconfig.VolumeMount) []k8s.ExtraVolume {

@@ -223,15 +223,7 @@ func (ctrl *ManifestApplyController) applyManifests(
 	return nil
 }
 
-//nolint:gocyclo,cyclop
-func (ctrl *ManifestApplyController) apply(
-	ctx context.Context,
-	logger *zap.Logger,
-	mapper *restmapper.DeferredDiscoveryRESTMapper,
-	dyn dynamic.Interface,
-	manifests resource.List,
-	inv object.ObjMetadataSet,
-) (object.ObjMetadataSet, error) {
+func defaultObjects(manifests resource.List) []*unstructured.Unstructured {
 	// flatten list of objects to be applied
 	objects := xslices.FlatMap(manifests.Items, func(m resource.Resource) []*unstructured.Unstructured {
 		return k8sadapter.Manifest(m.(*k8s.Manifest)).Objects()
@@ -272,6 +264,18 @@ func (ctrl *ManifestApplyController) apply(
 		return false
 	})
 
+	return objects
+}
+
+//nolint:gocyclo,cyclop
+func (ctrl *ManifestApplyController) applyObjects(
+	ctx context.Context,
+	logger *zap.Logger,
+	mapper *restmapper.DeferredDiscoveryRESTMapper,
+	dyn dynamic.Interface,
+	objects []*unstructured.Unstructured,
+	inv object.ObjMetadataSet,
+) (object.ObjMetadataSet, error) {
 	var multiErr *multierror.Error
 
 	for _, obj := range objects {

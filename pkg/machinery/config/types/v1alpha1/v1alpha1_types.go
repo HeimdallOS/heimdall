@@ -360,6 +360,12 @@ type ClusterConfig struct {
 	// Deprecated: Use `KubeInlineManifestConfig` instead.
 	ClusterInlineManifests ClusterInlineManifests `yaml:"inlineManifests,omitempty" talos:"omitonlyifnil"`
 	//   description: |
+	//     Apply bootstrap manifests in configuration order.
+	//     Apply extraManifests first, then inlineManifests, then external and inline manifest documents in document order.
+	//     Wait up to one minute for each CustomResourceDefinition to become established before applying the next object.
+	//     By default, bootstrap sorts namespaces and custom resource definitions first and does not wait.
+	OrderedManifests *bool `yaml:"orderedManifests,omitempty"`
+	//   description: |
 	//     Settings for admin kubeconfig generation.
 	//     Certificate lifetime can be configured.
 	//   examples:

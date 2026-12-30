@@ -18,11 +18,12 @@ name: e2e-qemu
   workflow_dispatch:
     inputs:
       suite:
-        description: "qemu runs the short integration tests, discovery the in-cluster discovery test"
+        description: "Select the integration suite or bootstrap scenario"
         type: choice
         options:
           - qemu
           - discovery
+          - ordered-manifests
         default: qemu
   pull_request:
     types:
@@ -160,9 +161,35 @@ jobs:
         run: |
           docker buildx prune --builder "${BUILDER}" --force --keep-storage 10gb
           df -h /
+      # The scenarios workflow boots published images. This check needs the
+      # kernel, initramfs and installer built above from the branch under test.
+      - name: set up Go for the scenario runner
+        if: inputs.suite == 'ordered-manifests'
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: bootstrap a custom resource after its definition
+        if: inputs.suite == 'ordered-manifests'
+        run: |
+          hack/heimdall/install-scenario-tools.sh "${RUNNER_TEMP}/bin"
+          CGO_ENABLED=0 go build -o _out/scenario-runner ./tests/scenarios/runner/
+          mkdir -p "_out/${TAG}"
+          ln -s ../vmlinuz-amd64 ../initramfs-amd64.xz "_out/${TAG}/"
+          sudo env "PATH=${PATH}" HOME=/root _out/scenario-runner run \
+            -scenario tests/scenarios/config/ordered-manifests.yaml \
+            -talosctl "${PWD}/_out/talosctl-linux-amd64" \
+            -cni-bundle "${PWD}/_out/talosctl-cni-bundle-amd64.tar.gz" \
+            -artifacts "${PWD}/_out" -out "${PWD}/_out/scenarios" \
+            -registry "${CLUSTER_REGISTRY}" -installer "${CLUSTER_REGISTRY}/${USERNAME}/installer" \
+            -version-latest "${TAG}" -cidr 172.20.1.0/24 \
+            -cluster-name e2e-qemu -state /root/.talos/clusters \
+            -cpus 4 -memory-controlplane 6144 -commit "${GITHUB_SHA}" \
+            -run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
       - name: install the terminal recorder
         run: command -v asciinema >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema; }
       - name: boot a QEMU cluster and run the short integration tests
+        if: inputs.suite != 'ordered-manifests'
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
           SHORT_INTEGRATION_TEST: "yes"
@@ -198,6 +225,9 @@ jobs:
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/branding.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-upgrade.cast logs/ 2>/dev/null || true
+          if [[ -d _out/scenarios/config-ordered-manifests ]]; then
+            sudo cp _out/scenarios/config-ordered-manifests/{recording.cast,verdict.json,details.json} logs/ || true
+          fi
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
         if: always()

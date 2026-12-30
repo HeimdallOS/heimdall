@@ -434,6 +434,11 @@ func (in *ClusterConfig) DeepCopyInto(out *ClusterConfig) {
 		*out = make(ClusterInlineManifests, len(*in))
 		copy(*out, *in)
 	}
+	if in.OrderedManifests != nil {
+		in, out := &in.OrderedManifests, &out.OrderedManifests
+		*out = new(bool)
+		**out = **in
+	}
 	if in.AdminKubeconfigConfig != nil {
 		in, out := &in.AdminKubeconfigConfig, &out.AdminKubeconfigConfig
 		*out = new(AdminKubeconfigConfig)
