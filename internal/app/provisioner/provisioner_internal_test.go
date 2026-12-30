@@ -611,5 +611,6 @@ func TestSubnetOfTheSurroundingClusterIsRefused(t *testing.T) {
 func TestLastPart(t *testing.T) {
 	err := errors.New(`rpc error: code = Unavailable desc = "transport: Error while dialing: dial tcp 10.0.0.1:50000: connect: connection refused"`)
 	assert.Equal(t, "connection refused", lastPart(err))
+	assert.Equal(t, "bootstrap is not available yet", lastPart(errors.New("rpc error: code = FailedPrecondition desc = bootstrap is not available yet")))
 	assert.Equal(t, "plain", lastPart(errors.New("plain")))
 }

@@ -366,9 +366,15 @@ func (p *Provisioner) report(machines []Machine) {
 // lastPart is the end of an error's chain, "connection refused" for example. While a machine starts
 // this says enough, and the whole chain would look like a failure.
 func lastPart(err error) string {
-	text := strings.TrimSpace(err.Error())
+	text := err.Error()
+	text = text[strings.LastIndex(text, ": ")+1:]
 
-	return strings.Trim(text[strings.LastIndex(text, ": ")+1:], ` "`)
+	// An answer of a machine reads "code = Unavailable desc = ...".
+	if _, description, ok := strings.Cut(text, "desc = "); ok {
+		text = description
+	}
+
+	return strings.Trim(text, ` "`)
 }
 
 // addresses are what clients reach the cluster by.
