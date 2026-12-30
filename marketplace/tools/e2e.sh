@@ -466,12 +466,16 @@ volume() {
   inner create configmap marker --from-literal=kept=yes
   refused_upgrade "storageClass can't change" --set storageClass=other
   refused_upgrade "storageClass can't change" --set storageClass=
+  # The volume was made with the first size and stays as it is.
+  shown "helm upgrade demo ${chart} --namespace clusters --reuse-values --set diskSize=25Gi"
   before="$(outer get vmi demo-0 -o jsonpath='{.status.interfaces[0].ipAddress}')"
   replace demo-0
   wait_for 900 inner get configmap marker
   wait_for 600 nodes_ready 1
   say "the cluster is back; its address was ${before} and is $(outer get vmi demo-0 -o jsonpath='{.status.interfaces[0].ipAddress}')"
   wait_for 300 node_api demo-0
+  shown "kubectl -n clusters get pvc"
+  [ "$(outer get pvc demo-0 -o jsonpath='{.spec.resources.requests.storage}')" = 20Gi ] || fail "the size of the volume changed"
   run_pod
   uninstall
 }
