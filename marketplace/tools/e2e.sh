@@ -219,6 +219,19 @@ relay_is_private() {
 }
 visitor_done() { [ "$(outer get pod visitor -o jsonpath='{.status.phase}')" = Succeeded ]; }
 
+# The roles of a Cozystack tenant allow this way, and kubectl port-forward not.
+through_virtctl() {
+  local forwarder
+  fetch "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/virtctl-${KUBEVIRT_VERSION}-linux-amd64" bin/virtctl
+  chmod +x bin/virtctl
+  say "virtctl -n clusters port-forward vmi/demo-0 16443:6443"
+  virtctl --context kind-heimdallos --namespace clusters port-forward vmi/demo-0 16443:6443 >virtctl.log 2>&1 &
+  forwarder=$!
+  wait_for 60 kubectl --kubeconfig demo.conf --server https://127.0.0.1:16443 --request-timeout=5s get nodes
+  shown "kubectl --kubeconfig demo.conf --server https://127.0.0.1:16443 get nodes"
+  kill "${forwarder}"
+}
+
 one() {
   local boot kubeconfig
   record one one_tour
@@ -226,6 +239,7 @@ one() {
   client
   outer logs deployment/demo-provisioner
   relay_is_private
+  through_virtctl
   refused_upgrade "storageClass can't change" --set storageClass=standard
 
   say "a reboot from inside keeps the disk"
@@ -393,17 +407,20 @@ evictions() {
 
 # Two of three are gone: nothing brings etcd back, the node API still answers.
 lost_quorum() {
+  local left
   client
   shown "kubectl -n clusters delete vmi demo-0 demo-1"
   wait_for 900 logged "2 of 3 control plane machines lost their data"
   shown "kubectl -n clusters logs deployment/demo-provisioner | tail -n 12"
   shown "kubectl -n clusters get endpointslices -o custom-columns='SERVICE:.metadata.labels.kubernetes\.io/service-name,READY:.endpoints[*].conditions.ready'"
   ! inner get --raw /readyz || fail "the Kubernetes API answers without a quorum"
-  wait_for 120 node_api_answers
-  shown "talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 version"
+  # Without --nodes talosctl also asks the addresses of the two that are gone.
+  left="$(outer get vmi demo-2 -o jsonpath='{.status.interfaces[0].ipAddress}')"
+  wait_for 120 node_api_answers "${left}"
+  shown "talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 --nodes ${left} service etcd"
   ! logged "request to bootstrap etcd" || fail "the provisioner started a second etcd"
 }
-node_api_answers() { timeout 20 bin/talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 version; }
+node_api_answers() { timeout 20 bin/talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 --nodes "$1" version; }
 
 three() {
   order --set controlPlanes=3 --set memory=3Gi --set memoryRequest=1536Mi

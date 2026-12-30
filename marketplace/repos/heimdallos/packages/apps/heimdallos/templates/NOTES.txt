@@ -1,7 +1,11 @@
 {{- $ns := .Release.Namespace -}}
-{{ .Values.controlPlanes }} control plane and {{ .Values.workers }} worker machines install HeimdallOS now. This takes some minutes.
+{{- if .Release.IsInstall -}}
+Control plane machines: {{ .Values.controlPlanes }}, workers: {{ .Values.workers }}. They install HeimdallOS now, which takes some minutes.
 {{- if and .Values.external (not .Values.host) }}
 They start once the Service {{ .Release.Name }}-external has an address.
+{{- end }}
+{{- else -}}
+Control plane machines: {{ .Values.controlPlanes }}, workers: {{ .Values.workers }}. A machine that runs keeps its size until it is replaced.
 {{- end }}
 
 Wait for the kubeconfig:
