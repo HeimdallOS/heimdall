@@ -674,6 +674,15 @@ provision-tests: provision-tests-prepare
 		TALOSCTL=$(PWD)/$(ARTIFACTS)/$(TALOSCTL_DEFAULT_TARGET)-amd64 \
 		INTEGRATION_TEST=$(PWD)/$(ARTIFACTS)/$(INTEGRATION_TEST_PROVISION_DEFAULT_TARGET)-amd64
 
+# Upgrades a node with encrypted disks from the stable release and rolls it back.
+.PHONY: e2e-encrypted-upgrade
+e2e-encrypted-upgrade:
+	@TAG=$(TAG) \
+		TALOSCTL=$(PWD)/$(ARTIFACTS)/$(TALOSCTL_DEFAULT_TARGET)-amd64 \
+		INTEGRATION_TEST=$(PWD)/$(ARTIFACTS)/$(INTEGRATION_TEST_PROVISION_DEFAULT_TARGET)-amd64 \
+		ARTIFACTS=$(ARTIFACTS) \
+		hack/test/e2e-encrypted-upgrade.sh
+
 provision-tests-track-%:
 	@$(MAKE) hack-test-provision-tests \
 		TAG=$(TAG) \

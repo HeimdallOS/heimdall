@@ -20,7 +20,9 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config"
 	"github.com/siderolabs/talos/pkg/machinery/config/configpatcher"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	blockres "github.com/siderolabs/talos/pkg/machinery/resources/block"
 	"github.com/siderolabs/talos/pkg/machinery/resources/runtime"
+	"github.com/siderolabs/talos/pkg/provision"
 )
 
 type upgradeSpec struct {
@@ -137,6 +139,43 @@ func upgradeStableToCurrent() upgradeSpec {
 		WorkerNodes:       DefaultSettings.WorkerNodes,
 
 		WithEncryption: true,
+	}
+}
+
+// upgradeStableToCurrentEncryptedRollback upgrades a node with encrypted disks from the stable release
+// to the current version and rolls it back.
+//
+// The two versions may carry different builds of cryptsetup, so each of them has to open the volumes
+// the other one wrote.
+func upgradeStableToCurrentEncryptedRollback() upgradeSpec {
+	return upgradeSpec{
+		// we need to keep name short due to socket path length limit
+		ShortName: fmt.Sprintf("enc-rb-%s", DefaultSettings.CurrentVersion),
+
+		SourceKernelPath:     helpers.ArtifactPath(filepath.Join(trimVersion(stableRelease), constants.KernelAsset)),
+		SourceInitramfsPath:  helpers.ArtifactPath(filepath.Join(trimVersion(stableRelease), constants.InitramfsAsset)),
+		SourceInstallerImage: installerImageFor(stableRelease),
+		SourceVersion:        stableRelease,
+		SourceK8sVersion:     stableK8sVersion,
+
+		VersionContract: config.TalosVersion1_14.DisableEtcd().DisableKubernetes(),
+
+		TargetInstallerImage: fmt.Sprintf(
+			"%s/%s:%s",
+			DefaultSettings.TargetInstallImageRegistry,
+			images.DefaultInstallerImageName, //nolint:staticcheck // legacy is only used in tests
+			DefaultSettings.CurrentVersion,
+		),
+		TargetVersion:    DefaultSettings.CurrentVersion,
+		TargetK8sVersion: currentK8sVersion,
+
+		ControlplaneNodes: 1,
+		WorkerNodes:       0,
+
+		WithBios:       true,
+		WithEncryption: true,
+
+		TestRollback: true,
 	}
 }
 
@@ -415,6 +454,8 @@ func (suite *UpgradeSuite) TestRolling() {
 	// verify initial cluster version
 	suite.assertSameVersionCluster(client, suite.spec.SourceVersion)
 
+	encryptedVolumes := suite.encryptedVolumes(client)
+
 	if suite.spec.WithMDBootArray {
 		for _, node := range suite.Cluster.Info().Nodes {
 			// the node booted from the array, nothing wrote to a single copy of the ESP
@@ -461,6 +502,9 @@ func (suite *UpgradeSuite) TestRolling() {
 
 	// verify final cluster version
 	suite.assertSameVersionCluster(client, suite.spec.TargetVersion)
+
+	// the upgraded nodes opened the volumes they had, and did not create new ones
+	suite.Assert().Equal(encryptedVolumes, suite.encryptedVolumes(client))
 
 	// verify enforcing state
 	for _, node := range suite.Cluster.Info().Nodes {
@@ -528,13 +572,52 @@ func (suite *UpgradeSuite) TestRolling() {
 	}
 
 	// verify final cluster version
-	suite.assertSameVersionCluster(client, suite.spec.TargetVersion)
+	suite.assertSameVersionCluster(client, suite.spec.SourceVersion)
+
+	suite.Assert().Equal(encryptedVolumes, suite.encryptedVolumes(client))
 
 	if suite.spec.TargetCmdlineContains != "" {
 		for _, node := range suite.Cluster.Info().Nodes {
 			suite.assertCmdlineNotContains(client, node.IPs[0].String(), suite.spec.TargetCmdlineContains)
 		}
 	}
+}
+
+// encryptedVolumes waits until every node has opened its encrypted system volumes and returns their UUIDs.
+//
+// It returns nil if the suite doesn't use disk encryption.
+func (suite *UpgradeSuite) encryptedVolumes(client *talosclient.Client) map[string]string {
+	if !suite.spec.WithEncryption {
+		return nil
+	}
+
+	volumes := map[string]string{}
+
+	for _, node := range suite.Cluster.Info().Nodes {
+		suite.nodeEncryptedVolumes(client, node, volumes)
+	}
+
+	suite.T().Logf("encrypted volumes: %v", volumes)
+
+	return volumes
+}
+
+func (suite *UpgradeSuite) nodeEncryptedVolumes(client *talosclient.Client, node provision.NodeInfo, volumes map[string]string) {
+	address := node.IPs[0].String()
+
+	rtestutils.AssertResources(
+		talosclient.WithNode(suite.ctx, address),
+		suite.T(), client.State(),
+		[]string{constants.StatePartitionLabel, constants.EphemeralPartitionLabel},
+		func(r *blockres.VolumeStatus, asrt *assert.Assertions) {
+			asrt.Equal(blockres.VolumePhaseReady, r.TypedSpec().Phase, "%s: %s", r.Metadata().ID(), r.TypedSpec().ErrorMessage)
+			asrt.Equal(blockres.EncryptionProviderLUKS2, r.TypedSpec().EncryptionProvider)
+			asrt.Empty(r.TypedSpec().EncryptionFailedSyncs)
+			asrt.NotEmpty(r.TypedSpec().UUID)
+
+			volumes[address+"/"+r.Metadata().ID()] = r.TypedSpec().UUID
+		},
+	)
 }
 
 // SuiteName ...
@@ -561,6 +644,7 @@ func init() {
 		&UpgradeSuite{specGen: upgradeCurrentToCurrentMDBootArray, track: 0},
 		&UpgradeSuite{specGen: upgradeStableToCurrentTrustedBoot, track: 1},
 		&UpgradeSuite{specGen: upgradeStableToCurrent, track: 1},
+		&UpgradeSuite{specGen: upgradeStableToCurrentEncryptedRollback, track: 1},
 		&UpgradeSuite{specGen: upgradePreviousToStable, track: 1},
 	)
 }

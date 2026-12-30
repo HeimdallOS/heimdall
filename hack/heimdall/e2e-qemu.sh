@@ -13,7 +13,8 @@
 # Usage: hack/heimdall/e2e-qemu.sh [suite], from the repository root, after the build.
 # The suite names the script under hack/test: qemu (the default) runs e2e-qemu.sh, which
 # boots a cluster and runs the integration tests; discovery runs e2e-discovery.sh, the
-# end-to-end test of the in-cluster discovery service.
+# end-to-end test of the in-cluster discovery service; encrypted-upgrade runs
+# e2e-encrypted-upgrade.sh, which upgrades a node with encrypted disks and rolls it back.
 
 set -euo pipefail
 
@@ -26,8 +27,12 @@ case "${SUITE}" in
   discovery)
     CLUSTER_NAME=e2e-discovery
     ;;
+  encrypted-upgrade)
+    # The name the test gives its cluster (internal/integration/provision/upgrade.go).
+    CLUSTER_NAME="enc-rb-${TAG:-}"
+    ;;
   *)
-    echo "e2e-qemu: unknown suite ${SUITE}; use qemu or discovery" >&2
+    echo "e2e-qemu: unknown suite ${SUITE}; use qemu, discovery or encrypted-upgrade" >&2
     exit 1
     ;;
 esac

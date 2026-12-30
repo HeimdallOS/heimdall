@@ -11,6 +11,11 @@
 # The discovery suite (input suite=discovery, or the e2e-discovery label) runs
 # hack/test/e2e-discovery.sh instead: the end-to-end test of the in-cluster
 # discovery service on three control plane nodes and a worker with KubeSpan.
+#
+# The encrypted-upgrade suite (input suite=encrypted-upgrade) runs
+# hack/test/e2e-encrypted-upgrade.sh: a node with encrypted disks upgrades from
+# the stable release and rolls back. The disk_encryption input runs the qemu
+# suite with encrypted disks and keys from a KMS server on the runner.
 name: e2e-qemu
 "on":
   schedule:
@@ -18,12 +23,17 @@ name: e2e-qemu
   workflow_dispatch:
     inputs:
       suite:
-        description: "qemu runs the short integration tests, discovery the in-cluster discovery test"
+        description: "qemu runs the short integration tests, discovery the in-cluster discovery test, encrypted-upgrade an upgrade and rollback with encrypted disks"
         type: choice
         options:
           - qemu
           - discovery
+          - encrypted-upgrade
         default: qemu
+      disk_encryption:
+        description: "encrypt the node disks in the qemu suite, with keys from a KMS server"
+        type: boolean
+        default: false
   pull_request:
     types:
       - labeled
@@ -131,6 +141,12 @@ jobs:
       - name: build the kernel, initramfs and test tools
         run: |
           make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
+      - name: build the upgrade test and download the stable release
+        if: inputs.suite == 'encrypted-upgrade'
+        run: |
+          stable="$(sed -n 's/^\tstableRelease *= "\(v[0-9.]*\)".*/\1/p' internal/integration/provision/upgrade.go)"
+          make release-artifacts RELEASES="${stable:?}"
+          make _out/integration-test-provision-linux-amd64
       - name: build the installer
         env:
           IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
@@ -184,6 +200,7 @@ jobs:
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.
           EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
+          WITH_DISK_ENCRYPTION: ${{ inputs.disk_encryption || false }}
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
           # Record OS identity, then manage the qemu cluster through the node API.
@@ -210,7 +227,7 @@ jobs:
         if: always()
         run: |
           if [[ -x _out/talosctl-linux-amd64 ]]; then
-            for name in e2e-qemu e2e-discovery; do
+            for name in e2e-qemu e2e-discovery "enc-rb-${TAG}"; do
               sudo env HOME=/root _out/talosctl-linux-amd64 cluster destroy --provisioner qemu --name "${name}" 2>/dev/null || true
             done
           fi
