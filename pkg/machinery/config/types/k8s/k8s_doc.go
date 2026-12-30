@@ -846,7 +846,7 @@ func (KubeMachineCAConfigV1Alpha1) Doc() *encoder.Doc {
 	doc := &encoder.Doc{
 		Type:        "KubeMachineCAConfig",
 		Comments:    [3]string{"" /* encoder.HeadComment */, "KubeMachineCAConfig is a machine CA config document." /* encoder.LineComment */, "" /* encoder.FootComment */},
-		Description: "KubeMachineCAConfig is a machine CA config document.\nKubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.\n\nClients in the cluster use them to verify the certificates of the nodes.\nOnly certificates are published, never keys.\n\nWithout this document the node does not publish them.\n",
+		Description: "KubeMachineCAConfig is a machine CA config document.\nKubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.\n\nClients in the cluster use them to verify the certificates of the nodes.\nOnly certificates are published, never keys.\n\nThe control plane nodes publish them, and without this document they do not.\nWorker nodes need the document only for `clusterTrustBundle` with Kubernetes 1.33 to 1.36.\n",
 		Fields: []encoder.Doc{
 			{
 				Type:   "Meta",
@@ -858,6 +858,13 @@ func (KubeMachineCAConfigV1Alpha1) Doc() *encoder.Doc {
 				Note:        "",
 				Description: "Publish the certificates in ConfigMaps.",
 				Comments:    [3]string{"" /* encoder.HeadComment */, "Publish the certificates in ConfigMaps." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "clusterTrustBundle",
+				Type:        "bool",
+				Note:        "",
+				Description: "Publish the certificates in a ClusterTrustBundle named `heimdall-machine-ca`.\n\nOne object serves pods in all namespaces.\n\nIn Kubernetes 1.33 to 1.36 ClusterTrustBundle is a beta feature and switched off by default.\nThe node switches it on for kube-apiserver and kubelet, which restarts both once.\nPods can mount the bundle only on nodes which have this document, so add it to the workers too.\nSince Kubernetes 1.37 nothing has to be switched on.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Publish the certificates in a ClusterTrustBundle named `heimdall-machine-ca`." /* encoder.LineComment */, "" /* encoder.FootComment */},
 			},
 		},
 	}

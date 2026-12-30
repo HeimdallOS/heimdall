@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/zap/zaptest"
+	certificatesv1beta1 "k8s.io/api/certificates/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -192,6 +193,138 @@ func (s *MachineCASuite) TestForeignConfigMap() {
 	s.Destroy(machineConfig(s, "foreign", "monitoring"))
 	s.assertDeleted("monitoring")
 	s.assertPublished("foreign", "mine")
+}
+
+func trustBundleConfig(s *MachineCASuite) *config.MachineConfig {
+	doc := k8s.NewKubeMachineCAConfigV1Alpha1()
+	doc.MachineCAClusterTrustBundle = new(true)
+
+	provider, err := container.New(doc)
+	s.Require().NoError(err)
+
+	return config.NewMachineConfig(provider)
+}
+
+// serveTrustBundles makes the fake API server answer as one which serves the resources of the versions.
+func (s *MachineCASuite) serveTrustBundles(versions ...string) {
+	s.client.Resources = []*metav1.APIResourceList{
+		{GroupVersion: "certificates.k8s.io/v1", APIResources: []metav1.APIResource{{Name: "certificatesigningrequests"}}},
+	}
+
+	for _, version := range versions {
+		s.client.Resources = append(s.client.Resources, &metav1.APIResourceList{
+			GroupVersion: "certificates.k8s.io/" + version,
+			APIResources: []metav1.APIResource{{Name: "clustertrustbundles"}},
+		})
+	}
+}
+
+func (s *MachineCASuite) TestTrustBundleBeta() {
+	s.serveTrustBundles("v1beta1")
+
+	get := func() (string, error) {
+		bundle, err := s.client.CertificatesV1beta1().ClusterTrustBundles().Get(s.Ctx(), constants.KubernetesMachineCATrustBundleName, metav1.GetOptions{})
+		if err != nil {
+			return "", err
+		}
+
+		return bundle.Spec.TrustBundle, nil
+	}
+
+	s.testTrustBundle(get)
+}
+
+func (s *MachineCASuite) TestTrustBundleStable() {
+	s.client.Resources = []*metav1.APIResourceList{
+		{GroupVersion: "certificates.k8s.io/v1", APIResources: []metav1.APIResource{{Name: "certificatesigningrequests"}, {Name: "clustertrustbundles"}}},
+		{GroupVersion: "certificates.k8s.io/v1beta1", APIResources: []metav1.APIResource{{Name: "clustertrustbundles"}}},
+	}
+
+	get := func() (string, error) {
+		bundle, err := s.client.CertificatesV1().ClusterTrustBundles().Get(s.Ctx(), constants.KubernetesMachineCATrustBundleName, metav1.GetOptions{})
+		if err != nil {
+			return "", err
+		}
+
+		return bundle.Spec.TrustBundle, nil
+	}
+
+	s.testTrustBundle(get)
+}
+
+func (s *MachineCASuite) testTrustBundle(get func() (string, error)) {
+	assertPublished := func(expected string) {
+		s.EventuallyWithT(func(collect *assert.CollectT) {
+			bundle, err := get()
+			require.NoError(collect, err)
+
+			assert.Equal(collect, expected, bundle)
+		}, 5*time.Second, 10*time.Millisecond)
+	}
+
+	s.Create(trustBundleConfig(s))
+
+	osRoot := s.createSecrets(oldCA)
+	assertPublished(oldCA)
+
+	setCAs(osRoot, newCA, oldCA)
+	s.Update(osRoot)
+	assertPublished(oldCA + newCA)
+
+	s.createNamespaces("monitoring")
+	s.updateConfig(machineConfig(s, "monitoring"))
+	s.assertPublished("monitoring", oldCA+newCA)
+
+	s.EventuallyWithT(func(collect *assert.CollectT) {
+		_, err := get()
+		assert.True(collect, apierrors.IsNotFound(err), "%v", err)
+	}, 5*time.Second, 10*time.Millisecond)
+}
+
+// TestTrustBundleNotServed checks that the ConfigMaps do not depend on ClusterTrustBundle.
+func (s *MachineCASuite) TestTrustBundleNotServed() {
+	s.serveTrustBundles()
+	s.createNamespaces("monitoring")
+
+	doc := k8s.NewKubeMachineCAConfigV1Alpha1()
+	doc.MachineCAConfigMap.ConfigMapNamespaces = []string{"monitoring"}
+	doc.MachineCAClusterTrustBundle = new(true)
+
+	provider, err := container.New(doc)
+	s.Require().NoError(err)
+
+	cfg := config.NewMachineConfig(provider)
+
+	s.Create(cfg)
+	s.createSecrets(oldCA)
+	s.assertPublished("monitoring", oldCA)
+
+	s.Destroy(cfg)
+	s.assertDeleted("monitoring")
+}
+
+func (s *MachineCASuite) TestTrustBundleForeign() {
+	s.serveTrustBundles("v1beta1")
+	s.createNamespaces("monitoring")
+
+	bundles := s.client.CertificatesV1beta1().ClusterTrustBundles()
+
+	_, err := bundles.Create(s.Ctx(), &certificatesv1beta1.ClusterTrustBundle{
+		Name: constants.KubernetesMachineCATrustBundleName,
+		Spec: certificatesv1beta1.ClusterTrustBundleSpec{TrustBundle: "mine"},
+	}, metav1.CreateOptions{})
+	s.Require().NoError(err)
+
+	s.Create(trustBundleConfig(s))
+	s.createSecrets(oldCA)
+
+	// the ConfigMap shows that the controller is done with both configurations
+	s.updateConfig(machineConfig(s, "monitoring"))
+	s.assertPublished("monitoring", oldCA)
+
+	bundle, err := bundles.Get(s.Ctx(), constants.KubernetesMachineCATrustBundleName, metav1.GetOptions{})
+	s.Require().NoError(err)
+	s.Assert().Equal("mine", bundle.Spec.TrustBundle)
 }
 
 func (s *MachineCASuite) TestNotConfigured() {

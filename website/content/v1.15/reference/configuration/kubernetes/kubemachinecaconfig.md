@@ -6,7 +6,8 @@ description: |
     Clients in the cluster use them to verify the certificates of the nodes.
     Only certificates are published, never keys.
 
-    Without this document the node does not publish them.
+    The control plane nodes publish them, and without this document they do not.
+    Worker nodes need the document only for `clusterTrustBundle` with Kubernetes 1.33 to 1.36.
 title: KubeMachineCAConfig
 ---
 
@@ -34,6 +35,7 @@ configMap:
 | Field | Type | Description | Value(s) |
 |-------|------|-------------|----------|
 |`configMap` |<a href="#KubeMachineCAConfig.configMap">MachineCAConfigMap</a> |Publish the certificates in ConfigMaps.  | |
+|`clusterTrustBundle` |bool |Publish the certificates in a ClusterTrustBundle named `heimdall-machine-ca`.<br><br>One object serves pods in all namespaces.<br><br>In Kubernetes 1.33 to 1.36 ClusterTrustBundle is a beta feature and switched off by default.<br>The node switches it on for kube-apiserver and kubelet, which restarts both once.<br>Pods can mount the bundle only on nodes which have this document, so add it to the workers too.<br>Since Kubernetes 1.37 nothing has to be switched on.  | |
 
 
 

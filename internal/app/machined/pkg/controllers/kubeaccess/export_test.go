@@ -12,5 +12,5 @@ import (
 
 // Publish makes publish available to the tests.
 func (ctrl *MachineCAController) Publish(ctx context.Context, logger *zap.Logger, client clientgo.Interface, namespaces []string, bundle string) error {
-	return ctrl.publish(ctx, logger, client, namespaces, bundle)
+	return ctrl.publish(ctx, logger, client, machineCATargets{namespaces: namespaces}, bundle)
 }

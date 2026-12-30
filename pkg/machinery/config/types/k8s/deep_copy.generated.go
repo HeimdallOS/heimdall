@@ -304,6 +304,10 @@ func (o *KubeMachineCAConfigV1Alpha1) DeepCopy() *KubeMachineCAConfigV1Alpha1 {
 		cp.MachineCAConfigMap.ConfigMapNamespaces = make([]string, len(o.MachineCAConfigMap.ConfigMapNamespaces))
 		copy(cp.MachineCAConfigMap.ConfigMapNamespaces, o.MachineCAConfigMap.ConfigMapNamespaces)
 	}
+	if o.MachineCAClusterTrustBundle != nil {
+		cp.MachineCAClusterTrustBundle = new(bool)
+		*cp.MachineCAClusterTrustBundle = *o.MachineCAClusterTrustBundle
+	}
 	return &cp
 }
 

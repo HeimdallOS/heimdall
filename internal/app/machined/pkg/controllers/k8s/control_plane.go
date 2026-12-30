@@ -277,6 +277,10 @@ func NewControlPlaneAPIServerController() *ControlPlaneAPIServerController {
 					extraArgs[k] = k8s.ArgValues{Values: v}
 				}
 
+				if switchOnClusterTrustBundle(cfgProvider.K8sMachineCAConfig(), cfgProvider.K8sAPIServerConfig().Image()) {
+					addClusterTrustBundleArgs(extraArgs)
+				}
+
 				var selinuxLevel string
 				if cfgProvider.SecurityProfileConfig() != nil && cfgProvider.SecurityProfileConfig().SELinuxCategories() {
 					selinuxLevel = constants.KubernetesAPIServerSELinuxLevel

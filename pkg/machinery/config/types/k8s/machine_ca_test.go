@@ -48,6 +48,24 @@ func TestKubeMachineCAConfigUnmarshal(t *testing.T) {
 	assert.Equal(t, []string{"monitoring", "observability"}, provider.K8sMachineCAConfig().ConfigMapNamespaces())
 }
 
+func TestKubeMachineCAConfigClusterTrustBundle(t *testing.T) {
+	t.Parallel()
+
+	const document = "apiVersion: v1alpha1\nkind: KubeMachineCAConfig\nclusterTrustBundle: true\n"
+
+	provider, err := configloader.NewFromBytes([]byte(document))
+	require.NoError(t, err)
+
+	assert.True(t, provider.K8sMachineCAConfig().ClusterTrustBundle())
+	assert.Empty(t, provider.K8sMachineCAConfig().ConfigMapNamespaces())
+
+	marshaled, err := encoder.NewEncoder(provider.Documents()[0], encoder.WithComments(encoder.CommentsDisabled)).Encode()
+	require.NoError(t, err)
+	assert.Equal(t, document, string(marshaled))
+
+	assert.False(t, kubeMachineCAConfig("monitoring").ClusterTrustBundle())
+}
+
 func TestKubeMachineCAConfigNamespaces(t *testing.T) {
 	t.Parallel()
 
@@ -64,6 +82,8 @@ func TestKubeMachineCAConfigValidate(t *testing.T) {
 		name       string
 		namespaces []string
 
+		clusterTrustBundle bool
+
 		expectedError string
 	}{
 		{
@@ -75,8 +95,12 @@ func TestKubeMachineCAConfigValidate(t *testing.T) {
 			namespaces: []string{"monitoring", "monitoring"},
 		},
 		{
-			name:          "no namespaces",
-			expectedError: ".configMap.namespaces must have at least one namespace",
+			name:          "nothing to publish",
+			expectedError: "either .configMap.namespaces or .clusterTrustBundle must be set",
+		},
+		{
+			name:               "only a trust bundle",
+			clusterTrustBundle: true,
 		},
 		{
 			name:       "invalid names",
@@ -95,7 +119,10 @@ invalid namespace "-a" in .configMap.namespaces`,
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			warnings, err := kubeMachineCAConfig(test.namespaces...).Validate(validationMode{})
+			cfg := kubeMachineCAConfig(test.namespaces...)
+			cfg.MachineCAClusterTrustBundle = &test.clusterTrustBundle
+
+			warnings, err := cfg.Validate(validationMode{})
 			assert.Empty(t, warnings)
 
 			if test.expectedError != "" {

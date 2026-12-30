@@ -256,4 +256,6 @@ type K8sTalosAPIAccessConfig interface {
 type K8sMachineCAConfig interface {
 	// ConfigMapNamespaces returns the namespaces which get a ConfigMap, sorted and without duplicates.
 	ConfigMapNamespaces() []string
+	// ClusterTrustBundle returns true if the certificates are published in a ClusterTrustBundle.
+	ClusterTrustBundle() bool
 }
