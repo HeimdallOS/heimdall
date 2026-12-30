@@ -18,7 +18,9 @@ import (
 
 type patch []map[string]any
 
-// LoadPatch loads the strategic merge patch or JSON patch (JSON/YAML for JSON patch).
+// LoadPatch accepts a strategic merge patch, a JSON Patch array, or an object
+// with target (kind and optional name) and patch (a JSON Patch array).
+// A strategic list starting with {$patch: replace} replaces the entire list.
 func LoadPatch(in []byte) (Patch, error) {
 	// Try configloader first, as it is more strict about the config format
 	cfg, strategicErr := configloader.NewFromBytes(in, configloader.WithAllowPatchDelete(), configloader.WithNoValidation())
@@ -40,6 +42,10 @@ func LoadPatch(in []byte) (Patch, error) {
 	var yamlPatch patch
 
 	if err := yaml.Unmarshal(in, &yamlPatch); err != nil {
+		if p, ok, err := loadTargetedPatch(in); ok {
+			return p, err
+		}
+
 		// not YAML either, return previous error
 		// see if input looks like JSON Patch as JSON
 		if bytes.HasPrefix(bytes.TrimSpace(in), []byte("[")) {

@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright The HeimdallOS Authors.
+
+package configpatcher_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/siderolabs/talos/pkg/machinery/config/configloader"
+	"github.com/siderolabs/talos/pkg/machinery/config/configpatcher"
+	"github.com/siderolabs/talos/pkg/machinery/config/types/runtime/extensions"
+)
+
+func applyPatches(t *testing.T, data []byte, patches ...string) []byte {
+	t.Helper()
+
+	loaded, err := configpatcher.LoadPatches(patches)
+	require.NoError(t, err)
+
+	out, err := configpatcher.Apply(configpatcher.WithBytes(data), loaded)
+	require.NoError(t, err)
+
+	result, err := out.Bytes()
+	require.NoError(t, err)
+
+	return result
+}
+
+func TestTargetedPatch(t *testing.T) {
+	base := string(configMultidoc) + `---
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: bar
+environment: [KEEP=ME]
+`
+	patches, err := configpatcher.LoadPatches([]string{
+		`target: {kind: ExtensionServiceConfig, name: foo}
+patch:
+  - op: replace
+    path: /environment/0
+    value: FOO=BAZ`,
+		`{"target":{"kind":"v1alpha1"},"patch":[{"op":"replace","path":"/machine/network/hostname","value":"new-host"}]}`,
+		`target: {kind: SideroLinkConfig}
+patch: [{op: test, path: /kind, value: SideroLinkConfig}]`,
+	})
+	require.NoError(t, err)
+
+	cfg, err := configloader.NewFromBytes([]byte(base))
+	require.NoError(t, err)
+
+	for _, input := range []configpatcher.Input{configpatcher.WithBytes([]byte(base)), configpatcher.WithConfig(cfg)} {
+		out, err := configpatcher.Apply(input, patches)
+		require.NoError(t, err)
+
+		result, err := out.Bytes()
+		require.NoError(t, err)
+		require.Contains(t, string(result), "hostname: new-host")
+		require.Contains(t, string(result), "FOO=BAZ")
+		require.NotContains(t, string(result), "FOO=BAR")
+		require.Contains(t, string(result), "KEEP=ME")
+		require.Contains(t, string(result), "jointoken=secret&user=alice")
+
+		patched, err := out.Config()
+		require.NoError(t, err)
+		require.Len(t, patched.Documents(), 4)
+	}
+}
+
+func TestTargetedPatchRequiresSingleMatch(t *testing.T) {
+	base := string(configMultidoc) + `---
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: bar
+`
+	for _, tc := range []struct{ name, target, reason string }{
+		{"rejects ambiguous kinds", "kind: ExtensionServiceConfig", "multiple documents"},
+		{"rejects missing names", "kind: ExtensionServiceConfig, name: missing", "no document"},
+		{"rejects missing kinds", "kind: Missing", "no document"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			patches, err := configpatcher.LoadPatches([]string{"target: {" + tc.target + "}\npatch: []"})
+			require.NoError(t, err)
+
+			_, err = configpatcher.Apply(configpatcher.WithBytes([]byte(base)), patches)
+			require.ErrorContains(t, err, tc.reason)
+		})
+	}
+}
+
+// Each row exercises a distinct list type in the legacy machine configuration
+// through both the strategic and targeted patch formats.
+func TestListReplacement(t *testing.T) {
+	for _, tc := range []struct{ path, before, after string }{
+		{"machine/certSANs", "old", "new"},
+		{"machine/network/nameservers", "192.0.2.1", "192.0.2.2"},
+		{"machine/kubelet/extraArgs/example", "old", "new"},
+		{"machine/acceptedCAs", "{crt: YQ==}", "{crt: Yg==}"},
+		{"machine/files", "{path: old}", "{path: new}"},
+		{"machine/kubelet/extraMounts", "{source: old}", "{source: new}"},
+		{"machine/kubelet/extraMounts/0/uidMappings", "{hostID: 1}", "{hostID: 2}"},
+		{"machine/network/interfaces", "{interface: old}", "{interface: new}"},
+		{"machine/network/interfaces/0/vlans", "{vlanId: 1}", "{vlanId: 2}"},
+		{"machine/network/interfaces/0/routes", "{gateway: old}", "{gateway: new}"},
+		{"machine/network/interfaces/0/bond/deviceSelectors", "{driver: old}", "{driver: new}"},
+		{"machine/network/interfaces/0/wireguard/peers", "{publicKey: old}", "{publicKey: new}"},
+		{"machine/network/extraHostEntries", "{ip: 1.1.1.1}", "{ip: 2.2.2.2}"},
+		{"machine/seccompProfiles", "{name: old}", "{name: new}"},
+		{"machine/systemDiskEncryption/state/keys", "{slot: 1}", "{slot: 2}"},
+		{"machine/pods", "{kind: old}", "{kind: new}"},
+		{"machine/disks", "{device: old}", "{device: new}"},
+		{"machine/disks/0/partitions", "{mountpoint: old}", "{mountpoint: new}"},
+		{"machine/install/extensions", "{image: old}", "{image: new}"},
+		{"machine/kernel/modules", "{name: old}", "{name: new}"},
+		{"machine/logging/destinations", "{format: old}", "{format: new}"},
+		{"cluster/apiServer/extraVolumes", "{hostPath: old}", "{hostPath: new}"},
+		{"cluster/apiServer/admissionControl", "{name: old}", "{name: new}"},
+		{"cluster/apiServer/authorizationConfig", "{name: old}", "{name: new}"},
+		{"cluster/inlineManifests", "{name: old}", "{name: new}"},
+		{"cluster/network/podSubnets", "10.1.0.0/16", "10.2.0.0/16"},
+		{"machine/registries/mirrors/example/endpoints", "old", "new"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			base := listConfig(tc.path, tc.before, false)
+			want := listConfig(tc.path, tc.after, false)
+			strategic := listConfig(tc.path, tc.after, true)
+			targeted := "target: {kind: v1alpha1}\npatch: [{op: replace, path: /" + tc.path + ", value: [" + tc.after + "]}]"
+
+			for _, patch := range []string{strategic, targeted} {
+				actual := applyPatches(t, []byte(base), patch)
+				require.YAMLEq(t, normalized(t, []byte(want)), normalized(t, actual), patch)
+			}
+		})
+	}
+}
+
+func listConfig(path, item string, replace bool) string {
+	marker := ""
+	if replace {
+		marker = "{$patch: replace}, "
+	}
+
+	body := "[" + marker + item + "]"
+	keys := strings.Split(path, "/")
+
+	for i := len(keys) - 1; i >= 0; i-- {
+		switch {
+		case keys[i] != "0":
+			body = "{" + keys[i] + ": " + body + "}"
+		case keys[i-1] == "interfaces":
+			body = "[{interface: eth0, " + body[1:] + "]"
+		default:
+			// Ordinary parent lists append whole items. Replace those parents
+			// explicitly to address the same item as the JSON pointer.
+			body = "[" + marker + body + "]"
+		}
+	}
+
+	return "{version: v1alpha1, " + body[1:]
+}
+
+func normalized(t *testing.T, data []byte) string {
+	t.Helper()
+
+	cfg, err := configloader.NewFromBytes(data)
+	require.NoError(t, err)
+
+	out, err := configpatcher.WithConfig(cfg).Bytes()
+	require.NoError(t, err)
+
+	return string(out)
+}
+
+func TestStrategicLists(t *testing.T) {
+	for _, tc := range []struct{ name, base, patch, expected string }{
+		{
+			"appends by default",
+			"machine: {certSANs: [old]}",
+			"machine: {certSANs: [new]}",
+			"machine: {certSANs: [old, new]}",
+		},
+		{
+			"clears lists",
+			"machine: {certSANs: [old]}",
+			"machine: {certSANs: [{$patch: replace}]}",
+			"machine: {certSANs: []}",
+		},
+		{
+			"creates missing parents",
+			"machine: {}",
+			"machine: {network: {nameservers: [{$patch: replace}, 1.1.1.1]}}",
+			"machine: {network: {nameservers: [1.1.1.1]}}",
+		},
+		{
+			"replaces nested VLANs by interface",
+			"machine: {network: {interfaces: [{interface: eth0}, {interface: eth1, vlans: [{vlanId: 1}]}]}}",
+			"machine: {network: {interfaces: [{interface: eth1, vlans: [{$patch: replace}, {vlanId: 2}]}]}}",
+			"machine: {network: {interfaces: [{interface: eth0}, {interface: eth1, vlans: [{vlanId: 2}]}]}}",
+		},
+		{
+			"replaces the list in the named admission plugin",
+			"cluster: {apiServer: {admissionControl: [{name: A, configuration: {items: [old]}}]}}",
+			"cluster: {apiServer: {admissionControl: [{name: A, configuration: {items: [{$patch: replace}, new]}}]}}",
+			"cluster: {apiServer: {admissionControl: [{name: A, configuration: {items: [new]}}]}}",
+		},
+		{
+			"replaces addresses by VLAN ID",
+			"machine: {network: {interfaces: [{interface: eth1, vlans: [{vlanId: 1, addresses: [old]}]}]}}",
+			"machine: {network: {interfaces: [{interface: eth1, vlans: [{vlanId: 1, addresses: [{$patch: replace}, new]}]}]}}",
+			"machine: {network: {interfaces: [{interface: eth1, vlans: [{vlanId: 1, addresses: [new]}]}]}}",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := applyPatches(t, []byte("version: v1alpha1\n"+tc.base), tc.patch)
+			require.YAMLEq(t, normalized(t, []byte("version: v1alpha1\n"+tc.expected)), string(result))
+		})
+	}
+}
+
+func TestReplaceNamedList(t *testing.T) {
+	result := applyPatches(t, configMultidoc, `apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: foo
+environment:
+  - $patch: replace
+  - ONLY=ME
+`)
+	require.NotContains(t, string(result), "FOO=BAR")
+	require.Contains(t, string(result), "ONLY=ME")
+	require.Contains(t, string(result), "mountPath: /etc/foo")
+}
+
+func TestMalformedMarkers(t *testing.T) {
+	for _, input := range []string{
+		"machine: {certSANs: [old, {$patch: replace}]}",
+		"machine: {certSANs: [{$patch: replace, name: invalid}]}",
+		"target: {name: foo}\npatch: []",
+		"target: {kind: foo, typo: bad}\npatch: []",
+		"target: {kind: foo}\npatch: []\n---\npatch: []",
+	} {
+		_, err := configpatcher.LoadPatch([]byte(input))
+		require.Error(t, err)
+	}
+}
+
+func TestTargetedPatchPreservesStringsAndDocumentOrder(t *testing.T) {
+	base := []byte(`apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: on
+environment: [off]
+---
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: next
+environment: [on]
+`)
+	patch := `target: {kind: ExtensionServiceConfig, name: on}
+patch:
+  - {op: test, path: /environment/0, value: off}
+  - {op: add, path: /environment/-, value: extra}`
+	result := applyPatches(t, base, patch)
+	cfg, err := configloader.NewFromBytes(result)
+	require.NoError(t, err)
+	docs := cfg.Documents()
+	require.Len(t, docs, 2)
+	for i, want := range []struct {
+		name string
+		env  []string
+	}{
+		{"on", []string{"off", "extra"}},
+		{"next", []string{"on"}},
+	} {
+		service, ok := docs[i].(*extensions.ServiceConfigV1Alpha1)
+		require.True(t, ok)
+		require.Equal(t, want.name, service.Name())
+		require.Equal(t, want.env, service.Environment())
+	}
+}
+
+func TestTargetedPatchFailureStopsFurtherPatches(t *testing.T) {
+	patches, err := configpatcher.LoadPatches([]string{
+		"target: {kind: ExtensionServiceConfig, name: foo}\npatch: [{op: test, path: /name, value: wrong}]",
+		"machine: {certSANs: [never]}",
+	})
+	require.NoError(t, err)
+
+	out, err := configpatcher.Apply(configpatcher.WithBytes(configMultidoc), patches)
+	require.ErrorContains(t, err, "ExtensionServiceConfig/foo")
+	require.Nil(t, out)
+}
+
+func TestTargetedPatchMatchesImplicitLegacyVersion(t *testing.T) {
+	base := []byte("machine: {certSANs: [old]}\n---\napiVersion: v1alpha1\nkind: DummyLinkConfig\nname: patch-a\n")
+	result := applyPatches(t, base, `target: {kind: v1alpha1}
+patch: [{op: replace, path: /machine/certSANs/0, value: new}]`)
+	require.Contains(t, string(result), "- new")
+	require.Contains(t, string(result), "name: patch-a")
+}

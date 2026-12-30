@@ -24,6 +24,7 @@ type Selector interface {
 
 type selector struct {
 	path          []string
+	parents       listParents
 	docIdx        int
 	docAPIVersion string
 	docKind       string
@@ -41,6 +42,7 @@ func (s *selector) PathAsString() string { return strings.Join(s.path, ".") }
 func (s *selector) clone() selector {
 	return selector{
 		path:          slices.Clone(s.path),
+		parents:       s.parents,
 		docIdx:        s.docIdx,
 		docAPIVersion: s.docAPIVersion,
 		docKind:       s.docKind,
@@ -119,7 +121,12 @@ func (s *selector) applyTo(doc config.Document) error {
 		return ErrZeroedDocument
 	}
 
-	err := deleteForPath(val.Elem(), s.path, s.key, s.value)
+	err := s.deleteForPath(val.Elem(), s.path)
+	// A missing parent will be created by the merge that follows a replacement.
+	if s.parents != nil && errors.Is(err, ErrLookupFailed) {
+		return nil
+	}
+
 	if err != nil {
 		return fmt.Errorf("failed to delete path '%s': %w", s.PathAsString(), err)
 	}
@@ -133,7 +140,7 @@ var searchForType = reflect.TypeFor[string]()
 var ErrLookupFailed = errors.New("lookup failed")
 
 //nolint:gocyclo,cyclop
-func deleteForPath(val reflect.Value, path []string, key, value string) error {
+func (s *selector) deleteForPath(val reflect.Value, path []string) error {
 	if len(path) == 0 {
 		return errors.New("path is empty")
 	}
@@ -143,7 +150,7 @@ func deleteForPath(val reflect.Value, path []string, key, value string) error {
 			return ErrLookupFailed
 		}
 
-		return deleteForPath(val.Elem(), path, key, value)
+		return s.deleteForPath(val.Elem(), path)
 	}
 
 	searchFor := path[0]
@@ -169,12 +176,12 @@ func deleteForPath(val reflect.Value, path []string, key, value string) error {
 					return nil
 				}
 
-				return deleteForPath(val.Field(i), path, key, value)
+				return s.deleteForPath(val.Field(i), path)
 			}
 
 			// if there is an embedded struct, descend into it
 			if len(yamlTags) > 1 && yamlTags[0] == "" && yamlTags[1] == "inline" {
-				err := deleteForPath(val.Field(i), append([]string{searchFor}, path...), key, value)
+				err := s.deleteForPath(val.Field(i), append([]string{searchFor}, path...))
 				if err == nil {
 					// value found & deleted
 					return nil
@@ -208,11 +215,15 @@ func deleteForPath(val reflect.Value, path []string, key, value string) error {
 					return nil
 				}
 
-				return deleteForPath(idx, path, key, value)
+				return s.deleteForPath(idx, path)
 			}
 		}
 	case reflect.Slice:
-		return deleteStructFrom(val, searchFor, path, key, value)
+		if s.parents != nil {
+			return s.clearNestedList(val, path)
+		}
+
+		return deleteStructFrom(val, searchFor, path, s.key, s.value)
 	}
 
 	return ErrLookupFailed

@@ -80,6 +80,18 @@ type Output = Input
 func Apply(in Input, patches []Patch) (Output, error) {
 	for _, patch := range patches {
 		switch p := patch.(type) {
+		case targetedPatch:
+			data, err := in.Bytes()
+			if err != nil {
+				return nil, err
+			}
+
+			patched, err := p.apply(data)
+			if err != nil {
+				return nil, err
+			}
+
+			in = WithBytes(patched)
 		case jsonpatch.Patch:
 			bytes, err := in.Bytes()
 			if err != nil {
