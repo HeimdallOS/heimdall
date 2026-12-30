@@ -329,7 +329,7 @@ jobs:
             fi
           done < _out/evidence/platforms.tsv
           python3 hack/heimdall/supply-chain/release-vex.py security/vex/assessments.json "${PUBLISH_VERSION}" _out/release.openvex.json \
-            security/vex/kernel-7.3.8-evidence.json _out/kernel-inventory.jsonl
+            security/vex/kernel-*-evidence.json _out/kernel-inventory.jsonl
           hack/heimdall/supply-chain/install-scanners.sh "${RUNNER_TEMP}/scanner-bin"
           echo "${RUNNER_TEMP}/scanner-bin" >> "${GITHUB_PATH}"
       - name: gate fixable high and critical findings

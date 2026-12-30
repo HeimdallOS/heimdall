@@ -51,6 +51,24 @@ class VexAssessment(unittest.TestCase):
         inventory["kernels"] = {}
         self.assertEqual(vex.bind_identical_kernels(self.catalog, evidence, [inventory]), self.catalog)
 
+    def test_each_kernel_evidence_extends_only_its_own_assessments(self):
+        old = json.loads((ROOT / "security/vex/kernel-7.3.8-evidence.json").read_text())
+        new = json.loads((ROOT / "security/vex/kernel-7.3.10-evidence.json").read_text())
+        product = "pkg:oci/imager@sha256:" + "c" * 64 + "?repository_url=ghcr.io%2Fheimdallos%2Fimager"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "inventories.jsonl").write_text(json.dumps({"image": product, "kernels": new["kernels"]}) + "\n")
+            subprocess.run(
+                ["python3", str(HERE / "release-vex.py"), str(ROOT / "security/vex/assessments.json"), "v0.0.0-test.1",
+                 str(root / "release.json"), str(ROOT / "security/vex/kernel-7.3.8-evidence.json"),
+                 str(ROOT / "security/vex/kernel-7.3.10-evidence.json"), str(root / "inventories.jsonl")],
+                check=True,
+            )
+            document = json.loads((root / "release.json").read_text())
+        bound = {s["vulnerability"]["name"] for s in document["statements"] if any(p["@id"] == product for p in s["products"])}
+        self.assertEqual(bound, {record["cve"] for record in new["records"]})
+        self.assertFalse(bound & {record["cve"] for record in old["records"]})
+
 
 class ScannerGate(unittest.TestCase):
     def test_runs_both_scanners_for_every_sbom_after_a_failure(self):

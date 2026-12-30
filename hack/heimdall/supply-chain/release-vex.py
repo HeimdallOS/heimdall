@@ -65,13 +65,14 @@ def release_document(catalog, version):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in {4, 6}:
-        raise SystemExit("usage: release-vex.py <assessments.json> <release-version> <output.json> [kernel-evidence.json inventories.jsonl]")
+    if len(sys.argv) == 5:
+        raise SystemExit("usage: release-vex.py <assessments.json> <release-version> <output.json> [kernel-evidence.json... inventories.jsonl]")
     try:
         catalog = json.loads(Path(sys.argv[1]).read_text())
-        if len(sys.argv) == 6:
-            catalog = bind_identical_kernels(catalog, json.loads(Path(sys.argv[4]).read_text()),
-                                            [json.loads(line) for line in Path(sys.argv[5]).read_text().splitlines()])
+        if len(sys.argv) > 5:
+            inventories = [json.loads(line) for line in Path(sys.argv[-1]).read_text().splitlines()]
+            for evidence in sys.argv[4:-1]:
+                catalog = bind_identical_kernels(catalog, json.loads(Path(evidence).read_text()), inventories)
         document = release_document(catalog, sys.argv[2])
     except (ValueError, OSError) as error:
         raise SystemExit(f"cannot generate release VEX: {error}") from error
