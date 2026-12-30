@@ -205,6 +205,16 @@ func getCgroupV2Resources(name string) *cgroup2.Resources {
 				Weight: new(MillicoresToCPUWeight(MilliCores(constants.CgroupEtcdMillicores))),
 			},
 		}
+	case constants.CgroupDiagnostics:
+		return &cgroup2.Resources{
+			Memory: &cgroup2.Memory{
+				Max:  zeroIfRace(new(int64(constants.CgroupDiagnosticsMaxMemory))),
+				Swap: new(int64(0)),
+			},
+			CPU: &cgroup2.CPU{
+				Weight: new(MillicoresToCPUWeight(MilliCores(constants.CgroupDiagnosticsMillicores))),
+			},
+		}
 	case constants.CgroupDashboard:
 		return &cgroup2.Resources{
 			Memory: &cgroup2.Memory{

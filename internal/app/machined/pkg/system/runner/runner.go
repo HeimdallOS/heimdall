@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/containerd/cgroups/v3/cgroup2"
@@ -117,12 +118,16 @@ type Options struct {
 	SelinuxLabel string
 	// StdinFile is the path to the file to use as stdin.
 	StdinFile string
+	// StdinSocket is an open socket to use as stdin instead of StdinFile.
+	StdinSocket *os.File
 	// StdoutFile is the path to the file to use as stdout.
 	StdoutFile string
 	// StderrFile is the path to the file to use as stderr.
 	StderrFile string
 	// Ctty is the controlling tty.
 	Ctty optional.Optional[int]
+	// AmbientCapabilities are the capabilities that a process of a non-root user keeps.
+	AmbientCapabilities []string
 	// UID is the user id of the process.
 	UID uint32
 	// GID is the group id of the process; when it is set, the process has no other groups.
@@ -341,6 +346,22 @@ func WithStderrFile(path string) Option {
 func WithCtty(ctty int) Option {
 	return func(args *Options) {
 		args.Ctty = optional.Some(ctty)
+	}
+}
+
+// WithStdinSocket sets an open socket, such as one end of a socket pair, as the standard input of a
+// host process. The process runner closes it once the process has it.
+func WithStdinSocket(socket *os.File) Option {
+	return func(args *Options) {
+		args.StdinSocket = socket
+	}
+}
+
+// WithAmbientCapabilities sets the capabilities that a host process keeps although WithUID makes it
+// run as a non-root user.
+func WithAmbientCapabilities(capabilities ...string) Option {
+	return func(args *Options) {
+		args.AmbientCapabilities = capabilities
 	}
 }
 

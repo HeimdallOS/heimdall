@@ -31,6 +31,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/apid"
 	"github.com/siderolabs/talos/internal/app/dashboard"
+	"github.com/siderolabs/talos/internal/app/diagnostics"
 	"github.com/siderolabs/talos/internal/app/discoveryd"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/emergency"
@@ -458,6 +459,10 @@ func main() {
 		return
 	case "nodeapi":
 		nodeapi.Main()
+
+		return
+	case "diagnostics":
+		diagnostics.Main()
 
 		return
 	case "modprobe":
