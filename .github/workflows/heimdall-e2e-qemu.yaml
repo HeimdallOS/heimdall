@@ -30,6 +30,10 @@ name: e2e-qemu
           - discovery
           - encrypted-upgrade
         default: qemu
+      tests:
+        description: "trial: run only the tests of the qemu suite that match this pattern, long ones included, on workers with extra disks"
+        type: string
+        default: ""
       disk_encryption:
         description: "encrypt the node disks in the qemu suite, with keys from a KMS server"
         type: boolean
@@ -142,7 +146,7 @@ jobs:
       # ones of the open pull request here and push them to the local registry.
       - name: build the packages from the HeimdallOS/pkgs pull request
         env:
-          PKGS_COMMIT: 558efb0f228092902eb892e29a1c24eabfd99821
+          PKGS_COMMIT: b7f85cca03fce3ea87cd21b4b71888d5779efd05
         run: |
           rm -rf "${RUNNER_TEMP}/pkgs"
           git clone -q https://github.com/HeimdallOS/pkgs.git "${RUNNER_TEMP}/pkgs"
@@ -200,7 +204,9 @@ jobs:
       - name: boot a QEMU cluster and run the short integration tests
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
-          SHORT_INTEGRATION_TEST: "yes"
+          SHORT_INTEGRATION_TEST: ${{ inputs.tests && 'no' || 'yes' }}
+          INTEGRATION_TEST_RUN: ${{ inputs.tests }}
+          QEMU_EXTRA_DISKS: ${{ inputs.tests && '3' || '0' }}
           REGISTRY_MIRROR_FLAGS: "no"
           WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
           QEMU_CONTROLPLANES: "1"
@@ -223,7 +229,7 @@ jobs:
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
           # Record OS identity, then manage the qemu cluster through the node API.
-          WITH_TEST: hack/heimdall/e2e-branding.sh
+          WITH_TEST: ${{ inputs.tests && 'none' || 'hack/heimdall/e2e-branding.sh' }}
         run: hack/heimdall/e2e-qemu.sh "${SUITE}"
       - name: collect the cluster logs
         if: always()
