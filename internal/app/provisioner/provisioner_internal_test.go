@@ -307,10 +307,18 @@ func TestAcceptedBootstrapIsNotRepeatedAtOnce(t *testing.T) {
 
 	assert.Len(t, s.nodes.bootstrapped, 1)
 
+	delete(s.nodes.phases, "10.0.0.1")
+	require.ErrorIs(t, s.step(t.Context()), errWaiting)
+
+	s.nodes.phases["10.0.0.1"] = etcd.MembershipPhaseJoining
+
+	require.ErrorIs(t, s.step(t.Context()), errWaiting)
+	assert.Len(t, s.nodes.bootstrapped, 2, "a machine that restarted forgot the request")
+
 	s.askedAt = time.Now().Add(-2 * bootstrapPatience)
 
 	require.ErrorIs(t, s.step(t.Context()), errWaiting)
-	assert.Len(t, s.nodes.bootstrapped, 2)
+	assert.Len(t, s.nodes.bootstrapped, 3)
 }
 
 func TestMachinePodThatEndsHasNoAddress(t *testing.T) {

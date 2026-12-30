@@ -128,7 +128,6 @@ credentials() {
 nodes_ready() { [ "$(inner get nodes --no-headers | awk '$2 == "Ready"' | wc -l)" = "$1" ]; }
 # The last column says whether a member is still a learner, without a vote.
 members() { [ "$(inner get etcdmembers --no-headers | awk '$NF == "false"' | wc -l)" = "$1" ]; }
-bootstraps() { outer logs deployment/demo-provisioner | grep -c "bootstrapping etcd" || true; }
 instance() { outer get vmi "$1" -o jsonpath='{.metadata.uid}'; }
 is_new() { [ -n "$(instance "$1")" ] && [ "$(instance "$1")" != "$2" ]; }
 boot_id() { inner get node "$1" -o jsonpath='{.status.nodeInfo.bootID}'; }
@@ -285,14 +284,13 @@ three() {
   wait_for 300 members 3
   record three three_tour
   outer logs deployment/demo-provisioner
-  [ "$(bootstraps)" = 1 ] || fail "etcd was bootstrapped $(bootstraps) times"
 
   say "a new provisioner takes over where the old one stopped"
   outer rollout restart deployment/demo-provisioner
   outer rollout status deployment/demo-provisioner --timeout=5m
   replace_member demo-2
   run_pod 3
-  [ "$(bootstraps)" = 0 ] || fail "the new provisioner bootstrapped etcd again"
+  ! outer logs deployment/demo-provisioner | grep "request to bootstrap etcd" || fail "the new provisioner bootstrapped etcd again"
   uninstall
 }
 

@@ -182,13 +182,12 @@ func (p *Provisioner) bootstrap(ctx context.Context, saved *state, machines []Ma
 		return nil
 	}
 
-	p.logger.Info("bootstrapping etcd", zap.String("machine", target.Name))
-
 	if err := p.nodes.Bootstrap(ctx, saved.bundle, target.Address); err != nil {
 		return fmt.Errorf("bootstrapping etcd on %s: %w", target.Name, err)
 	}
 
 	p.asked, p.askedAt = target.Instance, time.Now()
+	p.logger.Info("the machine accepted the request to bootstrap etcd", zap.String("machine", target.Name))
 
 	return nil
 }
@@ -274,12 +273,17 @@ func (p *Provisioner) instance(ctx context.Context, name string) (Machine, error
 	return m, nil
 }
 
-// report logs the state of a machine when it changes.
+// report notes and logs the state of a machine when it changes.
 func (p *Provisioner) report(machines []Machine) {
 	for _, m := range machines {
 		state := m.state()
 		if p.seen[m.Name] == state {
 			continue
+		}
+
+		// A machine that restarts, as it does after installing itself, forgets the request.
+		if m.Instance == p.asked {
+			p.asked = ""
 		}
 
 		p.seen[m.Name] = state
