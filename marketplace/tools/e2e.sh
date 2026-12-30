@@ -126,7 +126,9 @@ credentials() {
 }
 
 nodes_ready() { [ "$(inner get nodes --no-headers | awk '$2 == "Ready"' | wc -l)" = "$1" ]; }
-members() { [ "$(inner get etcdmembers --no-headers | wc -l)" = "$1" ]; }
+# The last column says whether a member is still a learner, without a vote.
+members() { [ "$(inner get etcdmembers --no-headers | awk '$NF == "false"' | wc -l)" = "$1" ]; }
+bootstraps() { outer logs deployment/demo-provisioner | grep -c "bootstrapping etcd" || true; }
 instance() { outer get vmi "$1" -o jsonpath='{.metadata.uid}'; }
 is_new() { [ -n "$(instance "$1")" ] && [ "$(instance "$1")" != "$2" ]; }
 boot_id() { inner get node "$1" -o jsonpath='{.status.nodeInfo.bootID}'; }
@@ -182,6 +184,7 @@ one_tour() {
   credentials
   printf '\n# In another terminal: kubectl -n clusters port-forward deployment/demo-provisioner 6443 50000\n'
   forward
+  shown "kubectl --kubeconfig demo.conf wait node/demo-0 --for=create --timeout=5m"
   shown "kubectl --kubeconfig demo.conf wait node/demo-0 --for=condition=Ready --timeout=10m"
   shown "kubectl --kubeconfig demo.conf get nodeinfos"
   shown "kubectl --kubeconfig demo.conf get nodeservices"
@@ -217,6 +220,7 @@ one() {
 }
 
 worker() {
+  local boot
   shown "helm install demo ${chart} --namespace clusters --set external=true"
   sleep 20
   ! outer get secret demo-0-config 2>/dev/null || fail "a machine starts before the external address is known"
@@ -237,9 +241,11 @@ worker() {
   inner get pods -l app=web -o wide | grep -q demo-worker-0 || fail "no pod runs on the worker"
 
   say "a replaced worker joins again"
+  boot="$(boot_id demo-worker-0)"
   replace demo-worker-0
-  sleep 60
-  wait_for 900 nodes_ready 2
+  wait_for 900 rebooted demo-worker-0 "${boot}"
+  wait_for 300 nodes_ready 2
+  wait_for 300 node_api demo-worker-0
   uninstall
 }
 
@@ -278,10 +284,15 @@ three() {
   wait_for 900 nodes_ready 3
   wait_for 300 members 3
   record three three_tour
+  outer logs deployment/demo-provisioner
+  [ "$(bootstraps)" = 1 ] || fail "etcd was bootstrapped $(bootstraps) times"
+
+  say "a new provisioner takes over where the old one stopped"
+  outer rollout restart deployment/demo-provisioner
+  outer rollout status deployment/demo-provisioner --timeout=5m
   replace_member demo-2
   run_pod 3
-  outer logs deployment/demo-provisioner
-  [ "$(outer logs deployment/demo-provisioner | grep -c "bootstrapping etcd")" = 1 ] || fail "etcd was bootstrapped more than once"
+  [ "$(bootstraps)" = 0 ] || fail "the new provisioner bootstrapped etcd again"
   uninstall
 }
 

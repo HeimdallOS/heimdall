@@ -36,6 +36,9 @@ const (
 	kubernetesPort = 6443
 	// stepTimeout bounds one look at the cluster and the actions that follow from it.
 	stepTimeout = 2 * time.Minute
+	// bootstrapPatience is how long a machine that accepted a bootstrap request may still say that
+	// it waits for one, before it is asked again.
+	bootstrapPatience = time.Minute
 )
 
 // errWaiting marks a condition that the cluster around the machines fulfils in its own time.
@@ -76,6 +79,9 @@ type Provisioner struct {
 
 	// seen is the last state logged for a machine, by its name.
 	seen map[string]string
+	// asked is the instance that accepted the last bootstrap request, and askedAt when it did.
+	asked   string
+	askedAt time.Time
 }
 
 // New returns a provisioner that reaches the surrounding cluster with the client kube.
@@ -172,7 +178,7 @@ func (p *Provisioner) bootstrap(ctx context.Context, saved *state, machines []Ma
 		return err
 	}
 
-	if target == nil {
+	if target == nil || (target.Instance == p.asked && time.Since(p.askedAt) < bootstrapPatience) {
 		return nil
 	}
 
@@ -181,6 +187,8 @@ func (p *Provisioner) bootstrap(ctx context.Context, saved *state, machines []Ma
 	if err := p.nodes.Bootstrap(ctx, saved.bundle, target.Address); err != nil {
 		return fmt.Errorf("bootstrapping etcd on %s: %w", target.Name, err)
 	}
+
+	p.asked, p.askedAt = target.Instance, time.Now()
 
 	return nil
 }

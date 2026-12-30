@@ -38,7 +38,9 @@ type fakeNodes struct {
 	phases       map[string]etcd.MembershipPhase
 	bootstrapped []string
 	bootstrapErr error
-	kubeErr      error
+	// slow machines accept a bootstrap request and go on waiting for a while.
+	slow    bool
+	kubeErr error
 }
 
 func (f *fakeNodes) Membership(_ context.Context, _ *secrets.Bundle, address string) (*etcd.MembershipStatusSpec, error) {
@@ -57,7 +59,9 @@ func (f *fakeNodes) Bootstrap(_ context.Context, _ *secrets.Bundle, address stri
 		return f.bootstrapErr
 	}
 
-	f.phases[address] = etcd.MembershipPhaseMember
+	if !f.slow {
+		f.phases[address] = etcd.MembershipPhaseMember
+	}
 
 	return nil
 }
@@ -290,6 +294,23 @@ func TestFailedBootstrapIsRepeatedOnTheSameMachine(t *testing.T) {
 
 	require.ErrorIs(t, s.step(t.Context()), errWaiting)
 	assert.Equal(t, []string{"10.0.0.1", "10.0.0.1"}, s.nodes.bootstrapped)
+}
+
+func TestAcceptedBootstrapIsNotRepeatedAtOnce(t *testing.T) {
+	s := newStand(t, nil)
+	s.start("demo-0", "a", "10.0.0.1", etcd.MembershipPhaseJoining)
+	s.nodes.slow = true
+
+	for range 3 {
+		require.ErrorIs(t, s.step(t.Context()), errWaiting)
+	}
+
+	assert.Len(t, s.nodes.bootstrapped, 1)
+
+	s.askedAt = time.Now().Add(-2 * bootstrapPatience)
+
+	require.ErrorIs(t, s.step(t.Context()), errWaiting)
+	assert.Len(t, s.nodes.bootstrapped, 2)
 }
 
 func TestMachinePodThatEndsHasNoAddress(t *testing.T) {

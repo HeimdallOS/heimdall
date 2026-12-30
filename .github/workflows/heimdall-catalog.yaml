@@ -123,6 +123,7 @@ jobs:
       - name: start kind with KubeVirt
         run: marketplace/tools/e2e.sh host "${GITHUB_WORKSPACE}/images"
       - name: order clusters
+        shell: bash # with pipefail, so that tee does not hide a failure
         env:
           RECORDINGS: ${{ github.workspace }}/evidence
           SCENARIO: ${{ matrix.scenario }}
