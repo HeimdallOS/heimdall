@@ -85,6 +85,32 @@
       "config": "ordered-manifests/MC_hunt_cache.cfg",
       "expect": "violation",
       "invariant": "Refreshed"
+    },
+    {
+      "target": "snapshot-retention",
+      "spec": "snapshot-retention/SnapshotRetention.tla",
+      "config": "snapshot-retention/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "snapshot-retention",
+      "spec": "snapshot-retention/SnapshotRetention.tla",
+      "config": "snapshot-retention/MC_two.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "snapshot-retention",
+      "spec": "snapshot-retention/SnapshotRetention.tla",
+      "config": "snapshot-retention/MC_hunt_prune.cfg",
+      "expect": "violation",
+      "invariant": "LatestSurvives"
+    },
+    {
+      "target": "snapshot-retention",
+      "spec": "snapshot-retention/SnapshotRetention.tla",
+      "config": "snapshot-retention/MC_hunt_put.cfg",
+      "expect": "violation",
+      "invariant": "NoOverwrite"
     }
   ]
 }
