@@ -206,6 +206,17 @@ jobs:
           for platform in ${PLATFORM//,/ }; do
             make "local-sbom-${platform#linux/}" DEST=_out
           done
+      - name: list the files of the root filesystem that link OpenSSL
+        # release-vex.py compares this list with the reviewed one in security/vex before it
+        # assesses an OpenSSL finding in the root filesystem SBOM.
+        run: |
+          : > _out/rootfs-inventory.jsonl
+          for platform in ${PLATFORM//,/ }; do
+            arch="${platform#linux/}"
+            make local-rootfs PLATFORM="${platform}" DEST="_out/rootfs-${arch}"
+            python3 hack/heimdall/supply-chain/libcrypto-inventory.py "_out/rootfs-${arch}" "${TAG}" "${arch}" >> _out/rootfs-inventory.jsonl
+            rm -rf "_out/rootfs-${arch}"
+          done
       - name: external test tools
         run: make external-artifacts
       - name: free the build cache before booting the cluster
@@ -328,8 +339,9 @@ jobs:
               crane export "${subject}" - | python3 hack/heimdall/supply-chain/kernel-inventory.py "${subject}" >> _out/kernel-inventory.jsonl
             fi
           done < _out/evidence/platforms.tsv
+          cat _out/kernel-inventory.jsonl _out/rootfs-inventory.jsonl > _out/vex-inventories.jsonl
           python3 hack/heimdall/supply-chain/release-vex.py security/vex/assessments.json "${PUBLISH_VERSION}" _out/release.openvex.json \
-            security/vex/kernel-*-evidence.json _out/kernel-inventory.jsonl
+            security/vex/*-evidence.json _out/vex-inventories.jsonl
           hack/heimdall/supply-chain/install-scanners.sh "${RUNNER_TEMP}/scanner-bin"
           echo "${RUNNER_TEMP}/scanner-bin" >> "${GITHUB_PATH}"
       - name: gate fixable high and critical findings
@@ -341,6 +353,7 @@ jobs:
           name: release-security-evidence
           path: |
             _out/*.json
+            _out/*.jsonl
             _out/evidence/platforms.tsv
           retention-days: 30
       - name: attest and verify release VEX
@@ -356,7 +369,7 @@ jobs:
           COSIGN_YES: "true"
         run: |
           cd _out
-          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst talosctl-cni-bundle-*.tar.gz *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl images.txt)
+          files=(vmlinuz-* initramfs-*.xz metal-*.iso metal-*.raw.zst talosctl-cni-bundle-*.tar.gz *.spdx.json *.cdx.json *.syft.json *.grype.json *.trivy.json release.openvex.json kernel-inventory.jsonl rootfs-inventory.jsonl images.txt)
           sha256sum "${files[@]}" > sha256sum.txt
           sha512sum "${files[@]}" > sha512sum.txt
           for file in "${files[@]}" sha256sum.txt sha512sum.txt; do

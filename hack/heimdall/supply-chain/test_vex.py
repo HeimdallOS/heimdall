@@ -69,6 +69,59 @@ class VexAssessment(unittest.TestCase):
         self.assertEqual(bound, {record["cve"] for record in new["records"]})
         self.assertFalse(bound & {record["cve"] for record in old["records"]})
 
+    ROOTFS_FILES = {
+        "usr/lib/libkmod.so.2": {"sha256": "a" * 64, "needed": ["libcrypto.so.4"], "imports": ["d2i_PKCS7_bio"]},
+    }
+
+    def rootfs_evidence(self):
+        return {
+            "entry_points": ["X509_verify_cert", "PKCS7_verify"],
+            "vulnerabilities": [{"cve": "CVE-2026-120664", "impact_statement": "No file imports X509_verify_cert (https://example.org)."}],
+            "inventories": {"amd64": {"files": copy.deepcopy(self.ROOTFS_FILES), "libraries": {"usr/lib/libcrypto.so.4": "b" * 64}}},
+        }
+
+    def rootfs_inventory(self, evidence, version="v1.15.0-heimdall.5"):
+        return {"sbom_version": version, "arch": "amd64", "inventory": copy.deepcopy(evidence["inventories"]["amd64"])}
+
+    def test_a_reviewed_rootfs_assesses_its_own_sbom_version(self):
+        evidence = self.rootfs_evidence()
+        bound = vex.bind_identical_rootfs(self.catalog, evidence, [self.rootfs_inventory(evidence)])
+        statement = bound["statements"][-1]
+        self.assertEqual(statement["products"], [{"@id": "pkg:generic/heimdallos@v1.15.0-heimdall.5"}])
+        self.assertEqual(statement["status"], "not_affected")
+        vex.release_document(bound, "v1.15.0-heimdall.5", "v1.15.0-heimdall.5")
+        with self.assertRaises(ValueError):
+            vex.release_document(bound, "v1.15.0-heimdall.5")
+
+    def test_a_changed_file_or_library_drops_the_rootfs_assessment(self):
+        evidence = self.rootfs_evidence()
+        for change in ("file", "library", "new file"):
+            inventory = self.rootfs_inventory(evidence)
+            if change == "file":
+                inventory["inventory"]["files"]["usr/lib/libkmod.so.2"]["sha256"] = "c" * 64
+            elif change == "library":
+                inventory["inventory"]["libraries"]["usr/lib/libcrypto.so.4"] = "c" * 64
+            else:
+                inventory["inventory"]["files"]["usr/bin/curl"] = {"sha256": "d" * 64, "needed": ["libssl.so.4"], "imports": []}
+            self.assertEqual(vex.bind_identical_rootfs(self.catalog, evidence, [inventory]), self.catalog, change)
+
+    def test_an_unreviewed_architecture_drops_the_rootfs_assessment(self):
+        evidence = self.rootfs_evidence()
+        other = self.rootfs_inventory(evidence)
+        other["arch"] = "arm64"
+        self.assertEqual(vex.bind_identical_rootfs(self.catalog, evidence, [self.rootfs_inventory(evidence), other]), self.catalog)
+
+    def test_reviewed_evidence_that_imports_path_validation_is_rejected(self):
+        evidence = self.rootfs_evidence()
+        evidence["inventories"]["amd64"]["files"]["usr/lib/libkmod.so.2"]["imports"].append("PKCS7_verify")
+        with self.assertRaises(ValueError):
+            vex.bind_identical_rootfs(self.catalog, evidence, [self.rootfs_inventory(evidence)])
+
+    def test_the_catalog_cannot_name_the_rootfs_sbom(self):
+        self.catalog["statements"][0]["products"] = [{"@id": "pkg:generic/heimdallos@v1.15.0-heimdall.5"}]
+        with self.assertRaises(ValueError):
+            vex.release_document(self.catalog, "v1.15.0-heimdall.5")
+
 
 class ScannerGate(unittest.TestCase):
     def test_runs_both_scanners_for_every_sbom_after_a_failure(self):
