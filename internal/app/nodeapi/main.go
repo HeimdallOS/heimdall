@@ -65,6 +65,7 @@ func run() error {
 
 	machine := &machinedSocket{
 		machine: c.MachineClient,
+		images:  c.ImageService(),
 		state:   c.COSI,
 	}
 

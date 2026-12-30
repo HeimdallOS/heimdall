@@ -125,6 +125,8 @@ type Options struct {
 	Ctty optional.Optional[int]
 	// UID is the user id of the process.
 	UID uint32
+	// GID is the group id of the process; when it is set, the process has no other groups.
+	GID uint32
 	// Priority is the niceness value of the process.
 	Priority int
 	// IOPriority is the IO priority value and class of the process.
@@ -346,6 +348,15 @@ func WithCtty(ctty int) Option {
 func WithUID(uid uint32) Option {
 	return func(args *Options) {
 		args.UID = uid
+	}
+}
+
+// WithGID sets the group id of the process and removes its supplementary groups.
+//
+// Without it a process started with WithUID stays in the root group.
+func WithGID(gid uint32) Option {
+	return func(args *Options) {
+		args.GID = gid
 	}
 }
 

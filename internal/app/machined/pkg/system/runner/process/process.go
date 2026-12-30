@@ -172,6 +172,10 @@ func (p *processRunner) build(extraLogWriter io.Writer) (commandWrapper, error) 
 		launcher.SetUID(int(p.opts.UID))
 	}
 
+	if p.opts.GID > 0 {
+		launcher.SetGroups(int(p.opts.GID), nil)
+	}
+
 	// reduce capabilities and assign them to launcher
 	if err := dropCaps(p.opts.DroppedCapabilities, launcher); err != nil {
 		return commandWrapper{}, err

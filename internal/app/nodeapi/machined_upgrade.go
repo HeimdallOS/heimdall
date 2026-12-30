@@ -5,26 +5,26 @@ package nodeapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 
-	containerd "github.com/containerd/containerd/v2/client"
-	"github.com/containerd/containerd/v2/pkg/namespaces"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
-	"github.com/siderolabs/talos/internal/pkg/containers/image"
+	"github.com/siderolabs/talos/pkg/machinery/api/common"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
-	"github.com/siderolabs/talos/pkg/machinery/constants"
-	crires "github.com/siderolabs/talos/pkg/machinery/resources/cri"
 )
 
-// Upgrade pulls the installer image, then asks machined for the upgrade over its local
+// Upgrade has machined pull the installer image, then asks it for the upgrade over its local
 // socket and returns the actor ID of the request.
+//
+// The upgrade handler pulls the image too, but it retries a pull that the registry answers with
+// "not found" for minutes, longer than a request through kube-apiserver may take. A pull through
+// the image API is a single attempt, so a misspelled image is reported to kubectl at once. Any
+// other failure is left to the handler, which knows which of them are worth another attempt.
 func (m *machinedSocket) Upgrade(ctx context.Context, req *machineapi.UpgradeRequest) (string, error) {
-	pull := m.pull
-	if pull == nil {
-		pull = m.pullInstaller
-	}
-
-	if err := pull(ctx, req.GetImage()); err != nil {
+	if err := m.pullInstaller(ctx, req.GetImage()); status.Code(err) == codes.NotFound {
 		return "", err
 	}
 
@@ -36,30 +36,29 @@ func (m *machinedSocket) Upgrade(ctx context.Context, req *machineapi.UpgradeReq
 	return firstActorID(resp.GetMessages()), nil
 }
 
-// pullInstaller pulls the installer image into the system containerd before the upgrade
-// handler does. The handler retries a pull that the registry answers with "not found" for
-// minutes, longer than a request through kube-apiserver may take; this pull gives up at the
-// first such answer, so a misspelled image is reported to kubectl. The handler then finds the
-// image already pulled. nodeapi runs as root without capabilities, which is enough to reach
-// the socket of the system containerd, owned by root.
+// pullInstaller has machined pull the image into the system containerd, where the upgrade handler
+// looks for it, and waits until the pull ends.
 func (m *machinedSocket) pullInstaller(ctx context.Context, ref string) error {
-	client, err := containerd.New(constants.SystemContainerdAddress)
+	stream, err := m.images.Pull(ctx, &machineapi.ImageServicePullRequest{
+		Containerd: &common.ContainerdInstance{
+			Driver:    common.ContainerDriver_CONTAINERD,
+			Namespace: common.ContainerdNamespace_NS_SYSTEM,
+		},
+		ImageRef: ref,
+	})
 	if err != nil {
-		return fmt.Errorf("connecting to the system containerd: %w", err)
-	}
-
-	defer client.Close() //nolint:errcheck
-
-	resources := m.Resources()
-
-	if _, err = image.PullWithRetriesAndTimeout(
-		namespaces.WithNamespace(ctx, constants.SystemContainerdNamespace),
-		crires.RegistryBuilder(resources), resources, client, ref,
-		image.WithSkipIfAlreadyPulled(),
-		image.WithMaxNotFoundRetries(0),
-	); err != nil {
 		return fmt.Errorf("pulling the installer image %q: %w", ref, err)
 	}
 
-	return nil
+	// the messages before the end of the stream report the progress of the layers
+	for {
+		_, err = stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+
+		if err != nil {
+			return fmt.Errorf("pulling the installer image %q: %w", ref, err)
+		}
+	}
 }

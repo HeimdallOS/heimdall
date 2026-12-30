@@ -152,7 +152,11 @@ func (suite *ProcessSuite) TestProcessCapabilities() {
 					)
 					suite.Require().Contains(
 						suite.readProcfs(nodeCtx, p.Pid, "status"),
-						"Uid:\t0",
+						"Uid:\t53\t53\t53\t53\nGid:\t53\t53\t53\t53",
+					)
+					suite.Require().Regexp(
+						`(?m)^Groups:\s*$`,
+						suite.readProcfs(nodeCtx, p.Pid, "status"),
 					)
 				case "containerd":
 					found++

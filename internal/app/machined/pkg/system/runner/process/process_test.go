@@ -136,6 +136,36 @@ func (suite *ProcessSuite) TestRunLogs() {
 	}, time.Second, 10*time.Millisecond)
 }
 
+// TestRunUserAndGroup: a process with a user of its own must not stay in the root group, which may
+// open the socket of the system containerd.
+func (suite *ProcessSuite) TestRunUserAndGroup() {
+	if os.Getuid() != 0 {
+		suite.T().Skip("changing the user of a process needs root")
+	}
+
+	r := process.NewRunner(false, &runner.Args{
+		ID:          "usertest",
+		ProcessArgs: []string{"/bin/bash", "-c", "while read -r name value; do case $name in Uid:|Gid:|Groups:) echo $name $value;; esac; done < /proc/self/status"},
+	},
+		runner.WithLoggingManager(suite.loggingManager),
+		runner.WithUID(1234),
+		runner.WithGID(1235),
+	)
+
+	suite.Assert().NoError(r.Open())
+
+	defer func() { suite.Assert().NoError(r.Close()) }()
+
+	suite.assertRunSucceeds(r, nil)
+
+	// the log file is written asynchronously, so we need to wait a bit
+	suite.EventuallyWithT(func(collect *assert.CollectT) {
+		logContents, err := os.ReadFile(filepath.Join(suite.tmpDir, "usertest.log"))
+		assert.NoError(collect, err)
+		assert.Equal(collect, "Uid: 1234 1234 1234 1234\nGid: 1235 1235 1235 1235\nGroups:\n", string(logContents))
+	}, time.Second, 10*time.Millisecond)
+}
+
 func (suite *ProcessSuite) TestRunRestartFailed() {
 	testFile := filepath.Join(suite.tmpDir, "talos-test")
 	//nolint:errcheck
