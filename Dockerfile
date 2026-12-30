@@ -546,6 +546,28 @@ ARG GO_LDFLAGS
 RUN --mount=type=cache,target=/.cache,id=talos/.cache go build ${GO_BUILDFLAGS} -ldflags "${GO_LDFLAGS}" -o /labeled-squashfs github.com/siderolabs/talos/tools/labeled-squashfs
 RUN chmod +x /labeled-squashfs
 
+# The talosctl-alias targets build the thin talosctl of HeimdallOS, which translates the old
+# commands into requests to the node API through kubectl (cmd/heimdall-talosctl).
+
+FROM base AS talosctl-alias-build
+ARG GO_LDFLAGS
+RUN --mount=type=cache,target=/.cache,id=talos/.cache for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do \
+      GOOS="${target%/*}" GOARCH="${target#*/}" CGO_ENABLED=0 go build -trimpath -ldflags "${GO_LDFLAGS}" -o "/talosctl-alias-${target%/*}-${target#*/}" ./cmd/heimdall-talosctl || exit 1; \
+    done
+RUN touch --date="@${SOURCE_DATE_EPOCH}" /talosctl-alias-*
+
+FROM scratch AS talosctl-alias-linux-amd64
+COPY --link --from=talosctl-alias-build /talosctl-alias-linux-amd64 /talosctl-alias-linux-amd64
+
+FROM scratch AS talosctl-alias-linux-arm64
+COPY --link --from=talosctl-alias-build /talosctl-alias-linux-arm64 /talosctl-alias-linux-arm64
+
+FROM scratch AS talosctl-alias-darwin-amd64
+COPY --link --from=talosctl-alias-build /talosctl-alias-darwin-amd64 /talosctl-alias-darwin-amd64
+
+FROM scratch AS talosctl-alias-darwin-arm64
+COPY --link --from=talosctl-alias-build /talosctl-alias-darwin-arm64 /talosctl-alias-darwin-arm64
+
 # The talosctl targets build the talosctl binaries.
 
 FROM base AS talosctl-linux-amd64-build
