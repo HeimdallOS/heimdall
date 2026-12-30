@@ -399,6 +399,16 @@ func (container *Container) UnattendedInstallConfig() config.UnattendedInstallCo
 	return matching[0]
 }
 
+// NodeMetricsConfig implements config.Config interface.
+func (container *Container) NodeMetricsConfig() config.NodeMetricsConfig {
+	matching := findMatchingDocs[config.NodeMetricsConfig](container.documents)
+	if len(matching) == 0 {
+		return nil
+	}
+
+	return matching[0]
+}
+
 // ShutdownConfig implements config.Config interface.
 func (container *Container) ShutdownConfig() config.ShutdownConfig {
 	matching := findMatchingDocs[config.ShutdownConfig](container.documents)

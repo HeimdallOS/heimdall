@@ -834,6 +834,7 @@ RUN <<END
     ln -s init /rootfs/usr/bin/dashboard
     ln -s init /rootfs/usr/bin/nodeapi
     ln -s init /rootfs/usr/bin/diagnostics
+    ln -s init /rootfs/usr/bin/metricsd
     # sandboxd is PID 1 of the sandbox PID+mount namespace, re-exec'd by machined
     ln -s init /rootfs/usr/bin/sandboxd
 END
@@ -929,6 +930,7 @@ RUN <<END
     ln -s init /rootfs/usr/bin/dashboard
     ln -s init /rootfs/usr/bin/nodeapi
     ln -s init /rootfs/usr/bin/diagnostics
+    ln -s init /rootfs/usr/bin/metricsd
     # sandboxd is PID 1 of the sandbox PID+mount namespace, re-exec'd by machined
     ln -s init /rootfs/usr/bin/sandboxd
 END

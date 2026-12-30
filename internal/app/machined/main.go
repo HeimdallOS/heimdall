@@ -40,6 +40,7 @@ import (
 	startuptasks "github.com/siderolabs/talos/internal/app/machined/pkg/startup"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/services"
+	"github.com/siderolabs/talos/internal/app/metricsd"
 	"github.com/siderolabs/talos/internal/app/modprobe"
 	"github.com/siderolabs/talos/internal/app/nodeapi"
 	"github.com/siderolabs/talos/internal/app/poweroff"
@@ -463,6 +464,10 @@ func main() {
 		return
 	case "diagnostics":
 		diagnostics.Main()
+
+		return
+	case constants.MetricsdServiceID:
+		metricsd.Main()
 
 		return
 	case "modprobe":

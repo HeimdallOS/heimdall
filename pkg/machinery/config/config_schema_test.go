@@ -76,6 +76,15 @@ func TestSchemaValidation(t *testing.T) {
 		expectedErrorContains string
 	}{
 		{
+			name: "node_metrics_upper_case_subnet",
+			config: map[string]any{
+				"apiVersion":      "v1alpha1",
+				"kind":            "NodeMetricsConfig",
+				"listenAddresses": []any{"[::]:9100"},
+				"allowedSubnets":  []any{"2001:DB8::/32"},
+			},
+		},
+		{
 			name:   "v1alpha1_valid",
 			config: newV1Alpha1Config(t, nil, nil),
 		},
