@@ -37,7 +37,60 @@ def bind_identical_kernels(catalog, evidence, inventories):
     return result
 
 
-def release_document(catalog, version):
+# Exported OpenSSL functions that lead into X.509 path validation. An inventory whose files
+# import any of them cannot support an assessment that the validation code is unreachable.
+PATH_VALIDATION_ENTRY_POINTS = {
+    "X509_verify_cert", "X509_STORE_CTX_verify", "X509v3_addr_validate_path",
+    "X509v3_addr_validate_resource_set", "PKCS7_verify", "CMS_verify", "OCSP_basic_verify",
+    "TS_RESP_verify_response", "TS_RESP_verify_token",
+}
+ROOTFS_PRODUCT = "pkg:generic/heimdallos"
+
+
+def unreachable_entry_points(evidence):
+    """Return the entry points an inventory must not import for the evidence to hold."""
+    entry_points = set(evidence["entry_points"])
+    if not entry_points or not entry_points <= PATH_VALIDATION_ENTRY_POINTS:
+        raise ValueError("rootfs evidence must name known X.509 path validation entry points")
+    return entry_points
+
+
+def bind_identical_rootfs(catalog, evidence, inventories):
+    """Assess the root filesystem SBOM of a build whose OpenSSL consumers were all reviewed.
+
+    The statements name the SBOM version, not an image digest: grype applies VEX to the root
+    filesystem SBOM only through its source. They are produced here, never kept in the catalog,
+    and only when the inventory of every architecture equals the reviewed one byte for byte.
+    """
+    result = copy.deepcopy(catalog)
+    if not inventories:
+        return result
+    entry_points = unreachable_entry_points(evidence)
+    versions = set()
+    for inventory in inventories:
+        if inventory.get("inventory") != evidence["inventories"].get(inventory.get("arch")):
+            return result
+        for path, file in inventory["inventory"]["files"].items():
+            if entry_points & set(file["imports"]):
+                raise ValueError(f"{path} imports X.509 path validation; the rootfs evidence does not hold")
+        versions.add(inventory["sbom_version"])
+    if len(versions) != 1:
+        raise ValueError("rootfs inventories must come from one build")
+    version = versions.pop()
+    if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", version):
+        raise ValueError("the rootfs SBOM version must be a v-prefixed semantic version")
+    for vulnerability in evidence["vulnerabilities"]:
+        result["statements"].append({
+            "vulnerability": {"name": vulnerability["cve"]},
+            "products": [{"@id": f"{ROOTFS_PRODUCT}@{version}"}],
+            "status": "not_affected",
+            "justification": "vulnerable_code_not_in_execute_path",
+            "impact_statement": vulnerability["impact_statement"],
+        })
+    return result
+
+
+def release_document(catalog, version, rootfs_version=None):
     if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", version):
         raise ValueError("release version must be a v-prefixed semantic version")
     if catalog.get("@context") != "https://openvex.dev/ns/v0.2.0":
@@ -48,6 +101,8 @@ def release_document(catalog, version):
         if not statement.get("products") or not statement.get("vulnerability", {}).get("name"):
             raise ValueError("every assessment must identify its vulnerability and products")
         for product in statement["products"]:
+            if rootfs_version and product.get("@id") == f"{ROOTFS_PRODUCT}@{rootfs_version}":
+                continue
             if not re.search(r"@sha256(?::|%3[Aa])[0-9a-f]{64}(?:\?|$)", product.get("@id", "")):
                 raise ValueError("assessments must identify products by exact image digest")
         if statement.get("status") not in {"not_affected", "affected", "fixed", "under_investigation"}:
@@ -64,16 +119,34 @@ def release_document(catalog, version):
     return document
 
 
+def is_rootfs_evidence(evidence):
+    return "inventories" in evidence
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 5:
-        raise SystemExit("usage: release-vex.py <assessments.json> <release-version> <output.json> [kernel-evidence.json... inventories.jsonl]")
+        raise SystemExit("usage: release-vex.py <assessments.json> <release-version> <output.json> "
+                         "[evidence.json... inventories.jsonl]")
     try:
         catalog = json.loads(Path(sys.argv[1]).read_text())
+        for statement in catalog["statements"]:
+            if any(product.get("@id", "").startswith(ROOTFS_PRODUCT) for product in statement.get("products", [])):
+                raise ValueError("maintained assessments must not name the root filesystem SBOM; bind evidence instead")
+        rootfs_version = None
         if len(sys.argv) > 5:
             inventories = [json.loads(line) for line in Path(sys.argv[-1]).read_text().splitlines()]
-            for evidence in sys.argv[4:-1]:
-                catalog = bind_identical_kernels(catalog, json.loads(Path(evidence).read_text()), inventories)
-        document = release_document(catalog, sys.argv[2])
-    except (ValueError, OSError) as error:
+            kernels = [line for line in inventories if "kernels" in line]
+            rootfs = [line for line in inventories if "inventory" in line]
+            for path in sys.argv[4:-1]:
+                evidence = json.loads(Path(path).read_text())
+                if is_rootfs_evidence(evidence):
+                    bound = bind_identical_rootfs(catalog, evidence, rootfs)
+                    if bound is not catalog and bound != catalog:
+                        rootfs_version = rootfs[0]["sbom_version"]
+                    catalog = bound
+                else:
+                    catalog = bind_identical_kernels(catalog, evidence, kernels)
+        document = release_document(catalog, sys.argv[2], rootfs_version)
+    except (ValueError, OSError, KeyError) as error:
         raise SystemExit(f"cannot generate release VEX: {error}") from error
     Path(sys.argv[3]).write_text(json.dumps(document, indent=2) + "\n")
