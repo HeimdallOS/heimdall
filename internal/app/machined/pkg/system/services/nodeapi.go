@@ -64,8 +64,9 @@ func (n *NodeAPI) Volumes(runtime.Runtime) []string {
 
 // Runner implements the Service interface.
 //
-// It runs as root without capabilities: an upgrade pulls the installer image through the socket of
-// the system containerd, which only root may open (HeimdallOS/heimdall#191).
+// It runs as a user and a group of its own, without capabilities. The group matters as much as the
+// user: the socket of the system containerd is open to the root group, and whoever can use that
+// socket controls the node.
 func (n *NodeAPI) Runner(r runtime.Runtime) (runner.Runner, error) {
 	return restart.New(
 		process.NewRunner(
@@ -77,6 +78,8 @@ func (n *NodeAPI) Runner(r runtime.Runtime) (runner.Runner, error) {
 			runner.WithEnv([]string{constants.EnvNodeAPIGomemlimit()}),
 			runner.WithOOMScoreAdj(-400),
 			runner.WithDroppedCapabilities(capability.AllCapabilitiesSetLowercase()),
+			runner.WithUID(constants.NodeAPIUserID),
+			runner.WithGID(constants.NodeAPIUserID),
 			runner.WithSelinuxLabel(selabel.NodeAPI()),
 			runner.WithCgroupPath(constants.CgroupNodeAPI),
 		),

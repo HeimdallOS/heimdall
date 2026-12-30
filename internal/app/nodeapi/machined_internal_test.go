@@ -15,7 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zaptest"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/siderolabs/talos/pkg/grpc/middleware/authz"
@@ -38,8 +40,9 @@ type fakeMachineService struct {
 	logLines [][]byte
 	err      error
 
-	logsRequest *machineapi.LogsRequest
-	logsCtx     context.Context //nolint:containedctx
+	upgradeCalls int
+	logsRequest  *machineapi.LogsRequest
+	logsCtx      context.Context //nolint:containedctx
 }
 
 func (f *fakeMachineService) ServiceList(context.Context, *emptypb.Empty, ...grpc.CallOption) (*machineapi.ServiceListResponse, error) {
@@ -59,6 +62,8 @@ func (f *fakeMachineService) Reset(context.Context, *machineapi.ResetRequest, ..
 }
 
 func (f *fakeMachineService) Upgrade(context.Context, *machineapi.UpgradeRequest, ...grpc.CallOption) (*machineapi.UpgradeResponse, error) {
+	f.upgradeCalls++
+
 	return &machineapi.UpgradeResponse{Messages: f.upgrades}, f.err
 }
 
@@ -103,6 +108,41 @@ func (s *fakeLogStream) Recv() (*common.Data, error) {
 	return &common.Data{Bytes: line}, nil
 }
 
+// fakeImageService answers a pull with progress messages and then ends it, or fails it with err.
+type fakeImageService struct {
+	machineapi.ImageServiceClient
+
+	progress int
+	err      error
+
+	requests []*machineapi.ImageServicePullRequest
+}
+
+func (f *fakeImageService) Pull(_ context.Context, req *machineapi.ImageServicePullRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[machineapi.ImageServicePullResponse], error) {
+	f.requests = append(f.requests, req)
+
+	return &fakePullStream{service: f}, nil
+}
+
+type fakePullStream struct {
+	grpc.ClientStream
+
+	service *fakeImageService
+}
+
+func (s *fakePullStream) Recv() (*machineapi.ImageServicePullResponse, error) {
+	switch {
+	case s.service.progress > 0:
+		s.service.progress--
+
+		return &machineapi.ImageServicePullResponse{}, nil
+	case s.service.err != nil:
+		return nil, s.service.err
+	default:
+		return nil, io.EOF
+	}
+}
+
 func TestMachinedSocketActionsReturnTheActorOfTheFirstMessage(t *testing.T) {
 	t.Parallel()
 
@@ -121,33 +161,54 @@ func TestMachinedSocketActionsReturnTheActorOfTheFirstMessage(t *testing.T) {
 	assert.Equal(t, "reset-1", actor)
 }
 
-func TestMachinedSocketUpgradePullsTheInstallerBeforeAskingMachined(t *testing.T) {
+func TestMachinedSocketUpgradePullsTheInstallerIntoTheSystemContainerd(t *testing.T) {
 	t.Parallel()
 
-	var pulled []string
-
-	fake := &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}}
-	m := &machinedSocket{machine: fake, pull: func(_ context.Context, ref string) error {
-		pulled = append(pulled, ref)
-
-		return nil
-	}}
+	images := &fakeImageService{progress: 2}
+	m := &machinedSocket{
+		machine: &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}},
+		images:  images,
+	}
 
 	actor, err := m.Upgrade(t.Context(), &machineapi.UpgradeRequest{Image: "ghcr.io/heimdallos/installer:v1"})
 	require.NoError(t, err)
 	assert.Equal(t, "upgrade-1", actor)
-	assert.Equal(t, []string{"ghcr.io/heimdallos/installer:v1"}, pulled)
+
+	require.Len(t, images.requests, 1)
+	assert.Equal(t, "ghcr.io/heimdallos/installer:v1", images.requests[0].GetImageRef())
+	assert.Equal(t, common.ContainerDriver_CONTAINERD, images.requests[0].GetContainerd().GetDriver())
+	assert.Equal(t, common.ContainerdNamespace_NS_SYSTEM, images.requests[0].GetContainerd().GetNamespace())
+	assert.Zero(t, images.progress, "the pull must end before the upgrade starts")
 }
 
-func TestMachinedSocketUpgradeStopsWhenThePullFails(t *testing.T) {
+func TestMachinedSocketUpgradeStopsWhenTheImageDoesNotExist(t *testing.T) {
 	t.Parallel()
 
-	missing := errors.New("not found")
-	fake := &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}}
-	m := &machinedSocket{machine: fake, pull: func(context.Context, string) error { return missing }}
+	machine := &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}}
+	m := &machinedSocket{
+		machine: machine,
+		images:  &fakeImageService{err: status.Error(codes.NotFound, "no such tag")},
+	}
 
 	_, err := m.Upgrade(t.Context(), &machineapi.UpgradeRequest{Image: "ghcr.io/heimdallos/installer:missing"})
-	assert.ErrorIs(t, err, missing)
+	require.ErrorContains(t, err, "ghcr.io/heimdallos/installer:missing")
+	require.ErrorContains(t, err, "no such tag")
+	assert.Zero(t, machine.upgradeCalls, "machined would retry the pull for minutes")
+}
+
+func TestMachinedSocketUpgradeLeavesOtherPullFailuresToMachined(t *testing.T) {
+	t.Parallel()
+
+	machine := &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}}
+	m := &machinedSocket{
+		machine: machine,
+		images:  &fakeImageService{err: status.Error(codes.Unknown, "connection reset by peer")},
+	}
+
+	actor, err := m.Upgrade(t.Context(), &machineapi.UpgradeRequest{Image: "ghcr.io/heimdallos/installer:v1"})
+	require.NoError(t, err)
+	assert.Equal(t, "upgrade-1", actor)
+	assert.Equal(t, 1, machine.upgradeCalls)
 }
 
 func TestMachinedSocketWrapsTheErrorsOfMachined(t *testing.T) {
@@ -170,7 +231,7 @@ func TestMachinedSocketWrapsTheErrorsOfMachined(t *testing.T) {
 		"upgrade": func() error {
 			_, err := (&machinedSocket{
 				machine: &fakeMachineService{err: refused},
-				pull:    func(context.Context, string) error { return nil },
+				images:  &fakeImageService{},
 			}).Upgrade(t.Context(), &machineapi.UpgradeRequest{})
 
 			return err

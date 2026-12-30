@@ -32,9 +32,8 @@ import (
 // machine API, the same calls that apid forwards to machined.
 type machinedSocket struct {
 	machine machineapi.MachineServiceClient
+	images  machineapi.ImageServiceClient
 	state   state.State
-	// pull pulls an installer image before an upgrade; nil means pullInstaller.
-	pull func(ctx context.Context, ref string) error
 }
 
 // Resources returns the COSI state of the node.

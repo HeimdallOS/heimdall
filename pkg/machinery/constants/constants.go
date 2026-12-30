@@ -879,6 +879,9 @@ const (
 	// CgroupDashboard is the cgroup name for dashboard process.
 	CgroupDashboard = CgroupSystem + "/dashboard"
 
+	// NodeAPIUserID is the user ID and the group ID of the nodeapi process.
+	NodeAPIUserID = 53
+
 	// CgroupNodeAPI is the cgroup name for the nodeapi process.
 	CgroupNodeAPI = CgroupSystem + "/nodeapi"
 
