@@ -262,10 +262,22 @@ one() {
   uninstall
 }
 
+over_quota() { outer get events -o jsonpath='{.items[*].message}' | grep "exceeded quota"; }
+machine_scheduled() { [ -n "$(outer get pods -l catalog.heimdallos.dev/machine=demo-0 -o jsonpath='{.items[0].spec.nodeName}')" ]; }
+
 worker() {
   local boot before
+  # What the guide says about an order that does not start.
+  outer create quota small --hard=requests.memory=1Gi
   shown "helm install demo ${chart} --namespace clusters --set external=true --set diskSize=10Gi"
+  wait_for 120 over_quota
+  shown "kubectl -n clusters get events --sort-by=.lastTimestamp"
+  shown "kubectl -n clusters get vmi,pods"
+  outer delete quota small
+  wait_for 300 machine_scheduled
   sleep 20
+  shown "kubectl -n clusters get pods,services"
+  shown "kubectl -n clusters get events --sort-by=.lastTimestamp | tail -n 5"
   ! outer get secret demo-0-config 2>/dev/null || fail "a machine starts before the external address is known"
   # Nothing gives addresses to load balancers in kind.
   outer patch service demo-external --subresource=status --type=merge --patch '{"status":{"loadBalancer":{"ingress":[{"ip":"192.0.2.7"}]}}}'
