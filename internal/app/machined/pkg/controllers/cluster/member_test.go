@@ -96,3 +96,25 @@ func TestMemberSuite(t *testing.T) {
 		Timeout: 5 * time.Second,
 	})
 }
+
+func (suite *MemberSuite) TestReplacementBeforeDiscoveryExpiry() {
+	suite.Require().NoError(suite.Runtime().RegisterController(&clusterctrl.MemberController{}))
+	add := func(id, ip string) *cluster.Affiliate {
+		a := cluster.NewAffiliate(cluster.NamespaceName, id)
+		*a.TypedSpec() = cluster.AffiliateSpec{NodeID: id, Nodename: "demo-0", Addresses: []netip.Addr{netip.MustParseAddr(ip)}}
+		suite.Create(a)
+		ctest.AssertResource(suite, "demo-0", func(m *cluster.Member, asrt *assert.Assertions) {
+			asrt.Equal(id, m.TypedSpec().NodeID)
+			asrt.Equal(a.TypedSpec().Addresses, m.TypedSpec().Addresses)
+		})
+		return a
+	}
+	old := add("z-old", "10.244.0.18")
+	current := add("a-new", "10.244.0.21")
+	suite.Destroy(old)
+	ctest.AssertResource(suite, "demo-0", func(m *cluster.Member, asrt *assert.Assertions) {
+		asrt.Equal(current.TypedSpec().NodeID, m.TypedSpec().NodeID)
+	})
+	suite.Destroy(current)
+	ctest.AssertNoResource[*cluster.Member](suite, "demo-0")
+}

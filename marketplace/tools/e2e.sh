@@ -448,12 +448,31 @@ lost_quorum() {
 }
 node_api_answers() { timeout 20 bin/talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 --nodes "$1" version; }
 
+# Follow both identities through the 30 minute discovery TTL. The API may
+# disappear during replacement, so keep sampling after a failed request.
+watch_replacement() {
+  local until_time=$((SECONDS + 1920)) kind
+  while (( SECONDS < until_time )); do
+    for kind in affiliates members; do
+      say "get ${kind}"
+      timeout 8 bin/talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 get "${kind}" || echo "request failed"
+    done
+    sleep 5
+  done
+}
+
 three() {
+  local watcher=""
   order --set controlPlanes=3 --set memory=3Gi --set memoryRequest=1536Mi
   credentials
   forward
   wait_for 900 nodes_ready 3
   wait_for 300 members 3
+  if [ "${TRACE_REPLACEMENT:-no}" = yes ]; then
+    client
+    watch_replacement >"${recordings}/replacement.log" 2>&1 &
+    watcher=$!
+  fi
   record three three_tour
   outer logs deployment/demo-provisioner
 
@@ -466,6 +485,7 @@ three() {
   refused_upgrade "controlPlanes can't be lowered" --set controlPlanes=1
   evictions
   ! outer logs deployment/demo-provisioner | grep "request to bootstrap etcd" || fail "the new provisioner bootstrapped etcd again"
+  if [ -n "${watcher}" ]; then wait "${watcher}"; fi
   lost_quorum
   uninstall
 }
