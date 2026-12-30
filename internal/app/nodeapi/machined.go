@@ -32,6 +32,8 @@ type machinedSocket struct {
 	ctx     context.Context //nolint:containedctx
 	machine machineapi.MachineServiceClient
 	state   state.State
+	// pull pulls an installer image before an upgrade; nil means pullInstaller.
+	pull func(ctx context.Context, ref string) error
 }
 
 // Resources returns the COSI state of the node.

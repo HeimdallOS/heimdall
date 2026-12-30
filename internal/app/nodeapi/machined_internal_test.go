@@ -31,6 +31,7 @@ type fakeMachineService struct {
 	members  []*machineapi.EtcdMembers
 	reboots  []*machineapi.Reboot
 	resets   []*machineapi.Reset
+	upgrades []*machineapi.Upgrade
 	logLines [][]byte
 	err      error
 
@@ -52,6 +53,10 @@ func (f *fakeMachineService) Reboot(context.Context, *machineapi.RebootRequest, 
 
 func (f *fakeMachineService) Reset(context.Context, *machineapi.ResetRequest, ...grpc.CallOption) (*machineapi.ResetResponse, error) {
 	return &machineapi.ResetResponse{Messages: f.resets}, f.err
+}
+
+func (f *fakeMachineService) Upgrade(context.Context, *machineapi.UpgradeRequest, ...grpc.CallOption) (*machineapi.UpgradeResponse, error) {
+	return &machineapi.UpgradeResponse{Messages: f.upgrades}, f.err
 }
 
 func (f *fakeMachineService) Logs(ctx context.Context, req *machineapi.LogsRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[common.Data], error) {
@@ -111,6 +116,35 @@ func TestMachinedSocketActionsReturnTheActorOfTheFirstMessage(t *testing.T) {
 	assert.Equal(t, "reset-1", actor)
 }
 
+func TestMachinedSocketUpgradePullsTheInstallerBeforeAskingMachined(t *testing.T) {
+	t.Parallel()
+
+	var pulled []string
+
+	fake := &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}}
+	m := &machinedSocket{ctx: t.Context(), machine: fake, pull: func(_ context.Context, ref string) error {
+		pulled = append(pulled, ref)
+
+		return nil
+	}}
+
+	actor, err := m.Upgrade(t.Context(), &machineapi.UpgradeRequest{Image: "ghcr.io/heimdallos/installer:v1"})
+	require.NoError(t, err)
+	assert.Equal(t, "upgrade-1", actor)
+	assert.Equal(t, []string{"ghcr.io/heimdallos/installer:v1"}, pulled)
+}
+
+func TestMachinedSocketUpgradeStopsWhenThePullFails(t *testing.T) {
+	t.Parallel()
+
+	missing := errors.New("not found")
+	fake := &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}}
+	m := &machinedSocket{ctx: t.Context(), machine: fake, pull: func(context.Context, string) error { return missing }}
+
+	_, err := m.Upgrade(t.Context(), &machineapi.UpgradeRequest{Image: "ghcr.io/heimdallos/installer:missing"})
+	assert.ErrorIs(t, err, missing)
+}
+
 func TestMachinedSocketWrapsTheErrorsOfMachined(t *testing.T) {
 	t.Parallel()
 
@@ -125,6 +159,14 @@ func TestMachinedSocketWrapsTheErrorsOfMachined(t *testing.T) {
 		},
 		"reset": func() error {
 			_, err := m.Reset(t.Context(), &machineapi.ResetRequest{})
+
+			return err
+		},
+		"upgrade": func() error {
+			_, err := (&machinedSocket{
+				ctx: t.Context(), machine: &fakeMachineService{err: refused},
+				pull: func(context.Context, string) error { return nil },
+			}).Upgrade(t.Context(), &machineapi.UpgradeRequest{})
 
 			return err
 		},
