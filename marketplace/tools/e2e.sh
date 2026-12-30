@@ -22,7 +22,7 @@ set -euo pipefail
 KIND_VERSION=v0.33.0
 KUBEVIRT_VERSION=v1.9.0
 CDI_VERSION=v1.67.0
-CHART_VERSION=0.1.0
+CHART_VERSION=0.1.1
 marketplace="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="${RUNNER_TEMP:-/tmp}/heimdallos-e2e"
 recordings="${RECORDINGS:-${work}/recordings}"

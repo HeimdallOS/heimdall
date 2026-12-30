@@ -5,7 +5,7 @@
 # (cmd/cozypkg/cmd/index.go in cozystack/cozystack).
 name: heimdallos
 ociRef: oci://ghcr.io/heimdallos/catalog
-version: v0.1.0
+version: v0.1.1
 description: Kubernetes clusters whose nodes run HeimdallOS, a community fork of Talos Linux
 homepage: https://heimdallos.github.io
 maintainer: HeimdallOS
