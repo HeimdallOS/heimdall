@@ -138,6 +138,22 @@ jobs:
         # every build, so its cache cannot fill the disk while the job runs.
         run: |
           "${RUNNER_TEMP}/setup-builder.sh"
+      # Trial only: HeimdallOS/pkgs publishes packages from main, so build the
+      # ones of the open pull request here and push them to the local registry.
+      - name: build the packages from the HeimdallOS/pkgs pull request
+        env:
+          PKGS_COMMIT: 558efb0f228092902eb892e29a1c24eabfd99821
+        run: |
+          rm -rf "${RUNNER_TEMP}/pkgs"
+          git clone -q https://github.com/HeimdallOS/pkgs.git "${RUNNER_TEMP}/pkgs"
+          cd "${RUNNER_TEMP}/pkgs"
+          git checkout -q "${PKGS_COMMIT}"
+          REGISTRY="${LOCAL_REGISTRY}/pkgs" TAG=trial docker buildx bake --builder "${BUILDER}" --progress=plain \
+            --set "*.platform=${PLATFORM}" --push cryptsetup kmod libarchive lvm2 libgcrypt libgpg-error
+          {
+            echo "HEIMDALL_PKGS_PREFIX=${LOCAL_REGISTRY}/pkgs"
+            echo "HEIMDALL_PKGS=trial"
+          } >> "${GITHUB_ENV}"
       - name: build the kernel, initramfs and test tools
         run: |
           make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
