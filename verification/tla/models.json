@@ -65,6 +65,26 @@
       "config": "member-replacement/MC_hunt_restart.cfg",
       "expect": "violation",
       "invariant": "Current"
+    },
+    {
+      "target": "ordered-manifests",
+      "spec": "ordered-manifests/OrderedManifests.tla",
+      "config": "ordered-manifests/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "ordered-manifests",
+      "spec": "ordered-manifests/OrderedManifests.tla",
+      "config": "ordered-manifests/MC_hunt_inventory.cfg",
+      "expect": "violation",
+      "invariant": "Waited"
+    },
+    {
+      "target": "ordered-manifests",
+      "spec": "ordered-manifests/OrderedManifests.tla",
+      "config": "ordered-manifests/MC_hunt_cache.cfg",
+      "expect": "violation",
+      "invariant": "Refreshed"
     }
   ]
 }
