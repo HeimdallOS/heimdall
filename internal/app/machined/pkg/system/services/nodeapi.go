@@ -64,9 +64,9 @@ func (n *NodeAPI) Volumes(runtime.Runtime) []string {
 
 // Runner implements the Service interface.
 //
-// It runs as a user and a group of its own, without capabilities. The group matters as much as the
-// user: the socket of the system containerd is open to the root group, and whoever can use that
-// socket controls the node.
+// It runs as a user of its own, without capabilities, in the group that may connect to machined. The
+// group matters as much as the user: the socket of the system containerd is open to the root group,
+// and whoever can use that socket controls the node.
 func (n *NodeAPI) Runner(r runtime.Runtime) (runner.Runner, error) {
 	return restart.New(
 		process.NewRunner(
@@ -79,7 +79,7 @@ func (n *NodeAPI) Runner(r runtime.Runtime) (runner.Runner, error) {
 			runner.WithOOMScoreAdj(-400),
 			runner.WithDroppedCapabilities(capability.AllCapabilitiesSetLowercase()),
 			runner.WithUID(constants.NodeAPIUserID),
-			runner.WithGID(constants.NodeAPIUserID),
+			runner.WithGID(constants.MachineSocketGroupID),
 			runner.WithSelinuxLabel(selabel.NodeAPI()),
 			runner.WithCgroupPath(constants.CgroupNodeAPI),
 		),

@@ -125,6 +125,7 @@ func (d *Dashboard) Runner(r runtime.Runtime) (runner.Runner, error) {
 			runner.WithSelinuxLabel(selabel.Dashboard()),
 			runner.WithCgroupPath(constants.CgroupDashboard),
 			runner.WithUID(constants.DashboardUserID),
+			runner.WithGID(constants.MachineSocketGroupID),
 			runner.WithPriority(constants.DashboardPriority),
 		),
 		restart.WithType(restart.Forever),

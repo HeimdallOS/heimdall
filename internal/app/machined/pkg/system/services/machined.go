@@ -312,9 +312,9 @@ func (s *machinedService) Main(ctx context.Context, _ runtime.Runtime, logWriter
 		return err
 	}
 
-	// chown the socket path to make it accessible to the apid as its owner and to nodeapi through
-	// its group, which needs the write bit
-	if err := os.Chown(constants.MachineSocketPath, constants.ApidUserID, constants.NodeAPIUserID); err != nil {
+	// chown the socket path to make it accessible to the apid as its owner, and to dashboard and
+	// nodeapi through the group, which needs the write bit
+	if err := os.Chown(constants.MachineSocketPath, constants.ApidUserID, constants.MachineSocketGroupID); err != nil {
 		return err
 	}
 
