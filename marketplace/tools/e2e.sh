@@ -214,7 +214,7 @@ one() {
   ! inner get configmap marker 2>/dev/null || fail "the disk of the old instance is still there"
   [ "${kubeconfig}" = "$(outer get secret demo-admin-kubeconfig -o jsonpath='{.data}')" ] || fail "the kubeconfig changed"
   shown "kubectl -n clusters logs deployment/demo-provisioner | tail -n 12"
-  outer logs deployment/demo-provisioner | grep -q "came back with an empty disk"
+  outer logs deployment/demo-provisioner | grep "came back with an empty disk"
   uninstall
 }
 
@@ -237,7 +237,7 @@ worker() {
   wait_for 300 node_api demo-worker-0
   shown "kubectl --kubeconfig demo.conf get nodeinfos"
   run_pod 4
-  inner get pods -l app=web -o wide | grep -q demo-worker-0 || fail "no pod runs on the worker"
+  inner get pods -l app=web -o wide | grep demo-worker-0 || fail "no pod runs on the worker"
 
   say "a replaced worker joins again"
   boot="$(boot_id demo-worker-0)"
@@ -245,6 +245,12 @@ worker() {
   wait_for 900 rebooted demo-worker-0 "${boot}"
   wait_for 300 nodes_ready 2
   wait_for 300 node_api demo-worker-0
+
+  say "a removed worker leaves its Node behind"
+  shown "helm upgrade demo ${chart} --namespace clusters --reuse-values --set workers=0"
+  wait_for 300 nodes_ready 1
+  shown "kubectl --kubeconfig demo.conf get nodes"
+  shown "kubectl --kubeconfig demo.conf delete node demo-worker-0"
   uninstall
 }
 
@@ -288,6 +294,8 @@ three() {
   say "a new provisioner takes over where the old one stopped"
   outer rollout restart deployment/demo-provisioner
   outer rollout status deployment/demo-provisioner --timeout=5m
+  # The forwarded port ended with the old pod.
+  wait_for 120 inner get configmap marker
   replace_member demo-2
   run_pod 3
   ! outer logs deployment/demo-provisioner | grep "request to bootstrap etcd" || fail "the new provisioner bootstrapped etcd again"
