@@ -64,7 +64,7 @@ type MachineCAController struct {
 	//
 	// It is not set at the start: the configuration may have gone away together with the last run of this controller.
 	clean bool
-	// skipped holds the reasons already logged, by namespace.
+	// skipped holds the reasons already logged, by target.
 	skipped map[string]string
 }
 
@@ -148,13 +148,23 @@ func newKubernetesClient(kubeconfig string, timeout time.Duration) (clientgo.Int
 	return client, client.Close, nil
 }
 
+// machineCATargets is where the machine CA has to be published.
+type machineCATargets struct {
+	namespaces  []string
+	trustBundle bool
+}
+
+func (targets machineCATargets) empty() bool {
+	return len(targets.namespaces) == 0 && !targets.trustBundle
+}
+
 func (ctrl *MachineCAController) reconcile(ctx context.Context, r controller.Reader, logger *zap.Logger, changed bool) error {
-	namespaces, err := machineCANamespaces(ctx, r)
+	targets, err := getMachineCATargets(ctx, r)
 	if err != nil {
 		return err
 	}
 
-	if len(namespaces) == 0 && ctrl.clean {
+	if targets.empty() && ctrl.clean {
 		return nil
 	}
 
@@ -174,26 +184,26 @@ func (ctrl *MachineCAController) reconcile(ctx context.Context, r controller.Rea
 
 	defer closeClient() //nolint:errcheck
 
-	return ctrl.sync(ctx, logger, client, namespaces, bundle, changed)
+	return ctrl.sync(ctx, logger, client, targets, bundle, changed)
 }
 
-func (ctrl *MachineCAController) sync(ctx context.Context, logger *zap.Logger, client clientgo.Interface, namespaces []string, bundle string, changed bool) error {
+func (ctrl *MachineCAController) sync(ctx context.Context, logger *zap.Logger, client clientgo.Interface, targets machineCATargets, bundle string, changed bool) error {
 	ctrl.clean = false
 
-	err := ctrl.publish(ctx, logger, client, namespaces, bundle)
+	err := ctrl.publish(ctx, logger, client, targets, bundle)
 
 	// listing covers all namespaces, so it is not done on every resync
-	if changed || len(namespaces) == 0 {
-		err = errors.Join(err, ctrl.cleanUp(ctx, logger, client, namespaces))
+	if changed || targets.empty() {
+		err = errors.Join(err, ctrl.cleanUp(ctx, logger, client, targets))
 	}
 
 	return err
 }
 
-func (ctrl *MachineCAController) cleanUp(ctx context.Context, logger *zap.Logger, client clientgo.Interface, namespaces []string) error {
-	stale, err := staleMachineCAs(ctx, client, namespaces)
+func (ctrl *MachineCAController) cleanUp(ctx context.Context, logger *zap.Logger, client clientgo.Interface, targets machineCATargets) error {
+	stale, err := staleMachineCAs(ctx, client, targets.namespaces)
 	if err != nil {
-		if len(namespaces) == 0 {
+		if targets.empty() {
 			// kube-apiserver starts later than this controller, and most clusters do not use it at all
 			logger.Debug("can't look for old ConfigMaps with the machine CA yet", zap.Error(err))
 
@@ -203,13 +213,17 @@ func (ctrl *MachineCAController) cleanUp(ctx context.Context, logger *zap.Logger
 		return err
 	}
 
-	if err := deleteMachineCAs(ctx, logger, client, stale); err != nil {
-		return err
+	var errs error
+
+	if !targets.trustBundle {
+		errs = deleteTrustBundle(ctx, logger, client)
 	}
 
-	ctrl.clean = len(namespaces) == 0
+	errs = errors.Join(errs, deleteMachineCAs(ctx, logger, client, stale))
 
-	return nil
+	ctrl.clean = targets.empty() && errs == nil
+
+	return errs
 }
 
 // machineCASecrets returns a not found error until the node has all secrets.
@@ -227,22 +241,25 @@ func machineCASecrets(ctx context.Context, r controller.Reader) (bundle, kubecon
 	return machineCABundle(osRoot.TypedSpec().AcceptedCAs), kubernetesSecrets.TypedSpec().LocalhostAdminKubeconfig, nil
 }
 
-func machineCANamespaces(ctx context.Context, r controller.Reader) ([]string, error) {
+func getMachineCATargets(ctx context.Context, r controller.Reader) (machineCATargets, error) {
 	machineConfig, err := safe.ReaderGetByID[*config.MachineConfig](ctx, r, config.ActiveID)
 	if err != nil {
 		if state.IsNotFoundError(err) {
-			return nil, nil
+			return machineCATargets{}, nil
 		}
 
-		return nil, fmt.Errorf("error getting machine config: %w", err)
+		return machineCATargets{}, fmt.Errorf("error getting machine config: %w", err)
 	}
 
 	machineCAConfig := machineConfig.Config().K8sMachineCAConfig()
 	if machineCAConfig == nil {
-		return nil, nil
+		return machineCATargets{}, nil
 	}
 
-	return machineCAConfig.ConfigMapNamespaces(), nil
+	return machineCATargets{
+		namespaces:  machineCAConfig.ConfigMapNamespaces(),
+		trustBundle: machineCAConfig.ClusterTrustBundle(),
+	}, nil
 }
 
 // machineCABundle returns the same text on every node, whatever the order of the CAs in its configuration is.
@@ -260,8 +277,8 @@ func machineCABundle(cas []*x509.PEMEncodedCertificate) string {
 	return strings.Join(slices.Compact(certificates), "")
 }
 
-// publish goes on with the other namespaces when one of them fails.
-func (ctrl *MachineCAController) publish(ctx context.Context, logger *zap.Logger, client clientgo.Interface, namespaces []string, bundle string) error {
+// publish goes on with the other targets when one of them fails.
+func (ctrl *MachineCAController) publish(ctx context.Context, logger *zap.Logger, client clientgo.Interface, targets machineCATargets, bundle string) error {
 	if bundle == "" {
 		return nil
 	}
@@ -270,20 +287,27 @@ func (ctrl *MachineCAController) publish(ctx context.Context, logger *zap.Logger
 
 	skipped := map[string]string{}
 
-	for _, namespace := range namespaces {
-		reason, err := publishMachineCA(ctx, logger, client, namespace, bundle)
-		if err != nil {
-			errs = errors.Join(errs, fmt.Errorf("error publishing machine CA to namespace %q: %w", namespace, err))
+	for _, namespace := range targets.namespaces {
+		reason, err := publishConfigMap(ctx, logger, client, namespace, bundle)
+		errs = errors.Join(errs, err)
+
+		if reason != "" {
+			skipped["namespace "+namespace] = reason
 		}
+	}
 
-		if reason == "" {
-			continue
+	if targets.trustBundle {
+		reason, err := publishTrustBundle(ctx, logger, client, bundle)
+		errs = errors.Join(errs, err)
+
+		if reason != "" {
+			skipped["ClusterTrustBundle"] = reason
 		}
+	}
 
-		skipped[namespace] = reason
-
-		if ctrl.skipped[namespace] != reason {
-			logger.Warn("machine CA is not published", zap.String("namespace", namespace), zap.String("reason", reason))
+	for target, reason := range skipped {
+		if ctrl.skipped[target] != reason {
+			logger.Warn("machine CA is not published", zap.String("target", target), zap.String("reason", reason))
 		}
 	}
 
@@ -292,24 +316,31 @@ func (ctrl *MachineCAController) publish(ctx context.Context, logger *zap.Logger
 	return errs
 }
 
-// publishMachineCA returns a reason when the namespace can't get the ConfigMap for now.
-func publishMachineCA(ctx context.Context, logger *zap.Logger, client clientgo.Interface, namespace, bundle string) (string, error) {
-	var reason string
-
-	// another control plane node may write at the same time
+// retryOnConflict tries again when another control plane node writes at the same time.
+func retryOnConflict(fn func() error) error {
 	conflict := func(err error) bool {
 		return apierrors.IsConflict(err) || apierrors.IsAlreadyExists(err)
 	}
 
-	err := retry.OnError(retry.DefaultRetry, conflict, func() error {
+	return retry.OnError(retry.DefaultRetry, conflict, fn) //nolint:wrapcheck // fn wraps its errors
+}
+
+// publishConfigMap returns a reason when the namespace can't get the ConfigMap for now.
+func publishConfigMap(ctx context.Context, logger *zap.Logger, client clientgo.Interface, namespace, bundle string) (string, error) {
+	var reason string
+
+	err := retryOnConflict(func() error {
 		var err error
 
 		reason, err = ensureMachineCAConfigMap(ctx, logger, client, namespace, bundle)
 
 		return err
 	})
+	if err != nil {
+		return "", fmt.Errorf("error publishing machine CA to namespace %q: %w", namespace, err)
+	}
 
-	return reason, err //nolint:wrapcheck // wrapped by the caller
+	return reason, nil
 }
 
 func ensureMachineCAConfigMap(ctx context.Context, logger *zap.Logger, client clientgo.Interface, namespace, bundle string) (string, error) {
@@ -322,7 +353,7 @@ func ensureMachineCAConfigMap(ctx context.Context, logger *zap.Logger, client cl
 		return "", fmt.Errorf("error getting ConfigMap: %w", err)
 	}
 
-	owned := labels.SelectorFromSet(machineCALabels).Matches(labels.Set(existing.Labels))
+	owned := ownsMachineCA(&existing.ObjectMeta)
 	upToDate := maps.Equal(existing.Data, machineCAData(bundle)) && len(existing.BinaryData) == 0
 
 	if !owned {

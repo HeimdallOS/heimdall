@@ -12,12 +12,12 @@ import (
 
 // Publish makes publish available to the tests.
 func (ctrl *MachineCAController) Publish(ctx context.Context, logger *zap.Logger, client clientgo.Interface, namespaces []string, bundle string) error {
-	return ctrl.publish(ctx, logger, client, namespaces, bundle)
+	return ctrl.publish(ctx, logger, client, machineCATargets{namespaces: namespaces}, bundle)
 }
 
-// CleanUp makes cleanUp available to the tests, for a node without namespaces in its configuration.
+// CleanUp makes cleanUp available to the tests, for a node which publishes nothing.
 func (ctrl *MachineCAController) CleanUp(ctx context.Context, logger *zap.Logger, client clientgo.Interface) error {
-	return ctrl.cleanUp(ctx, logger, client, nil)
+	return ctrl.cleanUp(ctx, logger, client, machineCATargets{})
 }
 
 // NewKubernetesClient makes newKubernetesClient available to the tests.
