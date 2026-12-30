@@ -1,0 +1,8 @@
+{{- /*
+SPDX-License-Identifier: Apache-2.0
+Copyright The HeimdallOS Authors.
+*/ -}}
+{{- range $path, $_ := .Files.Glob "cozyrds/*" }}
+---
+{{ $.Files.Get $path }}
+{{- end }}

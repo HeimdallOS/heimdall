@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+apiVersion: v2
+name: heimdallos
+description: A Kubernetes cluster whose nodes are virtual machines that run HeimdallOS
+icon: /logos/heimdallos.svg
+type: application
+version: 0.1.0
+# The HeimdallOS release that the machines boot and install. This is the only place that names it.
+appVersion: 1.15.0-heimdall.4

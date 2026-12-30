@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# What this repository shows in the Cozystack catalog. The schema and the icon
+# are not repeated here: tools/gen-appdefs.py takes them from the chart.
+packageSource: heimdallos.apps
+variant: default
+artifactNamespace: cozy-system
+
+apps:
+  - component: heimdallos
+    kind: HeimdallOS
+    plural: heimdalloses
+    singular: heimdallos
+    # The machines install themselves in minutes, so the release does not wait
+    # for them, as with Cozystack's own Kubernetes application.
+    annotations:
+      release.cozystack.io/helm-install-timeout: 20m
+      release.cozystack.io/helm-install-disable-wait: "true"
+    # What the dashboard shows of an installed application.
+    secrets: ["{prefix}{{ .name }}-admin-kubeconfig", "{prefix}{{ .name }}-node-api"]
+    services: ["{prefix}{{ .name }}", "{prefix}{{ .name }}-external"]
+    dashboard:
+      singular: HeimdallOS
+      plural: HeimdallOS
+      category: Kubernetes Distributions
+      description: A Kubernetes cluster whose nodes run HeimdallOS, an immutable operating system managed with kubectl
+      icon: logos/heimdallos.svg
+      tags: [heimdallos, kubernetes, cluster, immutable]
+      keysOrder:
+        - [apiVersion]
+        - [kind]
+        - [metadata]
+        - [metadata, name]
+        - [spec, controlPlanes]
+        - [spec, workers]
+        - [spec, cores]
+        - [spec, memory]
+        - [spec, memoryRequest]
+        - [spec, diskSize]
+        - [spec, storageClass]
+        - [spec, external]
+        - [spec, host]
+        - [spec, podSubnet]
+        - [spec, serviceSubnet]
+        - [spec, image]
+        - [spec, installerImage]
+        - [spec, provisionerImage]

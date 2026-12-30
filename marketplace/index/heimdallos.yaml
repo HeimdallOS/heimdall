@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Entry for the Cozystack community index. The set of fields is fixed
+# (cmd/cozypkg/cmd/index.go in cozystack/cozystack).
+name: heimdallos
+ociRef: oci://ghcr.io/heimdallos/catalog
+version: v0.1.0
+description: Kubernetes clusters whose nodes run HeimdallOS, a community fork of Talos Linux
+homepage: https://heimdallos.github.io
+maintainer: HeimdallOS
+tags:
+  - kubernetes
+  - distribution
+  - operating-system
+signing:
+  identity: https://github.com/HeimdallOS/heimdall/.github/workflows/heimdall-catalog-publish.yaml@refs/heads/main
+  issuer: https://token.actions.githubusercontent.com

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# The HeimdallOS catalog repository. An artifact is named
+# <source>-<variant>-<component>, and the ApplicationDefinition refers to it.
+apiVersion: cozystack.io/v1alpha1
+kind: PackageSource
+metadata:
+  name: heimdallos.apps
+spec:
+  sourceRef:
+    kind: OCIRepository
+    name: heimdallos-apps
+    namespace: cozy-system
+    path: /
+  variants:
+    - name: default
+      dependsOn:
+        # Brings the ApplicationDefinition CRD that heimdallos-rd fills.
+        - cozystack.cozystack-engine
+      components:
+        # Without an install block a component is published as an artifact and
+        # not installed: tenants order the application from the catalog.
+        - name: heimdallos
+          path: apps/heimdallos
+        # The catalog entry is installed once, for the whole platform.
+        - name: heimdallos-rd
+          path: system/heimdallos-rd
+          install:
+            namespace: cozy-system
+            releaseName: heimdallos-rd

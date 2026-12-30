@@ -1,0 +1,357 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Orders HeimdallOS clusters in a kind cluster with KubeVirt, the way somebody
+# without Cozystack does, and checks what the guide says about them. It is
+# made for a disposable runner of GitHub Actions with KVM: it removes unrelated
+# software from the disk and uses ports 5000, 6443 and 50000.
+#
+#   e2e.sh host <images>    the cluster, KubeVirt, and the images of this commit
+#   e2e.sh one              one machine: use it, reboot it, lose its disk
+#   e2e.sh worker           a worker that is added later, and an external address
+#   e2e.sh three            three machines, two of them replaced one by one
+#   e2e.sh volume           one machine whose disk outlives it
+#   e2e.sh logs <directory> what is worth reading after a failure
+#
+# <images> has heimdallos.iso and heimdall-provisioner-amd64. Every scenario
+# ends by uninstalling the release and looking for leftovers. "one" and "three"
+# write a terminal recording to $RECORDINGS.
+set -euo pipefail
+
+KIND_VERSION=v0.33.0
+KUBEVIRT_VERSION=v1.9.0
+CDI_VERSION=v1.67.0
+CHART_VERSION=0.1.0
+marketplace="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="${RUNNER_TEMP:-/tmp}/heimdallos-e2e"
+recordings="${RECORDINGS:-${work}/recordings}"
+export PATH="${work}/bin:${PATH}" KUBECONFIG="${work}/kind.conf"
+mkdir -p "${work}/bin" "${recordings}"
+cd "${work}"
+
+say() { printf '\n==> %s  %s\n' "$(date -u +%T)" "$*"; }
+fail() { echo "FAILED: $*" >&2; exit 1; }
+outer() { kubectl --context kind-heimdallos --namespace clusters "$@"; }
+inner() { kubectl --kubeconfig demo.conf --request-timeout=20s "$@"; }
+fetch() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$2" "$1"; }
+
+wait_for() { # seconds, command...
+  local deadline=$((SECONDS + $1))
+  shift
+  until "$@" >/dev/null 2>&1; do
+    [ "${SECONDS}" -lt "${deadline}" ] || { "$@" || true; fail "gave up waiting: $*"; }
+    sleep 3
+  done
+}
+
+# shown prints a command as somebody types it and runs it.
+shown() {
+  # shellcheck disable=SC2016
+  printf '\n\033[1;32m$\033[0m \033[1m%s\033[0m\n' "$1"
+  sleep "${TYPING:-0}"
+  bash -euo pipefail -c "$1"
+}
+
+host() {
+  local images
+  images="${1:?say where the images are, as an absolute path}"
+  sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+  sudo chmod 666 /dev/kvm
+
+  fetch "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64" bin/kind
+  chmod +x bin/kind
+  kind create cluster --name heimdallos --wait 5m
+  # Without this, pods on the same node as a machine do not reach the address
+  # that the machine took over from its pod.
+  docker exec heimdallos-control-plane sysctl -w net.ipv4.conf.all.proxy_arp=1
+
+  docker build --quiet --tag heimdallos.test/node:build --file "${marketplace}/images/node.Dockerfile" "${images}"
+  docker build --quiet --tag heimdallos.test/provisioner:build --build-arg TARGETARCH=amd64 \
+    --file "${marketplace}/images/provisioner.Dockerfile" "${images}"
+  docker image inspect --format '{{index .RepoTags 0}}: {{.Size}} bytes' heimdallos.test/node:build heimdallos.test/provisioner:build
+  kind load docker-image --name heimdallos heimdallos.test/node:build heimdallos.test/provisioner:build
+  docker rmi heimdallos.test/node:build >/dev/null
+
+  # The chart takes the way of a release: staged, packed, pushed to a registry.
+  docker run --detach --name registry --publish 127.0.0.1:5000:5000 registry:2 >/dev/null
+  NODE_IMAGE=heimdallos.test/node:build PROVISIONER_IMAGE=heimdallos.test/provisioner:build "${marketplace}/tools/stage.sh" staged
+  sleep 2
+  PLAIN_HTTP=yes "${marketplace}/tools/push-chart.sh" staged/heimdallos "v${CHART_VERSION}" oci://localhost:5000/charts
+
+  # Before KubeVirt, whose API restarts when CDI appears.
+  if [ "${CDI:-no}" = yes ]; then
+    outer apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
+    outer apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
+    outer wait cdi/cdi --for=condition=Available --timeout=10m
+  fi
+  outer apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
+  outer apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
+  outer --namespace kubevirt wait kubevirt/kubevirt --for=condition=Available --timeout=15m
+  outer create namespace clusters
+  # The provisioner has to run where the restricted standard is enforced, and
+  # KubeVirt's own pods do not meet it, so its pod is checked on its own.
+  outer create namespace restricted
+  outer label namespace restricted pod-security.kubernetes.io/enforce=restricted
+  df -h /
+}
+
+chart="oci://localhost:5000/charts/heimdallos --version ${CHART_VERSION}"
+
+order() { # values...
+  local start="${SECONDS}"
+  shown "helm install demo ${chart} --namespace clusters $*"
+  provisioner_is_restricted
+  wait_for 900 outer get secret demo-admin-kubeconfig
+  say "the Kubernetes API answers $((SECONDS - start)) s after the order"
+}
+
+provisioner_is_restricted() {
+  outer get deployment demo-provisioner -o json |
+    python3 -c 'import json, sys; d = json.load(sys.stdin); d["metadata"] = {"name": "demo-provisioner", "namespace": "restricted"}; d.pop("status", None); json.dump(d, sys.stdout)' |
+    kubectl --context kind-heimdallos --namespace restricted create --dry-run=server -f - 2>&1 | tee restricted.txt
+  ! grep -qi "would violate" restricted.txt || fail "the pod of the provisioner needs more than the restricted standard allows"
+}
+
+# The connection ends whenever a machine restarts, so it is opened again.
+forward() {
+  (while :; do outer port-forward deployment/demo-provisioner 6443 50000 || true; sleep 1; done) >forward.log 2>&1 &
+  sleep 3
+}
+
+credentials() {
+  shown "kubectl -n clusters get secret demo-admin-kubeconfig -o jsonpath='{.data.admin\.svc}' | base64 -d >demo.conf"
+  shown "kubectl --kubeconfig demo.conf config set-cluster demo --server https://127.0.0.1:6443"
+}
+
+nodes_ready() { [ "$(inner get nodes --no-headers | awk '$2 == "Ready"' | wc -l)" = "$1" ]; }
+members() { [ "$(inner get etcdmembers --no-headers | wc -l)" = "$1" ]; }
+instance() { outer get vmi "$1" -o jsonpath='{.metadata.uid}'; }
+is_new() { [ -n "$(instance "$1")" ] && [ "$(instance "$1")" != "$2" ]; }
+boot_id() { inner get node "$1" -o jsonpath='{.status.nodeInfo.bootID}'; }
+rebooted() { [ -n "$(boot_id "$1")" ] && [ "$(boot_id "$1")" != "$2" ]; }
+node_api() { inner get nodeinfos "$@"; }
+
+replace() { # machine
+  local before
+  before="$(instance "$1")"
+  shown "kubectl -n clusters delete vmi $1"
+  wait_for 300 is_new "$1" "${before}"
+}
+
+run_pod() {
+  shown "kubectl --kubeconfig demo.conf create deployment web --image=registry.k8s.io/e2e-test-images/agnhost:2.53 --replicas=${1:-1} -- /agnhost netexec --http-port=8080"
+  shown "kubectl --kubeconfig demo.conf rollout status deployment web --timeout=5m"
+  shown "kubectl --kubeconfig demo.conf get pods -o wide"
+  inner expose deployment web --port=80 --target-port=8080
+  # A pod asks the Service by its name: DNS, the Service network and the pod network work.
+  inner run client --image=registry.k8s.io/e2e-test-images/agnhost:2.53 --restart=Never --command -- \
+    sh -c 'for i in $(seq 30); do wget -qO- http://web.default.svc.cluster.local/hostname && exit 0; sleep 2; done; exit 1'
+  wait_for 120 pod_succeeded client
+  inner logs client | grep '^web-'
+}
+pod_succeeded() { [ "$(inner get pod "$1" -o jsonpath='{.status.phase}')" = Succeeded ]; }
+
+client() {
+  local version
+  version="v$(sed -n 's/^appVersion: *//p' "${marketplace}/repos/heimdallos/packages/apps/heimdallos/Chart.yaml")"
+  [ -x bin/talosctl ] || fetch "https://github.com/HeimdallOS/heimdall/releases/download/${version}/talosctl-linux-amd64" bin/talosctl
+  chmod +x bin/talosctl
+  shown "kubectl -n clusters get secret demo-node-api -o jsonpath='{.data.talosconfig}' | base64 -d >demo.talosconfig"
+  shown "talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 version"
+  shown "talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 get members"
+}
+
+uninstall() {
+  shown "helm uninstall demo --namespace clusters"
+  wait_for 300 nothing_left
+  shown "kubectl -n clusters get vm,vmi,pods,services,secrets,roles,rolebindings,pvc"
+}
+nothing_left() {
+  local left
+  left="$(outer get vm,vmi,all,secrets,serviceaccounts,roles,rolebindings,pvc,configmaps -o name | grep -v -e '^serviceaccount/default$' -e '^configmap/kube-root-ca.crt$' || true)"
+  [ -z "${left}" ] || { echo "left: ${left}"; return 1; }
+}
+
+one_tour() {
+  shown "helm install demo ${chart} --namespace clusters"
+  provisioner_is_restricted >/dev/null
+  shown "kubectl -n clusters wait secret/demo-admin-kubeconfig --for=create --timeout=15m"
+  shown "kubectl -n clusters get vmi,pods"
+  credentials
+  printf '\n# In another terminal: kubectl -n clusters port-forward deployment/demo-provisioner 6443 50000\n'
+  forward
+  shown "kubectl --kubeconfig demo.conf wait node/demo-0 --for=condition=Ready --timeout=10m"
+  shown "kubectl --kubeconfig demo.conf get nodeinfos"
+  shown "kubectl --kubeconfig demo.conf get nodeservices"
+  shown "kubectl --kubeconfig demo.conf get nodes -o wide"
+  run_pod
+}
+
+one() {
+  local boot kubeconfig
+  record one one_tour
+  forward
+  client
+  outer logs deployment/demo-provisioner
+
+  say "a reboot from inside keeps the disk"
+  inner create configmap marker --from-literal=kept=yes
+  boot="$(boot_id demo-0)"
+  printf 'apiVersion: node.heimdallos.dev/v1alpha1\nkind: Reboot\nmetadata:\n  generateName: reboot-\nspec:\n  nodeName: demo-0\n' >reboot.yaml
+  shown "cat reboot.yaml && kubectl --kubeconfig demo.conf create -f reboot.yaml"
+  wait_for 600 rebooted demo-0 "${boot}"
+  wait_for 300 inner get configmap marker
+  wait_for 300 nodes_ready 1
+
+  say "a new instance starts an empty cluster with the old credentials"
+  kubeconfig="$(outer get secret demo-admin-kubeconfig -o jsonpath='{.data}')"
+  replace demo-0
+  wait_for 900 nodes_ready 1
+  ! inner get configmap marker 2>/dev/null || fail "the disk of the old instance is still there"
+  [ "${kubeconfig}" = "$(outer get secret demo-admin-kubeconfig -o jsonpath='{.data}')" ] || fail "the kubeconfig changed"
+  shown "kubectl -n clusters logs deployment/demo-provisioner | tail -n 12"
+  outer logs deployment/demo-provisioner | grep -q "came back with an empty disk"
+  uninstall
+}
+
+worker() {
+  shown "helm install demo ${chart} --namespace clusters --set external=true"
+  sleep 20
+  ! outer get secret demo-0-config 2>/dev/null || fail "a machine starts before the external address is known"
+  # Nothing gives addresses to load balancers in kind.
+  outer patch service demo-external --subresource=status --type=merge --patch '{"status":{"loadBalancer":{"ingress":[{"ip":"192.0.2.7"}]}}}'
+  wait_for 900 outer get secret demo-admin-kubeconfig
+  outer get secret demo-admin-kubeconfig -o jsonpath='{.data.admin\.conf}' | base64 -d | grep 'server: https://192.0.2.7:6443'
+  credentials
+  forward
+  shown "kubectl --kubeconfig demo.conf --tls-server-name 192.0.2.7 version"
+  wait_for 600 nodes_ready 1
+
+  shown "helm upgrade demo ${chart} --namespace clusters --reuse-values --set workers=1"
+  wait_for 900 nodes_ready 2
+  wait_for 300 node_api demo-worker-0
+  shown "kubectl --kubeconfig demo.conf get nodeinfos"
+  run_pod 4
+  inner get pods -l app=web -o wide | grep -q demo-worker-0 || fail "no pod runs on the worker"
+
+  say "a replaced worker joins again"
+  replace demo-worker-0
+  sleep 60
+  wait_for 900 nodes_ready 2
+  uninstall
+}
+
+three_tour() {
+  shown "kubectl --kubeconfig demo.conf get nodeinfos"
+  shown "kubectl --kubeconfig demo.conf get etcdmembers"
+  shown "kubectl --kubeconfig demo.conf create configmap marker --from-literal=kept=yes"
+  replace_member demo-0
+  shown "kubectl --kubeconfig demo.conf get nodeinfos"
+  shown "kubectl --kubeconfig demo.conf get etcdmembers"
+  shown "kubectl --kubeconfig demo.conf get configmap marker"
+}
+
+# The machine installs itself again and takes its place in etcd.
+replace_member() {
+  local ids
+  ids="$(inner get etcdmembers "$1" -o jsonpath='{.spec}{.status}')"
+  replace "$1"
+  wait_for 120 inner get configmap marker
+  say "the other two answer while $1 is away"
+  wait_for 900 new_member "$1" "${ids}"
+  wait_for 600 nodes_ready 3
+  wait_for 600 node_api "$1"
+  say "$1 is back"
+}
+new_member() {
+  local ids
+  ids="$(inner get etcdmembers "$1" -o jsonpath='{.spec}{.status}')"
+  [ -n "${ids}" ] && [ "${ids}" != "$2" ] && members 3
+}
+
+three() {
+  order --set controlPlanes=3 --set memory=3Gi --set memoryRequest=1536Mi
+  credentials
+  forward
+  wait_for 900 nodes_ready 3
+  wait_for 300 members 3
+  record three three_tour
+  replace_member demo-2
+  run_pod 3
+  outer logs deployment/demo-provisioner
+  [ "$(outer logs deployment/demo-provisioner | grep -c "bootstrapping etcd")" = 1 ] || fail "etcd was bootstrapped more than once"
+  uninstall
+}
+
+volume() {
+  local before
+  order --set storageClass=standard --set host=demo.example
+  credentials
+  forward
+  shown "kubectl --kubeconfig demo.conf --tls-server-name demo.example version"
+  wait_for 600 nodes_ready 1
+  inner create configmap marker --from-literal=kept=yes
+  before="$(outer get vmi demo-0 -o jsonpath='{.status.interfaces[0].ipAddress}')"
+  replace demo-0
+  wait_for 900 inner get configmap marker
+  wait_for 600 nodes_ready 1
+  say "the cluster is back; its address was ${before} and is $(outer get vmi demo-0 -o jsonpath='{.status.interfaces[0].ipAddress}')"
+  wait_for 300 node_api demo-0
+  run_pod
+  uninstall
+}
+
+# record runs a function of this script inside asciinema: the recording has
+# every command and its output as they happened. asciinema is pure Python and
+# runs from its wheel; agg renders the GIF with a font shipped next to it.
+record() {
+  if [ ! -x bin/agg ]; then
+    fetch https://files.pythonhosted.org/packages/55/72/d79812aa210d411f7659fde4bbb1d5ef0e80950ff70f98bfdc57e12787dc/asciinema-2.4.0-py3-none-any.whl asciinema.whl
+    echo "249ccf108509d643ddaf38979dac48c99e9e251f597173d8553a30d7a6423104  asciinema.whl" | sha256sum --check --quiet
+    python3 -m zipfile -e asciinema.whl asciinema
+    fetch https://github.com/asciinema/agg/releases/download/v1.9.0/agg-x86_64-unknown-linux-musl bin/agg
+    chmod +x bin/agg
+    fetch https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2 fonts.tar.bz2
+    mkdir -p fonts
+    tar -xjf fonts.tar.bz2 -C fonts --strip-components=2 --wildcards '*/DejaVuSansMono.ttf' '*/DejaVuSansMono-Bold.ttf'
+  fi
+  rm -f "$1.passed"
+  # asciinema does not pass the exit status on.
+  TYPING=1 TERM=xterm-256color PYTHONPATH="${work}/asciinema" python3 -m asciinema rec --overwrite --quiet --cols 150 --rows 36 \
+    --title "HeimdallOS in KubeVirt: $1" -c "bash '${marketplace}/tools/e2e.sh' $2 && touch $1.passed" "${recordings}/$1.cast"
+  python3 -c 'import json, sys; [print(json.loads(l)[2], end="") for l in list(open(sys.argv[1]))[1:]]' "${recordings}/$1.cast"
+  [ -e "$1.passed" ] || fail "the recorded part $1"
+  agg --font-dir fonts --font-family "DejaVu Sans Mono" --font-size 14 --idle-time-limit 2 --last-frame-duration 8 \
+    "${recordings}/$1.cast" "${recordings}/$1.gif" >agg.log 2>&1
+}
+
+logs() {
+  local out="${1:?say where to, as an absolute path}"
+  mkdir -p "${out}"
+  outer get all,vm,vmi,pvc,secrets -o wide >"${out}/outer.txt" 2>&1 || true
+  outer get events --sort-by=.lastTimestamp >"${out}/outer-events.txt" 2>&1 || true
+  outer describe vmi >"${out}/machines.txt" 2>&1 || true
+  outer logs deployment/demo-provisioner >"${out}/provisioner.txt" 2>&1 || true
+  outer logs --selector kubevirt.io=virt-launcher --container guest-console-log --tail=-1 --prefix >"${out}/console.txt" 2>&1 || true
+  inner get nodes,pods -A -o wide >"${out}/inner.txt" 2>&1 || true
+  inner get events -A --sort-by=.lastTimestamp >"${out}/inner-events.txt" 2>&1 || true
+  cp forward.log "${out}/" 2>/dev/null || true
+  tail -n 40 "${out}/provisioner.txt" "${out}/inner.txt"
+  df -h /
+  free -h
+}
+
+finish() {
+  local job
+  for job in $(jobs -p); do
+    pkill --parent "${job}" || true
+    kill "${job}" 2>/dev/null || true
+  done
+}
+trap finish EXIT
+
+case "${1:-}" in
+  host | one | one_tour | worker | three | three_tour | volume | logs) "$@" ;;
+  *) sed -n '5,21s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac
