@@ -4,6 +4,7 @@
 package nodeapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -30,8 +31,6 @@ import (
 // machinedSocket gives nodeapi the node through machined's local socket: the COSI state and the
 // machine API, the same calls that apid forwards to machined.
 type machinedSocket struct {
-	// ctx bounds the streams that outlive a single call, such as a followed service log.
-	ctx     context.Context //nolint:containedctx
 	machine machineapi.MachineServiceClient
 	state   state.State
 	// pull pulls an installer image before an upgrade; nil means pullInstaller.
@@ -59,9 +58,11 @@ func (m *machinedSocket) Services(ctx context.Context) ([]*machineapi.ServiceInf
 
 // ServiceLog opens the log of a system service. A negative tailLines returns the whole log.
 //
-// Closing the reader ends the stream from machined.
-func (m *machinedSocket) ServiceLog(id string, follow bool, tailLines int) (io.ReadCloser, error) {
-	ctx, cancel := context.WithCancel(m.ctx)
+// gRPC reports that machined refused a stream only with its first message, so this waits for that
+// message: a refusal is then an error here, and not a log which looks empty. A followed log
+// without any lines yet therefore opens with its first line. Closing the reader ends the stream.
+func (m *machinedSocket) ServiceLog(ctx context.Context, id string, follow bool, tailLines int) (io.ReadCloser, error) {
+	ctx, cancel := context.WithCancel(ctx)
 
 	stream, err := m.machine.Logs(ctx, &machineapi.LogsRequest{
 		Namespace: constants.SystemContainerdNamespace,
@@ -77,14 +78,31 @@ func (m *machinedSocket) ServiceLog(id string, follow bool, tailLines int) (io.R
 		return nil, fmt.Errorf("opening the log of service %s: %w", id, err)
 	}
 
-	reader, err := client.ReadStream(stream)
+	first, err := stream.Recv()
+	if errors.Is(err, io.EOF) {
+		cancel()
+
+		return io.NopCloser(strings.NewReader("")), nil
+	}
+
+	if err != nil {
+		cancel()
+
+		return nil, fmt.Errorf("opening the log of service %s: %w", id, err)
+	}
+
+	rest, err := client.ReadStream(stream)
 	if err != nil {
 		cancel()
 
 		return nil, fmt.Errorf("reading the log of service %s: %w", id, err)
 	}
 
-	return &cancelOnClose{ReadCloser: reader, cancel: cancel}, nil
+	return &serviceLog{
+		Reader: io.MultiReader(bytes.NewReader(first.GetBytes()), rest),
+		rest:   rest,
+		cancel: cancel,
+	}, nil
 }
 
 // logTailLines converts a tail length to the machine API's field, where -1 means the whole log.
@@ -173,18 +191,19 @@ func firstActorID[T interface{ GetActorId() string }](messages []T) string {
 	return messages[0].GetActorId()
 }
 
-// cancelOnClose ends the stream behind a reader when the reader is closed.
-type cancelOnClose struct {
-	io.ReadCloser
+// serviceLog reads a log stream of machined and ends the stream when it is closed.
+type serviceLog struct {
+	io.Reader
 
+	rest   io.Closer
 	cancel context.CancelFunc
 }
 
 // Close closes the reader and ends its stream.
-func (c *cancelOnClose) Close() error {
-	c.cancel()
+func (l *serviceLog) Close() error {
+	l.cancel()
 
-	if err := c.ReadCloser.Close(); err != nil {
+	if err := l.rest.Close(); err != nil {
 		return fmt.Errorf("closing the log stream: %w", err)
 	}
 

@@ -8,10 +8,12 @@ import (
 	"errors"
 	"io"
 	"math"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap/zaptest"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -19,6 +21,7 @@ import (
 	"github.com/siderolabs/talos/pkg/grpc/middleware/authz"
 	"github.com/siderolabs/talos/pkg/machinery/api/common"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/role"
 )
@@ -63,19 +66,17 @@ func (f *fakeMachineService) Logs(ctx context.Context, req *machineapi.LogsReque
 	f.logsRequest = req
 	f.logsCtx = ctx
 
-	if f.err != nil {
-		return nil, f.err
-	}
-
-	return &fakeLogStream{ctx: ctx, lines: f.logLines}, nil
+	return &fakeLogStream{ctx: ctx, lines: f.logLines, err: f.err}, nil
 }
 
-// fakeLogStream sends its lines and then ends, or ends early when its context is cancelled.
+// fakeLogStream sends its lines and then ends, or ends early when its context is cancelled. Like a
+// gRPC stream, it reports a refusal by the server when a message is received, not when it opens.
 type fakeLogStream struct {
 	grpc.ClientStream
 
 	ctx   context.Context //nolint:containedctx
 	lines [][]byte
+	err   error
 }
 
 // CloseSend ends the client's side of the stream, which client.ReadStream does right away.
@@ -86,6 +87,10 @@ func (s *fakeLogStream) CloseSend() error {
 func (s *fakeLogStream) Recv() (*common.Data, error) {
 	if err := s.ctx.Err(); err != nil {
 		return nil, err
+	}
+
+	if s.err != nil {
+		return nil, s.err
 	}
 
 	if len(s.lines) == 0 {
@@ -105,7 +110,7 @@ func TestMachinedSocketActionsReturnTheActorOfTheFirstMessage(t *testing.T) {
 		reboots: []*machineapi.Reboot{{ActorId: "reboot-1"}, {ActorId: "reboot-2"}},
 		resets:  []*machineapi.Reset{{ActorId: "reset-1"}},
 	}
-	m := &machinedSocket{ctx: t.Context(), machine: fake}
+	m := &machinedSocket{machine: fake}
 
 	actor, err := m.Reboot(t.Context(), &machineapi.RebootRequest{})
 	require.NoError(t, err)
@@ -122,7 +127,7 @@ func TestMachinedSocketUpgradePullsTheInstallerBeforeAskingMachined(t *testing.T
 	var pulled []string
 
 	fake := &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}}
-	m := &machinedSocket{ctx: t.Context(), machine: fake, pull: func(_ context.Context, ref string) error {
+	m := &machinedSocket{machine: fake, pull: func(_ context.Context, ref string) error {
 		pulled = append(pulled, ref)
 
 		return nil
@@ -139,7 +144,7 @@ func TestMachinedSocketUpgradeStopsWhenThePullFails(t *testing.T) {
 
 	missing := errors.New("not found")
 	fake := &fakeMachineService{upgrades: []*machineapi.Upgrade{{ActorId: "upgrade-1"}}}
-	m := &machinedSocket{ctx: t.Context(), machine: fake, pull: func(context.Context, string) error { return missing }}
+	m := &machinedSocket{machine: fake, pull: func(context.Context, string) error { return missing }}
 
 	_, err := m.Upgrade(t.Context(), &machineapi.UpgradeRequest{Image: "ghcr.io/heimdallos/installer:missing"})
 	assert.ErrorIs(t, err, missing)
@@ -149,7 +154,7 @@ func TestMachinedSocketWrapsTheErrorsOfMachined(t *testing.T) {
 	t.Parallel()
 
 	refused := errors.New("refused by machined")
-	m := &machinedSocket{ctx: t.Context(), machine: &fakeMachineService{err: refused}}
+	m := &machinedSocket{machine: &fakeMachineService{err: refused}}
 
 	for name, call := range map[string]func() error{
 		"reboot": func() error {
@@ -164,8 +169,8 @@ func TestMachinedSocketWrapsTheErrorsOfMachined(t *testing.T) {
 		},
 		"upgrade": func() error {
 			_, err := (&machinedSocket{
-				ctx: t.Context(), machine: &fakeMachineService{err: refused},
-				pull: func(context.Context, string) error { return nil },
+				machine: &fakeMachineService{err: refused},
+				pull:    func(context.Context, string) error { return nil },
 			}).Upgrade(t.Context(), &machineapi.UpgradeRequest{})
 
 			return err
@@ -181,7 +186,7 @@ func TestMachinedSocketWrapsTheErrorsOfMachined(t *testing.T) {
 			return err
 		},
 		"service log": func() error {
-			_, err := m.ServiceLog("apid", false, -1)
+			_, err := m.ServiceLog(t.Context(), "apid", false, -1)
 
 			return err
 		},
@@ -198,7 +203,7 @@ func TestMachinedSocketServicesAreTheServicesOfTheNode(t *testing.T) {
 	t.Parallel()
 
 	services := []*machineapi.ServiceInfo{{Id: "apid"}, {Id: "kubelet"}}
-	m := &machinedSocket{ctx: t.Context(), machine: &fakeMachineService{
+	m := &machinedSocket{machine: &fakeMachineService{
 		services: []*machineapi.ServiceList{{Services: services}},
 	}}
 
@@ -206,7 +211,7 @@ func TestMachinedSocketServicesAreTheServicesOfTheNode(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, services, got)
 
-	empty := &machinedSocket{ctx: t.Context(), machine: &fakeMachineService{}}
+	empty := &machinedSocket{machine: &fakeMachineService{}}
 
 	got, err = empty.Services(t.Context())
 	require.NoError(t, err)
@@ -216,7 +221,7 @@ func TestMachinedSocketServicesAreTheServicesOfTheNode(t *testing.T) {
 func TestMachinedSocketEtcdMembersFailWithoutAMemberList(t *testing.T) {
 	t.Parallel()
 
-	m := &machinedSocket{ctx: t.Context(), machine: &fakeMachineService{}}
+	m := &machinedSocket{machine: &fakeMachineService{}}
 
 	_, err := m.EtcdMembers(t.Context())
 	assert.ErrorContains(t, err, "no member list")
@@ -226,9 +231,9 @@ func TestMachinedSocketServiceLogReadsTheLogOfASystemService(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeMachineService{logLines: [][]byte{[]byte("first\n"), []byte("second\n")}}
-	m := &machinedSocket{ctx: t.Context(), machine: fake}
+	m := &machinedSocket{machine: fake}
 
-	reader, err := m.ServiceLog("apid", true, 10)
+	reader, err := m.ServiceLog(t.Context(), "apid", true, 10)
 	require.NoError(t, err)
 
 	data, err := io.ReadAll(reader)
@@ -243,6 +248,44 @@ func TestMachinedSocketServiceLogReadsTheLogOfASystemService(t *testing.T) {
 
 	require.NoError(t, reader.Close())
 	assert.Error(t, fake.logsCtx.Err(), "closing the reader must end the stream from machined")
+}
+
+func TestMachinedSocketServiceLogOfAQuietServiceIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	m := &machinedSocket{machine: &fakeMachineService{}}
+
+	reader, err := m.ServiceLog(t.Context(), "apid", false, -1)
+	require.NoError(t, err)
+
+	data, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	assert.Empty(t, data)
+	require.NoError(t, reader.Close())
+}
+
+// socketLogMachine is a node whose service logs are read through a machinedSocket.
+type socketLogMachine struct {
+	*fakeMachine
+
+	socket *machinedSocket
+}
+
+func (m *socketLogMachine) ServiceLog(ctx context.Context, id string, follow bool, tailLines int) (io.ReadCloser, error) {
+	return m.socket.ServiceLog(ctx, id, follow, tailLines)
+}
+
+func TestServiceLogReportsTheRefusalOfMachined(t *testing.T) {
+	t.Parallel()
+
+	s := NewServer(&socketLogMachine{
+		fakeMachine: newNode(t, "worker-1", machine.TypeWorker),
+		socket:      &machinedSocket{machine: &fakeMachineService{err: errors.New("log was not registered")}},
+	}, zaptest.NewLogger(t))
+
+	w := serve(t, s, nodeRequest(http.MethodGet, "/apis/"+GroupVersion+"/nodeservices/worker-1.kubelet/log", "os:reader", ""))
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Contains(t, w.Body.String(), "log was not registered")
 }
 
 func TestLogTailLinesKeepsTheMeaningOfTheMachineAPI(t *testing.T) {

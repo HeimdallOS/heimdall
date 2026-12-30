@@ -621,7 +621,7 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 		return
 	}
 
-	reader, err := s.local.machine.ServiceLog(id, query.Get("follow") == "true", tailLines)
+	reader, err := s.local.machine.ServiceLog(ctx, id, query.Get("follow") == "true", tailLines)
 	if err != nil {
 		s.writeError(w, err)
 
@@ -629,9 +629,6 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	defer reader.Close() //nolint:errcheck
-
-	// A followed log ends only when the client goes away, so the reader is closed then.
-	context.AfterFunc(ctx, func() { reader.Close() }) //nolint:errcheck
 
 	streamCopy(w, reader)
 }

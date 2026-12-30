@@ -83,7 +83,7 @@ func TestMachinedSocketEtcdMemberStatusUsesTheCredentialsInTheState(t *testing.T
 	require.NoError(t, err)
 
 	st := state.WrapCore(inmem.NewState())
-	m := &machinedSocket{ctx: t.Context(), state: st}
+	m := &machinedSocket{state: st}
 
 	healthy := serveEtcdMember(t, ca, &fakeEtcdMember{})
 	corrupt := serveEtcdMember(t, ca, &fakeEtcdMember{errors: []string{"CORRUPT", "NOSPACE"}})

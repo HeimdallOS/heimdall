@@ -64,7 +64,6 @@ func run() error {
 	defer c.Close() //nolint:errcheck
 
 	machine := &machinedSocket{
-		ctx:     ctx,
 		machine: c.MachineClient,
 		state:   c.COSI,
 	}
