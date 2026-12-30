@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"time"
 
+	"go.uber.org/zap"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/tools/clientcmd"
 
 	clientconfig "github.com/siderolabs/talos/pkg/machinery/client/config"
@@ -45,8 +47,9 @@ func (p *Provisioner) publish(ctx context.Context, bundle *secrets.Bundle, reach
 		return err
 	}
 
-	if !kubeconfigExpires(existing[kubeconfigKey], renewBefore) {
-		return nil
+	if current := existing.Data[kubeconfigKey]; !kubeconfigExpires(current, renewBefore) {
+		// The address for clients outside may have changed.
+		return p.publishKubeconfig(ctx, existing, current, reach)
 	}
 
 	err = fmt.Errorf("%w for a control plane machine to become an etcd member", errWaiting)
@@ -59,7 +62,7 @@ func (p *Provisioner) publish(ctx context.Context, bundle *secrets.Bundle, reach
 		var kubeconfig []byte
 
 		if kubeconfig, err = p.nodes.Kubeconfig(ctx, bundle, m.Address); err == nil {
-			return p.publishKubeconfig(ctx, kubeconfig, reach)
+			return p.publishKubeconfig(ctx, existing, kubeconfig, reach)
 		}
 
 		err = fmt.Errorf("getting a kubeconfig from %s: %w", m.Name, err)
@@ -68,7 +71,8 @@ func (p *Provisioner) publish(ctx context.Context, bundle *secrets.Bundle, reach
 	return err
 }
 
-func (p *Provisioner) publishKubeconfig(ctx context.Context, kubeconfig []byte, reach addresses) error {
+// publishKubeconfig writes the kubeconfig with the addresses that clients inside and outside use.
+func (p *Provisioner) publishKubeconfig(ctx context.Context, existing *corev1.Secret, kubeconfig []byte, reach addresses) error {
 	inside, err := withServer(kubeconfig, p.serviceName())
 	if err != nil {
 		return err
@@ -81,16 +85,19 @@ func (p *Provisioner) publishKubeconfig(ctx context.Context, kubeconfig []byte, 
 		}
 	}
 
-	if err := p.writeSecret(ctx, p.kubeconfigSecret(), map[string][]byte{
+	updated, err := p.updateSecret(ctx, existing, map[string][]byte{
 		"admin.conf":       outside,
 		"super-admin.conf": outside,
 		kubeconfigKey:      inside,
 		"super-admin.svc":  inside,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
-	p.logger.Info("the Kubernetes API is ready, its kubeconfig is published")
+	if updated != existing {
+		p.logger.Info("the Kubernetes API is ready, its kubeconfig is published", zap.String("secret", existing.Name))
+	}
 
 	return nil
 }
@@ -128,14 +135,14 @@ func (p *Provisioner) publishTalosconfig(ctx context.Context, bundle *secrets.Bu
 		return err
 	}
 
-	config, err := clientconfig.FromBytes(existing[talosconfigKey])
+	config, err := clientconfig.FromBytes(existing.Data[talosconfigKey])
 	if err != nil || talosconfigExpires(config, renewBefore) {
 		certificate, issueErr := bundle.GenerateTalosAPIClientCertificate(role.MakeSet(role.Admin))
 		if issueErr != nil {
 			return fmt.Errorf("issuing the client certificate of the node API: %w", issueErr)
 		}
 
-		config = clientconfig.NewConfig(p.Name, []string{p.serviceName()}, bundle.Certs.OS.Crt, certificate)
+		config = clientconfig.NewConfig(p.Name, []string{p.nodeAPIName()}, bundle.Certs.OS.Crt, certificate)
 	}
 
 	nodes := make([]string, 0, len(machines))
@@ -153,7 +160,9 @@ func (p *Provisioner) publishTalosconfig(ctx context.Context, bundle *secrets.Bu
 		return fmt.Errorf("encoding the client configuration of the node API: %w", err)
 	}
 
-	return p.writeSecret(ctx, p.nodeAPISecret(), map[string][]byte{talosconfigKey: encoded})
+	_, err = p.updateSecret(ctx, existing, map[string][]byte{talosconfigKey: encoded})
+
+	return err
 }
 
 func talosconfigExpires(config *clientconfig.Config, d time.Duration) bool {

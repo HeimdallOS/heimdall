@@ -42,7 +42,7 @@ func (p *Provisioner) writeMachineConfigs(ctx context.Context, bundle *secrets.B
 				return fmt.Errorf("generating the configuration of %s: %w", name, err)
 			}
 
-			if err := p.writeSecret(ctx, configSecret(name), map[string][]byte{userDataKey: encoded}); err != nil {
+			if err := p.putConfig(ctx, configSecret(name), map[string][]byte{userDataKey: encoded}); err != nil {
 				return err
 			}
 		}
@@ -52,7 +52,7 @@ func (p *Provisioner) writeMachineConfigs(ctx context.Context, bundle *secrets.B
 }
 
 func (p *Provisioner) configInput(bundle *secrets.Bundle, reach addresses) (*generate.Input, error) {
-	names := []string{p.Name, p.Name + "." + p.Namespace, p.serviceName(), reach.service, "127.0.0.1"}
+	names := []string{p.Name, p.Name + "." + p.Namespace, p.serviceName(), p.nodeAPIName(), reach.service, "127.0.0.1"}
 	if reach.host != "" {
 		names = append(names, reach.host)
 	}

@@ -32,9 +32,9 @@ const (
 	period = 5 * time.Second
 )
 
-// relayedPorts are the ports of the Service that kubectl port-forward reaches through this pod:
-// the Kubernetes API and the node API.
-var relayedPorts = []string{"6443", "50000"}
+// relayed are the Services that kubectl port-forward reaches through this pod, as the end of their
+// names by their port: the Kubernetes API and the node API.
+var relayed = map[string]string{"6443": "", "50000": "-node-api"}
 
 func main() {
 	if err := run(); err != nil {
@@ -76,8 +76,10 @@ func run() error {
 
 	group, ctx := errgroup.WithContext(ctx)
 
-	for _, port := range relayedPorts {
-		if err := startRelay(ctx, group, options, port, logger); err != nil {
+	for port, suffix := range relayed {
+		target := net.JoinHostPort(options.Name+suffix+"."+options.Namespace+".svc", port)
+
+		if err := startRelay(ctx, group, port, target, logger); err != nil {
 			return err
 		}
 	}
@@ -126,6 +128,10 @@ func parseFlags() (provisioner.Options, string, error) {
 		return options, "", errors.New("--control-planes must be at least 1 and --workers at least 0")
 	}
 
+	if err := options.CheckSubnets(); err != nil {
+		return options, "", fmt.Errorf("checking the order: %w", err)
+	}
+
 	return options, owner, nil
 }
 
@@ -145,13 +151,15 @@ func surroundingCluster() (kubernetes.Interface, error) {
 	return kube, nil
 }
 
-func startRelay(ctx context.Context, group *errgroup.Group, options provisioner.Options, port string, logger *zap.Logger) error {
-	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", ":"+port)
+// startRelay listens on the loopback address, where kubectl port-forward connects to and other pods
+// can't.
+func startRelay(ctx context.Context, group *errgroup.Group, port, target string, logger *zap.Logger) error {
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort("127.0.0.1", port))
 	if err != nil {
 		return fmt.Errorf("listening on port %s: %w", port, err)
 	}
 
-	relay := provisioner.Relay{Target: net.JoinHostPort(options.Name+"."+options.Namespace+".svc", port), Logger: logger}
+	relay := provisioner.Relay{Target: target, Logger: logger}
 
 	group.Go(func() error { return relay.Serve(ctx, listener) })
 

@@ -9,7 +9,6 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -92,11 +91,16 @@ func (m machineClient) Bootstrap(ctx context.Context, bundle *secrets.Bundle, ad
 
 	defer c.Close() //nolint:errcheck // the request was answered, or its error is returned
 
-	if err = c.Bootstrap(ctx, &machine.BootstrapRequest{}); err != nil && client.StatusCode(err) != codes.AlreadyExists {
+	err = c.Bootstrap(ctx, &machine.BootstrapRequest{})
+
+	switch client.StatusCode(err) { //nolint:exhaustive // every other code is an error
+	case codes.OK, codes.AlreadyExists:
+		return nil
+	case codes.FailedPrecondition, codes.Unavailable:
+		return fmt.Errorf("%w until it can bootstrap etcd: %s", errWaiting, lastPart(err))
+	default:
 		return fmt.Errorf("requesting the bootstrap: %w", err)
 	}
-
-	return nil
 }
 
 // Kubeconfig implements nodeAPI.
@@ -141,15 +145,13 @@ func kubernetesReady(ctx context.Context, ca []byte, address string) error {
 
 	response, err := (&http.Client{Transport: transport}).Do(request)
 	if err != nil {
-		return fmt.Errorf("asking whether the Kubernetes API is ready: %w", err)
+		return fmt.Errorf("%w for the Kubernetes API: %s", errWaiting, lastPart(err))
 	}
 
 	defer response.Body.Close() //nolint:errcheck // nothing is read after it
 
 	if response.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<10)) //nolint:errcheck // the status alone says enough
-
-		return fmt.Errorf("%w for the Kubernetes API: %s %s", errWaiting, response.Status, body)
+		return fmt.Errorf("%w for the Kubernetes API: it answers %s", errWaiting, response.Status)
 	}
 
 	return nil
