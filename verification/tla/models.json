@@ -111,6 +111,39 @@
       "config": "snapshot-retention/MC_hunt_put.cfg",
       "expect": "violation",
       "invariant": "NoOverwrite"
+    },
+    {
+      "target": "reboot-confirmation",
+      "spec": "reboot-confirmation/RebootConfirmation.tla",
+      "config": "reboot-confirmation/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "reboot-confirmation",
+      "spec": "reboot-confirmation/RebootConfirmation.tla",
+      "config": "reboot-confirmation/MC_hunt_race.cfg",
+      "expect": "violation",
+      "invariant": "SameBoot"
+    },
+    {
+      "target": "reboot-confirmation",
+      "spec": "reboot-confirmation/RebootConfirmation.tla",
+      "config": "reboot-confirmation/MC_server.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "reboot-confirmation",
+      "spec": "reboot-confirmation/RebootConfirmation.tla",
+      "config": "reboot-confirmation/MC_hunt_answer.cfg",
+      "expect": "violation",
+      "invariant": "Consent"
+    },
+    {
+      "target": "reboot-confirmation",
+      "spec": "reboot-confirmation/RebootConfirmation.tla",
+      "config": "reboot-confirmation/MC_hunt_check.cfg",
+      "expect": "violation",
+      "invariant": "Verified"
     }
   ]
 }
