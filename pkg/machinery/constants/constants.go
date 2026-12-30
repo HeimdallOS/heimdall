@@ -535,8 +535,11 @@ const (
 	ApidUserID = 50
 
 	// DashboardUserID is the user ID for dashboard.
-	// We use the same user ID as apid so that the dashboard can write to the machined unix socket.
-	DashboardUserID = ApidUserID
+	DashboardUserID = 55
+
+	// MachineSocketGroupID is the group ID of the machined unix socket. It is the only group of the
+	// host processes that connect to the socket without being root: dashboard and nodeapi.
+	MachineSocketGroupID = 56
 
 	// DashboardPriority is the priority for the dashboard service.
 	// Higher nice value for the dashboard to give more CPU time to other services when under load.
@@ -879,7 +882,7 @@ const (
 	// CgroupDashboard is the cgroup name for dashboard process.
 	CgroupDashboard = CgroupSystem + "/dashboard"
 
-	// NodeAPIUserID is the user ID and the group ID of the nodeapi process.
+	// NodeAPIUserID is the user ID of the nodeapi process.
 	NodeAPIUserID = 53
 
 	// CgroupNodeAPI is the cgroup name for the nodeapi process.

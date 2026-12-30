@@ -126,7 +126,11 @@ func (suite *ProcessSuite) TestProcessCapabilities() {
 					)
 					suite.Require().Contains(
 						suite.readProcfs(nodeCtx, p.Pid, "status"),
-						"Uid:\t50",
+						"Uid:\t55\t55\t55\t55\nGid:\t56\t56\t56\t56",
+					)
+					suite.Require().Regexp(
+						`(?m)^Groups:\s*$`,
+						suite.readProcfs(nodeCtx, p.Pid, "status"),
 					)
 				case "nodeapi":
 					found++
@@ -152,7 +156,7 @@ func (suite *ProcessSuite) TestProcessCapabilities() {
 					)
 					suite.Require().Contains(
 						suite.readProcfs(nodeCtx, p.Pid, "status"),
-						"Uid:\t53\t53\t53\t53\nGid:\t53\t53\t53\t53",
+						"Uid:\t53\t53\t53\t53\nGid:\t56\t56\t56\t56",
 					)
 					suite.Require().Regexp(
 						`(?m)^Groups:\s*$`,
