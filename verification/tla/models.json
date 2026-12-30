@@ -144,6 +144,33 @@
       "config": "reboot-confirmation/MC_hunt_check.cfg",
       "expect": "violation",
       "invariant": "Verified"
+    },
+    {
+      "target": "upgrade-images",
+      "spec": "upgrade-images/UpgradeImages.tla",
+      "config": "upgrade-images/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "upgrade-images",
+      "spec": "upgrade-images/UpgradeImages.tla",
+      "config": "upgrade-images/MC_hunt_shared.cfg",
+      "expect": "violation",
+      "invariant": "NodeRepository"
+    },
+    {
+      "target": "upgrade-images",
+      "spec": "upgrade-images/UpgradeImages.tla",
+      "config": "upgrade-images/MC_hunt_partial.cfg",
+      "expect": "violation",
+      "invariant": "PlannedBeforeIO"
+    },
+    {
+      "target": "upgrade-images",
+      "spec": "upgrade-images/UpgradeImages.tla",
+      "config": "upgrade-images/MC_hunt_dry.cfg",
+      "expect": "violation",
+      "invariant": "DryRun"
     }
   ]
 }
