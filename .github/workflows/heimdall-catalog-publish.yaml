@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Publishes the Cozystack catalog, signed: the boot image of the machines, the
+# provisioner, the catalog as an OCI artifact, and the chart for clusters
+# without Cozystack.
+#
+#   git tag catalog-v0.1.0 && git push origin catalog-v0.1.0
+#   gh workflow run heimdall-catalog-publish.yaml -R HeimdallOS/heimdall --ref main -f version=v0.1.0
+#
+# It is started from main and takes the tree from the tag. A keyless signature
+# names the workflow and the ref it ran from; started from tags, every version
+# would have another identity, and marketplace/index/heimdallos.yaml can name
+# only one.
+name: catalog-publish
+"on":
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the catalog (vX.Y.Z); the tag catalog-vX.Y.Z must exist
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: catalog-publish
+  cancel-in-progress: false
+env:
+  REGISTRY: ghcr.io/heimdallos
+  IDENTITY: https://github.com/HeimdallOS/heimdall/.github/workflows/heimdall-catalog-publish.yaml@refs/heads/main
+  ISSUER: https://token.actions.githubusercontent.com
+  VERSION: ${{ inputs.version }}
+jobs:
+  # A tag can be moved while the workflow runs, so it is read once, here, and
+  # every other job works with the commit.
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/catalog-${{ inputs.version }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: find the commit, which has to be in main
+        id: commit
+        run: |
+          [[ "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::${VERSION} is not a version like v1.2.3"; exit 1; }
+          commit="$(git rev-parse HEAD)"
+          git merge-base --is-ancestor "${commit}" origin/main || { echo "::error::catalog-${VERSION} is ${commit}, which is not in main"; exit 1; }
+          echo "commit=${commit}" | tee -a "${GITHUB_OUTPUT}"
+      - name: compare the version with the index entry
+        run: |
+          grep -qxF "version: ${VERSION}" marketplace/index/heimdallos.yaml
+      - name: refuse a version that is published already
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: marketplace/tools/check-published.sh absent "${VERSION}"
+  # Builds the files from the commit and orders clusters with them. The next job
+  # publishes these files and builds nothing again.
+  test:
+    needs: plan
+    uses: ./.github/workflows/heimdall-catalog.yaml
+    with:
+      ref: ${{ needs.plan.outputs.commit }}
+  publish:
+    needs: [plan, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - name: get the tested files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog-images
+          path: images
+      - name: set up buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: set up flux, which cozypkg pushes with
+        uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
+        with:
+          version: 2.10.2
+      - name: install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          # cosign 2 does not find a signature that cosign 3 makes; both read this one.
+          cosign-release: v2.6.1
+      - name: push the boot image
+        id: node
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: images
+          file: marketplace/images/node.Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          tags: ${{ env.REGISTRY }}/catalog/node:${{ inputs.version }}
+          labels: &labels |
+            org.opencontainers.image.source=https://github.com/HeimdallOS/heimdall
+            org.opencontainers.image.version=${{ inputs.version }}
+      - name: push the provisioner
+        id: provisioner
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: images
+          file: marketplace/images/provisioner.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          provenance: false
+          push: true
+          tags: ${{ env.REGISTRY }}/catalog/provisioner:${{ inputs.version }}
+          labels: *labels
+      - name: push the catalog and the chart, with the images pinned by digest
+        env:
+          NODE: ${{ steps.node.outputs.digest }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+          PROVISIONER: ${{ steps.provisioner.outputs.digest }}
+        run: |
+          export NODE_IMAGE="${REGISTRY}/catalog/node:${VERSION}@${NODE}" PROVISIONER_IMAGE="${REGISTRY}/catalog/provisioner:${VERSION}@${PROVISIONER}"
+          INSTALLER_IMAGE="$(cat images/installer.txt)"
+          export INSTALLER_IMAGE
+          marketplace/tools/stage.sh "${RUNNER_TEMP}/catalog"
+          marketplace/tools/cozypkg.sh "${RUNNER_TEMP}/bin"
+          "${RUNNER_TEMP}/bin/cozypkg" validate "${RUNNER_TEMP}/catalog/heimdallos"
+          "${RUNNER_TEMP}/bin/cozypkg" push "oci://${REGISTRY}/catalog:${VERSION}" --path "${RUNNER_TEMP}/catalog/heimdallos" \
+            --source https://github.com/HeimdallOS/heimdall --revision "catalog-${VERSION}@sha1:${COMMIT}"
+          printf '%s\n' "${NODE_IMAGE}" "${PROVISIONER_IMAGE}" "${REGISTRY}/catalog:${VERSION}" >published.txt
+          marketplace/tools/push-chart.sh "${RUNNER_TEMP}/catalog/heimdallos" "${VERSION}" "oci://${REGISTRY}/charts" >>published.txt
+      - name: sign everything and verify the signatures
+        run: |
+          while read -r image; do
+            cosign sign --yes "${image}" </dev/null
+            cosign verify --certificate-identity "${IDENTITY}" --certificate-oidc-issuer "${ISSUER}" "${image}" </dev/null >/dev/null
+            printf '`%s`\n\n' "${image}" >>"${GITHUB_STEP_SUMMARY}"
+          done <published.txt
+  # New packages are private until somebody makes them public: run this job
+  # again after that.
+  anonymous:
+    needs: [plan, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - name: check that everything can be pulled without an account
+        run: marketplace/tools/check-published.sh public "${VERSION}"

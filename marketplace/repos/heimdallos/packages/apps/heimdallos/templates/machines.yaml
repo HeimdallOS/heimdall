@@ -1,0 +1,9 @@
+{{- /*
+SPDX-License-Identifier: Apache-2.0
+Copyright The HeimdallOS Authors.
+*/ -}}
+{{- include "heimdallos.check" . }}
+{{- range $name := include "heimdallos.machines" . | fromJsonArray }}
+---
+{{ include "heimdallos.machine" (dict "root" $ "name" $name "controlPlane" (not (hasPrefix (printf "%s-worker-" $.Release.Name) $name))) }}
+{{- end }}

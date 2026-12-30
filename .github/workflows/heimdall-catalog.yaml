@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Tests the Cozystack catalog in marketplace/: its charts and its provisioner,
+# and then whole clusters, ordered in kind with KubeVirt. The operating system
+# is not built here. The boot image is made by the signed imager of the release
+# that marketplace/repos/heimdallos/packages/apps/heimdallos/Chart.yaml names.
+#
+# heimdall-catalog-publish.yaml calls this workflow and publishes the files
+# that it built and tested.
+name: catalog
+"on":
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to test
+        type: string
+        required: true
+  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+    paths: &paths
+      - marketplace/**
+      - cmd/heimdall-provisioner/**
+      - internal/app/provisioner/**
+      - pkg/machinery/**
+      - go.mod
+      - .github/workflows/heimdall-catalog*.yaml
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  # In a call this is the name of the calling workflow.
+  group: ${{ github.workflow }}-${{ github.ref }}-tests
+  cancel-in-progress: true
+env:
+  REF: ${{ inputs.ref || github.sha }}
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: check the catalog, and that the checks notice mistakes
+        run: make -C marketplace check
+      - name: check the scripts
+        run: shellcheck -x -e SC2016 marketplace/tools/*.sh
+      - name: validate with cozypkg
+        run: |
+          marketplace/tools/cozypkg.sh "${RUNNER_TEMP}/bin"
+          make -C marketplace validate COZYPKG="${RUNNER_TEMP}/bin/cozypkg"
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: "1.27.5"
+      - name: test the provisioner
+        run: |
+          go vet ./cmd/heimdall-provisioner ./internal/app/provisioner
+          go test -race -cover ./internal/app/provisioner
+      - name: build the provisioner
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          for arch in amd64 arm64; do
+            GOARCH="${arch}" go build -trimpath -ldflags="-s -w" -o "images/heimdall-provisioner-${arch}" ./cmd/heimdall-provisioner
+          done
+      - name: install cosign
+        # The release is signed with cosign 3, and cosign 2 does not find its signatures.
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: make the installation media with the imager of the release
+        run: |
+          marketplace/tools/media.sh images
+          sha256sum images/* | tee -a "${GITHUB_STEP_SUMMARY}"
+      - name: keep the files for the next jobs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: catalog-images
+          path: images
+          compression-level: 1
+          retention-days: 3
+          if-no-files-found: error
+  e2e:
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario:
+          - one
+          - worker
+          - three
+          - volume
+    env:
+      CDI: ${{ matrix.scenario == 'volume' && 'yes' || 'no' }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: get the images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog-images
+          path: images
+      - name: start kind with KubeVirt
+        run: marketplace/tools/e2e.sh host "${GITHUB_WORKSPACE}/images"
+      - name: order clusters
+        shell: bash # with pipefail, so that tee does not hide a failure
+        env:
+          RECORDINGS: ${{ github.workspace }}/evidence
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          mkdir -p evidence
+          marketplace/tools/e2e.sh "${SCENARIO}" 2>&1 | tee "evidence/${SCENARIO}.log"
+      - name: collect logs
+        if: always()
+        run: marketplace/tools/e2e.sh logs "${GITHUB_WORKSPACE}/evidence/logs"
+      - name: keep the recordings and the logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: catalog-e2e-${{ matrix.scenario }}
+          path: evidence
+          retention-days: 14

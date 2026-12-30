@@ -1,0 +1,60 @@
+{{- /*
+SPDX-License-Identifier: Apache-2.0
+Copyright The HeimdallOS Authors.
+*/ -}}
+{{- $selector := printf "%s\ncatalog.heimdallos.dev/role: control-plane" (include "heimdallos.selector" .) }}
+# The address of the cluster, for its own machines and for pods around them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "heimdallos.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- $selector | nindent 4 }}
+  ports:
+    - { name: https, port: 6443, targetPort: 6443 }
+    # The machines find each other through the discovery service on the control plane.
+    - { name: discovery, port: 3000, targetPort: 3000 }
+---
+# The node API answers on machines whose Kubernetes API is down, and is needed
+# most then, so this Service does not ask whether a machine is ready.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-node-api
+  labels: {{- include "heimdallos.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  publishNotReadyAddresses: true
+  selector: {{- $selector | nindent 4 }}
+  ports:
+    - { name: node-api, port: 50000, targetPort: 50000 }
+{{- if gt (int .Values.controlPlanes) 1 }}
+---
+# A drained host may take one control plane machine at a time. With a single
+# machine there is no budget: it would block the drain for ever.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-control-plane
+  labels: {{- include "heimdallos.labels" . | nindent 4 }}
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: {{- $selector | nindent 6 }}
+{{- end }}
+{{- if .Values.external }}
+---
+# Only the Kubernetes API leaves the surrounding cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-external
+  labels: {{- include "heimdallos.labels" . | nindent 4 }}
+spec:
+  type: LoadBalancer
+  selector: {{- $selector | nindent 4 }}
+  ports:
+    - { name: https, port: 6443, targetPort: 6443 }
+{{- end }}
