@@ -460,10 +460,6 @@ func Create(ctx context.Context, rec *Recorder, o CreateOptions) (*Cluster, erro
 		"--mtu", "1430",
 	}
 
-	if o.Topology.Workers == 0 {
-		args = append(args, "--config-patch", `[{"op":"add","path":"/cluster/allowSchedulingOnControlPlanes","value":true}]`)
-	}
-
 	var err error
 	args, err = appendSetupPatches(args, o)
 	if err != nil {
@@ -494,6 +490,10 @@ func Create(ctx context.Context, rec *Recorder, o CreateOptions) (*Cluster, erro
 
 // appendSetupPatches writes setup documents before starting any node.
 func appendSetupPatches(args []string, o CreateOptions) ([]string, error) {
+	if o.Topology.Workers == 0 {
+		args = append(args, "--config-patch", "cluster:\n  allowSchedulingOnControlPlanes: true\n")
+	}
+
 	patches := slices.Clone(o.Setup.Patches)
 
 	if o.Setup.KubeSpan {
