@@ -114,6 +114,11 @@ func (a *nodeTracker) run() error {
 		return err
 	}
 
+	if a.tracker.reboots != nil {
+		a.tracker.reboots.start(a.node, preActionBootID)
+		defer a.tracker.reboots.finish(a.node)
+	}
+
 	select {
 	case actorIDCh <- actorID:
 	case <-a.ctx.Done():
@@ -325,6 +330,9 @@ func (a *nodeTracker) handleEvents(ctx context.Context, eventCh chan client.Even
 		}
 
 		if eventResult.Event.ActorID == actorID {
+			if actorID != "" && a.tracker.reboots != nil {
+				a.tracker.reboots.observe(a.node, eventResult.Event)
+			}
 			err := a.handleEvent(eventResult.Event)
 			if err != nil {
 				return err

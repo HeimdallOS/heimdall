@@ -94,6 +94,7 @@ type nodeUpdate struct {
 
 // Tracker runs the action in the actionFn on the nodes and tracks its progress using the provided expectedEventFn and postCheckFn.
 type Tracker struct {
+	reboots                  *rebootWait
 	expectedEventFn          func(event client.EventResult) bool
 	actionFn                 func(ctx context.Context, c *client.Client) (string, error)
 	postCheckFn              func(ctx context.Context, c *client.Client, node, preActionBootID string) error
@@ -307,7 +308,7 @@ func (a *Tracker) runReporter(ctx context.Context) error {
 			return ctx.Err()
 
 		case <-ticker.C:
-			if a.isTerminal {
+			if a.isTerminal && (a.reboots == nil || !a.reboots.prompting.Load()) {
 				a.reporter.Report(reportUpdate)
 			}
 
