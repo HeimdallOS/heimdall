@@ -41,6 +41,8 @@ func TestDNS(t *testing.T) {
 		nameservers  []string
 		expectedCode int
 		errCheck     check.Check
+		// silentUpstream replaces the nameservers with a local socket that never answers.
+		silentUpstream bool
 		// timeout overrides the client timeout,
 		// default is 5s.
 		timeout time.Duration
@@ -53,10 +55,10 @@ func TestDNS(t *testing.T) {
 			errCheck:     check.NoError(),
 		},
 		{
-			name:        "failure",
-			hostname:    "google-fail.com",
-			nameservers: []string{"242.242.242.242"},
-			errCheck:    check.ErrorContains("i/o timeout"),
+			name:           "failure",
+			hostname:       "google-fail.com",
+			silentUpstream: true,
+			errCheck:       check.ErrorContains("i/o timeout"),
 			// Must give up before the server's own upstream request timeout answers SERVFAIL.
 			timeout: time.Second,
 		},
@@ -101,7 +103,12 @@ func TestDNS(t *testing.T) {
 	for _, dnsAddr := range []string{"127.0.0.1:10700", "[::1]:10700"} {
 		for _, test := range tests {
 			t.Run(dnsAddr+"/"+test.name, func(t *testing.T) {
-				stop := newManager(t, test.nameservers...)
+				nameservers := xslices.Map(test.nameservers, func(ns string) string { return net.JoinHostPort(ns, "53") })
+				if test.silentUpstream {
+					nameservers = []string{silentUpstream(t)}
+				}
+
+				stop := newManager(t, nameservers...)
 				t.Cleanup(stop)
 
 				time.Sleep(10 * time.Millisecond)
@@ -263,6 +270,20 @@ func TestRunAllReportsBindFailure(t *testing.T) {
 	require.NoError(t, m.ClearAll(false))
 }
 
+// silentUpstream returns the address of a bound UDP socket that never reads or answers.
+// Queries to it time out the same way on every host; a remote unroutable address
+// such as 242.242.242.242 fails at once with "network is unreachable" on some runners.
+func silentUpstream(t *testing.T) string {
+	t.Helper()
+
+	conn, err := (&net.ListenConfig{}).ListenPacket(t.Context(), "udp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	t.Cleanup(func() { require.NoError(t, conn.Close()) })
+
+	return conn.LocalAddr().String()
+}
+
 func newManager(t *testing.T, nameservers ...string) func() {
 	m := dns.NewManager(
 		&testMemberReader{},
@@ -279,8 +300,8 @@ func newManager(t *testing.T, nameservers ...string) func() {
 		}
 	})
 
-	pxs := xslices.Map(nameservers, func(ns string) *proxy.Proxy {
-		p := proxy.New(net.JoinHostPort(ns, "53"), nil)
+	pxs := xslices.Map(nameservers, func(addr string) *proxy.Proxy {
+		p := proxy.New(addr, nil)
 		p.Start(500 * time.Millisecond)
 
 		return p

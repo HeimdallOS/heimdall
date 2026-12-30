@@ -262,6 +262,18 @@ if [[ "${ALL_CLUSTERS}" == true ]]; then
   "${SUDO[@]}" find /tmp -maxdepth 1 \( -name 'logs-*.tar.gz' -o -name 'support-*.zip' \) -type f -delete 2>/dev/null || true
 fi
 
+# A job that runs a container as root can leave root-owned files in the
+# workspace, such as a Python __pycache__ directory. actions/checkout runs as
+# the runner user and cannot delete them, so every later job on this runner
+# fails at checkout. Give the workspace back to the runner user.
+if [[ -n "${GITHUB_WORKSPACE:-}" && -d "${GITHUB_WORKSPACE}" ]]; then
+  foreign=$("${SUDO[@]}" find "${GITHUB_WORKSPACE}" ! -user "$(id -u)" -print -quit 2>/dev/null || true)
+  if [[ -n "${foreign}" ]]; then
+    log "giving ${GITHUB_WORKSPACE} back to $(id -un): ${foreign} belongs to another user"
+    "${SUDO[@]}" chown -R "$(id -u):$(id -g)" "${GITHUB_WORKSPACE}" || log "could not change the owner of ${GITHUB_WORKSPACE}"
+  fi
+fi
+
 if command -v docker >/dev/null 2>&1; then
   keep_mb=$(( KEEP_STORAGE_GB * 1024 ))
 

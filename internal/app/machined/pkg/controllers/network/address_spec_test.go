@@ -366,10 +366,17 @@ func (suite *AddressSpecSuite) TestAnnounceIPv6() {
 
 	data, err := networkadapter.VethSpec(&network.VethSpec{PeerName: peerName}).Encode()
 	suite.Require().NoError(err)
+
+	// Set the MAC address explicitly: with MACAddressPolicy=persistent, udev on the host replaces
+	// the random MAC of a new veth link shortly after it is created, and the advertisement would then
+	// carry an address that differs from the one read below.
+	vethMAC := net.HardwareAddr{0x02, 0x00, byte(rand.Uint32N(0x100)), byte(rand.Uint32N(0x100)), byte(rand.Uint32N(0x100)), byte(rand.Uint32N(0x100))}
+
 	suite.Require().NoError(conn.Link.New(&rtnetlink.LinkMessage{
 		Type: unix.ARPHRD_ETHER,
 		Attributes: &rtnetlink.LinkAttributes{
-			Name: vethName,
+			Name:    vethName,
+			Address: vethMAC,
 			Info: &rtnetlink.LinkInfo{
 				Kind: network.LinkKindVeth,
 				Data: &rtnetlink.LinkData{Name: network.LinkKindVeth, Data: data},
@@ -437,7 +444,7 @@ func (suite *AddressSpecSuite) TestAnnounceIPv6() {
 		lla, ok := na.Options[0].(*ndp.LinkLayerAddress)
 		suite.Require().True(ok)
 		suite.Assert().Equal(ndp.Target, lla.Direction)
-		suite.Assert().Equal(vethIface.HardwareAddr, lla.Addr)
+		suite.Assert().Equal(vethMAC, lla.Addr)
 
 		break
 	}
@@ -589,6 +596,86 @@ func (suite *AddressSpecSuite) TestDeprecated() {
 	}
 
 	existing = findLinkAddress(suite.Assert(), dummyInterface, vip.String())
+	suite.Require().NotNil(existing)
+	suite.Assert().Equal(created, existing.Attributes.CacheInfo.Created, "address was re-created")
+}
+
+func (suite *AddressSpecSuite) TestIPv6LinkLocalScope() {
+	dummyInterface := uniqueDummyInterface()
+
+	conn, err := rtnetlink.Dial(nil)
+	suite.Require().NoError(err)
+
+	defer conn.Close() //nolint:errcheck
+
+	suite.Require().NoError(
+		conn.Link.New(
+			&rtnetlink.LinkMessage{
+				Type: unix.ARPHRD_ETHER,
+				Attributes: &rtnetlink.LinkAttributes{
+					Name: dummyInterface,
+					MTU:  1400,
+					Info: &rtnetlink.LinkInfo{
+						Kind: "dummy",
+					},
+				},
+			},
+		),
+	)
+
+	iface, err := net.InterfaceByName(dummyInterface)
+	suite.Require().NoError(err)
+
+	defer conn.Link.Delete(uint32(iface.Index)) //nolint:errcheck
+
+	suite.Require().NoError(conn.Link.Set(&rtnetlink.LinkMessage{
+		Index:  uint32(iface.Index),
+		Flags:  unix.IFF_UP,
+		Change: unix.IFF_UP,
+	}))
+
+	linkLocal := netip.MustParsePrefix("fe80::b1/64")
+
+	// the spec asks for the global scope, but the kernel assigns the link scope to the link-local address
+	spec := network.NewAddressSpec(network.NamespaceName, network.AddressID(dummyInterface, linkLocal))
+	*spec.TypedSpec() = network.AddressSpecSpec{
+		Address:     linkLocal,
+		LinkName:    dummyInterface,
+		Family:      nethelpers.FamilyInet6,
+		Scope:       nethelpers.ScopeGlobal,
+		ConfigLayer: network.ConfigMachineConfiguration,
+		Flags:       nethelpers.AddressFlags(nethelpers.AddressPermanent | nethelpers.AddressNoDAD),
+	}
+
+	suite.Create(spec)
+
+	suite.Assert().EventuallyWithT(func(collect *assert.CollectT) {
+		asrt := assert.New(collect)
+
+		existing := findLinkAddress(asrt, dummyInterface, linkLocal.String())
+		if !asrt.NotNil(existing) {
+			return
+		}
+
+		asrt.Equal(uint8(nethelpers.ScopeLink), existing.Scope)
+	}, 3*time.Second, 10*time.Millisecond)
+
+	// the address should not be re-created on reconcile because of the scope mismatch
+	existing := findLinkAddress(suite.Assert(), dummyInterface, linkLocal.String())
+	suite.Require().NotNil(existing)
+
+	created := existing.Attributes.CacheInfo.Created
+
+	for range 3 {
+		res, err := suite.State().Get(suite.Ctx(), spec.Metadata())
+		suite.Require().NoError(err)
+
+		suite.Update(res)
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	existing = findLinkAddress(suite.Assert(), dummyInterface, linkLocal.String())
 	suite.Require().NotNil(existing)
 	suite.Assert().Equal(created, existing.Attributes.CacheInfo.Created, "address was re-created")
 }

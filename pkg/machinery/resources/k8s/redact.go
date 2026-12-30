@@ -6,8 +6,8 @@ package k8s
 
 import (
 	"maps"
-	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/siderolabs/gen/xslices"
@@ -31,6 +31,11 @@ import (
 // credential provider configuration keep everything but the few values which carry a credential. The
 // credential provider configuration files are the exception: they keep their names, but lose their
 // contents altogether, see redactFileContents.
+//
+// The command line values are taken out on a best-effort basis only: the command line of every process
+// can be read with the os:reader role through the processes API, so the arguments are not a place for
+// secrets in the first place, see [redactable.RedactKeyValues]. The environment variables, the headers
+// and the configuration documents can't be read that way, and their redaction is what protects them.
 
 // Check interfaces.
 var (
@@ -39,6 +44,7 @@ var (
 	_ redactable.Spec = &ControllerManagerConfigSpec{}
 	_ redactable.Spec = &SchedulerConfigSpec{}
 	_ redactable.Spec = &ExtraManifestsConfigSpec{}
+	_ redactable.Spec = &BootstrapManifestsConfigSpec{}
 	_ redactable.Spec = &ManifestSpec{}
 	_ redactable.Spec = &StaticPodSpec{}
 	_ redactable.Spec = &KubeletConfigSpec{}
@@ -108,7 +114,11 @@ func (spec *SchedulerConfigSpec) RedactSecrets(resource.Metadata) {
 // HasSecrets implements redactable.Spec interface.
 func (spec *ExtraManifestsConfigSpec) HasSecrets(resource.Metadata) bool {
 	for _, manifest := range spec.ExtraManifests {
-		if len(manifest.ExtraHeaders) > 0 || manifest.InlineManifest != "" || hasURLUserinfo(manifest.URL) {
+		if len(manifest.ExtraHeaders) > 0 || manifest.InlineManifest != "" {
+			return true
+		}
+
+		if _, redacted := redactable.RedactURL(manifest.URL); redacted {
 			return true
 		}
 	}
@@ -122,7 +132,12 @@ func (spec *ExtraManifestsConfigSpec) RedactSecrets(resource.Metadata) {
 		// the headers are how a manifest download authenticates itself: the documented example is an
 		// Authorization bearer token
 		manifest.ExtraHeaders = redactMapValues(manifest.ExtraHeaders)
-		manifest.URL = redactURLUserinfo(manifest.URL)
+
+		// the URL may carry the credentials as well: the userinfo, a pre-signed URL or a token in the
+		// query string. The name doesn't need redacting here: a manifest which is named after its URL
+		// gets the redacted URL as its name in the first place, as the name ends up in the resource IDs
+		// of the manifests, which can't be redacted.
+		manifest.URL, _ = redactable.RedactURL(manifest.URL)
 
 		if manifest.InlineManifest != "" {
 			// an inline manifest is a Kubernetes object out of the machine configuration, and a
@@ -132,6 +147,33 @@ func (spec *ExtraManifestsConfigSpec) RedactSecrets(resource.Metadata) {
 
 		return manifest
 	})
+}
+
+// HasSecrets implements redactable.Spec interface.
+func (spec *BootstrapManifestsConfigSpec) HasSecrets(resource.Metadata) bool {
+	for key, value := range spec.FlannelBackendExtraConfig {
+		// Flannel decodes the backend configuration with encoding/json, which matches the field names
+		// case insensitively, so "psk" is read as the PSK just as well as "PSK" is
+		if strings.EqualFold(key, "PSK") && value != nil && value != "" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// RedactSecrets implements redactable.Spec interface.
+func (spec *BootstrapManifestsConfigSpec) RedactSecrets(resource.Metadata) {
+	// the configuration is not redacted in place, see redactPodValues
+	config := maps.Clone(spec.FlannelBackendExtraConfig)
+
+	for key, value := range config {
+		if strings.EqualFold(key, "PSK") && value != nil && value != "" {
+			config[key] = constants.Redacted
+		}
+	}
+
+	spec.FlannelBackendExtraConfig = config
 }
 
 // HasSecrets implements redactable.Spec interface.
@@ -243,25 +285,6 @@ func redactMapValues(m map[string]string) map[string]string {
 	}
 
 	return out
-}
-
-// hasURLUserinfo reports whether the URL carries credentials.
-func hasURLUserinfo(rawURL string) bool {
-	parsed, err := url.Parse(rawURL)
-
-	return err == nil && parsed.User != nil
-}
-
-// redactURLUserinfo replaces the password in the URL, keeping the rest of it readable.
-func redactURLUserinfo(rawURL string) string {
-	parsed, err := url.Parse(rawURL)
-	if err != nil || parsed.User == nil {
-		return rawURL
-	}
-
-	parsed.User = url.UserPassword(parsed.User.Username(), constants.Redacted)
-
-	return parsed.String()
 }
 
 // redactKubeletConfig returns the kubelet configuration with the values of the static pod URL headers

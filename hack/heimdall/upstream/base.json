@@ -1,8 +1,8 @@
 {
   "$comment": "SPDX-License-Identifier: Apache-2.0; Copyright The HeimdallOS Authors.",
   "schema": 1,
-  "commit": "60990b12d8c5914b9ae0cdfd45632d81d3342342",
-  "tag": null,
+  "commit": "b56a020b643a687ead2080f28d8eceaf88e34185",
+  "tag": "v1.15.0",
   "line": "release-1.15",
-  "reason": "Keep the original fork point until stable v1.15.0; never bootstrap on a prerelease."
+  "reason": "Stable Talos v1.15.0; the patch series is merged onto this tag."
 }

@@ -109,11 +109,13 @@ func NewResetPlan(opts ResetOptions, nodes []NodeFacts) ResetPlan {
 	return ResetPlan{
 		Options: opts,
 		Nodes:   nodes,
-		Etcd:    assessEtcd(nodes),
+		Etcd:    AssessEtcd(nodes),
 	}
 }
 
-func assessEtcd(nodes []NodeFacts) EtcdImpact {
+// AssessEtcd counts the etcd members, which of them belong to the nodes and which
+// already do not answer. A reset and an upgrade of the nodes are judged from it.
+func AssessEtcd(nodes []NodeFacts) EtcdImpact {
 	members, known := firstEtcdMemberList(nodes)
 
 	impact := EtcdImpact{Known: known}

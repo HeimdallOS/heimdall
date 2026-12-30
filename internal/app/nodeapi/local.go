@@ -16,6 +16,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	yaml "go.yaml.in/yaml/v4"
+	"go.uber.org/zap"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	sigsyaml "sigs.k8s.io/yaml"
 
@@ -55,6 +56,8 @@ type Machine interface {
 	Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error)
 	// Reset starts a reset and returns the actor ID of the request.
 	Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error)
+	// Upgrade starts an OS upgrade and returns the actor ID of the request.
+	Upgrade(ctx context.Context, req *machineapi.UpgradeRequest) (string, error)
 }
 
 // object is an API object as JSON-compatible values.
@@ -63,6 +66,7 @@ type object = map[string]any
 // local answers requests about the node nodeapi runs on.
 type local struct {
 	machine Machine
+	logger  *zap.Logger
 }
 
 // nodeName is the Kubernetes name of this node, which is also the prefix of the names of its objects.

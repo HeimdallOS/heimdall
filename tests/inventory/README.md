@@ -14,6 +14,7 @@ The `inventory` workflow regenerates the file on every pull request and reports 
 | `api_service`, `api_method` | `api.<proto package>.<service>[.<method>]` | `api/**/*.proto`, without `api/vendor` |
 | `talosctl_command`, `talosctl_flag` | `talosctl.<command path>`, `talosctl.<command path>.--<flag>` | the cobra command tree of talosctl; a command lists only the flags it defines, not the ones it inherits |
 | `resource` | `resource.<type>` | `resources.All()` in `pkg/machinery/resources` |
+| `nodeapi_resource` | `nodeapi.<plural>`, such as `nodeapi.upgrades` | the `resource*` constants declaring handwritten resources in `internal/app/nodeapi`; generated COSI resources remain in `resource` |
 | `controller` | `controller.<name>` | the controllers registered in `internal/app/machined/pkg/runtime/v1alpha2/v1alpha2_controller.go` |
 | `kernel_arg` | `kernel.<parameter>` | the `KernelParam*` constants in `pkg/machinery/constants` |
 

@@ -167,16 +167,27 @@ func (suite *PCRStatusSuite) assertNotExtended(expected ...pcrExtension) {
 	}, time.Second, 20*time.Millisecond)
 }
 
+// assertPCRStatusExists asserts that the PCR is not locked: PCRStatus exists, and PCRLockStatus doesn't.
 func (suite *PCRStatusSuite) assertPCRStatusExists() {
 	suite.T().Helper()
 
 	ctest.AssertResource(suite, strconv.Itoa(constants.UKIPCR), func(*hardwareres.PCRStatus, *assert.Assertions) {})
+	ctest.AssertNoResource[*hardwareres.PCRLockStatus](suite, strconv.Itoa(constants.UKIPCR))
 }
 
 func (suite *PCRStatusSuite) assertPCRStatusDestroyed() {
 	suite.T().Helper()
 
 	ctest.AssertNoResource[*hardwareres.PCRStatus](suite, strconv.Itoa(constants.UKIPCR))
+}
+
+// assertLocked asserts that the PCR got locked: PCRStatus is destroyed, and PCRLockStatus is created.
+func (suite *PCRStatusSuite) assertLocked() {
+	suite.T().Helper()
+
+	suite.assertExtended(enterMachined, startTheWorld)
+	suite.assertPCRStatusDestroyed()
+	ctest.AssertResource(suite, strconv.Itoa(constants.UKIPCR), func(*hardwareres.PCRLockStatus, *assert.Assertions) {})
 }
 
 // bringUpRequiredVolumes creates STATE & EPHEMERAL volume statuses in the ready phase.
@@ -193,6 +204,7 @@ func (suite *PCRStatusSuite) TestContainerMode() {
 
 	suite.assertNotExtended()
 	suite.assertPCRStatusDestroyed()
+	ctest.AssertNoResource[*hardwareres.PCRLockStatus](suite, strconv.Itoa(constants.UKIPCR))
 }
 
 // TestInitialExtension verifies the initial PCR extension which unlocks disk encryption operations.
@@ -226,8 +238,45 @@ func (suite *PCRStatusSuite) TestWaitForRequiredVolumes() {
 
 	suite.markVolumeReady(constants.EphemeralPartitionLabel)
 
-	suite.assertExtended(enterMachined, startTheWorld)
-	suite.assertPCRStatusDestroyed()
+	suite.assertLocked()
+}
+
+// TestWaitForKeySync verifies that a required volume blocks the PCR extension until its key slots are synced.
+func (suite *PCRStatusSuite) TestWaitForKeySync() {
+	suite.startControllerWithWarningInterval(runtimetalos.ModeMetal, 100*time.Millisecond)
+
+	suite.assertExtended(enterMachined)
+
+	volumeStatus := block.NewVolumeStatus(block.NamespaceName, constants.StatePartitionLabel)
+	volumeStatus.TypedSpec().Type = block.VolumeTypePartition
+	volumeStatus.TypedSpec().Phase = block.VolumePhaseReady
+	volumeStatus.TypedSpec().EncryptionKeySyncPending = true
+	suite.Create(volumeStatus)
+
+	suite.createVolumeStatus(constants.EphemeralPartitionLabel, block.VolumeTypePartition, block.VolumePhaseReady)
+
+	warnings := suite.warnings
+
+	suite.Assert().EventuallyWithT(func(collect *assert.CollectT) {
+		entries := warnings.FilterMessageSnippet("TPM is not locked yet").AllUntimed()
+
+		if !assert.NotEmpty(collect, entries) {
+			return
+		}
+
+		assert.Equal(collect,
+			[]any{`volume "STATE" (ready, key slots not synced yet)`},
+			entries[len(entries)-1].ContextMap()["waiting_for"],
+		)
+	}, 10*time.Second, 10*time.Millisecond)
+
+	suite.assertNotExtended(enterMachined)
+	suite.assertPCRStatusExists()
+
+	volumeStatus.TypedSpec().EncryptionKeySyncPending = false
+	suite.Update(volumeStatus)
+
+	suite.assertLocked()
 }
 
 // TestWaitForPendingVolumeStatus verifies that any pending TPM-encrypted volume blocks the PCR extension.
@@ -246,8 +295,7 @@ func (suite *PCRStatusSuite) TestWaitForPendingVolumeStatus() {
 
 	suite.markVolumeReady("USERDATA")
 
-	suite.assertExtended(enterMachined, startTheWorld)
-	suite.assertPCRStatusDestroyed()
+	suite.assertLocked()
 }
 
 // TestWaitForPendingVolumeConfig verifies that a TPM-encrypted volume config without a matching status blocks the PCR extension.
@@ -270,8 +318,7 @@ func (suite *PCRStatusSuite) TestWaitForPendingVolumeConfig() {
 
 	suite.markVolumeReady("USERDATA")
 
-	suite.assertExtended(enterMachined, startTheWorld)
-	suite.assertPCRStatusDestroyed()
+	suite.assertLocked()
 }
 
 // TestIgnoredVolumes verifies that volumes which don't use TPM (and missing/closed ones) don't block the PCR extension.
@@ -307,8 +354,7 @@ func (suite *PCRStatusSuite) TestIgnoredVolumes() {
 	// bring up the required volumes last, so that all the volumes above are taken into account
 	suite.bringUpRequiredVolumes()
 
-	suite.assertExtended(enterMachined, startTheWorld)
-	suite.assertPCRStatusDestroyed()
+	suite.assertLocked()
 }
 
 // TestFinalizerBlocksExtension verifies that a locked PCRStatus (finalizer set) prevents the PCR extension.
@@ -333,8 +379,7 @@ func (suite *PCRStatusSuite) TestFinalizerBlocksExtension() {
 	// removing the finalizer should wake up the controller on its own (destroy ready input)
 	suite.RemoveFinalizer(pcrStatusMD, "test")
 
-	suite.assertExtended(enterMachined, startTheWorld)
-	suite.assertPCRStatusDestroyed()
+	suite.assertLocked()
 }
 
 // TestLockWarning verifies that a warning is logged periodically while the PCR is not locked.
@@ -369,8 +414,7 @@ func (suite *PCRStatusSuite) TestLockWarning() {
 
 	suite.markVolumeReady("u-data")
 
-	suite.assertExtended(enterMachined, startTheWorld)
-	suite.assertPCRStatusDestroyed()
+	suite.assertLocked()
 
 	// once the PCR is locked, the warnings should stop
 	numWarnings := warnings.Len()

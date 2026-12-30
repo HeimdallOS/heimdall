@@ -122,6 +122,7 @@ spec:
     integration/qemu-ip-family-dualstack: "Run QEMU integration tests on dual-stack clusters"
     integration/qemu-md-boot: "Run QEMU integration tests on an MD RAID1 boot array"
     integration/qemu-race: "Run QEMU integration tests with the race detector"
+    integration/qemu-rotate-ca: "Run QEMU Kubernetes and etcd CA rotation integration tests"
     integration/qemu-13: "Run QEMU integration tests with Talos version contract v1.13"
     integration/release-gate: "Run all release-gate integration tests"
     integration/reproducibility-test: "Run build reproducibility tests"
@@ -610,6 +611,42 @@ spec:
           artifactStep:
             type: upload
             artifactName: talos-logs-integration-qemu-${{ matrix.variant }}
+            disableExecutableListGeneration: true
+            artifactPath: /tmp/logs-*.tar.gz
+            additionalArtifacts:
+              - "/tmp/support-*.zip"
+    # The unit tests which need a real kernel (loop, MD, device-mapper, partition devices) are skipped
+    # under buildkit, so they run in a debug container on a Talos node instead.
+    - name: unit-tests-privileged
+      buildxOptions:
+        enabled: true
+      depends:
+        - default
+      runnerGroup: large
+      steps:
+        - name: download-artifacts
+          artifactStep:
+            type: download
+            artifactName: talos-artifacts
+            artifactPath: _out
+        - name: ci-temp-release-tag
+        - name: kernel-unit-tests
+        - name: e2e-qemu
+          withSudo: true
+          environment:
+            GITHUB_STEP_NAME: ${{ github.job}}-kernel-unit-tests
+            IMAGE_REGISTRY: registry.dev.siderolabs.io
+            QEMU_CONTROLPLANES: 1
+            QEMU_WORKERS: 0
+            WITH_SKIP_ETCD_K8S: true
+            KERNEL_UNIT_REQUIRE_TESTS: "true"
+            TEST_MODE: kernel-unit-tests
+        - name: save-talos-logs
+          conditions:
+            - always
+          artifactStep:
+            type: upload
+            artifactName: talos-logs-unit-tests-privileged
             disableExecutableListGeneration: true
             artifactPath: /tmp/logs-*.tar.gz
             additionalArtifacts:
@@ -1108,6 +1145,46 @@ spec:
             artifactPath: /tmp/logs-*.tar.gz
             additionalArtifacts:
               - "/tmp/support-*.zip"
+    # Kubernetes and etcd CA rotation takes ~15 minutes, so it runs on its own cluster with the rest of
+    # the suite in the short mode, instead of extending every integration-qemu variant.
+    - name: integration-qemu-rotate-ca
+      buildxOptions:
+        enabled: true
+      depends:
+        - default
+      runnerGroup: large
+      onWorkflowRun:
+        workflows: [artifacts-cron]
+        types: [completed]
+      triggerLabels:
+        - integration/qemu
+        - integration/qemu-rotate-ca
+        - integration/release-gate
+      steps:
+        - name: download-artifacts
+          artifactStep:
+            type: download
+            artifactName: talos-artifacts
+            artifactPath: _out
+        - name: ci-temp-release-tag
+        - name: e2e-qemu
+          withSudo: true
+          environment:
+            GITHUB_STEP_NAME: ${{ github.job}}-e2e-qemu-rotate-ca
+            SHORT_INTEGRATION_TEST: "yes"
+            EXTRA_TEST_ARGS: -talos.rotate-ca
+            WITH_CONFIG_PATCH: "@hack/test/patches/image-verification.yaml"
+            IMAGE_REGISTRY: registry.dev.siderolabs.io
+        - name: save-talos-logs
+          conditions:
+            - always
+          artifactStep:
+            type: upload
+            artifactName: talos-logs-integration-qemu-rotate-ca
+            disableExecutableListGeneration: true
+            artifactPath: /tmp/logs-*.tar.gz
+            additionalArtifacts:
+              - "/tmp/support-*.zip"
     - name: integration-misc-1
       buildxOptions:
         enabled: true
@@ -1526,7 +1603,7 @@ spec:
         - name: checkout extensions
           checkoutStep:
             repository: siderolabs/extensions
-            ref: main
+            ref: release-1.15
             path: _out/extensions
         - name: unshallow-extensions
           nonMakeStep: true
@@ -1757,7 +1834,7 @@ spec:
         - name: checkout extensions
           checkoutStep:
             repository: siderolabs/extensions
-            ref: main
+            ref: release-1.15
             path: _out/extensions
         - name: set variables
           nonMakeStep: true
@@ -1836,13 +1913,13 @@ spec:
         - name: checkout extensions
           checkoutStep:
             repository: siderolabs/extensions
-            ref: main
+            ref: release-1.15
             path: _out/extensions
         - name: set variables
           nonMakeStep: true
           command: cat _out/talos-metadata >> "$GITHUB_ENV"
         - name: build extensions
-          command: iscsi-tools multipath-tools nfs-utils trident-iscsi-tools util-linux-tools extensions-metadata
+          command: iscsi-tools multipath-tools nfs-utils nvme-cli trident-iscsi-tools util-linux-tools extensions-metadata
           arguments:
             - -C
             - _out/extensions
@@ -1853,7 +1930,7 @@ spec:
         - name: installer extensions
           command: installer-with-extensions
           environment:
-            EXTENSIONS_FILTER_COMMAND: "grep -E '/iscsi-tools|multipath-tools|nfs-utils|trident-iscsi-tools|util-linux-tools'"
+            EXTENSIONS_FILTER_COMMAND: "grep -E '/iscsi-tools|multipath-tools|nfs-utils|nvme-cli|trident-iscsi-tools|util-linux-tools'"
             IMAGE_REGISTRY: registry.dev.siderolabs.io
         - name: e2e-qemu-csi-netapp
           command: e2e-qemu
@@ -2407,7 +2484,7 @@ spec:
         - name: checkout extensions
           checkoutStep:
             repository: siderolabs/extensions
-            ref: main
+            ref: release-1.15
             path: _out/extensions
         - name: set variables
           nonMakeStep: true

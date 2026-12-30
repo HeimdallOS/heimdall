@@ -18,9 +18,14 @@ set -euo pipefail
 # Replace refs must not change the objects used to establish upstream provenance.
 export GIT_NO_REPLACE_OBJECTS=1
 
-# Reviewed upstream fork point. Do not accept a caller-selected ref: a branch
+# Reviewed upstream commits: the fork point and every Talos release tag the
+# patch series was merged onto. Do not accept a caller-selected ref: a branch
 # created by the same PR is not evidence that its new MPL code came from upstream.
-UPSTREAM_BASE=60990b12d8c5914b9ae0cdfd45632d81d3342342
+# Each entry must be the commit of a tag in https://github.com/siderolabs/talos.
+UPSTREAM_BASES=(
+  60990b12d8c5914b9ae0cdfd45632d81d3342342 # fork point on upstream main
+  b56a020b643a687ead2080f28d8eceaf88e34185 # v1.15.0
+)
 
 BASE="${1:-origin/main}"
 HEAD="${2:-HEAD}"
@@ -85,7 +90,15 @@ while read -r sha; do
   if ! git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "${sha}" | grep -Fqx "${author}"; then
     fail "commit ${sha:0:12} has no 'Signed-off-by: ${author}' line; amend it with 'git commit --amend --signoff'"
   fi
-done < <(git rev-list --no-merges "${MERGE_BASE}..${HEAD}")
+done < <(
+  # Upstream commits come in with a merge of a reviewed release tag; their
+  # authors signed nothing for HeimdallOS, and the DCO covers only our work.
+  exclude=()
+  for upstream in "${UPSTREAM_BASES[@]}"; do
+    git cat-file -e "${upstream}^{commit}" 2>/dev/null && exclude+=("^${upstream}")
+  done
+  git rev-list --no-merges "${MERGE_BASE}..${HEAD}" "${exclude[@]}"
+)
 
 # tree_has_blob <commit> <blob>: require an ordinary file, not a symlink.
 tree_has_blob() {
@@ -99,9 +112,18 @@ tree_has_blob() {
 # Most restorations match the fork point. Search older versions only on a miss;
 # --find-object limits the candidate trees to commits that changed this blob.
 restored_upstream_commit() {
-  local path="$1" blob candidates commit
+  local path="$1" upstream
+  for upstream in "${UPSTREAM_BASES[@]}"; do
+    restored_from "${upstream}" "${path}" && return 0
+  done
+  return 1
+}
+
+# restored_from <upstream> <path>: the upstream commit must be part of HEAD.
+restored_from() {
+  local UPSTREAM_BASE="$1" path="$2" blob candidates commit
   git cat-file -e "${UPSTREAM_BASE}^{commit}" 2>/dev/null || return 1
-  git merge-base --is-ancestor "${UPSTREAM_BASE}" "${MERGE_BASE}" || return 1
+  git merge-base --is-ancestor "${UPSTREAM_BASE}" "${HEAD}" || return 1
   git ls-tree "${HEAD}" -- "${path}" | awk '
     $1 == "100644" || $1 == "100755" { found = 1 }
     END { exit !found }
@@ -138,7 +160,7 @@ check_new() {
   elif upstream_commit="$(restored_upstream_commit "${path}")"; then
     echo "${path}: original upstream header retained; byte-identical upstream file in commit ${upstream_commit}"
   elif has_mpl "${HEAD}" "${path}"; then
-    fail "${path}: added MPL file does not match verified upstream history at ${UPSTREAM_BASE}; restore exact upstream bytes with reachable history, or use Apache-2.0 for new code"
+    fail "${path}: added MPL file does not match verified upstream history at ${UPSTREAM_BASES[*]}; restore exact upstream bytes with reachable history, or use Apache-2.0 for new code"
   else
     fail "${path}: new files must carry 'SPDX-License-Identifier: Apache-2.0' in their first ${HEADER_LINES} lines${hint}, unless byte-identical to verified upstream history (see LICENSING.md)"
   fi
