@@ -39,6 +39,32 @@
       "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
       "expect": "violation",
       "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "member-replacement",
+      "spec": "member-replacement/MemberReplacement.tla",
+      "config": "member-replacement/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "member-replacement",
+      "spec": "member-replacement/MemberReplacement.tla",
+      "config": "member-replacement/MC_restart.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "member-replacement",
+      "spec": "member-replacement/MemberReplacement.tla",
+      "config": "member-replacement/MC_hunt_order.cfg",
+      "expect": "violation",
+      "invariant": "Current"
+    },
+    {
+      "target": "member-replacement",
+      "spec": "member-replacement/MemberReplacement.tla",
+      "config": "member-replacement/MC_hunt_restart.cfg",
+      "expect": "violation",
+      "invariant": "Current"
     }
   ]
 }
