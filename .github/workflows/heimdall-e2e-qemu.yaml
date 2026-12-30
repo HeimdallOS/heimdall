@@ -153,6 +153,9 @@ jobs:
           {
             echo "HEIMDALL_PKGS_PREFIX=${LOCAL_REGISTRY}/pkgs"
             echo "HEIMDALL_PKGS=trial"
+            # The packages exist for amd64 only, and by default the imager
+            # also carries the arm64 boot assets.
+            echo "INSTALLER_ARCH=targetarch"
           } >> "${GITHUB_ENV}"
       - name: build the kernel, initramfs and test tools
         run: |
