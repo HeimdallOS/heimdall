@@ -11,23 +11,22 @@
 # hack/test/e2e-qemu.sh, which are sized for Sidero's CI.
 #
 # Usage: hack/heimdall/e2e-qemu.sh [suite], from the repository root, after the build.
-# The suite names the script under hack/test: qemu (the default) runs e2e-qemu.sh, which
-# boots a cluster and runs the integration tests; discovery runs e2e-discovery.sh, the
-# end-to-end test of the in-cluster discovery service.
+# qemu runs the integration tests. discovery checks in-cluster discovery.
+# upgrade-k8s checks that Kubernetes keeps using the local registry.
 
 set -euo pipefail
 
 SUITE="${1:-qemu}"
 
 case "${SUITE}" in
-  qemu)
+  qemu|upgrade-k8s)
     CLUSTER_NAME=e2e-qemu
     ;;
   discovery)
     CLUSTER_NAME=e2e-discovery
     ;;
   *)
-    echo "e2e-qemu: unknown suite ${SUITE}; use qemu or discovery" >&2
+    echo "e2e-qemu: unknown suite ${SUITE}; use qemu, upgrade-k8s or discovery" >&2
     exit 1
     ;;
 esac
@@ -47,6 +46,17 @@ settings=("PATH=${PATH}" "HOME=/root" "PWD=${PWD}")
 while IFS= read -r setting; do
   settings+=("${setting}")
 done < <(env | grep -E '^(TAG|ABBREV_TAG|SHA|USERNAME|IMAGE_REGISTRY|SHORT_INTEGRATION_TEST|REGISTRY_MIRROR_FLAGS|EXTRA_TEST_ARGS|INTEGRATION_TEST_RUN|CI|GITHUB_STEP_NAME|WITH_[A-Z0-9_]+|QEMU_[A-Z0-9_]+|NODEAPI_[A-Z0-9_]+)=' || true)
+
+if [[ "${SUITE}" == upgrade-k8s ]]; then
+  hack/heimdall/e2e-upgrade-k8s.sh --prepare
+  settings+=(
+    "TEST_MODE=upgrade-k8s"
+    "KUBERNETES_VERSION=$(hack/heimdall/e2e-upgrade-k8s.sh --from)"
+    "WITH_CONFIG_PATCH=${WITH_CONFIG_PATCH:?}:@_out/upgrade-kubelet.yaml"
+    "WITH_CONFIG_PATCH_CONTROLPLANE=@_out/upgrade-controlplane.yaml"
+  )
+  SUITE=qemu
+fi
 
 # A cluster left by an interrupted run holds the network and the disks.
 sudo env "${settings[@]}" "${TALOSCTL}" cluster destroy --provisioner qemu --name "${CLUSTER_NAME}" >/dev/null 2>&1 || true

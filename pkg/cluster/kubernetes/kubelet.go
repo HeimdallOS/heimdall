@@ -100,7 +100,7 @@ func upgradeKubeletOnNode(ctx context.Context, cluster UpgradeProvider, options 
 
 	skipWait := false
 
-	err = patchNodeConfig(ctx, cluster, node, options.EncoderOpt, upgradeKubeletPatcher(options, kubeletSpec))
+	err = patchNodeConfig(ctx, cluster, node, options.EncoderOpt, upgradeKubeletPatcher(options, options.images[node][kubelet], kubeletSpec))
 	if err != nil {
 		if errors.Is(err, errUpdateSkipped) {
 			skipWait = true
@@ -181,14 +181,14 @@ func extractKubeletVersionSuffix(imageRef string) string {
 
 func upgradeKubeletPatcher(
 	options UpgradeOptions,
+	image string,
 	kubeletSpec *k8s.KubeletSpec,
 ) func(config.Container) (configpatcher.Patch, error) {
 	return func(cfg config.Container) (configpatcher.Patch, error) {
 		oldImage := kubeletSpec.TypedSpec().Image
 		oldVersion, _ := kubernetes.VersionFromImageRef(oldImage)
 
-		oldSuffix := extractKubeletVersionSuffix(oldVersion)
-		newVersion := options.Path.ToVersion() + oldSuffix
+		newVersion, _ := kubernetes.VersionFromImageRef(image)
 
 		logUpdate := func(oldVersion string) {
 			if oldVersion == "" {
@@ -197,14 +197,12 @@ func upgradeKubeletPatcher(
 
 			oldVersion = strings.TrimLeft(oldVersion, "v")
 
-			options.Log(" > update %s: %s -> %s", kubelet, oldVersion, newVersion)
+			options.Log(" > update %s: %s -> %s", kubelet, oldVersion, strings.TrimPrefix(newVersion, "v"))
 
 			if options.DryRun {
 				options.Log(" > skipped in dry-run")
 			}
 		}
-
-		image := fmt.Sprintf("%s:v%s", options.KubeletImage, newVersion)
 
 		if oldImage == image {
 			return nil, errUpdateSkipped

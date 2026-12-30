@@ -3786,24 +3786,24 @@ talosctl upgrade-k8s [flags]
 ### Options
 
 ```
-      --apiserver-image string                 kube-apiserver image to use (default "registry.k8s.io/kube-apiserver")
+      --apiserver-image string                 kube-apiserver image repository override
   -c, --cluster string                         cluster to connect to if a proxy endpoint is used
       --context string                         context to be used in command
-      --controller-manager-image string        kube-controller-manager image to use (default "registry.k8s.io/kube-controller-manager")
+      --controller-manager-image string        kube-controller-manager image repository override
       --dry-run[=true|false]                   skip the actual upgrade and show the upgrade plan instead
       --endpoint string                        the cluster control plane endpoint
   -e, --endpoints strings                      override default endpoints in Talos configuration
       --from string                            the Kubernetes control plane version to upgrade from
   -h, --help[=true|false]                      help for upgrade-k8s
-      --kubelet-image string                   kubelet image to use (default "ghcr.io/siderolabs/kubelet")
+      --kubelet-image string                   kubelet image repository override
       --manifests-force[=true|false]           whether to recreate objects that contain immutable field changes
       --manifests-inventory-policy string      kubernetes SSA inventory policy (one of 'MustMatch', 'AdoptIfNoInventory' or 'AdoptAll') (default "AdoptIfNoInventory")
       --manifests-no-prune[=true|false]        whether pruning of previously applied objects should happen after apply
       --manifests-reconcile-timeout duration   how long to wait for resources to be fully reconciled (set to zero to disable waiting) (default 5m0s)
   -n, --nodes strings                          target the specified nodes
       --pre-pull-images[=true|false]           pre-pull images before upgrade (default true)
-      --proxy-image string                     kube-proxy image to use (default "registry.k8s.io/kube-proxy")
-      --scheduler-image string                 kube-scheduler image to use (default "registry.k8s.io/kube-scheduler")
+      --proxy-image string                     kube-proxy image repository override
+      --scheduler-image string                 kube-scheduler image repository override
       --siderov1-keys-dir string               the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string                     the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
       --to string                              the Kubernetes control plane version to upgrade to (default "1.38.0")

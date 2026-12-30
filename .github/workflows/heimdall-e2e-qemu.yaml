@@ -18,11 +18,12 @@ name: e2e-qemu
   workflow_dispatch:
     inputs:
       suite:
-        description: "qemu runs the short integration tests, discovery the in-cluster discovery test"
+        description: "Run the short tests, in-cluster discovery, or a Kubernetes upgrade from the local registry"
         type: choice
         options:
           - qemu
           - discovery
+          - upgrade-k8s
         default: qemu
   pull_request:
     types:
@@ -196,6 +197,7 @@ jobs:
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/upgrade-k8s.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/branding.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/talosctl-alias.cast /tmp/e2e/talosctl-alias-transcript.txt logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-upgrade.cast logs/ 2>/dev/null || true

@@ -18685,7 +18685,7 @@ categories:
     - id: talosctl.upgrade-k8s.--apiserver-image
       name: talosctl upgrade-k8s --apiserver-image
       source: cmd/talosctl/cmd/talos/upgrade-k8s.go:30
-      doc: kube-apiserver image to use
+      doc: kube-apiserver image repository override
       type: string
     - id: talosctl.upgrade-k8s.--cluster
       name: talosctl upgrade-k8s --cluster
@@ -18700,7 +18700,7 @@ categories:
     - id: talosctl.upgrade-k8s.--controller-manager-image
       name: talosctl upgrade-k8s --controller-manager-image
       source: cmd/talosctl/cmd/talos/upgrade-k8s.go:30
-      doc: kube-controller-manager image to use
+      doc: kube-controller-manager image repository override
       type: string
     - id: talosctl.upgrade-k8s.--dry-run
       name: talosctl upgrade-k8s --dry-run
@@ -18725,7 +18725,7 @@ categories:
     - id: talosctl.upgrade-k8s.--kubelet-image
       name: talosctl upgrade-k8s --kubelet-image
       source: cmd/talosctl/cmd/talos/upgrade-k8s.go:30
-      doc: kubelet image to use
+      doc: kubelet image repository override
       type: string
     - id: talosctl.upgrade-k8s.--manifests-force
       name: talosctl upgrade-k8s --manifests-force
@@ -18762,12 +18762,12 @@ categories:
     - id: talosctl.upgrade-k8s.--proxy-image
       name: talosctl upgrade-k8s --proxy-image
       source: cmd/talosctl/cmd/talos/upgrade-k8s.go:30
-      doc: kube-proxy image to use
+      doc: kube-proxy image repository override
       type: string
     - id: talosctl.upgrade-k8s.--scheduler-image
       name: talosctl upgrade-k8s --scheduler-image
       source: cmd/talosctl/cmd/talos/upgrade-k8s.go:30
-      doc: kube-scheduler image to use
+      doc: kube-scheduler image repository override
       type: string
     - id: talosctl.upgrade-k8s.--siderov1-keys-dir
       name: talosctl upgrade-k8s --siderov1-keys-dir
