@@ -218,6 +218,12 @@ func (s *machinedService) Main(ctx context.Context, _ runtime.Runtime, logWriter
 				AllowedRoles: role.All,
 			},
 			{
+				// the node API: it authorizes every caller itself, then acts on the node
+				// as an administrator (HeimdallOS/heimdall#191)
+				Pattern:      NodeAPIServiceID,
+				AllowedRoles: role.MakeSet(role.Admin, role.Operator, role.Reader),
+			},
+			{
 				// health checks
 				Pattern:      "machined",
 				AllowedRoles: role.Zero,
@@ -306,8 +312,13 @@ func (s *machinedService) Main(ctx context.Context, _ runtime.Runtime, logWriter
 		return err
 	}
 
-	// chown the socket path to make it accessible to the apid
-	if err := os.Chown(constants.MachineSocketPath, constants.ApidUserID, constants.ApidUserID); err != nil {
+	// chown the socket path to make it accessible to the apid, and let the root group connect:
+	// nodeapi runs as root without CAP_DAC_OVERRIDE, so it needs the group write bit
+	if err := os.Chown(constants.MachineSocketPath, constants.ApidUserID, 0); err != nil {
+		return err
+	}
+
+	if err := os.Chmod(constants.MachineSocketPath, 0o770); err != nil {
 		return err
 	}
 

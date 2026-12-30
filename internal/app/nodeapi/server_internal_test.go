@@ -71,7 +71,7 @@ func (m *fakeMachine) Services(context.Context) ([]*machineapi.ServiceInfo, erro
 	}, nil
 }
 
-func (m *fakeMachine) ServiceLog(id string, _ bool, _ int) (io.ReadCloser, error) {
+func (m *fakeMachine) ServiceLog(_ context.Context, id string, _ bool, _ int) (io.ReadCloser, error) {
 	return io.NopCloser(strings.NewReader(id + " line 1\n" + id + " line 2\n")), nil
 }
 

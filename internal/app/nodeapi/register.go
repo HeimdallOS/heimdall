@@ -43,7 +43,12 @@ func (s *Server) registerLoop(ctx context.Context) {
 	delay := 10 * time.Second
 
 	for {
-		if controlPlane, err := s.local.isControlPlane(ctx); err == nil && controlPlane {
+		controlPlane, err := s.local.isControlPlane(ctx)
+
+		switch {
+		case err != nil:
+			s.logger.Info("cannot tell whether the node is a control plane node", zap.Error(err))
+		case controlPlane:
 			if err := s.register(ctx); err != nil {
 				s.logger.Info("the node API group is not registered in the cluster yet", zap.Error(err))
 			} else {

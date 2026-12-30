@@ -11,6 +11,8 @@
 #
 #   - discoveryd runs on every control plane node and not on the worker;
 #   - every node lists all four members and has every KubeSpan peer up;
+#   - kubectl may reset and upgrade one of the three control plane nodes, because etcd keeps
+#     quorum without it (hack/heimdall/e2e-nodeapi-quorum.sh; no other suite has three);
 #   - the member list stays complete after discoveryd restarts on one control plane node,
 #     and that the restarted service restored its state from the snapshot;
 #   - the member list stays complete while one control plane node reboots, and the node
@@ -248,6 +250,12 @@ function check_members_and_kubespan {
   show -n "${WORKER}" get kubespanpeerstatuses
 }
 
+# check_nodeapi_quorum runs the quorum checks of the node API and adds their output to the transcript.
+function check_nodeapi_quorum {
+  get_kubeconfig
+  hack/heimdall/e2e-nodeapi-quorum.sh | tee -a "${TRANSCRIPT}"
+}
+
 function check_restart {
   local node=${CONTROL_PLANES[1]}
 
@@ -329,6 +337,7 @@ create_cluster
 
 check_discoveryd_placement
 check_members_and_kubespan
+check_nodeapi_quorum
 check_restart
 check_reboot
 check_no_hosted_lookups

@@ -40,6 +40,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/services"
 	"github.com/siderolabs/talos/internal/app/modprobe"
+	"github.com/siderolabs/talos/internal/app/nodeapi"
 	"github.com/siderolabs/talos/internal/app/poweroff"
 	"github.com/siderolabs/talos/internal/app/trustd"
 	"github.com/siderolabs/talos/internal/pkg/containermode"
@@ -453,6 +454,10 @@ func main() {
 		return
 	case "dashboard":
 		dashboard.Main()
+
+		return
+	case "nodeapi":
+		nodeapi.Main()
 
 		return
 	case "modprobe":

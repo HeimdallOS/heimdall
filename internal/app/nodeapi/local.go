@@ -45,8 +45,9 @@ type Machine interface {
 	Resources() state.State
 	// Services lists the system services.
 	Services(ctx context.Context) ([]*machineapi.ServiceInfo, error)
-	// ServiceLog opens the log of a system service.
-	ServiceLog(id string, follow bool, tailLines int) (io.ReadCloser, error)
+	// ServiceLog opens the log of a system service. The log ends when ctx is done, and it fails
+	// when the node refuses to read it.
+	ServiceLog(ctx context.Context, id string, follow bool, tailLines int) (io.ReadCloser, error)
 	// EtcdMembers lists the etcd members; it fails on a node which is not a control plane.
 	EtcdMembers(ctx context.Context) ([]*machineapi.EtcdMember, error)
 	// EtcdMemberStatus asks the etcd member at the client URL for its status and
