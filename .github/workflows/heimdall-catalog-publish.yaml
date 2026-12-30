@@ -41,7 +41,8 @@ jobs:
           ref: refs/tags/catalog-${{ inputs.version }}
           persist-credentials: false
       - name: compare the version with the index entry
-        run: grep -qx "version: ${VERSION}" marketplace/index/heimdallos.yaml
+        run: |
+          grep -qx "version: ${VERSION}" marketplace/index/heimdallos.yaml
   # Builds the files from the tag and orders clusters with them. The next job
   # publishes these files and builds nothing again.
   test:
