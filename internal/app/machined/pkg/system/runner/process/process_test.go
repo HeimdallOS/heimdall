@@ -30,6 +30,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/process"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/restart"
+	"github.com/siderolabs/talos/internal/pkg/capability"
 	"github.com/siderolabs/talos/internal/pkg/selinux/selabel"
 )
 
@@ -163,6 +164,41 @@ func (suite *ProcessSuite) TestRunUserAndGroup() {
 		logContents, err := os.ReadFile(filepath.Join(suite.tmpDir, "usertest.log"))
 		assert.NoError(collect, err)
 		assert.Equal(collect, "Uid: 1234 1234 1234 1234\nGid: 1235 1235 1235 1235\nGroups:\n", string(logContents))
+	}, time.Second, 10*time.Millisecond)
+}
+
+// TestRunAmbientCapabilities: a process of a non-root user keeps the capabilities it was given, and
+// only those.
+func (suite *ProcessSuite) TestRunAmbientCapabilities() {
+	if os.Getuid() != 0 {
+		suite.T().Skip("changing the user of a process needs root")
+	}
+
+	dropped := capability.AllCapabilitiesSetLowercase()
+	delete(dropped, "cap_net_raw")
+
+	r := process.NewRunner(false, &runner.Args{
+		ID:          "ambienttest",
+		ProcessArgs: []string{"/bin/bash", "-c", "while read -r name value; do case $name in CapPrm:|CapEff:|CapBnd:) echo $name $value;; esac; done < /proc/self/status"},
+	},
+		runner.WithLoggingManager(suite.loggingManager),
+		runner.WithUID(1234),
+		runner.WithGID(1235),
+		runner.WithDroppedCapabilities(dropped),
+		runner.WithAmbientCapabilities("cap_net_raw"),
+	)
+
+	suite.Assert().NoError(r.Open())
+
+	defer func() { suite.Assert().NoError(r.Close()) }()
+
+	suite.assertRunSucceeds(r, nil)
+
+	// the log file is written asynchronously, so we need to wait a bit
+	suite.EventuallyWithT(func(collect *assert.CollectT) {
+		logContents, err := os.ReadFile(filepath.Join(suite.tmpDir, "ambienttest.log"))
+		assert.NoError(collect, err)
+		assert.Equal(collect, "CapPrm: 0000000000002000\nCapEff: 0000000000002000\nCapBnd: 0000000000002000\n", string(logContents))
 	}, time.Second, 10*time.Millisecond)
 }
 

@@ -876,6 +876,22 @@ const (
 	// CgroupInstallerMillicores is the CPU weight for the installer container.
 	CgroupInstallerMillicores = 500
 
+	// DiagnosticsUserID is the user ID and the group ID of the diagnostics processes.
+	DiagnosticsUserID = 54
+
+	// CgroupDiagnostics is the cgroup name for the diagnostics processes: each of them runs in a
+	// child of this cgroup.
+	CgroupDiagnostics = CgroupSystem + "/diagnostics"
+
+	// CgroupDiagnosticsMaxMemory is the hard memory limit for all diagnostics processes together.
+	CgroupDiagnosticsMaxMemory = 128 * 1024 * 1024
+
+	// CgroupDiagnosticsMillicores is the CPU weight for the diagnostics processes.
+	CgroupDiagnosticsMillicores = 200
+
+	// DiagnosticsMaxProcs is the maximum number of GOMAXPROCS for a diagnostics process.
+	DiagnosticsMaxProcs = 2
+
 	// CgroupDashboard is the cgroup name for dashboard process.
 	CgroupDashboard = CgroupSystem + "/dashboard"
 
