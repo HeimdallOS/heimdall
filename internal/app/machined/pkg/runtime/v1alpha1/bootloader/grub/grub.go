@@ -87,14 +87,14 @@ func (c *Config) KexecLoad(r runtime.Runtime, disk string) error {
 		kernelPath := filepath.Join(constants.BootMountPoint, defaultEntry.Linux)
 		initrdPath := filepath.Join(constants.BootMountPoint, defaultEntry.Initrd)
 
-		kernel, err := os.Open(kernelPath)
+		kernel, err := loadToMemfd(kernelPath)
 		if err != nil {
 			return err
 		}
 
 		defer kernel.Close() //nolint:errcheck
 
-		initrd, err := os.Open(initrdPath)
+		initrd, err := loadToMemfd(initrdPath)
 		if err != nil {
 			return err
 		}
@@ -123,6 +123,18 @@ func (c *Config) KexecLoad(r runtime.Runtime, disk string) error {
 	})
 
 	return err
+}
+
+// loadToMemfd copies a file of the boot partition into a memfd.
+func loadToMemfd(path string) (*os.File, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+
+	defer f.Close() //nolint:errcheck
+
+	return kexec.CopyToMemfd(filepath.Base(path), f)
 }
 
 // PrepareBootPartitions prepares the set of partitions to create for the bootloader.
