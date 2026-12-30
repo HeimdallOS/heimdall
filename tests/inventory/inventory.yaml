@@ -7,9 +7,9 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 104
-  config_field: 1269
-  controller: 271
+  config_document: 105
+  config_field: 1271
+  controller: 272
   kernel_arg: 34
   nodeapi_resource: 6
   resource: 229
@@ -756,6 +756,12 @@ categories:
         applied to the cluster.
       apiVersion: v1alpha1
       goType: k8s.KubeInlineManifestConfigV1Alpha1
+    - id: config.KubeMachineCAConfig
+      name: KubeMachineCAConfig
+      source: pkg/machinery/config/types/k8s/machine_ca.go:61
+      doc: KubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.
+      apiVersion: v1alpha1
+      goType: k8s.KubeMachineCAConfigV1Alpha1
     - id: config.KubeNetworkConfig
       name: KubeNetworkConfig
       source: pkg/machinery/config/types/k8s/network.go:61
@@ -3367,6 +3373,16 @@ categories:
       source: pkg/machinery/config/types/k8s/inline_manifest.go:55
       doc: Name of manifest.
       type: string
+    - id: config.KubeMachineCAConfig.configMap
+      name: configMap
+      source: pkg/machinery/config/types/k8s/machine_ca.go:67
+      doc: Publish the certificates in ConfigMaps.
+      type: object
+    - id: config.KubeMachineCAConfig.configMap.namespaces
+      name: configMap.namespaces
+      source: pkg/machinery/config/types/k8s/machine_ca.go:81
+      doc: The list of Kubernetes namespaces which get a ConfigMap named `machine-ca.crt`.
+      type: list
     - id: config.KubeNetworkConfig.dnsDomain
       name: dnsDomain
       source: pkg/machinery/config/types/k8s/network.go:67
@@ -9412,6 +9428,12 @@ categories:
       doc: EndpointController manages Kubernetes endpoints resource for node API endpoints.
       area: kubeaccess
       goType: kubeaccess.EndpointController
+    - id: controller.kubeaccess.MachineCAController
+      name: kubeaccess.MachineCAController
+      source: internal/app/machined/pkg/controllers/kubeaccess/machine_ca.go:55
+      doc: MachineCAController publishes the certificates of the machine CA in ConfigMaps.
+      area: kubeaccess
+      goType: kubeaccess.MachineCAController
     - id: controller.kubespan.ConfigController
       name: kubespan.ConfigController
       source: internal/app/machined/pkg/controllers/kubespan/config.go:20
