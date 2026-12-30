@@ -171,6 +171,40 @@
       "config": "upgrade-images/MC_hunt_dry.cfg",
       "expect": "violation",
       "invariant": "DryRun"
+    },
+    {
+      "target": "targeted-patches",
+      "spec": "targeted-patches/TargetedPatches.tla",
+      "config": "targeted-patches/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "targeted-patches",
+      "spec": "targeted-patches/TargetedPatches.tla",
+      "config": "targeted-patches/MC_hunt_first.cfg",
+      "expect": "violation",
+      "invariant": "Unique"
+    },
+    {
+      "target": "targeted-patches",
+      "spec": "targeted-patches/TargetedPatches.tla",
+      "config": "targeted-patches/MC_hunt_name.cfg",
+      "expect": "violation",
+      "invariant": "Isolated"
+    },
+    {
+      "target": "targeted-patches",
+      "spec": "targeted-patches/TargetedPatches.tla",
+      "config": "targeted-patches/MC_hunt_partial.cfg",
+      "expect": "violation",
+      "invariant": "NoPartial"
+    },
+    {
+      "target": "targeted-patches",
+      "spec": "targeted-patches/TargetedPatches.tla",
+      "config": "targeted-patches/MC_hunt_append.cfg",
+      "expect": "violation",
+      "invariant": "ExactList"
     }
   ]
 }
