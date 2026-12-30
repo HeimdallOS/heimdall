@@ -38,8 +38,8 @@ func walkLists(node *yaml.Node, path []string, parents listParents, replace func
 	switch node.Kind {
 	case yaml.MappingNode:
 		for i := 0; i < len(node.Content); i += 2 {
-			field := append(path, node.Content[i].Value)
-			if err := walkLists(node.Content[i+1], field, append(parents, nil), replace); err != nil {
+			key := node.Content[i].Value
+			if err := walkLists(node.Content[i+1], append(path, key), append(parents, nil), replace); err != nil {
 				return err
 			}
 		}
@@ -81,16 +81,7 @@ func (s *selector) clearNestedList(base reflect.Value, remaining []string) error
 			}
 		}
 	case v1alpha1.NetworkDeviceList:
-		var device v1alpha1.Device
-		if err := item.Decode(&device); err != nil {
-			return fmt.Errorf("reading interface at line %d: %w", item.Line, err)
-		}
-
-		for _, current := range list {
-			if matchesDevice(current, &device) {
-				return s.deleteForPath(reflect.ValueOf(current), remaining)
-			}
-		}
+		return s.clearDeviceList(list, item, remaining)
 	case v1alpha1.VlanList:
 		var vlan v1alpha1.Vlan
 		if err := item.Decode(&vlan); err != nil {
@@ -101,6 +92,21 @@ func (s *selector) clearNestedList(base reflect.Value, remaining []string) error
 			if current.VlanID == vlan.VlanID {
 				return s.deleteForPath(reflect.ValueOf(current), remaining)
 			}
+		}
+	}
+
+	return nil
+}
+
+func (s *selector) clearDeviceList(devices v1alpha1.NetworkDeviceList, item *yaml.Node, remaining []string) error {
+	var device v1alpha1.Device
+	if err := item.Decode(&device); err != nil {
+		return fmt.Errorf("reading interface at line %d: %w", item.Line, err)
+	}
+
+	for _, current := range devices {
+		if matchesDevice(current, &device) {
+			return s.deleteForPath(reflect.ValueOf(current), remaining)
 		}
 	}
 

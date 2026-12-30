@@ -49,6 +49,8 @@ steps:
     do: talosctl
     nodes: [cp-1]
     args: [patch, machineconfig, --dry-run, --patch, *links, --patch, *replacement, --patch, *targeted]
+    # Diff context can include adjacent credentials from the active configuration.
+    hide-output: true
     output-contains: [Dry run summary, 192.0.2.1/32, 192.0.2.4/32]
     output-not-contains: [192.0.2.2/32, 192.0.2.3/32]
     timeout: 2m
