@@ -4,6 +4,7 @@ import importlib.util
 from pathlib import Path
 import shutil
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -28,7 +29,11 @@ class LibcryptoInventory(unittest.TestCase):
             shutil.copy(Path(sys.executable).resolve(), root / "usr/bin/python")
             (root / "usr/lib").mkdir()
             (root / "usr/lib/libcrypto.so.4").write_bytes(b"not an ELF file")
-            result = inventory.inventory(root)
+            (root / "usr/lib/libcrypto.so").symlink_to("libcrypto.so.4")
+            with tarfile.open(root / "rootfs.tar", "w") as archive:
+                archive.add(root / "usr", arcname="./usr")
+            with tarfile.open(root / "rootfs.tar", "r|*") as archive:
+                result = inventory.inventory(archive)
         self.assertEqual(result["files"], {})
         self.assertEqual(list(result["libraries"]), ["usr/lib/libcrypto.so.4"])
 

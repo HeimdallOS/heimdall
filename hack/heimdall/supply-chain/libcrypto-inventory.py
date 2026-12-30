@@ -3,7 +3,7 @@
 # Copyright The HeimdallOS Authors.
 """List the files of a root filesystem that link OpenSSL, with their hashes and imports.
 
-usage: libcrypto-inventory.py <rootfs-dir> <sbom-version> <arch>
+usage: libcrypto-inventory.py <rootfs.tar> <sbom-version> <arch>
 
 It prints one JSON line. A reviewed copy of this inventory is the evidence that no
 program in the image reaches a given OpenSSL function; release-vex.py applies the
@@ -12,10 +12,9 @@ assessment only to a build whose inventory is identical.
 
 import hashlib
 import json
-import os
-from pathlib import Path
 import struct
 import sys
+import tarfile
 
 OPENSSL_LIBRARIES = ("libcrypto.so", "libssl.so")
 
@@ -54,32 +53,33 @@ def cstring(data, at):
     return data[at:data.index(b"\0", at)].decode()
 
 
-def inventory(root):
+def inventory(archive):
+    """Inventory the regular files of a root filesystem tar archive."""
     files, libraries = {}, {}
-    for directory, _dirs, names in os.walk(root):
-        for name in names:
-            path = Path(directory, name)
-            if path.is_symlink() or not path.is_file():
-                continue
-            relative = path.relative_to(root).as_posix()
-            data = path.read_bytes()
-            if name.startswith(OPENSSL_LIBRARIES):
-                libraries[relative] = hashlib.sha256(data).hexdigest()
-            info = dynamic_info(data)
-            if info is None:
-                continue
-            needed, imports = info
-            linked = sorted(n for n in needed if n.startswith(OPENSSL_LIBRARIES))
-            if linked:
-                files[relative] = {
-                    "sha256": hashlib.sha256(data).hexdigest(),
-                    "needed": linked,
-                    "imports": sorted(set(imports)),
-                }
+    for member in archive:
+        if not member.isfile():
+            continue
+        relative = member.name.removeprefix("./").lstrip("/")
+        name = relative.rsplit("/", 1)[-1]
+        data = archive.extractfile(member).read()
+        if name.startswith(OPENSSL_LIBRARIES):
+            libraries[relative] = hashlib.sha256(data).hexdigest()
+        info = dynamic_info(data)
+        if info is None:
+            continue
+        needed, imports = info
+        linked = sorted(n for n in needed if n.startswith(OPENSSL_LIBRARIES))
+        if linked:
+            files[relative] = {
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "needed": linked,
+                "imports": sorted(set(imports)),
+            }
     return {"files": dict(sorted(files.items())), "libraries": dict(sorted(libraries.items()))}
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 4:
         raise SystemExit(__doc__.strip().splitlines()[2])
-    print(json.dumps({"sbom_version": sys.argv[2], "arch": sys.argv[3], "inventory": inventory(Path(sys.argv[1]))}))
+    with tarfile.open(sys.argv[1], mode="r|*") as rootfs:
+        print(json.dumps({"sbom_version": sys.argv[2], "arch": sys.argv[3], "inventory": inventory(rootfs)}))
