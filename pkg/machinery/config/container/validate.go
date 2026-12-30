@@ -608,6 +608,11 @@ func (container *Container) validateContainer(mode validation.RuntimeMode) ([]st
 		errs = multierror.Append(errs, fmt.Errorf("EtcdMemberConfig requires the EtcdCAConfig document to be present"))
 	}
 
+	// the document is useful on a worker as well, so it is not a ControlplaneOnlyConfig
+	if cfg := container.K8sMachineCAConfig(); machineType == machine.TypeWorker && cfg != nil && len(cfg.ConfigMapNamespaces()) > 0 {
+		warnings = append(warnings, "KubeMachineCAConfig: .configMap.namespaces take effect only on control plane machines")
+	}
+
 	controlplaneDocs := findMatchingDocs[ControlplaneOnlyConfig](container.documents)
 
 	if len(controlplaneDocs) > 0 && !machineType.IsControlPlane() {

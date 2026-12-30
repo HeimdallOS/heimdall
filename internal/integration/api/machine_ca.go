@@ -10,10 +10,12 @@ import (
 	"context"
 	"crypto/tls"
 	stdx509 "crypto/x509"
+	"errors"
 	"fmt"
 	"net"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +25,10 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/siderolabs/talos/internal/integration/base"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
@@ -39,6 +44,9 @@ import (
 
 // machineCATimeout covers the interval in which the node looks for a namespace that did not exist before.
 const machineCATimeout = 2 * time.Minute
+
+// machineCARestartTimeout also covers a restart of kube-apiserver.
+const machineCARestartTimeout = 5 * time.Minute
 
 // MachineCASuite verifies that the machine CA is published to Kubernetes.
 type MachineCASuite struct {
@@ -76,26 +84,12 @@ func (suite *MachineCASuite) TestPublish() {
 	doc := k8s.NewKubeMachineCAConfigV1Alpha1()
 	doc.MachineCAConfigMap.ConfigMapNamespaces = []string{namespace}
 
-	for _, node := range controlPlanes {
-		nodeCtx := client.WithNode(suite.ctx, node)
-
-		original, err := suite.ReadConfigFromNode(nodeCtx)
-		suite.Require().NoError(err)
-
-		originalBytes, err := original.Bytes()
-		suite.Require().NoError(err)
-
-		suite.RestoreMachineConfigOnCleanup(node, originalBytes, nil)
-		suite.PatchMachineConfig(nodeCtx, doc)
-	}
+	suite.addDocument(controlPlanes, doc)
 
 	// the nodes know the namespace before it exists
 	suite.createNamespace(namespace)
 
-	osRoot, err := safe.StateGetByID[*secretsres.OSRoot](client.WithNode(suite.ctx, controlPlanes[0]), suite.Client.State(), secretsres.OSRootID)
-	suite.Require().NoError(err)
-
-	accepted := osRoot.TypedSpec().AcceptedCAs
+	accepted := suite.acceptedCAs(controlPlanes[0])
 
 	bundle := suite.waitForMachineCA(namespace, accepted)
 	suite.assertVerifiesNodes(bundle)
@@ -107,7 +101,7 @@ func (suite *MachineCASuite) TestPublish() {
 	suite.Require().NoError(configMaps.Delete(suite.ctx, constants.KubernetesMachineCAConfigMapName, metav1.DeleteOptions{}))
 
 	// a node might have created it again already
-	_, err = configMaps.Create(suite.ctx, &corev1.ConfigMap{
+	_, err := configMaps.Create(suite.ctx, &corev1.ConfigMap{
 		Name:      constants.KubernetesMachineCAConfigMapName,
 		Data:      map[string]string{constants.KubernetesMachineCAConfigMapKey: "not a CA"},
 		Immutable: new(true),
@@ -195,6 +189,144 @@ func (suite *MachineCASuite) createNamespace(name string) {
 
 		suite.Assert().NoError(suite.Clientset.CoreV1().Namespaces().Delete(cleanupCtx, name, metav1.DeleteOptions{}))
 	})
+}
+
+// TestTrustBundle mounts the published bundle into a pod.
+//
+// With Kubernetes 1.33 to 1.36 the document switches the feature on, so kube-apiserver and kubelet restart.
+func (suite *MachineCASuite) TestTrustBundle() {
+	controlPlanes := suite.DiscoverNodeInternalIPsByType(suite.ctx, machine.TypeControlPlane)
+	suite.Require().NotEmpty(controlPlanes)
+
+	nodes := suite.DiscoverNodeInternalIPs(suite.ctx)
+
+	doc := k8s.NewKubeMachineCAConfigV1Alpha1()
+	doc.MachineCAClusterTrustBundle = new(true)
+
+	suite.addDocument(nodes, doc)
+
+	var bundle *unstructured.Unstructured
+
+	getBundle := func() error {
+		mapping, err := suite.Mapper.RESTMapping(schema.GroupKind{Group: "certificates.k8s.io", Kind: "ClusterTrustBundle"})
+		if err != nil {
+			suite.Mapper.Reset()
+
+			return fmt.Errorf("finding ClusterTrustBundle: %w", err)
+		}
+
+		bundle, err = suite.DynamicClient.Resource(mapping.Resource).Get(suite.ctx, constants.KubernetesMachineCATrustBundleName, metav1.GetOptions{})
+
+		return err //nolint:wrapcheck // the caller looks at the reason
+	}
+
+	suite.Require().EventuallyWithT(func(collect *assert.CollectT) {
+		assert.NoError(collect, getBundle())
+	}, machineCARestartTimeout, time.Second, "the ClusterTrustBundle is not published")
+
+	published, found, err := unstructured.NestedString(bundle.Object, "spec", "trustBundle")
+	suite.Require().NoError(err)
+	suite.Require().True(found)
+
+	suite.AssertClusterHealthy(suite.ctx)
+
+	mounted := suite.readTrustBundleInPod()
+
+	for _, ca := range suite.acceptedCAs(controlPlanes[0]) {
+		suite.Assert().Contains(published, string(ca.Crt))
+		suite.Assert().Contains(mounted, strings.TrimSpace(string(ca.Crt)))
+	}
+
+	pool := stdx509.NewCertPool()
+	suite.Require().True(pool.AppendCertsFromPEM([]byte(mounted)))
+	suite.assertVerifiesNodes(pool)
+
+	for _, node := range nodes {
+		suite.RemoveMachineConfigDocuments(client.WithNode(suite.ctx, node), k8s.KubeMachineCAConfig)
+	}
+
+	suite.Require().EventuallyWithT(func(collect *assert.CollectT) {
+		// kube-apiserver up to 1.36 stops serving the bundle at all
+		err := getBundle()
+		assert.True(collect, apierrors.IsNotFound(err) || meta.IsNoMatchError(errors.Unwrap(err)), "%v", err)
+	}, machineCARestartTimeout, time.Second, "the ClusterTrustBundle stays after the document is removed")
+}
+
+func (suite *MachineCASuite) readTrustBundleInPod() string {
+	const (
+		namespace = "default"
+		mountPath = "/machine-ca"
+		file      = "ca.crt"
+	)
+
+	pods := suite.Clientset.CoreV1().Pods(namespace)
+
+	pod, err := pods.Create(suite.ctx, &corev1.Pod{
+		GenerateName: "machine-ca-",
+		Spec: corev1.PodSpec{
+			RestartPolicy: corev1.RestartPolicyNever,
+			Containers: []corev1.Container{
+				{
+					Name:         "read",
+					Image:        "alpine",
+					Command:      []string{"cat", mountPath + "/" + file},
+					VolumeMounts: []corev1.VolumeMount{{Name: "machine-ca", MountPath: mountPath}},
+				},
+			},
+			Volumes: []corev1.Volume{
+				{
+					Name: "machine-ca",
+					Projected: &corev1.ProjectedVolumeSource{
+						Sources: []corev1.VolumeProjection{
+							{
+								ClusterTrustBundle: &corev1.ClusterTrustBundleProjection{
+									Name: new(constants.KubernetesMachineCATrustBundleName),
+									Path: file,
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}, metav1.CreateOptions{})
+	suite.Require().NoError(err)
+
+	defer pods.Delete(suite.ctx, pod.Name, metav1.DeleteOptions{}) //nolint:errcheck
+
+	suite.Require().EventuallyWithT(func(collect *assert.CollectT) {
+		current, err := pods.Get(suite.ctx, pod.Name, metav1.GetOptions{})
+		require.NoError(collect, err)
+
+		assert.Equal(collect, corev1.PodSucceeded, current.Status.Phase)
+	}, machineCATimeout, time.Second, "the pod can't mount the ClusterTrustBundle")
+
+	logs, err := pods.GetLogs(pod.Name, &corev1.PodLogOptions{}).DoRaw(suite.ctx)
+	suite.Require().NoError(err)
+
+	return string(logs)
+}
+
+func (suite *MachineCASuite) addDocument(nodes []string, doc *k8s.KubeMachineCAConfigV1Alpha1) {
+	for _, node := range nodes {
+		nodeCtx := client.WithNode(suite.ctx, node)
+
+		original, err := suite.ReadConfigFromNode(nodeCtx)
+		suite.Require().NoError(err)
+
+		originalBytes, err := original.Bytes()
+		suite.Require().NoError(err)
+
+		suite.RestoreMachineConfigOnCleanup(node, originalBytes, nil)
+		suite.PatchMachineConfig(nodeCtx, doc)
+	}
+}
+
+func (suite *MachineCASuite) acceptedCAs(node string) []*x509.PEMEncodedCertificate {
+	osRoot, err := safe.StateGetByID[*secretsres.OSRoot](client.WithNode(suite.ctx, node), suite.Client.State(), secretsres.OSRootID)
+	suite.Require().NoError(err)
+
+	return osRoot.TypedSpec().AcceptedCAs
 }
 
 func (suite *MachineCASuite) patchAcceptedCAs(nodes []string, patch func([]*x509.PEMEncodedCertificate) []*x509.PEMEncodedCertificate) {
