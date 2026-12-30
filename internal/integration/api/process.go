@@ -128,6 +128,32 @@ func (suite *ProcessSuite) TestProcessCapabilities() {
 						suite.readProcfs(nodeCtx, p.Pid, "status"),
 						"Uid:\t50",
 					)
+				case "nodeapi":
+					found++
+
+					// None
+					suite.Require().Contains(
+						suite.readProcfs(nodeCtx, p.Pid, "status"),
+						"CapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapBnd:\t0000000000000000",
+					)
+
+					suite.Require().Equal(
+						suite.readProcfs(nodeCtx, p.Pid, "cgroup"),
+						"0::/system/nodeapi",
+					)
+
+					suite.Require().Equal(
+						suite.readProcfs(nodeCtx, p.Pid, "oom_score_adj"),
+						"-400",
+					)
+					suite.Require().Contains(
+						suite.readProcfs(nodeCtx, p.Pid, "environ"),
+						constants.EnvNodeAPIGomemlimit(),
+					)
+					suite.Require().Contains(
+						suite.readProcfs(nodeCtx, p.Pid, "status"),
+						"Uid:\t0",
+					)
 				case "containerd":
 					found++
 
@@ -171,7 +197,7 @@ func (suite *ProcessSuite) TestProcessCapabilities() {
 			}
 		}
 
-		suite.Require().Equal(4, found, "Not all processes found")
+		suite.Require().Equal(5, found, "Not all processes found")
 	}
 }
 

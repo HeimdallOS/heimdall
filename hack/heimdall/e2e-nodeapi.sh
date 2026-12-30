@@ -4,14 +4,15 @@
 #
 # Checks the node.heimdallos.dev API on a running cluster with nothing but
 # kubectl: reading node state, reading a service log, the safety rules of
-# resets, Kubernetes RBAC for a restricted service account, a reboot, the
-# audit log entry the reset requests leave, and, when NODEAPI_UPGRADE_IMAGE
-# names an installer image, the upgrade of a worker and the control plane node
-# (e2e-nodeapi-upgrade.sh, recorded to NODEAPI_UPGRADE_CAST).
+# resets, Kubernetes RBAC for a restricted service account, the SELinux domain
+# and the memory use of nodeapi, a reboot, the audit log entry the reset
+# requests leave, and, when NODEAPI_UPGRADE_IMAGE names an installer image, the
+# upgrade of a worker and the control plane node (e2e-nodeapi-upgrade.sh,
+# recorded to NODEAPI_UPGRADE_CAST).
 #
 # hack/test/e2e-qemu.sh runs it after the integration tests when WITH_TEST
 # names it. It needs KUBECONFIG and KUBECTL; TALOSCTL and TALOSCONFIG are used
-# only to read the audit log of kube-apiserver.
+# only to read the audit logs and the cgroup of nodeapi.
 #
 # Every command and its output is written to NODEAPI_TRANSCRIPT, which the
 # workflow keeps, so that the documentation shows real output.
@@ -61,6 +62,46 @@ refused() {
 
 kubectl() {
   "${KUBECTL}" "$@"
+}
+
+# node_ip prints the address of a node, by which talosctl reaches it.
+node_ip() {
+  kubectl get node "$1" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}'
+}
+
+# nodeapi_cgroup prints a file of the cgroup nodeapi runs in on the node with the address.
+nodeapi_cgroup() {
+  "${TALOSCTL}" -n "$1" read "/sys/fs/cgroup/system/nodeapi/$2"
+}
+
+# check_selinux fails when the node logged an SELinux denial for nodeapi. The nodes run in
+# permissive mode, where the kernel logs what a node with enforcing=1 would refuse. Denials of
+# pods that look at the process are expected, so only host domains count.
+check_selinux() {
+  local log denials
+  log="$("${TALOSCTL}" -n "$2" logs auditd)"
+  [[ -n "${log}" ]] || fail "the audit log of $1 is empty, so it cannot show SELinux denials"
+  denials="$(grep -E 'avc: +denied .*scontext=system_u:system_r:(nodeapi_t|init_t|unconfined_service_t):' <<<"${log}" | grep nodeapi || true)"
+  [[ -z "${denials}" ]] || fail "SELinux would refuse nodeapi on $1 in enforcing mode: ${denials}"
+  echo "SELinux denials for nodeapi on $1: none" | tee -a "${TRANSCRIPT}"
+}
+
+# check_memory records the memory limit and the peak use of nodeapi, and fails when it ran out.
+check_memory() {
+  local max peak events
+  max="$(nodeapi_cgroup "$2" memory.max)"
+  peak="$(nodeapi_cgroup "$2" memory.peak)"
+  events="$(nodeapi_cgroup "$2" memory.events)"
+  echo "nodeapi on $1: peak memory ${peak} of ${max} bytes" | tee -a "${TRANSCRIPT}"
+  grep -qx 'oom_kill 0' <<<"${events}" || fail "nodeapi on $1 ran out of memory: ${events}"
+}
+
+# watch_memory appends the peak memory use of nodeapi to a file until it is killed. The peak
+# starts again from zero when the node reboots, so the samples keep the one from the upgrade.
+watch_memory() {
+  while sleep 2; do
+    nodeapi_cgroup "$1" memory.peak 2>/dev/null || true
+  done >> "$2"
 }
 
 echo "e2e-nodeapi: waiting for the APIService of ${GROUP}"
@@ -165,6 +206,15 @@ EOF
   refused "refused the upgrade" kubectl create -f "${WORK}/upgrade-missing.yaml"
 fi
 
+# nodeapi has answered every kind of request by now, and tried to pull an installer image.
+if [[ -n "${TALOSCTL:-}" ]]; then
+  for node in "${CONTROLPLANE}" "${WORKER}"; do
+    ip="$(node_ip "${node}")"
+    check_selinux "${node}" "${ip}"
+    check_memory "${node}" "${ip}"
+  done
+fi
+
 # A reboot through the API: the worker comes back with a new boot ID.
 BOOT_ID="$(kubectl get node "${WORKER}" -o jsonpath='{.status.nodeInfo.bootID}')"
 cat > "${WORK}/reboot.yaml" <<EOF
@@ -190,7 +240,7 @@ run kubectl get nodeinfo "${WORKER}"
 
 # Audit: kube-apiserver records who asked for a reset.
 if [[ -n "${TALOSCTL:-}" ]]; then
-  CP_IP="$(kubectl get node "${CONTROLPLANE}" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')"
+  CP_IP="$(node_ip "${CONTROLPLANE}")"
   audit="$("${TALOSCTL}" -n "${CP_IP}" read /var/log/audit/kube/kube-apiserver.log | grep "\"resource\":\"resets\"" | grep "${READER}" | tail -1 || true)"
   [[ -n "${audit}" ]] || fail "the audit log of kube-apiserver has no entry for the refused reset"
   echo "\$ talosctl read /var/log/audit/kube/kube-apiserver.log | grep resets | tail -1" >> "${TRANSCRIPT}"
@@ -199,7 +249,6 @@ fi
 
 kubectl delete clusterrolebinding e2e-node-reader >/dev/null
 kubectl delete serviceaccount -n default node-reader >/dev/null
-rm -rf "${WORK}"
 
 # Upgrades through the API, last, because they reboot both nodes into another version.
 if [[ -n "${NODEAPI_UPGRADE_IMAGE:-}" ]]; then
@@ -207,11 +256,29 @@ if [[ -n "${NODEAPI_UPGRADE_IMAGE:-}" ]]; then
   export NODEAPI_UPGRADE_RESULT="${NODEAPI_UPGRADE_RESULT:-/tmp/e2e/nodeapi-upgrade.result}"
   export KUBECTL
 
+  if [[ -n "${TALOSCTL:-}" ]]; then
+    trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+    for node in "${CONTROLPLANE}" "${WORKER}"; do
+      watch_memory "$(node_ip "${node}")" "${WORK}/memory-${node}" &
+    done
+  fi
+
   asciinema rec --quiet --overwrite --cols 120 --rows 36 \
     --command "hack/heimdall/e2e-nodeapi-upgrade.sh" "${cast}"
 
   result="$(cat "${NODEAPI_UPGRADE_RESULT}" 2>/dev/null || true)"
   [[ "${result}" == PASS ]] || fail "the upgrade through the API failed: ${result:-no result was written}"
+
+  if [[ -n "${TALOSCTL:-}" ]]; then
+    for node in "${CONTROLPLANE}" "${WORKER}"; do
+      peak="$(sort -n "${WORK}/memory-${node}" | tail -1)"
+      [[ -n "${peak}" ]] || fail "the memory use of nodeapi on ${node} could not be read during the upgrade"
+      echo "nodeapi on ${node}: peak memory during the upgrade ${peak} bytes" | tee -a "${TRANSCRIPT}"
+      check_memory "${node}" "$(node_ip "${node}")"
+    done
+  fi
 fi
+
+rm -rf "${WORK}"
 
 echo "e2e-nodeapi: PASS"
