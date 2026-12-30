@@ -456,8 +456,10 @@ three() {
   uninstall
 }
 
+volume_size() { outer get pvc demo-0 -o jsonpath='{.spec.resources.requests.storage}'; }
+
 volume() {
-  local before
+  local before size
   order --set storageClass=standard --set host=demo.example
   credentials
   forward
@@ -467,6 +469,7 @@ volume() {
   refused_upgrade "storageClass can't change" --set storageClass=other
   refused_upgrade "storageClass can't change" --set storageClass=
   # The volume was made with the first size and stays as it is.
+  size="$(volume_size)"
   shown "helm upgrade demo ${chart} --namespace clusters --reuse-values --set diskSize=25Gi"
   before="$(outer get vmi demo-0 -o jsonpath='{.status.interfaces[0].ipAddress}')"
   replace demo-0
@@ -475,7 +478,7 @@ volume() {
   say "the cluster is back; its address was ${before} and is $(outer get vmi demo-0 -o jsonpath='{.status.interfaces[0].ipAddress}')"
   wait_for 300 node_api demo-0
   shown "kubectl -n clusters get pvc"
-  [ "$(outer get pvc demo-0 -o jsonpath='{.spec.resources.requests.storage}')" = 20Gi ] || fail "the size of the volume changed"
+  [ "$(volume_size)" = "${size}" ] || fail "the size of the volume changed"
   run_pod
   uninstall
 }
