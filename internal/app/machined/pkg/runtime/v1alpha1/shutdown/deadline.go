@@ -172,17 +172,24 @@ func (d *Deadline) Arm(ctx context.Context, req ArmRequest) {
 }
 
 // Disarm stops the timer, e.g. before an upgrade writes the new version to the disk.
-func (d *Deadline) Disarm(reason string) {
+// It returns false once the timer has committed to reboot, even during sync.
+func (d *Deadline) Disarm(reason string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
+	if d.fired {
+		return false
+	}
+
 	if d.armed == nil {
-		return
+		return true
 	}
 
 	d.disarmLocked()
 
 	d.opts.Logger.Printf("shutdown deadline: stopped, %s", reason)
+
+	return true
 }
 
 func (d *Deadline) disarmLocked() {

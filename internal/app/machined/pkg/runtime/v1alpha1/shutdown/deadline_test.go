@@ -272,3 +272,28 @@ func TestDeadlineReportsProgress(t *testing.T) {
 		return false
 	}, 5*time.Second, 10*time.Millisecond)
 }
+
+func TestUpgradeCannotDisarmDuringSync(t *testing.T) {
+	m := newFakeMachine()
+	opts := m.options()
+	syncing, release := make(chan struct{}), make(chan struct{})
+	opts.Sync = func() {
+		close(syncing)
+		<-release
+	}
+	d := shutdown.NewDeadline(opts)
+	defer d.Disarm("test finished")
+	d.Arm(t.Context(), shutdown.ArmRequest{Sequence: "upgrade", Timeout: time.Millisecond, KeepRunningOnFailure: true})
+	select {
+	case <-syncing:
+		assert.False(t, d.Disarm("begin image write"))
+	case <-time.After(time.Second):
+		t.Error("deadline did not start sync")
+	}
+	close(release)
+	select {
+	case <-m.rebootCh:
+	case <-time.After(time.Second):
+		t.Error("deadline did not reboot after sync")
+	}
+}

@@ -39,6 +39,19 @@
       "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
       "expect": "violation",
       "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "bounded-shutdown",
+      "spec": "bounded-shutdown/Shutdown.tla",
+      "config": "bounded-shutdown/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "bounded-shutdown",
+      "spec": "bounded-shutdown/Shutdown.tla",
+      "config": "bounded-shutdown/MC_hunt_sync.cfg",
+      "expect": "violation",
+      "invariant": "SafeWrite"
     }
   ]
 }

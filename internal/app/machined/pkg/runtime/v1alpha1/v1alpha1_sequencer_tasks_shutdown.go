@@ -43,7 +43,9 @@ func ArmShutdownDeadline(cmd int) runtime.TaskSetupFunc {
 // An upgrade runs it before it writes the new version to the disk, which must not be interrupted.
 func DisarmShutdownDeadline(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 	return func(context.Context, *log.Logger, runtime.Runtime) error {
-		shutdown.Default().Disarm("the upgrade is writing the new version to the disk")
+		if !shutdown.Default().Disarm("the upgrade is writing the new version to the disk") {
+			return fmt.Errorf("cannot write the upgrade image after the shutdown deadline fired")
+		}
 
 		return nil
 	}, "disarmShutdownDeadline"
