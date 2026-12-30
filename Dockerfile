@@ -35,6 +35,8 @@ ARG PKG_LIBARCHIVE=scratch
 ARG PKG_LIBATTR=scratch
 ARG PKG_LIBBURN=scratch
 ARG PKG_LIBCAP=scratch
+ARG PKG_LIBGCRYPT=scratch
+ARG PKG_LIBGPG_ERROR=scratch
 ARG PKG_LIBINIH=scratch
 ARG PKG_LIBISOBURN=scratch
 ARG PKG_LIBISOFS=scratch
@@ -54,7 +56,6 @@ ARG PKG_MDADM=scratch
 ARG PKG_MTOOLS=scratch
 ARG PKG_MUSL=scratch
 ARG PKG_NFTABLES=scratch
-ARG PKG_OPENSSL=scratch
 ARG PKG_OPEN_VMDK=scratch
 ARG PKG_PCRE2=scratch
 ARG PKG_PIGZ=scratch
@@ -123,6 +124,12 @@ FROM --platform=arm64 ${PKG_LIBARCHIVE} AS pkg-libarchive-arm64
 FROM --platform=amd64 ${PKG_LIBATTR} AS pkg-libattr-amd64
 FROM --platform=arm64 ${PKG_LIBATTR} AS pkg-libattr-arm64
 
+FROM --platform=amd64 ${PKG_LIBGCRYPT} AS pkg-libgcrypt-amd64
+FROM --platform=arm64 ${PKG_LIBGCRYPT} AS pkg-libgcrypt-arm64
+
+FROM --platform=amd64 ${PKG_LIBGPG_ERROR} AS pkg-libgpg-error-amd64
+FROM --platform=arm64 ${PKG_LIBGPG_ERROR} AS pkg-libgpg-error-arm64
+
 FROM --platform=amd64 ${PKG_LIBINIH} AS pkg-libinih-amd64
 FROM --platform=arm64 ${PKG_LIBINIH} AS pkg-libinih-arm64
 
@@ -156,9 +163,6 @@ FROM --platform=arm64 ${PKG_LIBSELINUX} AS pkg-libselinux-arm64
 
 FROM --platform=amd64 ${PKG_PCRE2} AS pkg-pcre2-amd64
 FROM --platform=arm64 ${PKG_PCRE2} AS pkg-pcre2-arm64
-
-FROM --platform=amd64 ${PKG_OPENSSL} AS pkg-openssl-amd64
-FROM --platform=arm64 ${PKG_OPENSSL} AS pkg-openssl-arm64
 
 # linux-firmware is not arch-specific
 FROM --platform=amd64 ${PKG_LINUX_FIRMWARE} AS pkg-linux-firmware
@@ -230,7 +234,6 @@ FROM ${PKG_LIBLZMA} AS pkg-liblzma
 FROM ${PKG_LIBURCU} AS pkg-liburcu
 FROM ${PKG_MTOOLS} AS pkg-mtools
 FROM ${PKG_MUSL} AS pkg-musl
-FROM ${PKG_OPENSSL} AS pkg-openssl
 FROM ${PKG_OPEN_VMDK} AS pkg-open-vmdk
 FROM ${PKG_PCRE2} AS pkg-pcre2
 FROM ${PKG_QEMU_TOOLS} AS pkg-qemu-tools
@@ -769,6 +772,9 @@ COPY --link --exclude=usr/share --from=pkg-iptables-amd64 / /rootfs
 COPY --link --from=pkg-iptables-amd64 /usr/share/spdx/iptables.spdx.json /rootfs/usr/share/spdx/iptables.spdx.json
 COPY --link --from=pkg-libarchive-amd64 / /rootfs
 COPY --link --from=pkg-libattr-amd64 / /rootfs
+COPY --link --from=pkg-libgcrypt-amd64 / /rootfs
+# gpgrt-config, the only program of the package, is a build tool.
+COPY --link --exclude=usr/bin --from=pkg-libgpg-error-amd64 / /rootfs
 COPY --link --from=pkg-libinih-amd64 / /rootfs
 COPY --link --exclude=usr/include --from=pkg-libjansson-amd64 / /rootfs
 COPY --link --from=pkg-libjson-c-amd64 / /rootfs
@@ -786,7 +792,6 @@ COPY --link --from=pkg-zlib-amd64 /usr/lib /rootfs/usr/lib
 # NOTE: amd64 ships igzip, but arm64 ships pigz (see https://github.com/siderolabs/extensions/discussions/931)
 COPY --link --exclude=usr/lib/pkgconfig --exclude=usr/include --from=pkg-igzip-amd64 / /rootfs
 COPY --link --from=pkg-pcre2-amd64 / /rootfs
-COPY --link --from=pkg-openssl-amd64 --exclude=usr/lib/libssl* / /rootfs
 COPY --link --from=pkg-lvm2-amd64 / /rootfs
 COPY --link --from=pkg-libaio-amd64 / /rootfs
 COPY --link --from=pkg-mdadm-amd64 / /rootfs
@@ -863,6 +868,9 @@ COPY --link --exclude=usr/share --from=pkg-iptables-arm64 / /rootfs
 COPY --link --from=pkg-iptables-arm64 /usr/share/spdx/iptables.spdx.json /rootfs/usr/share/spdx/iptables.spdx.json
 COPY --link --from=pkg-libarchive-arm64 / /rootfs
 COPY --link --from=pkg-libattr-arm64 / /rootfs
+COPY --link --from=pkg-libgcrypt-arm64 / /rootfs
+# gpgrt-config, the only program of the package, is a build tool.
+COPY --link --exclude=usr/bin --from=pkg-libgpg-error-arm64 / /rootfs
 COPY --link --from=pkg-libinih-arm64 / /rootfs
 COPY --link --exclude=usr/include --from=pkg-libjansson-arm64 / /rootfs
 COPY --link --from=pkg-libjson-c-arm64 / /rootfs
@@ -874,7 +882,6 @@ COPY --link --from=pkg-liburcu-arm64 / /rootfs
 COPY --link --from=pkg-libsepol-arm64 / /rootfs
 COPY --link --from=pkg-libselinux-arm64 / /rootfs
 COPY --link --from=pkg-pcre2-arm64 / /rootfs
-COPY --link --from=pkg-openssl-arm64 --exclude=usr/lib/libssl* / /rootfs
 COPY --link --from=pkg-lvm2-arm64 / /rootfs
 COPY --link --from=pkg-libaio-arm64 / /rootfs
 COPY --link --from=pkg-mdadm-arm64 / /rootfs
@@ -1247,7 +1254,6 @@ COPY --link --exclude=**/*.a --exclude=**/*.la  --exclude=usr/include --exclude=
 COPY --link --exclude=**/*.a --exclude=**/*.la  --exclude=usr/include --exclude=usr/lib/pkgconfig --from=pkg-libburn / /
 COPY --link --exclude=**/*.a --exclude=**/*.la  --exclude=usr/include --exclude=usr/lib/pkgconfig --from=pkg-libisoburn / /
 COPY --link --exclude=**/*.a --exclude=**/*.la  --exclude=usr/include --exclude=usr/lib/pkgconfig --from=pkg-libisofs / /
-COPY --link --exclude=**/*.a --exclude=**/*.la  --exclude=usr/include --exclude=usr/lib/pkgconfig --exclude=usr/lib/cmake --exclude=usr/lib/libssl* --from=pkg-openssl / /
 COPY --link --from=pkg-open-vmdk / /
 COPY --link --exclude=**/*.a --exclude=**/*.la  --exclude=usr/include --exclude=usr/lib/pkgconfig --from=pkg-pcre2 / /
 COPY --link --from=pkg-pigz / /
