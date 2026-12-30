@@ -13,7 +13,7 @@ name: catalog
   workflow_call:
     inputs:
       ref:
-        description: Commit, branch or tag to test
+        description: Commit to test
         type: string
         required: true
   workflow_dispatch: {}
