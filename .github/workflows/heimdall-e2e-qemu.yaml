@@ -24,6 +24,10 @@ name: e2e-qemu
           - qemu
           - discovery
         default: qemu
+      enforcing:
+        description: "boot the nodes of the qemu suite with SELinux in enforcing mode"
+        type: boolean
+        default: false
   pull_request:
     types:
       - labeled
@@ -39,6 +43,8 @@ env:
   USERNAME: heimdallos
   PLATFORM: linux/amd64
   BUILDER: heimdall-release
+  # The installers bake this argument into the boot entry of the nodes.
+  IMAGER_ARGS: ${{ inputs.enforcing && '--extra-kernel-arg=enforcing=1' || '' }}
   # The job stops early if less than this is free on / after the cleanup.
   MIN_FREE_GB: "20"
 jobs:
@@ -183,7 +189,9 @@ jobs:
           # A node booted by SeaBIOS does not start from a UKI, so the UKI
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.
-          EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
+          EXTRA_TEST_ARGS: >-
+            -talos.verifyukibooted=false -talos.failfast=false ${{ inputs.enforcing && '-talos.enforcing' || '' }}
+          WITH_ENFORCING: ${{ inputs.enforcing && 'true' || 'false' }}
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
           # Record OS identity, then manage the qemu cluster through the node API.
