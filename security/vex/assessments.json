@@ -2,8 +2,8 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "https://github.com/HeimdallOS/heimdall/security/vex/assessments/1",
   "author": "HeimdallOS",
-  "timestamp": "2026-12-13T08:22:41.850091Z",
-  "version": 2,
+  "timestamp": "2026-12-30T00:00:00Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -1246,6 +1246,564 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_present",
       "impact_statement": "Linux CNA explicitly marks 7.3.8 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/145xxx/CVE-2026-145918.json). The pinned package recipe builds Linux 7.3.8 (https://github.com/siderolabs/pkgs/blob/9465f9927445b6f8cac0ecad04d50d518350eacf/Pkgfile#L114); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/9465f9927445b6f8cac0ecad04d50d518350eacf/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.8-talos below the fixed 7.3.8. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146249"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146249.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146253"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146253.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146257"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146257.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146264"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146264.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146267"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146267.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146269"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146269.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146273"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146273.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146275"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146275.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146282"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146282.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146284"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146284.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146285"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146285.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146286"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146286.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146287"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146287.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146288"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146288.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146289"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146289.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146293"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146293.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146303"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146303.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146304"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146304.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146305"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146305.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146307"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146307.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146310"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146310.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146325"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146325.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146326"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146326.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146327"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146327.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146330"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146330.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146336"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146336.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146339"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146339.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146340"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146340.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146341"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146341.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146342"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146342.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-146343"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/linux-kernel@7.3.10-talos"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Linux CNA explicitly marks 7.3.10 unaffected for this CVE (https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146343.json). The pinned package recipe builds Linux 7.3.10 (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/Pkgfile#L119); CONFIG_LOCALVERSION=-talos is a downstream build suffix (https://github.com/siderolabs/pkgs/blob/5d965caf48f547123b3fa4932cd29be6f9aae35b/kernel/build/config-amd64#L40), not a prerelease. Grype's unknown-version CPE matcher orders 7.3.10-talos below the fixed 7.3.10. This assessment applies only to the named published imager digest and component; it does not waive newer kernel CVEs or other image digests."
     }
   ]
 }

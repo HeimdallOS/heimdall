@@ -1,0 +1,477 @@
+{
+  "recipe_commit": "5d965caf48f547123b3fa4932cd29be6f9aae35b",
+  "source_version": "7.3.10",
+  "source_sha256": "42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1",
+  "local_version": "-talos",
+  "image": "pkg:oci/imager@sha256:b659579bd2822212eb027bf3bf75bbbb008f53db93b1ce43c0383e9d25df6e1c?repository_url=ghcr.io%2Fheimdallos%2Fimager",
+  "kernels": {
+    "usr/install/amd64/vmlinuz": "6d9e24eea19f13fdb3f37d3422962acb1c8087f013fa46f012424e4736aadc78",
+    "usr/install/arm64/vmlinuz": "00f5c330620b9d07e2b8d4c5bd173290ad23a60affc8bcdfead89c3e14f7019c"
+  },
+  "downstream_patch_review": {
+    "patches": [
+      {
+        "patch": "kernel/build/patches/0001-net-macb-flush-PCIe-posted-write-after-TSTART-doorbe.patch",
+        "paths": [
+          "drivers/net/ethernet/cadence/macb.h",
+          "drivers/net/ethernet/cadence/macb_main.c"
+        ]
+      },
+      {
+        "patch": "kernel/build/patches/0002-net-macb-insert-PCIe-read-barrier-before-TX-completi.patch",
+        "paths": [
+          "drivers/net/ethernet/cadence/macb_main.c"
+        ]
+      },
+      {
+        "patch": "kernel/build/patches/0003-net-macb-add-TX-stall-watchdog-to-recover-from-lost-.patch",
+        "paths": [
+          "drivers/net/ethernet/cadence/macb.h",
+          "drivers/net/ethernet/cadence/macb_main.c"
+        ]
+      },
+      {
+        "patch": "kernel/build/patches/0017-security-lockdown-lock-down-the-kernel-in-EFI-Secure-.patch",
+        "paths": [
+          "security/lockdown/Kconfig",
+          "security/lockdown/lockdown.c"
+        ]
+      },
+      {
+        "patch": "kernel/build/patches/0020-soc-tegra-fuse-read-the-platform-from-HIDREV-on-TF-A.patch",
+        "paths": [
+          "drivers/soc/tegra/fuse/tegra-apbmisc.c"
+        ]
+      },
+      {
+        "patch": "kernel/build/patches/0021-arm64-cpufeature-Add-ARM64_CPUCAP_SOC_ERRATUM-for-So.patch",
+        "paths": [
+          "arch/arm64/include/asm/cpufeature.h",
+          "arch/arm64/kernel/cpu_errata.c",
+          "arch/arm64/kernel/cpufeature.c"
+        ]
+      },
+      {
+        "patch": "kernel/build/patches/0022-arm64-errata-Add-NXP-i.MX8QM-8QP-workaround-for-A53-.patch",
+        "paths": [
+          "Documentation/arch/arm64/silicon-errata.rst",
+          "arch/arm64/Kconfig",
+          "arch/arm64/include/asm/assembler.h",
+          "arch/arm64/include/asm/cpucaps.h",
+          "arch/arm64/include/asm/kvm_host.h",
+          "arch/arm64/include/asm/tlbflush.h",
+          "arch/arm64/kernel/cpu_errata.c",
+          "arch/arm64/kernel/traps.c",
+          "arch/arm64/kvm/arm.c",
+          "arch/arm64/tools/cpucaps"
+        ]
+      }
+    ],
+    "overlaps": []
+  },
+  "records": [
+    {
+      "cve": "CVE-2026-146249",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146249.json",
+      "sha256": "6f66e60653e28328a7c3f0cd72b4db656a492c3f8ecff649b6d1f9bc746972dd",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146253",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146253.json",
+      "sha256": "eb088e5de50b7a438daf5dd1f7796fefdbf63689e605344f241544a9a953efea",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146257",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146257.json",
+      "sha256": "5c5add5becbdf195d080376d0255e02054973fa9f8669bd3beab7a364ec13563",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146264",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146264.json",
+      "sha256": "b884c66b8f5576cd17288b94930aa04378a001f206b18cd1165b35a56622de79",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146267",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146267.json",
+      "sha256": "9e9c461572c0404a11808595ba10977d833a04345999f4c3399d098a933cbda9",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146269",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146269.json",
+      "sha256": "b60f969ec7720080a9e524185e8bb3b8fed956781d490aeb05bdb2fe7fef67f7",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146273",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146273.json",
+      "sha256": "10784056f867633c7592a357dbf19be44dde4ac8c4ec0b06349730b6e1fd337f",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146275",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146275.json",
+      "sha256": "7ed67397e37fe858e3fa0d339b69ca6ec79dde80642b153e43fc971240769440",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146282",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146282.json",
+      "sha256": "5a3fd62adb6af9cf26d9221480426742f7fb3ccd52ad3e35b808324016c08a85",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146284",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146284.json",
+      "sha256": "b08722e678f746731688860cf5e41bf3ee50450531728df82f5b025dfec6f8b5",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146285",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146285.json",
+      "sha256": "8212aad143bd4d4b523767a90c38942bdb193bb6ed33717c6668df11027634a5",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146286",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146286.json",
+      "sha256": "87f29eae0d2fc76cf31070bbb3651337969f9097d94b0c2844b12c2b7c617d09",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146287",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146287.json",
+      "sha256": "4aef37d6dc92e51842eabc035a0d743abd0c892edd78b7e672060a57ce872f97",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146288",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146288.json",
+      "sha256": "24c6957a0a2a6121ed71128e9b99bca76209294d73878bec7a5e9d9270b91168",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146289",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146289.json",
+      "sha256": "481dc582f4b185d2e52b1a7f2bc2ab5eb9edd0d304fb639f69b5e4673a9d48c2",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146293",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146293.json",
+      "sha256": "8464392a5553eff38e954ea644b397f5ca30580f50197cfa1f3a6d98cd64663e",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146303",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146303.json",
+      "sha256": "25e69cf4f2170549085f03c14e32e61411cc2729d6ac25b3641b1cfb00333d43",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146304",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146304.json",
+      "sha256": "f6ddbd6990d31ba105e05e63c4c028d49eedf44eb7816c75531f214e7dee5c88",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146305",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146305.json",
+      "sha256": "9d51ac28aa9c2f3dd0347c5e6ff7aa23dd1ab87d972ab124cfba456cf6761208",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146307",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146307.json",
+      "sha256": "1e93488d4f6fb0627a55c6c1e412084f54b1652cb431bf4a3c080cf2435840f4",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146310",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146310.json",
+      "sha256": "4305164a4ac1b100589d764c7108e3dc1317a3f7a29c01b0b1aed0d233f2090e",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146325",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146325.json",
+      "sha256": "09d40eaaa039c2e0de11efac56d576f9098fe07e0fb23f1f06f813893ee2869f",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146326",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146326.json",
+      "sha256": "fad596a90ddacf77b9275b7a0fba769522da73947548b00e8c075baebbc34b8b",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146327",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146327.json",
+      "sha256": "4284da59942c12c89dc86390a766e1124609738bc3f91481e4635530cf299e15",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146330",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146330.json",
+      "sha256": "14a5414ccc110f505a9fe7c45fff21e118dafbcaac96521b90296690d871913d",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146336",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146336.json",
+      "sha256": "a835c8d8ddaa5f1700ff0e15400dbd6e9c2678cc618c975840af9d19690d0b67",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146339",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146339.json",
+      "sha256": "f7b4d2c7cb20f4aede695ca5328872e0a17b55f978688cb32beedb838a497cb3",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146340",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146340.json",
+      "sha256": "6f3666bdcaff6e44150874c222bc78f0bf143a1ade0b90238096f08f221df5a5",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146341",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146341.json",
+      "sha256": "ed7695581d84d63ecdedfb21aaa2e22ad487c1dfc24fe6e76a099787875eb3f7",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146342",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146342.json",
+      "sha256": "45fef4a0a1bae7cf305724a0468e44f92e955655daf0d1b5513e6aed07314c7e",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-146343",
+      "url": "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/2026/146xxx/CVE-2026-146343.json",
+      "sha256": "bbaa926975f91c29e1b616c10596eb80347a43b672e51bdb16416afabb23cb77",
+      "unaffected_ranges": [
+        {
+          "version": "7.3.10",
+          "lessThanOrEqual": "7.3.*",
+          "status": "unaffected",
+          "versionType": "semver"
+        }
+      ]
+    }
+  ]
+}
