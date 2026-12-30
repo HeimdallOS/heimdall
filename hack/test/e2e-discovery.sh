@@ -278,9 +278,9 @@ function check_reboot {
   log "rebooting ${node}"
   "${TALOSCTL}" -n "${node}" reboot --wait=false
 
-  # The node goes down some time after the request, and with kexec it is back within seconds, so
-  # a longer interval can miss that it was down.
-  RETRY_INTERVAL=1 retry 300 bash -c "! '${TALOSCTL}' -n '${node}' version >/dev/null 2>&1"
+  # The node goes down some time after the request, and with kexec it is back within seconds. A
+  # longer interval can miss that it was down, and so can a request that waits until it is back.
+  RETRY_INTERVAL=1 retry 300 bash -c "! timeout 2 '${TALOSCTL}' -n '${node}' version >/dev/null 2>&1"
   log "${node} is down"
 
   members_complete "${others[@]}"
