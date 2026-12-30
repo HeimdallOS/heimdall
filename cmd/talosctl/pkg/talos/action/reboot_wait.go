@@ -4,8 +4,8 @@
 package action
 
 import (
-	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -201,11 +201,27 @@ func confirmForce(ctx context.Context) bool {
 		return false
 	}
 	defer tty.Close()
-	if tty.SetReadDeadline(time.Now().Add(time.Minute)) != nil {
-		return false
-	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
 	stop := context.AfterFunc(ctx, func() { tty.Close() })
 	defer stop()
-	line, err := bufio.NewReader(tty).ReadSlice('\n')
-	return err == nil && strings.TrimSpace(string(line)) == "yes" && ctx.Err() == nil
+
+	return readConfirmation(ctx, tty)
+}
+
+func readConfirmation(ctx context.Context, tty io.Reader) bool {
+	// Some systems cannot register a terminal with the Go poller. In
+	// canonical mode a nonblocking read returns EAGAIN until Enter.
+	var line [64]byte
+	for {
+		n, readErr := tty.Read(line[:])
+		if !errors.Is(readErr, syscall.EAGAIN) {
+			return readErr == nil && ctx.Err() == nil && string(line[:n]) == "yes\n"
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }

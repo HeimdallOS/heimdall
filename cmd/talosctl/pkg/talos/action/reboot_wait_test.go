@@ -6,7 +6,10 @@ package action
 import (
 	"bytes"
 	"context"
+	"strings"
+	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -64,4 +67,23 @@ func TestUnavailableShutdownDeadline(t *testing.T) {
 		_, ok := remaining(message)
 		require.False(t, ok)
 	}
+}
+
+type pendingTerminal struct{ ready bool }
+
+func (p *pendingTerminal) Read(dst []byte) (int, error) {
+	if !p.ready {
+		p.ready = true
+		return 0, syscall.EAGAIN
+	}
+	return copy(dst, "yes\n"), nil
+}
+
+func TestWaitForCompleteConfirmation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		require.True(t, readConfirmation(t.Context(), &pendingTerminal{}))
+		for _, input := range []string{"", "no\n", "\n", "yes", "yesterday\n"} {
+			require.False(t, readConfirmation(t.Context(), strings.NewReader(input)))
+		}
+	})
 }
