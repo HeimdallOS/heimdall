@@ -81,7 +81,7 @@ func (p *Provisioner) publishKubeconfig(ctx context.Context, kubeconfig []byte, 
 		}
 	}
 
-	if err = p.writeSecret(ctx, p.kubeconfigSecret(), map[string][]byte{
+	if err := p.writeSecret(ctx, p.kubeconfigSecret(), map[string][]byte{
 		"admin.conf":       outside,
 		"super-admin.conf": outside,
 		kubeconfigKey:      inside,

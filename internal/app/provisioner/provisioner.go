@@ -134,7 +134,7 @@ func (p *Provisioner) step(ctx context.Context) error {
 		return err
 	}
 
-	if err = p.writeMachineConfigs(ctx, saved.bundle, addresses); err != nil {
+	if err := p.writeMachineConfigs(ctx, saved.bundle, addresses); err != nil {
 		return err
 	}
 
@@ -143,7 +143,7 @@ func (p *Provisioner) step(ctx context.Context) error {
 		return err
 	}
 
-	if err = p.bootstrap(ctx, saved, machines); err != nil {
+	if err := p.bootstrap(ctx, saved, machines); err != nil {
 		return err
 	}
 

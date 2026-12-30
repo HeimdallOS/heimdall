@@ -32,7 +32,8 @@ cd "${work}"
 
 say() { printf '\n==> %s  %s\n' "$(date -u +%T)" "$*"; }
 fail() { echo "FAILED: $*" >&2; exit 1; }
-outer() { kubectl --context kind-heimdallos --namespace clusters "$@"; }
+kind_kubectl() { kubectl --context kind-heimdallos "$@"; }
+outer() { kind_kubectl --namespace clusters "$@"; }
 inner() { kubectl --kubeconfig demo.conf --request-timeout=20s "$@"; }
 fetch() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$2" "$1"; }
 
@@ -81,18 +82,18 @@ host() {
 
   # Before KubeVirt, whose API restarts when CDI appears.
   if [ "${CDI:-no}" = yes ]; then
-    outer apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
-    outer apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
-    outer wait cdi/cdi --for=condition=Available --timeout=10m
+    kind_kubectl apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
+    kind_kubectl apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
+    kind_kubectl wait cdi/cdi --for=condition=Available --timeout=10m
   fi
-  outer apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
-  outer apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
-  outer --namespace kubevirt wait kubevirt/kubevirt --for=condition=Available --timeout=15m
-  outer create namespace clusters
+  kind_kubectl apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
+  kind_kubectl apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
+  kind_kubectl --namespace kubevirt wait kubevirt/kubevirt --for=condition=Available --timeout=15m
+  kind_kubectl create namespace clusters
   # The provisioner has to run where the restricted standard is enforced, and
   # KubeVirt's own pods do not meet it, so its pod is checked on its own.
-  outer create namespace restricted
-  outer label namespace restricted pod-security.kubernetes.io/enforce=restricted
+  kind_kubectl create namespace restricted
+  kind_kubectl label namespace restricted pod-security.kubernetes.io/enforce=restricted
   df -h /
 }
 
@@ -109,7 +110,7 @@ order() { # values...
 provisioner_is_restricted() {
   outer get deployment demo-provisioner -o json |
     python3 -c 'import json, sys; d = json.load(sys.stdin); d["metadata"] = {"name": "demo-provisioner", "namespace": "restricted"}; d.pop("status", None); json.dump(d, sys.stdout)' |
-    kubectl --context kind-heimdallos --namespace restricted create --dry-run=server -f - 2>&1 | tee restricted.txt
+    kind_kubectl --namespace restricted create --dry-run=server -f - 2>&1 | tee restricted.txt
   ! grep -qi "would violate" restricted.txt || fail "the pod of the provisioner needs more than the restricted standard allows"
 }
 

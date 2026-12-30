@@ -42,7 +42,7 @@ func (p *Provisioner) writeMachineConfigs(ctx context.Context, bundle *secrets.B
 				return fmt.Errorf("generating the configuration of %s: %w", name, err)
 			}
 
-			if err = p.writeSecret(ctx, configSecret(name), map[string][]byte{userDataKey: encoded}); err != nil {
+			if err := p.writeSecret(ctx, configSecret(name), map[string][]byte{userDataKey: encoded}); err != nil {
 				return err
 			}
 		}

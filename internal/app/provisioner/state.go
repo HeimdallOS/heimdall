@@ -50,7 +50,7 @@ func (p *Provisioner) loadState(ctx context.Context) (*state, error) {
 			return nil, err
 		}
 
-		if err = p.writeSecret(ctx, p.stateSecret(), data); err != nil {
+		if err := p.writeSecret(ctx, p.stateSecret(), data); err != nil {
 			return nil, err
 		}
 	}

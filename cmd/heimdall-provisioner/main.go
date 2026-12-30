@@ -77,7 +77,7 @@ func run() error {
 	group, ctx := errgroup.WithContext(ctx)
 
 	for _, port := range relayedPorts {
-		if err = startRelay(ctx, group, options, port, logger); err != nil {
+		if err := startRelay(ctx, group, options, port, logger); err != nil {
 			return err
 		}
 	}
