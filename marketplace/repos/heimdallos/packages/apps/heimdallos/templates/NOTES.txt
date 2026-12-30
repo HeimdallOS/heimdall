@@ -1,0 +1,15 @@
+{{- $ns := .Release.Namespace -}}
+{{ .Values.controlPlanes }} control plane and {{ .Values.workers }} worker machines install HeimdallOS now. This takes some minutes.
+{{- if and .Values.external (not .Values.host) }}
+They start once the Service {{ .Release.Name }}-external has an address.
+{{- end }}
+
+Wait for the kubeconfig:
+
+  kubectl -n {{ $ns }} wait secret/{{ .Release.Name }}-admin-kubeconfig --for=jsonpath='{.data.admin\.svc}' --timeout=15m
+
+See what the machines are doing:
+
+  kubectl -n {{ $ns }} logs deployment/{{ .Release.Name }}-provisioner
+
+How to use the cluster: https://heimdallos.github.io/docs/how-to/cozystack/

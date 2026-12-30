@@ -22,17 +22,30 @@ This directory makes HeimdallOS available as an application: you order a Kuberne
 
 ## Change it
 
-Run `make gen` after a change to the values, and `make check` before a commit; it needs `helm` and PyYAML. The workflow [`heimdall-catalog.yaml`](../.github/workflows/heimdall-catalog.yaml) runs the same checks and then orders clusters with one machine, with a worker, with three machines and with a persistent disk in kind with KubeVirt.
+Run `make gen` after a change to the values, and `make check` before a commit; it needs `helm` and PyYAML. Besides the checks of the catalog it tries to smuggle Kubernetes objects into the manifests through every value: whoever orders a cluster writes the values, and the platform applies the result with its own rights. The workflow [`heimdall-catalog.yaml`](../.github/workflows/heimdall-catalog.yaml) runs the same checks and then orders clusters in kind with KubeVirt: with one machine, with a worker, with three machines and with a persistent disk.
 
 The HeimdallOS release that the machines run is named once, as `appVersion` in the `Chart.yaml` of the application. The boot image is made by the signed imager of that release, so nothing of the operating system is built here.
 
+The images are not settings of an order, and the chart in this directory does not render by itself, because it has none. `tools/stage.sh` makes a copy with the file `images.yaml`, which names the boot image, the provisioner and the installer by their digests. The workflows and `make check` use it, and so do you to try a change in your own cluster:
+
+```bash
+NODE_IMAGE=... PROVISIONER_IMAGE=... INSTALLER_IMAGE=... marketplace/tools/stage.sh /tmp/staged
+helm install demo /tmp/staged/heimdallos/packages/apps/heimdallos
+```
+
+## The rights of the provisioner
+
+The provisioner may read and change three Secrets, which the chart creates empty: the keys of the cluster and the two client configurations. It also creates the Secret with the configuration of each machine. The chart can't create that one empty, because a machine starts as soon as its Secret exists. Kubernetes can't limit the right to create Secrets to a name, so the provisioner has no right to read the ones that it creates. With both it could create a token Secret for any service account of the namespace and read the token.
+
 ## Release it
 
-The catalog has its own version, which stands in both `Chart.yaml` files, in the image names in `values.yaml` and in `index/heimdallos.yaml`; `make check` compares them. After the change is merged, tag it and start the workflow from `main`:
+The catalog has its own version, which stands in both `Chart.yaml` files and in `index/heimdallos.yaml`; `make check` compares them. After the change is merged, tag it and start the workflow from `main`:
 
 ```bash
 git tag catalog-v0.1.0 && git push origin catalog-v0.1.0
 gh workflow run heimdall-catalog-publish.yaml -R HeimdallOS/heimdall --ref main -f version=v0.1.0
 ```
+
+The workflow takes the commit from the tag once and refuses one that is not in `main`, and a version that is in the registry already.
 
 New packages on ghcr.io are private. Make them public in their settings and run the last job of the workflow again: it checks that everything can be pulled without an account.

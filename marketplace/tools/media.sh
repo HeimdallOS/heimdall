@@ -5,7 +5,8 @@
 # Makes the installation media that the virtual machines boot, out of a
 # HeimdallOS release:
 #
-#   media.sh <directory>     writes heimdallos.iso there
+#   media.sh <directory>     writes heimdallos.iso there, and installer.txt with
+#                            the installer image of the same release and its digest
 #
 # Nothing is built from sources. The release publishes its media for bare
 # metal only, and a machine that boots them waits for somebody to send its
@@ -22,15 +23,23 @@ version="v$(sed -n 's/^appVersion: *//p' "${here}/../repos/heimdallos/packages/a
 mkdir -p "${out}"
 out="$(cd "${out}" && pwd)"
 
-imager="ghcr.io/heimdallos/imager:${version}"
-docker pull --quiet "${imager}" >&2
-digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "${imager}")"
-cosign verify "${digest}" \
-  --certificate-identity-regexp '^https://github\.com/HeimdallOS/heimdall/\.github/workflows/heimdall-release\.yaml@' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
-echo "verified ${digest}" >&2
+# verified prints the image of the release with its digest, once its signature is right.
+verified() { # name
+  local image digest
+  image="ghcr.io/heimdallos/$1:${version}"
+  digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${image}")"
+  cosign verify "${image}@${digest}" \
+    --certificate-identity-regexp '^https://github\.com/HeimdallOS/heimdall/\.github/workflows/heimdall-release\.yaml@' \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+  echo "verified ${image}@${digest}" >&2
+  echo "${image}@${digest}"
+}
 
-docker run --rm --volume "${out}:/out" "${digest}" iso --arch amd64 --platform nocloud
+installer="$(verified installer)"
+imager="$(verified imager)"
+
+docker run --rm --volume "${out}:/out" "${imager}" iso --arch amd64 --platform nocloud
 sudo chown -R "$(id -u):$(id -g)" "${out}"
 ls -l "${out}" >&2
 mv "${out}"/*-amd64.iso "${out}/heimdallos.iso"
+echo "${installer}" >"${out}/installer.txt"

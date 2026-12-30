@@ -19,7 +19,7 @@ apps:
       release.cozystack.io/helm-install-disable-wait: "true"
     # What the dashboard shows of an installed application.
     secrets: ["{prefix}{{ .name }}-admin-kubeconfig", "{prefix}{{ .name }}-node-api"]
-    services: ["{prefix}{{ .name }}", "{prefix}{{ .name }}-external"]
+    services: ["{prefix}{{ .name }}", "{prefix}{{ .name }}-external", "{prefix}{{ .name }}-node-api"]
     dashboard:
       singular: HeimdallOS
       plural: HeimdallOS
@@ -43,6 +43,3 @@ apps:
         - [spec, host]
         - [spec, podSubnet]
         - [spec, serviceSubnet]
-        - [spec, image]
-        - [spec, installerImage]
-        - [spec, provisionerImage]

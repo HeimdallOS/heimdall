@@ -5,7 +5,7 @@
 ## @section Size
 ##
 
-## @param {int} controlPlanes=1 - Number of control plane machines: 1, or 3 for a cluster that survives the loss of one. They run your pods too. Set it before the first installation.
+## @param {int} controlPlanes=1 - Number of control plane machines: 1, or 3 for a cluster that survives the loss of one. They run your pods too. It can't be lowered later.
 controlPlanes: 1
 
 ## @param {int} workers=0 - Number of worker machines. It can be raised later.
@@ -14,16 +14,16 @@ workers: 0
 ## @param {int} cores=2 - vCPUs of each machine.
 cores: 2
 
-## @param {string} memory=4Gi - Memory of each machine, at least 3Gi.
+## @param {string} memory=4Gi - Memory of each machine, from 3Gi to 999Gi.
 memory: 4Gi
 
 ## @param {string} [memoryRequest] - Memory the host sets aside for a machine; empty means all of it. Less lets more machines fit on a busy host, which may then run out of memory and stop some of them.
 memoryRequest: 2Gi
 
-## @param {string} diskSize=20Gi - Disk of each machine, at least 10Gi.
+## @param {string} diskSize=20Gi - Disk of each machine, from 10Gi to 999Gi. Without a storageClass it takes this much of the host's own disk.
 diskSize: 20Gi
 
-## @param {string} [storageClass] - StorageClass of a persistent disk for a single control plane machine. Empty means a disk that lasts as long as the instance of the virtual machine: a reboot from inside keeps it, a restart from the dashboard, an eviction or a failed host erases it. With three control plane machines the other two bring one back that lost its disk; a single one starts empty.
+## @param {string} [storageClass] - StorageClass of a persistent disk for a single control plane machine. Empty means a disk that lasts as long as the instance of the virtual machine: a reboot from inside keeps it, a restart from the dashboard, an eviction or a failed host erases it. With three control plane machines the other two bring one back that lost its disk; a single one starts empty. It can't be changed later.
 storageClass: ""
 
 ##
@@ -45,12 +45,3 @@ podSubnet: 10.42.0.0/16
 
 ## @param {string} serviceSubnet=10.43.0.0/16 - Address range of the Services of the new cluster. It must not overlap with the Services of the surrounding cluster, whose DNS server the machines use.
 serviceSubnet: 10.43.0.0/16
-
-## @param {string} image - Boot image of the machines: a containerDisk with the HeimdallOS installation media for NoCloud.
-image: ghcr.io/heimdallos/catalog/node:v0.1.0
-
-## @param {string} [installerImage] - Image the machines install themselves from. Empty means the installer of the HeimdallOS release that this version of the application belongs to.
-installerImage: ""
-
-## @param {string} provisionerImage - Image of the controller that writes the machine configuration and starts etcd.
-provisionerImage: ghcr.io/heimdallos/catalog/provisioner:v0.1.0

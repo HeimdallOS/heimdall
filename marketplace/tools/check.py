@@ -7,6 +7,7 @@ Each check comes with the mistakes it has to notice: a copy of the catalog is
 broken in one place, and the check must fail on it. Needs helm and PyYAML.
 """
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -24,6 +25,8 @@ RD = f"{PACKAGES}/system/heimdallos-rd"
 SOURCE = f"{PACKAGES}/sources/heimdallos.yaml"
 ENTRY = f"{RD}/cozyrds/heimdallos.yaml"
 INDEX = "index/heimdallos.yaml"
+DIGEST = "@sha256:" + "0" * 64
+IMAGES = {"node": f"example.test/node{DIGEST}", "provisioner": f"example.test/provisioner{DIGEST}"}
 INDEX_FIELDS = {"name", "ociRef", "version", "description", "homepage", "maintainer", "tags", "signing"}
 
 
@@ -40,11 +43,23 @@ def load(path: pathlib.Path):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+def stage(root: pathlib.Path, out: pathlib.Path, **change: str) -> subprocess.CompletedProcess:
+    """Runs stage.sh, which gives the chart its images."""
+    release = load(root / APP / "Chart.yaml")["appVersion"]
+    images = {"NODE_IMAGE": IMAGES["node"], "PROVISIONER_IMAGE": IMAGES["provisioner"],
+              "INSTALLER_IMAGE": f"ghcr.io/heimdallos/installer:v{release}{DIGEST}"}
+    return subprocess.run([str(root / "tools/stage.sh"), str(out)], env={"PATH": os.environ["PATH"], **images, **change},
+                          capture_output=True, text=True, check=False)
+
+
 def render(root: pathlib.Path, *args: str, name: str = "demo") -> list[dict]:
     """The objects of the application; Wrong when helm refuses."""
-    done = subprocess.run(
-        ["helm", "template", name, str(root / APP), "--namespace", "tenant-demo", *args],
-        capture_output=True, text=True, check=False)
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = stage(root, pathlib.Path(tmp))
+        need(staged.returncode == 0, staged.stderr.strip())
+        done = subprocess.run(
+            ["helm", "template", name, f"{tmp}/heimdallos/packages/apps/heimdallos", "--namespace", "tenant-demo", *args],
+            capture_output=True, text=True, check=False)
     need(done.returncode == 0, done.stderr.strip())
     return [d for d in yaml.safe_load_all(done.stdout) if d]
 
@@ -85,9 +100,6 @@ def entry(root):
     spec = load(root / ENTRY)["spec"]
     objects = render(root, "--set", "external=true", name=spec["release"]["prefix"] + "demo")
     there = {(o["kind"], o["metadata"]["name"]) for o in objects}
-    # The provisioner makes the Secrets, and its Role names them.
-    role = next(o for o in objects if o["kind"] == "Role" and o["metadata"]["name"].endswith("-provisioner"))
-    there |= {("Secret", n) for rule in role["rules"] if "secrets" in rule["resources"] for n in rule.get("resourceNames", [])}
     for field, kind in (("secrets", "Secret"), ("services", "Service")):
         for selector in spec[field]["include"]:
             for wanted in selector["resourceNames"]:
@@ -109,8 +121,11 @@ def schema(root):
 
 def limits(root):
     """Orders that can't work are refused before a machine starts."""
-    for bad in ("controlPlanes=2", "workers=-1", "cores=1", "memory=2Gi", "memory=4G", "diskSize=5Gi", "memoryRequest=5Gi", "host=a b",
-                "controlPlanes=3,storageClass=replicated", "podSubnet=10.42.0.0", "podSubnet=10.43.0.0/16"):
+    for good in ("memory=3Gi", "memory=999Gi", "diskSize=10Gi", "diskSize=999Gi", "storageClass=replicated", "memoryRequest=1536Mi"):
+        render(root, "--set", good)
+    for bad in ("controlPlanes=2", "workers=-1", "cores=1", "memory=2Gi", "memory=4G", "memory=1000Gi", "diskSize=9Gi", "diskSize=1000Gi",
+                "memoryRequest=5Gi", "host=a b", "storageClass=a b", "controlPlanes=3,storageClass=replicated", "podSubnet=10.42.0.0",
+                "podSubnet=10.43.0.0/16"):
         need(refused(root, "--set", bad), f"the chart accepted {bad}")
     need(refused(root, name="x" * 51), "the chart accepted a name its machines can't have")
 
@@ -129,14 +144,53 @@ def machines(root):
         need(volumes["config"]["cloudInitNoCloud"]["secretRef"]["name"] == f"{name}-config", f"{name}: the provisioner writes {name}-config")
     arguments = provisioner_arguments(objects)
     need((arguments["control-planes"], arguments["workers"]) == ("3", "2"), f"the provisioner gets {arguments}")
+    budget = [o["spec"]["minAvailable"] for o in objects if o["kind"] == "PodDisruptionBudget"]
+    need(budget == [2], f"the budget of three control plane machines is {budget}")
+    need(not any(o["kind"] == "PodDisruptionBudget" for o in render(root)), "a budget for one machine blocks the drain of its host")
+    for args, scratch in ((["diskSize=30Gi"], "31Gi"), (["diskSize=30Gi,storageClass=replicated"], None)):
+        vm = next(o for o in render(root, "--set", *args) if o["kind"] == "VirtualMachine")
+        resources = vm["spec"]["template"]["spec"]["domain"]["resources"]
+        there = {resources[k].get("ephemeral-storage") for k in ("requests", "limits")}
+        need(there == {scratch}, f"{args}: the host sets {there} of its disk aside")
+    node_api = next(o for o in objects if o["kind"] == "Service" and o["metadata"]["name"] == "demo-node-api")
+    need(node_api["spec"].get("publishNotReadyAddresses"), "the node API is not reachable while the Kubernetes API is down")
+
+
+def images(root):
+    """The images come with the chart, by digest, and an order can't change them."""
+    objects = render(root)
     release = load(root / APP / "Chart.yaml")["appVersion"]
-    need(arguments["installer-image"] == f"ghcr.io/heimdallos/installer:v{release}", f"the machines install {arguments['installer-image']}")
+
+    def used(objects):
+        vm = next(o for o in objects if o["kind"] == "VirtualMachine")
+        deployment = next(o for o in objects if o["kind"] == "Deployment")
+        return {
+            "node": next(v["containerDisk"]["image"] for v in vm["spec"]["template"]["spec"]["volumes"] if v["name"] == "media"),
+            "provisioner": deployment["spec"]["template"]["spec"]["containers"][0]["image"],
+            "installer": provisioner_arguments(objects)["installer-image"],
+        }
+
+    expected = IMAGES | {"installer": f"ghcr.io/heimdallos/installer:v{release}{DIGEST}"}
+    need(used(objects) == expected, f"the chart uses {used(objects)}")
+    keys = ("image", "provisionerImage", "installerImage", "images.node", "images.provisioner", "images.installer")
+    ordered = render(root, "--set", ",".join(f"{k}=evil.test/x" for k in keys))
+    need(ordered == objects, "an order can change the objects through an image")
+    for bad in ({"NODE_IMAGE": "example.test/node:v1"}, {"PROVISIONER_IMAGE": "example.test/provisioner:v1"},
+                {"INSTALLER_IMAGE": f"ghcr.io/heimdallos/installer:v{release}@sha256:12", "UNPINNED": "yes"},
+                {"INSTALLER_IMAGE": f"ghcr.io/heimdallos/installer:v0.0.1{DIGEST}"}):
+        with tempfile.TemporaryDirectory() as tmp:
+            need(stage(root, pathlib.Path(tmp), **bad).returncode, f"stage.sh accepted {bad}")
 
 
 def secrets(root):
     """No key is in the chart's objects, and the provisioner reaches only what belongs to its order."""
     objects = render(root, "--set", "controlPlanes=3,workers=1")
-    need(not any(o["kind"] == "Secret" for o in objects), "the chart makes a Secret; the provisioner should")
+    for secret in (o for o in objects if o["kind"] == "Secret"):
+        need(not {"data", "stringData"} & set(secret), f"the chart writes data into the Secret {secret['metadata']['name']}")
+    provisioner, = (o for o in objects if o["kind"] == "Role" and o["metadata"]["name"].endswith("-provisioner"))
+    made = {o["metadata"]["name"] for o in objects if o["kind"] == "Secret"}
+    read = {n for r in provisioner["rules"] if "secrets" in r["resources"] and "get" in r["verbs"] for n in r.get("resourceNames", ["any"])}
+    need(read == made, f"the provisioner reads the Secrets {sorted(read)}, and the chart makes {sorted(made)}: it could create and read a token Secret")
     for role in (o for o in objects if o["kind"] == "Role"):
         for rule in role["rules"]:
             # A name can't limit create, and pods are found by their label.
@@ -151,9 +205,6 @@ def versions(root):
     need(set(index) == INDEX_FIELDS, f"the index entry has the fields {sorted(index)}")
     version = index["version"]
     need(re.fullmatch(r"v\d+\.\d+\.\d+", version), f"the version is {version}")
-    values = load(root / APP / "values.yaml")
-    for key, image in (("image", "node"), ("provisionerImage", "provisioner")):
-        need(values[key] == f"ghcr.io/heimdallos/catalog/{image}:{version}", f"{key} is {values[key]}, the entry is {version}")
     for chart in (root / PACKAGES).glob("*/*/Chart.yaml"):
         need(load(chart)["version"] == version[1:], f"{chart.parent.name} has another version than {version}")
     release = load(root / APP / "Chart.yaml")["appVersion"]
@@ -181,7 +232,7 @@ CHECKS = {
     entry: [
         replace(ENTRY, "kind: HeimdallOS", "kind: Heimdall"),
         replace(f"{APP}/values.schema.json", '"maximum": 64', '"maximum": 40'),
-        replace(f"{APP}/templates/provisioner.yaml", "-admin-kubeconfig", "-kubeconfig"),
+        replace(f"{APP}/templates/provisioner.yaml", '"admin-kubeconfig" }}', '"kubeconfig" }}'),
         replace(f"{APP}/templates/services.yaml", "{{ .Release.Name }}-external", "{{ .Release.Name }}-public"),
     ],
     schema: [
@@ -190,7 +241,9 @@ CHECKS = {
         replace(f"{APP}/values.yaml", "vCPUs of each machine", "Cores of each machine"),
     ],
     limits: [
-        replace(f"{APP}/templates/_helpers.tpl", "3072", "1024"),
+        replace(f"{APP}/values.schema.json", "^([3-9]|", "^([1-9]|"),
+        replace(f"{APP}/values.schema.json", "^[1-9][0-9]{1,2}Gi$", "^[1-9][0-9]*Gi$"),
+        replace(f"{APP}/templates/_helpers.tpl", "(gt (include", "(lt (include"),
         replace(f"{APP}/templates/_helpers.tpl", "(gt (int $v.controlPlanes) 1)", "(gt (int $v.controlPlanes) 9)"),
         replace(f"{APP}/templates/_helpers.tpl", "(len .Release.Name) 50", "(len .Release.Name) 60"),
         replace(f"{APP}/templates/_helpers.tpl", "eq $v.podSubnet $v.serviceSubnet", "eq $v.podSubnet $v.host"),
@@ -199,16 +252,25 @@ CHECKS = {
         replace(f"{APP}/templates/_machine.tpl", "catalog.heimdallos.dev/machine: {{ .name }}", "catalog.heimdallos.dev/node: {{ .name }}"),
         replace(f"{APP}/templates/_machine.tpl", "- { name: system, bootOrder: 1,", "- { name: extra, disk: { bus: virtio } }\n            - { name: system, bootOrder: 1,"),
         replace(f"{APP}/templates/_machine.tpl", "{{ .name }}-config }", "{{ .name }}-userdata }"),
-        replace(f"{APP}/templates/_helpers.tpl", 'installer:v%s', 'installer:%s'),
+        replace(f"{APP}/templates/services.yaml", "(int .Values.controlPlanes) 1", "(int .Values.controlPlanes) 0"),
+        replace(f"{APP}/templates/services.yaml", "publishNotReadyAddresses: true", "publishNotReadyAddresses: false"),
+        replace(f"{APP}/templates/_machine.tpl", "            ephemeral-storage: {{ $scratch | quote }}\n", ""),
+    ],
+    images: [
+        replace(f"{APP}/templates/_helpers.tpl", "get $images .name |", "get .root.Values \"image\" | default (get $images .name) |"),
+        replace("tools/stage.sh", "  pinned node", "  : node"),
+        replace("tools/stage.sh", "\npinned installer", "\n: installer"),
+        replace("tools/stage.sh", "installer:v${release}@", "installer:v"),
     ],
     secrets: [
         replace(f"{APP}/templates/provisioner.yaml", "resources: [deployments], resourceNames: [{{ $name }}]", "resources: [deployments]"),
         replace(f"{APP}/templates/provisioner.yaml", "resources: [pods], verbs: [list]", "resources: [pods], verbs: [list, delete]"),
+        replace(f"{APP}/templates/provisioner.yaml", "    verbs: [update]", "    verbs: [get, update]"),
+        replace(f"{APP}/templates/provisioner.yaml", "type: Opaque", "type: Opaque\ndata: { key: eA== }"),
     ],
     versions: [
         replace(INDEX, "homepage:", "home:"),
         replace(INDEX, "version: v", "version: v1"),
-        replace(f"{APP}/values.yaml", "catalog/node:v0.", "catalog/node:v9."),
         replace(f"{RD}/Chart.yaml", "version: 0.", "version: 9."),
         lambda root: (root / "release.txt").write_text(load(root / APP / "Chart.yaml")["appVersion"], encoding="utf-8"),
     ],

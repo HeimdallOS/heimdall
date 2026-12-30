@@ -10,11 +10,11 @@
 #   e2e.sh host <images>    the cluster, KubeVirt, and the images of this commit
 #   e2e.sh one              one machine: use it, reboot it, lose its disk
 #   e2e.sh worker           a worker that is added later, and an external address
-#   e2e.sh three            three machines, two of them replaced one by one
+#   e2e.sh three            three machines: one replaced, one evicted, two lost
 #   e2e.sh volume           one machine whose disk outlives it
 #   e2e.sh logs <directory> what is worth reading after a failure
 #
-# <images> has heimdallos.iso and heimdall-provisioner-amd64. Every scenario
+# <images> has heimdallos.iso, installer.txt and heimdall-provisioner-amd64. Every scenario
 # ends by uninstalling the release and looking for leftovers. "one" and "three"
 # write a terminal recording to $RECORDINGS.
 set -euo pipefail
@@ -76,7 +76,8 @@ host() {
 
   # The chart takes the way of a release: staged, packed, pushed to a registry.
   docker run --detach --name registry --publish 127.0.0.1:5000:5000 registry:2 >/dev/null
-  NODE_IMAGE=heimdallos.test/node:build PROVISIONER_IMAGE=heimdallos.test/provisioner:build "${marketplace}/tools/stage.sh" staged
+  UNPINNED=yes NODE_IMAGE=heimdallos.test/node:build PROVISIONER_IMAGE=heimdallos.test/provisioner:build \
+    INSTALLER_IMAGE="$(cat "${images}/installer.txt")" "${marketplace}/tools/stage.sh" staged
   sleep 2
   PLAIN_HTTP=yes "${marketplace}/tools/push-chart.sh" staged/heimdallos "v${CHART_VERSION}" oci://localhost:5000/charts
 
@@ -103,9 +104,22 @@ order() { # values...
   local start="${SECONDS}"
   shown "helm install demo ${chart} --namespace clusters $*"
   provisioner_is_restricted
-  wait_for 900 outer get secret demo-admin-kubeconfig
+  wait_for 900 kubeconfig_there
   say "the Kubernetes API answers $((SECONDS - start)) s after the order"
 }
+
+kubeconfig_there() { [ -n "$(outer get secret demo-admin-kubeconfig -o jsonpath='{.data.admin\.svc}')" ]; }
+
+# An upgrade that would harm the cluster fails and changes no machine.
+refused_upgrade() { # message, values...
+  local message="$1" before
+  shift
+  before="$(machines_there)"
+  shown "! helm upgrade demo ${chart} --namespace clusters --reuse-values $* 2>refused.txt; cat refused.txt"
+  grep "${message}" refused.txt >/dev/null || fail "the upgrade was not refused for the expected reason"
+  [ "${before}" = "$(machines_there)" ] || fail "the refused upgrade changed a machine"
+}
+machines_there() { outer get vm -o jsonpath='{range .items[*]}{.metadata.uid} {.metadata.generation}{"\n"}{end}'; }
 
 provisioner_is_restricted() {
   outer get deployment demo-provisioner -o json |
@@ -167,18 +181,18 @@ client() {
 uninstall() {
   shown "helm uninstall demo --namespace clusters"
   wait_for 300 nothing_left
-  shown "kubectl -n clusters get vm,vmi,pods,services,secrets,roles,rolebindings,pvc"
+  shown "kubectl -n clusters get vm,vmi,pods,services,pdb,secrets,roles,rolebindings,pvc"
 }
 nothing_left() {
   local left
-  left="$(outer get vm,vmi,all,secrets,serviceaccounts,roles,rolebindings,pvc,configmaps -o name | grep -v -e '^serviceaccount/default$' -e '^configmap/kube-root-ca.crt$' || true)"
+  left="$(outer get vm,vmi,all,pdb,secrets,serviceaccounts,roles,rolebindings,pvc,configmaps -o name | grep -v -e '^serviceaccount/default$' -e '^configmap/kube-root-ca.crt$' || true)"
   [ -z "${left}" ] || { echo "left: ${left}"; return 1; }
 }
 
 one_tour() {
   shown "helm install demo ${chart} --namespace clusters"
   provisioner_is_restricted >/dev/null
-  shown "kubectl -n clusters wait secret/demo-admin-kubeconfig --for=create --timeout=15m"
+  shown "kubectl -n clusters wait secret/demo-admin-kubeconfig --for=jsonpath='{.data.admin\.svc}' --timeout=15m"
   shown "kubectl -n clusters get vmi,pods"
   credentials
   printf '\n# In another terminal: kubectl -n clusters port-forward deployment/demo-provisioner 6443 50000\n'
@@ -191,12 +205,28 @@ one_tour() {
   run_pod
 }
 
+# Other pods reach the API through its Service, and not through the provisioner.
+relay_is_private() {
+  local address
+  address="$(outer get pods -l app.kubernetes.io/name=heimdall-provisioner -o jsonpath='{.items[0].status.podIP}')"
+  outer run visitor --image=registry.k8s.io/e2e-test-images/agnhost:2.53 --restart=Never --command -- sh -c \
+    "/agnhost connect demo:6443 --timeout=5s && echo service-open; /agnhost connect ${address}:6443 --timeout=5s || /agnhost connect ${address}:50000 --timeout=5s || echo relay-closed"
+  wait_for 120 visitor_done
+  outer logs visitor | tee visitor.txt
+  outer delete pod visitor
+  grep service-open visitor.txt >/dev/null || fail "another pod does not reach the API through its Service"
+  grep relay-closed visitor.txt >/dev/null || fail "another pod reaches the ports of the provisioner"
+}
+visitor_done() { [ "$(outer get pod visitor -o jsonpath='{.status.phase}')" = Succeeded ]; }
+
 one() {
   local boot kubeconfig
   record one one_tour
   forward
   client
   outer logs deployment/demo-provisioner
+  relay_is_private
+  refused_upgrade "storageClass can't change" --set storageClass=standard
 
   say "a reboot from inside keeps the disk"
   inner create configmap marker --from-literal=kept=yes
@@ -219,13 +249,13 @@ one() {
 }
 
 worker() {
-  local boot
-  shown "helm install demo ${chart} --namespace clusters --set external=true"
+  local boot before
+  shown "helm install demo ${chart} --namespace clusters --set external=true --set diskSize=10Gi"
   sleep 20
   ! outer get secret demo-0-config 2>/dev/null || fail "a machine starts before the external address is known"
   # Nothing gives addresses to load balancers in kind.
   outer patch service demo-external --subresource=status --type=merge --patch '{"status":{"loadBalancer":{"ingress":[{"ip":"192.0.2.7"}]}}}'
-  wait_for 900 outer get secret demo-admin-kubeconfig
+  wait_for 900 kubeconfig_there
   outer get secret demo-admin-kubeconfig -o jsonpath='{.data.admin\.conf}' | base64 -d | grep 'server: https://192.0.2.7:6443'
   credentials
   forward
@@ -239,12 +269,25 @@ worker() {
   run_pod 4
   inner get pods -l app=web -o wide | grep demo-worker-0 || fail "no pod runs on the worker"
 
-  say "a replaced worker joins again"
+  fill_disk
+
+  say "a new size is for the next instance of a machine, and a replaced worker joins again"
+  before="$(instance demo-0) $(instance demo-worker-0)"
+  shown "helm upgrade demo ${chart} --namespace clusters --reuse-values --set workers=1 --set cores=3 --set diskSize=12Gi"
+  sleep 60
+  [ "${before}" = "$(instance demo-0) $(instance demo-worker-0)" ] || fail "a new size restarted a machine"
   boot="$(boot_id demo-worker-0)"
   replace demo-worker-0
   wait_for 900 rebooted demo-worker-0 "${boot}"
   wait_for 300 nodes_ready 2
   wait_for 300 node_api demo-worker-0
+  shown "kubectl --kubeconfig demo.conf get nodes -o custom-columns=NAME:.metadata.name,CPU:.status.capacity.cpu,DISK:.status.capacity.ephemeral-storage"
+  [ "$(inner get nodes -o jsonpath='{.items[*].status.capacity.cpu}')" = "2 3" ] || fail "the new size is not that of the replaced machine only"
+
+  say "an address that changes later"
+  outer patch service demo-external --subresource=status --type=merge --patch '{"status":{"loadBalancer":{"ingress":[{"ip":"192.0.2.8"}]}}}'
+  wait_for 120 logged "192.0.2.8 came too late for demo-0"
+  shown "kubectl -n clusters logs deployment/demo-provisioner | tail -n 3"
 
   say "a removed worker leaves its Node behind"
   shown "helm upgrade demo ${chart} --namespace clusters --reuse-values --set workers=0"
@@ -252,6 +295,26 @@ worker() {
   shown "kubectl --kubeconfig demo.conf get nodes"
   shown "kubectl --kubeconfig demo.conf delete node demo-worker-0"
   uninstall
+}
+
+logged() { outer logs deployment/demo-provisioner | grep -- "$1"; }
+
+# What the pods write is in the machine's disk, a file that counts for the
+# machine's own pod. The host must not evict it for that.
+fill_disk() {
+  local before used
+  before="$(instance demo-0) $(instance demo-worker-0)"
+  inner run writer --image=registry.k8s.io/e2e-test-images/agnhost:2.53 --restart=Never \
+    --overrides='{"spec":{"nodeName":"demo-worker-0"}}' --command -- sh -c 'dd if=/dev/urandom of=/tmp/data bs=1M count=3072 && sync && sleep 90'
+  wait_for 600 pod_succeeded writer
+  used="$(kind_kubectl get --raw /api/v1/nodes/heimdallos-control-plane/proxy/stats/summary |
+    python3 -c 'import json, sys; print(max(p.get("ephemeral-storage", {}).get("usedBytes", 0) for p in json.load(sys.stdin)["pods"] if "demo-worker-0" in p["podRef"]["name"]))')"
+  say "the pod of demo-worker-0 uses ${used} bytes of the host's disk"
+  [ "${used}" -gt 3221225472 ] || fail "the disk of the machine does not count for its pod, or was not filled"
+  outer get pods -l kubevirt.io=virt-launcher -o custom-columns='NAME:.metadata.name,LIMITS:.spec.containers[*].resources.limits.ephemeral-storage,REASON:.status.reason'
+  [ "${before}" = "$(instance demo-0) $(instance demo-worker-0)" ] || fail "a machine was replaced while its disk filled"
+  ! outer get events -o custom-columns=REASON:.reason --no-headers | grep -x Evicted || fail "the host evicted a machine"
+  inner delete pod writer
 }
 
 three_tour() {
@@ -282,6 +345,66 @@ new_member() {
   [ -n "${ids}" ] && [ "${ids}" != "$2" ] && members 3
 }
 
+machine_pod() { outer get pods -l "catalog.heimdallos.dev/machine=$1" --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}'; }
+
+# evict asks for an eviction as kubectl drain does.
+evict() { # machine
+  local pod
+  pod="$(machine_pod "$1")"
+  printf '{"apiVersion":"policy/v1","kind":"Eviction","metadata":{"name":"%s","namespace":"clusters"}}' "${pod}" >eviction.json
+  kind_kubectl create --raw "/api/v1/namespaces/clusters/pods/${pod}/eviction" -f eviction.json
+}
+allowed() { [ "$(outer get pdb demo-control-plane -o jsonpath='{.status.disruptionsAllowed}')" = "$1" ]; }
+
+# watch_learner notes whether a machine is ready, and then whether it is still
+# a learner. In this order a machine that has just got its vote is no mistake.
+watch_learner() { # machine
+  local pod ready address code learner
+  while :; do
+    pod="$(machine_pod "$1" 2>/dev/null)" || { sleep 1; continue; }
+    ready="$(outer get pod "${pod}" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)"
+    address="$(outer get pod "${pod}" -o jsonpath='{.status.podIP}' 2>/dev/null || true)"
+    code="$(docker exec heimdallos-control-plane curl -sk -m 2 -o /dev/null -w '%{http_code}' "https://${address}:6443/readyz" || true)"
+    learner="$(inner get etcdmembers "$1" --no-headers 2>/dev/null | awk '{print $NF}' || true)"
+    echo "ready=${ready:-?} readyz=${code} learner=${learner:-?}"
+    sleep 0.5
+  done
+}
+
+evictions() {
+  local ids watcher
+  say "the host may take one machine at a time"
+  wait_for 300 allowed 1
+  shown "kubectl -n clusters get poddisruptionbudget"
+  ids="$(inner get etcdmembers demo-1 -o jsonpath='{.spec}{.status}')"
+  evict demo-1
+  ! evict demo-2 2>evict.txt || fail "the second eviction was allowed"
+  cat evict.txt
+  grep "disruption budget" evict.txt >/dev/null || fail "the second eviction failed for another reason"
+  watch_learner demo-1 >learner.txt &
+  watcher=$!
+  wait_for 900 new_member demo-1 "${ids}"
+  wait_for 600 nodes_ready 3
+  wait_for 300 allowed 1
+  kill "${watcher}"
+  uniq -c learner.txt
+  ! grep "ready=True .*learner=true" learner.txt || fail "a learner counted as ready"
+}
+
+# Two of three are gone: nothing brings etcd back, the node API still answers.
+lost_quorum() {
+  client
+  shown "kubectl -n clusters delete vmi demo-0 demo-1"
+  wait_for 900 logged "2 of 3 control plane machines lost their data"
+  shown "kubectl -n clusters logs deployment/demo-provisioner | tail -n 12"
+  shown "kubectl -n clusters get endpointslices -o custom-columns='SERVICE:.metadata.labels.kubernetes\.io/service-name,READY:.endpoints[*].conditions.ready'"
+  ! inner get --raw /readyz || fail "the Kubernetes API answers without a quorum"
+  wait_for 120 node_api_answers
+  shown "talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 version"
+  ! logged "request to bootstrap etcd" || fail "the provisioner started a second etcd"
+}
+node_api_answers() { timeout 20 bin/talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 version; }
+
 three() {
   order --set controlPlanes=3 --set memory=3Gi --set memoryRequest=1536Mi
   credentials
@@ -296,9 +419,11 @@ three() {
   outer rollout status deployment/demo-provisioner --timeout=5m
   # The forwarded port ended with the old pod.
   wait_for 120 inner get configmap marker
-  replace_member demo-2
   run_pod 3
+  refused_upgrade "controlPlanes can't be lowered" --set controlPlanes=1
+  evictions
   ! outer logs deployment/demo-provisioner | grep "request to bootstrap etcd" || fail "the new provisioner bootstrapped etcd again"
+  lost_quorum
   uninstall
 }
 
@@ -310,6 +435,8 @@ volume() {
   shown "kubectl --kubeconfig demo.conf --tls-server-name demo.example version"
   wait_for 600 nodes_ready 1
   inner create configmap marker --from-literal=kept=yes
+  refused_upgrade "storageClass can't change" --set storageClass=other
+  refused_upgrade "storageClass can't change" --set storageClass=
   before="$(outer get vmi demo-0 -o jsonpath='{.status.interfaces[0].ipAddress}')"
   replace demo-0
   wait_for 900 inner get configmap marker

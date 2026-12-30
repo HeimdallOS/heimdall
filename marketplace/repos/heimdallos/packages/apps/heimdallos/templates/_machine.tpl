@@ -16,6 +16,8 @@ Arguments: root, name, controlPlane.
 {{- define "heimdallos.machine" -}}
 {{- $v := .root.Values }}
 {{- $volume := and .controlPlane $v.storageClass }}
+{{- /* The disk is a file of the pod. A gibibyte more is for its format and the logs of the pod, so a full disk is not a reason to evict the machine. */}}
+{{- $scratch := printf "%dGi" (add 1 (trimSuffix "Gi" $v.diskSize | int)) }}
 {{- $role := ternary "control-plane" "worker" .controlPlane }}
 apiVersion: kubevirt.io/v1
 kind: VirtualMachine
@@ -31,8 +33,8 @@ spec:
       spec:
         source: { blank: {} }
         storage:
-          storageClassName: {{ $v.storageClass }}
-          resources: { requests: { storage: {{ $v.diskSize }} } }
+          storageClassName: {{ $v.storageClass | quote }}
+          resources: { requests: { storage: {{ $v.diskSize | quote }} } }
   {{- end }}
   template:
     metadata:
@@ -55,26 +57,35 @@ spec:
                     {{- include "heimdallos.selector" .root | nindent 20 }}
                     catalog.heimdallos.dev/role: {{ $role }}
       {{- if .controlPlane }}
-      # The Service sends clients to a machine only while its API server listens.
+      # Ready means that the API server reads from etcd. That of a machine which
+      # is only a learner in etcd can't, so a learner gets no clients and does
+      # not count for the PodDisruptionBudget.
       readinessProbe:
-        tcpSocket: { port: 6443 }
+        httpGet: { scheme: HTTPS, port: 6443, path: /readyz }
         periodSeconds: 5
+        timeoutSeconds: 5
         failureThreshold: 2
       {{- end }}
       domain:
         cpu:
-          cores: {{ $v.cores }}
+          cores: {{ int $v.cores }}
         memory:
-          guest: {{ $v.memory }}
+          guest: {{ $v.memory | quote }}
         firmware:
           bootloader: { efi: { secureBoot: false } }
         resources:
           requests:
-            cpu: {{ mul 50 $v.cores }}m
-            memory: {{ $v.memoryRequest | default $v.memory }}
+            cpu: {{ printf "%dm" (mul 50 $v.cores) | quote }}
+            memory: {{ $v.memoryRequest | default $v.memory | quote }}
+            {{- if not $volume }}
+            ephemeral-storage: {{ $scratch | quote }}
+            {{- end }}
           limits:
             cpu: {{ $v.cores | quote }}
-            memory: {{ $v.memory }}
+            memory: {{ $v.memory | quote }}
+            {{- if not $volume }}
+            ephemeral-storage: {{ $scratch | quote }}
+            {{- end }}
         devices:
           rng: {}
           disks:
@@ -92,10 +103,10 @@ spec:
           {{- if $volume }}
           dataVolume: { name: {{ .name }} }
           {{- else }}
-          emptyDisk: { capacity: {{ $v.diskSize }} }
+          emptyDisk: { capacity: {{ $v.diskSize | quote }} }
           {{- end }}
         - name: media
-          containerDisk: { image: {{ $v.image | quote }} }
+          containerDisk: { image: {{ include "heimdallos.image" (dict "root" .root "name" "node") | quote }} }
         - name: config
           cloudInitNoCloud: { secretRef: { name: {{ .name }}-config } }
 {{- end }}
