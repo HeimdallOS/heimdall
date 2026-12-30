@@ -10,6 +10,7 @@
 (allow nodeapi_t machine_socket_t (sock_file (write)))
 (allow nodeapi_t init_t (unix_stream_socket (connectto)))
 
-; Pull the installer image before an upgrade
-(allow nodeapi_t sys_containerd_socket_t (sock_file (write)))
+; Pull the installer image before an upgrade. The socket has the label of the directory that
+; machined creates for it, not sys_containerd_socket_t.
+(allow nodeapi_t sys_containerd_run_t (sock_file (write)))
 (allow nodeapi_t sys_containerd_t (unix_stream_socket (connectto)))
