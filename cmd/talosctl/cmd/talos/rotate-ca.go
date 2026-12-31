@@ -7,6 +7,8 @@ package talos
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/siderolabs/crypto/x509"
@@ -20,6 +22,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config"
 	"github.com/siderolabs/talos/pkg/machinery/config/encoder"
 	"github.com/siderolabs/talos/pkg/machinery/config/generate/secrets"
+	"github.com/siderolabs/talos/pkg/machinery/fileutils"
 	"github.com/siderolabs/talos/pkg/rotate/pki/etcd"
 	"github.com/siderolabs/talos/pkg/rotate/pki/kubernetes"
 	"github.com/siderolabs/talos/pkg/rotate/pki/talos"
@@ -29,6 +32,8 @@ var rotateCACmdFlags struct {
 	clusterState     clusterNodes
 	forceEndpoint    string
 	output           string
+	newCAOutput      string
+	waitBeforeSwitch time.Duration
 	withExamples     bool
 	withDocs         bool
 	dryRun           bool
@@ -41,7 +46,13 @@ var rotateCACmdFlags struct {
 	rotateEtcd bool
 }
 
-const rotateCAWithPQCFlagName = "with-pqc"
+const (
+	rotateCAWithPQCFlagName          = "with-pqc"
+	rotateCAWaitBeforeSwitchFlagName = "wait-before-switch"
+
+	// rotateCANewCAFileName is the name of the file with the certificate of the new HeimdallOS API CA.
+	rotateCANewCAFileName = "talos-ca.crt"
+)
 
 // rotateCACmd represents the rotate-ca command.
 var rotateCACmd = &cobra.Command{
@@ -54,6 +65,11 @@ The new HeimdallOS API CA keeps the key type of the current one (e.g. a post-qua
 except for an Ed25519 HeimdallOS API CA, which is replaced with an ECDSA P-384 one.
 Use --with-pqc to rotate the HeimdallOS API CA to a post-quantum ML-DSA one (requires Talos 1.15+ on every node),
 or --with-pqc=false to rotate a post-quantum HeimdallOS API CA back to an ECDSA P-384 one.
+
+Clients which verify the certificates of the nodes have to know the new HeimdallOS API CA before
+the nodes switch to it. The command saves the certificate of the new CA to a file before it changes anything,
+and with --wait-before-switch it waits between adding the new CA to the nodes and switching to it.
+Do not wait if the key of the old CA has leaked.
 
 For Kubernetes, the command only rotates the API server issuing CA, and other Kubernetes
 PKI can be rotated by applying machine config changes to the controlplane nodes.
@@ -71,6 +87,10 @@ control plane node (one node at a time).`,
 		err := rotateCACmdFlags.clusterState.InitNodeInfos()
 		if err != nil {
 			return err
+		}
+
+		if rotateCACmdFlags.waitBeforeSwitch < 0 {
+			return fmt.Errorf("--%s can't be negative", rotateCAWaitBeforeSwitchFlagName)
 		}
 
 		if cmd.Flags().Changed(rotateCAWithPQCFlagName) {
@@ -185,6 +205,11 @@ func rotateTalosCA(ctx context.Context, oldClient *client.Client, encoderOpt enc
 			return nil
 		},
 
+		SaveNewCA: func(certificate []byte) error {
+			return saveNewTalosCA(rotateCACmdFlags.output, rotateCACmdFlags.newCAOutput, certificate)
+		},
+		WaitBeforeSwitch: rotateCACmdFlags.waitBeforeSwitch,
+
 		EncoderOption: encoderOpt,
 
 		Printf: func(format string, args ...any) { safeout.Printf(format, args...) },
@@ -208,6 +233,26 @@ func rotateTalosCA(ctx context.Context, oldClient *client.Client, encoderOpt enc
 	safeout.Printf("> Writing new talosconfig to %q\n", rotateCACmdFlags.output)
 
 	return newTalosconfig, newTalosconfig.Save(rotateCACmdFlags.output)
+}
+
+// saveNewTalosCA writes the certificate of the new CA next to the new talosconfig, unless another path is given.
+func saveNewTalosCA(talosconfigPath, path string, certificate []byte) error {
+	if path == "" {
+		path = filepath.Join(filepath.Dir(talosconfigPath), rotateCANewCAFileName)
+	}
+
+	safeout.Printf("> Writing the certificate of the new HeimdallOS API CA to %q\n", path)
+
+	// the new talosconfig usually goes to the same directory, so create it as private as the talosconfig needs it
+	if err := os.MkdirAll(filepath.Dir(path), fileutils.SecretDirMode); err != nil {
+		return fmt.Errorf("error creating the directory for the certificate: %w", err)
+	}
+
+	if err := os.WriteFile(path, certificate, 0o644); err != nil {
+		return fmt.Errorf("error writing the certificate: %w", err)
+	}
+
+	return nil
 }
 
 func rotateKubernetesCA(ctx context.Context, c *client.Client, encoderOpt encoder.Option, clusterInfo cluster.Info) error {
@@ -293,6 +338,10 @@ func init() {
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.withExamples, "with-examples", "", true, "patch all machine configs with the commented examples")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.withDocs, "with-docs", "", true, "patch all machine configs adding the documentation for each field")
 	rotateCACmd.Flags().StringVarP(&rotateCACmdFlags.output, "output", "o", "talosconfig", "path to the output new `talosconfig`, written before the nodes switch to the new HeimdallOS API CA")
+	rotateCACmd.Flags().StringVar(&rotateCACmdFlags.newCAOutput, "new-ca-output", "",
+		"path to the output certificate of the new HeimdallOS API CA (default \""+rotateCANewCAFileName+"\" next to the new talosconfig)")
+	rotateCACmd.Flags().DurationVar(&rotateCACmdFlags.waitBeforeSwitch, rotateCAWaitBeforeSwitchFlagName, 0,
+		"time to wait between adding the new HeimdallOS API CA to the nodes and switching to it, so that clients can pick it up")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.dryRun, "dry-run", "", true, "dry-run mode (no changes to the cluster)")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.rotateTalos, "talos", "", true, "rotate HeimdallOS API CA")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.rotateKubernetes, "kubernetes", "", true, "rotate Kubernetes API CA")
