@@ -136,7 +136,7 @@ jobs:
           IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
         run: |
           make installer-base imager PUSH=true
-          make installer
+          make installer IMAGER_ARGS="--extra-kernel-arg=console=ttyS0 --extra-kernel-arg=enforcing=1"
       - name: build the installer to upgrade to
         # The node API test upgrades both nodes with kubectl. The cluster boots the
         # version built above and upgrades to this one, which differs only in its
@@ -167,7 +167,8 @@ jobs:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
           SHORT_INTEGRATION_TEST: "yes"
           REGISTRY_MIRROR_FLAGS: "no"
-          WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
+          WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml:@hack/test/patches/selinux-categories.yaml"
+          WITH_ENFORCING: "true"
           QEMU_CONTROLPLANES: "1"
           QEMU_WORKERS: "1"
           QEMU_CPUS: "4"
@@ -183,11 +184,10 @@ jobs:
           # A node booted by SeaBIOS does not start from a UKI, so the UKI
           # check does not apply. Without fail-fast, one run reports every
           # failing test instead of the first one.
-          EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false"
+          EXTRA_TEST_ARGS: "-talos.verifyukibooted=false -talos.failfast=false -talos.enforcing"
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
           # Record OS identity, then manage the qemu cluster through the node API.
-          WITH_TEST: hack/heimdall/e2e-branding.sh
         run: hack/heimdall/e2e-qemu.sh "${SUITE}"
       - name: collect the cluster logs
         if: always()
