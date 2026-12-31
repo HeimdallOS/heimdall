@@ -169,6 +169,7 @@ jobs:
           REGISTRY_MIRROR_FLAGS: "no"
           WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml:@hack/test/patches/selinux-categories.yaml"
           WITH_ENFORCING: "true"
+          QEMU_EXTRA_DISKS: "2"
           QEMU_CONTROLPLANES: "1"
           QEMU_WORKERS: "1"
           QEMU_CPUS: "4"
