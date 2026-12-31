@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
@@ -54,22 +55,23 @@ func assertNumberedFixtureRemoved(t *testing.T, conn *rtnetlink.Conn, ips ...str
 	}
 }
 
-func assertIPv6FixtureReady(t *testing.T, conn *rtnetlink.Conn, index uint32, address net.IP) {
+// waitForIPv6Fixture waits until the address accepts connections. The kernel adds
+// the local route of a new IPv6 address in the background, on a busy machine more
+// than a second later. Until then a connection to the address fails with "network
+// is unreachable", although the address is there and not tentative.
+func waitForIPv6Fixture(t *testing.T, conn *rtnetlink.Conn, index uint32, address net.IP) {
 	t.Helper()
 
-	addresses, err := conn.Address.List()
-	require.NoError(t, err)
-
-	for _, actual := range addresses {
-		if actual.Index == index && actual.Attributes.Address.Equal(address) {
-			require.NotZero(t, actual.Attributes.Flags&unix.IFA_F_NODAD, "IPv6 fixture must disable DAD")
-			require.Zero(t, actual.Attributes.Flags&unix.IFA_F_TENTATIVE, "IPv6 fixture must be ready immediately")
-
-			return
+	require.Eventually(t, func() bool {
+		routes, err := conn.Route.List()
+		if err != nil {
+			return false
 		}
-	}
 
-	t.Fatal("IPv6 fixture address must exist")
+		return slices.ContainsFunc(routes, func(route rtnetlink.RouteMessage) bool {
+			return route.Type == unix.RTN_LOCAL && route.Attributes.OutIface == index && route.Attributes.Dst.Equal(address)
+		})
+	}, 30*time.Second, 5*time.Millisecond, "the kernel must add a local route for the fixture address %s", address)
 }
 
 func testNumberedBFDSource(t *testing.T, ipv6, outgoing bool) {
@@ -118,7 +120,7 @@ func testNumberedBFDSource(t *testing.T, ipv6, outgoing bool) {
 		t.Cleanup(func() { require.NoError(t, conn.Address.Delete(message)) })
 
 		if ipv6 {
-			assertIPv6FixtureReady(t, conn, index, address)
+			waitForIPv6Fixture(t, conn, index, address)
 		}
 	}
 
