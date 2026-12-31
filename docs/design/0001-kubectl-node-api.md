@@ -81,6 +81,40 @@ Nothing on the client is needed for these rules. Tools that want an interactive 
 
 Logs of system services are the `log` subresource of `nodeservices`, read with `kubectl get --raw` or by any client that streams a subresource; for day-to-day work they are forwarded to the cluster's log system like any other logs. k9s and Lens show nodes, their services, disks and actions through the aggregated API, which replaces the console dashboard.
 
+### Kubernetes upgrades
+
+A `KubernetesUpgrade` upgrades the control plane components, kube-proxy, the kubelets and the bootstrap manifests of the whole cluster, which is what `talosctl upgrade-k8s` does. The object is cluster-scoped and is created with `kubectl create`:
+
+```yaml
+apiVersion: node.heimdallos.dev/v1alpha1
+kind: KubernetesUpgrade
+metadata:
+  generateName: kubernetes-upgrade-
+spec:
+  toVersion: 1.38.1
+```
+
+The spec has the options of `talosctl upgrade-k8s`. `toVersion` is required. `fromVersion` is optional: when it is empty, the server detects the lowest version that kube-apiserver, kube-controller-manager, kube-scheduler and kube-proxy run, as talosctl does. `prePullImages` and `upgradeKubelet` are true when they are not set. `kubeletImage`, `apiServerImage`, `controllerManagerImage`, `schedulerImage` and `proxyImage` name image repositories without a tag and default to the images talosctl uses; the tag `v<toVersion>` is added to them. `manifests` carries `force`, `noPrune`, `inventoryPolicy` (`MustMatch`, `AdoptIfNoInventory` or `AdoptAll`, `AdoptIfNoInventory` when not set) and `reconcileTimeout` (five minutes when not set, zero to skip the wait). A field the API does not know is refused, as in every other action. The talosctl options `--endpoint`, `--with-docs` and `--with-examples` have no field: the server reaches the cluster through the endpoint in the machine configuration of its node, and it patches machine configurations without adding documentation or examples to them.
+
+The server runs the upgrade with the same code as talosctl, `pkg/cluster/kubernetes.Upgrade`, so the checks, the order of the steps and the log lines are the same.
+
+**Where it runs.** The control plane node that receives the request runs the upgrade in nodeapi, in the background, with a context of its own that ends after one hour. The request returns at once with the phase `Accepted` and the name of the object. A request through the cluster API is answered by the control plane whose kube-apiserver passed it on, and a request sent to a node directly is answered only by a control plane node; a worker refuses it.
+
+**How the upgrade reaches the nodes.** `pkg/cluster/kubernetes.Upgrade` needs a node API client that can address every node, to patch machine configurations and read resources, and a Kubernetes client. nodeapi on a control plane node already holds both kinds of credentials in memory, in the COSI state of the node:
+
+- For the node API it connects to apid on the same node, `127.0.0.1:50000`, with the client certificate that apid uses to forward requests to other nodes (`secrets.API`, role `os:impersonator`), and sends the role `os:admin` with every call, as apid does when it forwards a request. apid then forwards the calls to the other nodes as it forwards any request. No new certificate is issued, so nodeapi needs no key of the machine CA, and the key it uses is the one it already reads to forward requests to nodeapi on other nodes.
+- For Kubernetes it uses the admin kubeconfig of the node with the cluster endpoint (`secrets.Kubernetes`, `AdminKubeconfig`), not the localhost one: the upgrade restarts kube-apiserver on this node, and through the cluster endpoint the upgrade can reach another kube-apiserver while this one restarts.
+
+Neither the certificate nor the kubeconfig is written to disk or leaves the process. Only a user whom Kubernetes RBAC allows `create` on `kubernetesupgrades`, which the `node.heimdallos.dev:admin` cluster role grants, or a node API client with the role `os:admin` can start an upgrade. That is the same permission an `Upgrade` of the operating system needs, and with it a user can already change any node.
+
+**One upgrade at a time.** A real create takes the Lease `heimdallos-kubernetes-upgrade` in `kube-system` before it starts, with the name of the upgrade as its holder. The run renews the Lease every 30 seconds and releases it when it ends. A create while another upgrade holds the Lease is refused with a Conflict that names the running upgrade. If the node or nodeapi stops during a run, nobody renews the Lease, it expires after five minutes, and the next upgrade may take it; a run that finds the Lease taken by another upgrade stops.
+
+**Progress and status.** Each upgrade has a ConfigMap `heimdallos-kubernetes-upgrade-<name>` in `kube-system`, labelled `node.heimdallos.dev/kubernetes-upgrade=<name>`, which holds the spec, the status and the last 1000 lines of the log. Any control plane can read it, it survives a restart of nodeapi, and it keeps the history of upgrades, which the Lease cannot: a Lease names only the current holder, and its annotations would hold one upgrade at a time. `kubectl get kubernetesupgrades` lists the ConfigMaps; the status shows the phase (`Accepted`, `Running`, `Succeeded` or `Failed`), `fromVersion`, `toVersion`, the current step (the last log line), the start and finish times, the control plane and worker nodes and, for a failed run, the error. An upgrade whose status says `Running` while the Lease no longer names it was interrupted, and the server reports it as `Failed` with that reason. The log is the `log` subresource, read with `kubectl get --raw /apis/node.heimdallos.dev/v1alpha1/kubernetesupgrades/<name>/log?tailLines=20`; it is not streamed. The full log is also written to the log of the nodeapi service of the node that runs the upgrade. A record is removed by deleting its ConfigMap.
+
+**Server-side dry run.** `kubectl create --dry-run=server` checks the spec, detects the version, checks the upgrade path and that no other upgrade holds the Lease, and then runs `pkg/cluster/kubernetes.Upgrade` with `DryRun` set and image pre-pulling turned off, because pulling images changes the nodes and takes long. The dry run reads every node and diffs the manifests without changing anything. When it finishes within 30 seconds, the answer has the phase `DryRun` and its log lines in `status.log`; when it does not, the answer still has the phase `DryRun`, the plan (the version path, the nodes and the images) and the log lines it wrote so far, and the message says that the checks did not finish. A dry run that fails, for example because the cluster still uses an API that the new version removes, returns the error.
+
+The status is read by polling: like the other resources of `v1alpha1`, `kubernetesupgrades` serves `get` and `list` but not `watch`.
+
 ## Retiring talosctl
 
 `cmd/talosctl` is 215 files and about 30,000 lines of Go, 202 of them under MPL-2.0. HeimdallOS replaces it with a thin compatibility command, so that people keep the name and the habits they have:
