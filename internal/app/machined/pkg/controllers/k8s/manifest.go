@@ -28,7 +28,7 @@ type ManifestController struct{}
 
 // Name implements controller.Controller interface.
 func (ctrl *ManifestController) Name() string {
-	return "k8s.ManifestController"
+	return k8s.DefaultManifestsOwner
 }
 
 // Inputs implements controller.Controller interface.

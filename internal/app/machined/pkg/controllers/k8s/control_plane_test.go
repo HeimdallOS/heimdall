@@ -14,6 +14,8 @@ import (
 
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/resource/rtestutils"
+	"github.com/siderolabs/gen/ensure"
+	"github.com/siderolabs/gen/xslices"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 
@@ -941,6 +943,52 @@ metadata:
 				},
 				extraManifests.TypedSpec(),
 			)
+		},
+	)
+}
+
+// Two manifests with one ID would overwrite each other on the node, and upgrade-k8s would delete the objects of one of them.
+func (suite *K8sControlPlaneSuite) TestReconcileManifestsWithTheSameName() {
+	u, err := url.Parse("https://foo:6443")
+	suite.Require().NoError(err)
+
+	external := k8scfg.NewKubeExternalManifestConfigV1Alpha1()
+	external.MetaName = "cni"
+	external.URLSpec = meta.URL{URL: ensure.Value(url.Parse("https://example.com/cni.yaml"))}
+
+	inline := k8scfg.NewKubeInlineManifestConfigV1Alpha1()
+	inline.MetaName = "cni"
+	inline.ManifestSpec = "kind: ConfigMap"
+
+	ctr, err := container.New(
+		&v1alpha1.Config{
+			ConfigVersion: "v1alpha1",
+			MachineConfig: &v1alpha1.MachineConfig{
+				MachineType: "controlplane",
+			},
+			ClusterConfig: &v1alpha1.ClusterConfig{
+				ClusterNetwork: &v1alpha1.ClusterNetworkConfig{}, //nolint:staticcheck // testing deprecated field
+				ControlPlane: &v1alpha1.ControlPlaneConfig{ //nolint:staticcheck // testing deprecated field
+					Endpoint: &v1alpha1.Endpoint{
+						URL: u,
+					},
+				},
+				ClusterInlineManifests: v1alpha1.ClusterInlineManifests{ //nolint:staticcheck // legacy config
+					{InlineManifestName: "cni", InlineManifestContents: "kind: Secret"},
+				},
+			},
+		},
+		external,
+		inline,
+	)
+	suite.Require().NoError(err)
+
+	suite.setupMachine(config.NewMachineConfig(ctr))
+
+	rtestutils.AssertResources(
+		suite.Ctx(), suite.T(), suite.State(), []resource.ID{k8s.ExtraManifestsConfigID},
+		func(extraManifests *k8s.ExtraManifestsConfig, assert *assert.Assertions) {
+			assert.Equal([]string{"99-cni", "99-cni (2)", "99-cni (3)"}, xslices.Map(extraManifests.TypedSpec().ExtraManifests, k8s.ExtraManifest.ManifestID))
 		},
 	)
 }
