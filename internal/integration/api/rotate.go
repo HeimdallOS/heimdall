@@ -16,6 +16,7 @@ import (
 
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/siderolabs/crypto/x509"
+	"github.com/stretchr/testify/assert"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -24,6 +25,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/api/common"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/client"
+	clientconfig "github.com/siderolabs/talos/pkg/machinery/client/config"
 	"github.com/siderolabs/talos/pkg/machinery/config"
 	"github.com/siderolabs/talos/pkg/machinery/config/encoder"
 	"github.com/siderolabs/talos/pkg/machinery/config/generate/secrets"
@@ -96,6 +98,11 @@ func (suite *RotateCASuite) TestTalos() {
 
 	suite.T().Logf("rotating current CA -> new CA (post-quantum %v -> %v)", !newPQC, newPQC)
 
+	rotationCtx := suite.newRotationContext()
+	nodes := suite.DiscoverNodeInternalIPs(rotationCtx)
+
+	var savedTalosconfig *clientconfig.Config
+
 	options := talos.Options{
 		CurrentClient: suite.Client,
 		ClusterInfo:   access.NewAdapter(suite.Cluster),
@@ -105,15 +112,26 @@ func (suite *RotateCASuite) TestTalos() {
 
 		PQC: &newPQC,
 
+		SaveTalosconfig: func(talosconfig *clientconfig.Config) error {
+			savedTalosconfig = talosconfig
+
+			suite.assertTalosAPIAccess(rotationCtx, talosconfig, nodes)
+
+			return nil
+		},
+
 		EncoderOption: encoder.WithComments(encoder.CommentsAll),
 
 		Printf: suite.T().Logf,
 	}
 
-	rotationCtx := suite.newRotationContext()
-
 	newTalosconfig, err := talos.Rotate(rotationCtx, options)
 	suite.Require().NoError(err)
+
+	suite.Require().NotNil(savedTalosconfig, "the talosconfig should be saved before the nodes switch to the new CA")
+
+	// the talosconfig saved before the switch still works after it
+	suite.assertTalosAPIAccess(rotationCtx, savedTalosconfig, nodes)
 
 	newCABytes, err := base64.StdEncoding.DecodeString(newTalosconfig.Contexts[newTalosconfig.Context].CA)
 	suite.Require().NoError(err)
@@ -160,6 +178,21 @@ func (suite *RotateCASuite) TestTalos() {
 	suite.AssertClusterHealthy(rotationCtx)
 
 	suite.ClearConnectionRefused(rotationCtx, suite.DiscoverNodeInternalIPsByType(rotationCtx, machine.TypeWorker)...)
+}
+
+// assertTalosAPIAccess opens a new connection, as an existing one survives a change of the CA.
+func (suite *RotateCASuite) assertTalosAPIAccess(ctx context.Context, talosconfig *clientconfig.Config, nodes []string) {
+	c, err := client.New(ctx, client.WithConfig(talosconfig))
+	suite.Require().NoError(err)
+
+	defer c.Close() //nolint:errcheck
+
+	for _, node := range nodes {
+		suite.Assert().EventuallyWithT(func(collect *assert.CollectT) {
+			_, err := c.Version(client.WithNode(ctx, node))
+			assert.NoError(collect, err)
+		}, 30*time.Second, time.Second, "node %s", node)
+	}
 }
 
 // TestKubernetes updates Kubernetes CA in the cluster.

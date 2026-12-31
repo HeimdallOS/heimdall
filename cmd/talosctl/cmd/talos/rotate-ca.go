@@ -45,14 +45,14 @@ const rotateCAWithPQCFlagName = "with-pqc"
 // rotateCACmd represents the rotate-ca command.
 var rotateCACmd = &cobra.Command{
 	Use:   "rotate-ca",
-	Short: "Rotate cluster CAs (Talos API, Kubernetes API and etcd).",
-	Long: `The command can rotate Talos and Kubernetes root CAs (for the API), and the etcd CA.
-By default Talos and Kubernetes CAs are rotated, but you can choose which CAs to rotate.
+	Short: "Rotate cluster CAs (HeimdallOS API, Kubernetes API and etcd).",
+	Long: `The command can rotate the HeimdallOS and Kubernetes API root CAs, and the etcd CA.
+By default the HeimdallOS API and Kubernetes CAs are rotated, but you can choose which CAs to rotate.
 The command starts by generating new CAs, and gracefully applying it to the cluster.
-The new Talos CA keeps the key type of the current one (e.g. a post-quantum ML-DSA CA stays ML-DSA),
-except for an Ed25519 Talos CA, which is replaced with an ECDSA P-384 one.
-Use --with-pqc to rotate the Talos CA to a post-quantum ML-DSA one (requires Talos 1.15+ on every node),
-or --with-pqc=false to rotate a post-quantum Talos CA back to an ECDSA P-384 one.
+The new HeimdallOS API CA keeps the key type of the current one (e.g. a post-quantum ML-DSA CA stays ML-DSA),
+except for an Ed25519 HeimdallOS API CA, which is replaced with an ECDSA P-384 one.
+Use --with-pqc to rotate the HeimdallOS API CA to a post-quantum ML-DSA one (requires Talos 1.15+ on every node),
+or --with-pqc=false to rotate a post-quantum HeimdallOS API CA back to an ECDSA P-384 one.
 
 For Kubernetes, the command only rotates the API server issuing CA, and other Kubernetes
 PKI can be rotated by applying machine config changes to the controlplane nodes.
@@ -113,14 +113,14 @@ func rotateCA(ctx context.Context, c *client.Client) error {
 
 		newTalosconfig, err = rotateTalosCA(ctx, c, encoderOpt, clusterInfo)
 		if err != nil {
-			return fmt.Errorf("error rotating Talos CA: %w", err)
+			return fmt.Errorf("error rotating HeimdallOS API CA: %w", err)
 		}
 
 		if !rotateCACmdFlags.dryRun { // in dry-run mode we skip this step
 			// re-create client with new Talos PKI
 			c, err = client.New(ctx, client.WithConfig(newTalosconfig))
 			if err != nil {
-				return fmt.Errorf("failed to create new client with rotated Talos CA: %w", err)
+				return fmt.Errorf("failed to create new client with rotated HeimdallOS API CA: %w", err)
 			}
 		}
 	}
@@ -152,6 +152,8 @@ func rotateTalosCA(ctx context.Context, oldClient *client.Client, encoderOpt enc
 		configContext = GlobalArgs.CmdContext
 	}
 
+	talosconfigSaved := false
+
 	options := talos.Options{
 		DryRun: rotateCACmdFlags.dryRun,
 
@@ -164,6 +166,18 @@ func rotateTalosCA(ctx context.Context, oldClient *client.Client, encoderOpt enc
 		// NewTalosCA is not set, so the new CA is generated with the same key type as the current one (Ed25519 is replaced with ECDSA P-384), unless --with-pqc is specified
 		PQC: rotateCACmdFlags.talosPQC,
 
+		SaveTalosconfig: func(talosconfig *clientconfig.Config) error {
+			safeout.Printf("> Writing new talosconfig to %q, until the rotation is done it trusts both HeimdallOS API CAs\n", rotateCACmdFlags.output)
+
+			if err := talosconfig.Save(rotateCACmdFlags.output); err != nil {
+				return err
+			}
+
+			talosconfigSaved = true
+
+			return nil
+		},
+
 		EncoderOption: encoderOpt,
 
 		Printf: func(format string, args ...any) { safeout.Printf(format, args...) },
@@ -171,6 +185,10 @@ func rotateTalosCA(ctx context.Context, oldClient *client.Client, encoderOpt enc
 
 	newTalosconfig, err := talos.Rotate(ctx, options)
 	if err != nil {
+		if talosconfigSaved {
+			safeout.Printf("> The rotation did not finish, use the talosconfig in %q to access the nodes, it works with the old and the new HeimdallOS API CA\n", rotateCACmdFlags.output)
+		}
+
 		return nil, err
 	}
 
@@ -265,11 +283,11 @@ func init() {
 	helpers.KubernetesEndpointVar(rotateCACmd.Flags(), &rotateCACmdFlags.forceEndpoint, "k8s-endpoint", "", "use endpoint instead of kubeconfig default")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.withExamples, "with-examples", "", true, "patch all machine configs with the commented examples")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.withDocs, "with-docs", "", true, "patch all machine configs adding the documentation for each field")
-	rotateCACmd.Flags().StringVarP(&rotateCACmdFlags.output, "output", "o", "talosconfig", "path to the output new `talosconfig`")
+	rotateCACmd.Flags().StringVarP(&rotateCACmdFlags.output, "output", "o", "talosconfig", "path to the output new `talosconfig`, written before the nodes switch to the new HeimdallOS API CA")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.dryRun, "dry-run", "", true, "dry-run mode (no changes to the cluster)")
-	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.rotateTalos, "talos", "", true, "rotate Talos API CA")
+	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.rotateTalos, "talos", "", true, "rotate HeimdallOS API CA")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.rotateKubernetes, "kubernetes", "", true, "rotate Kubernetes API CA")
 	rotateCACmd.Flags().BoolVar(&rotateCACmdFlags.withPQC, rotateCAWithPQCFlagName, false,
-		"rotate the Talos API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false rotate a post-quantum CA back to ECDSA P-384 (by default the key type is kept, Ed25519 is replaced with P-384)")
+		"rotate the HeimdallOS API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false rotate it back to ECDSA P-384 (by default the key type is kept, Ed25519 is replaced with P-384)")
 	rotateCACmd.Flags().BoolVarP(&rotateCACmdFlags.rotateEtcd, "etcd", "", false, "rotate etcd CA")
 }

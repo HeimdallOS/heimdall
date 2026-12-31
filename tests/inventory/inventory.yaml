@@ -13572,7 +13572,7 @@ categories:
     - id: talosctl.rotate-ca
       name: talosctl rotate-ca
       source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: Rotate cluster CAs (Talos API, Kubernetes API and etcd).
+      doc: Rotate cluster CAs (HeimdallOS API, Kubernetes API and etcd).
       flags:
         - --cluster
         - --context
@@ -18208,7 +18208,8 @@ categories:
     - id: talosctl.rotate-ca.--output
       name: talosctl rotate-ca --output
       source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: path to the output new `talosconfig`
+      doc: path to the output new `talosconfig`, written before the nodes switch to
+        the new HeimdallOS API CA
       type: string
     - id: talosctl.rotate-ca.--siderov1-keys-dir
       name: talosctl rotate-ca --siderov1-keys-dir
@@ -18220,7 +18221,7 @@ categories:
     - id: talosctl.rotate-ca.--talos
       name: talosctl rotate-ca --talos
       source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: rotate Talos API CA
+      doc: rotate HeimdallOS API CA
       type: bool
     - id: talosctl.rotate-ca.--talosconfig
       name: talosctl rotate-ca --talosconfig
@@ -18242,9 +18243,9 @@ categories:
     - id: talosctl.rotate-ca.--with-pqc
       name: talosctl rotate-ca --with-pqc
       source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: rotate the Talos API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false
-        rotate a post-quantum CA back to ECDSA P-384 (by default the key type is kept,
-        Ed25519 is replaced with P-384)
+      doc: rotate the HeimdallOS API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false
+        rotate it back to ECDSA P-384 (by default the key type is kept, Ed25519 is
+        replaced with P-384)
       type: bool
     - id: talosctl.rotate-ca.--worker-nodes
       name: talosctl rotate-ca --worker-nodes

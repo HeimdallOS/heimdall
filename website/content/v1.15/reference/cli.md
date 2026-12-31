@@ -3470,17 +3470,17 @@ talosctl rollback [flags]
 
 ## talosctl rotate-ca
 
-Rotate cluster CAs (Talos API, Kubernetes API and etcd).
+Rotate cluster CAs (HeimdallOS API, Kubernetes API and etcd).
 
 ### Synopsis
 
-The command can rotate Talos and Kubernetes root CAs (for the API), and the etcd CA.
-By default Talos and Kubernetes CAs are rotated, but you can choose which CAs to rotate.
+The command can rotate the HeimdallOS and Kubernetes API root CAs, and the etcd CA.
+By default the HeimdallOS API and Kubernetes CAs are rotated, but you can choose which CAs to rotate.
 The command starts by generating new CAs, and gracefully applying it to the cluster.
-The new Talos CA keeps the key type of the current one (e.g. a post-quantum ML-DSA CA stays ML-DSA),
-except for an Ed25519 Talos CA, which is replaced with an ECDSA P-384 one.
-Use --with-pqc to rotate the Talos CA to a post-quantum ML-DSA one (requires Talos 1.15+ on every node),
-or --with-pqc=false to rotate a post-quantum Talos CA back to an ECDSA P-384 one.
+The new HeimdallOS API CA keeps the key type of the current one (e.g. a post-quantum ML-DSA CA stays ML-DSA),
+except for an Ed25519 HeimdallOS API CA, which is replaced with an ECDSA P-384 one.
+Use --with-pqc to rotate the HeimdallOS API CA to a post-quantum ML-DSA one (requires Talos 1.15+ on every node),
+or --with-pqc=false to rotate a post-quantum HeimdallOS API CA back to an ECDSA P-384 one.
 
 For Kubernetes, the command only rotates the API server issuing CA, and other Kubernetes
 PKI can be rotated by applying machine config changes to the controlplane nodes.
@@ -3508,13 +3508,13 @@ talosctl rotate-ca [flags]
       --k8s-endpoint string           use endpoint instead of kubeconfig default
       --kubernetes[=true|false]       rotate Kubernetes API CA (default true)
   -n, --nodes strings                 target the specified nodes
-  -o, --output talosconfig            path to the output new talosconfig (default "talosconfig")
+  -o, --output talosconfig            path to the output new talosconfig, written before the nodes switch to the new HeimdallOS API CA (default "talosconfig")
       --siderov1-keys-dir string      the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talos[=true|false]            rotate Talos API CA (default true)
+      --talos[=true|false]            rotate HeimdallOS API CA (default true)
       --talosconfig string            the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
       --with-docs[=true|false]        patch all machine configs adding the documentation for each field (default true)
       --with-examples[=true|false]    patch all machine configs with the commented examples (default true)
-      --with-pqc[=true|false]         rotate the Talos API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false rotate a post-quantum CA back to ECDSA P-384 (by default the key type is kept, Ed25519 is replaced with P-384)
+      --with-pqc[=true|false]         rotate the HeimdallOS API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false rotate it back to ECDSA P-384 (by default the key type is kept, Ed25519 is replaced with P-384)
       --worker-nodes strings          specify IPs of worker nodes
 ```
 
@@ -4187,7 +4187,7 @@ A CLI for out-of-band management of Kubernetes nodes created by Talos
 * [talosctl reset](#talosctl-reset)	 - Reset a node: wipe its disks and remove it from the cluster
 * [talosctl restart](#talosctl-restart)	 - Restart a process
 * [talosctl rollback](#talosctl-rollback)	 - Rollback a node to the previous installation
-* [talosctl rotate-ca](#talosctl-rotate-ca)	 - Rotate cluster CAs (Talos API, Kubernetes API and etcd).
+* [talosctl rotate-ca](#talosctl-rotate-ca)	 - Rotate cluster CAs (HeimdallOS API, Kubernetes API and etcd).
 * [talosctl service](#talosctl-service)	 - Retrieve the state of a service (or all services), control service state
 * [talosctl shutdown](#talosctl-shutdown)	 - Shutdown a node
 * [talosctl stats](#talosctl-stats)	 - Get container stats
