@@ -96,40 +96,94 @@ func (ctrl *ManifestApplyController) apply(
 	}
 
 	for _, manifest := range manifests.Items[first:] {
-		id := manifest.Metadata().ID()
-
 		for _, obj := range k8sadapter.Manifest(manifest.(*k8s.Manifest)).Objects() {
-			next, applyErr := ctrl.applyObjects(ctx, logger, mapper, dyn, []*unstructured.Unstructured{obj}, inv)
-			if applyErr != nil {
-				return inv, fmt.Errorf("applying manifest %q: %w", id, applyErr)
+			inv, err = ctrl.applyInOrder(ctx, logger, mapper, dyn, obj, inv)
+			if err != nil {
+				return inv, fmt.Errorf("applying manifest %q: %w", manifest.Metadata().ID(), err)
 			}
-
-			inv = next
-
-			if !isCRD(obj.GroupVersionKind()) {
-				continue
-			}
-
-			// A previous attempt may have added the CRD to inventory before it was established.
-			if err = waitForCRD(ctx, dyn, obj); err != nil {
-				return inv, fmt.Errorf("applying manifest %q: %w", id, err)
-			}
-
-			// Discovery cached the available types before this CRD existed.
-			mapper.Reset()
 		}
 	}
 
 	return inv, nil
 }
 
-func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Unstructured) error {
-	resource := schema.GroupVersionResource{
-		Group: obj.GroupVersionKind().Group, Version: obj.GroupVersionKind().Version, Resource: "customresourcedefinitions",
+// applyInOrder applies one object and returns the inventory with it.
+//
+// A new CRD enters the inventory only after it is established. If the wait fails, the next attempt
+// finds the CRD outside the inventory and waits again. A CRD that is in the inventory already needs
+// no request, and one that the user deleted does not hold back the objects after it.
+func (ctrl *ManifestApplyController) applyInOrder(
+	ctx context.Context,
+	logger *zap.Logger,
+	mapper *restmapper.DeferredDiscoveryRESTMapper,
+	dyn dynamic.Interface,
+	obj *unstructured.Unstructured,
+	inv object.ObjMetadataSet,
+) (object.ObjMetadataSet, error) {
+	next, err := ctrl.applyObjects(ctx, logger, mapper, dyn, []*unstructured.Unstructured{obj}, inv)
+	if err != nil {
+		return inv, err
 	}
 
+	if !isCRD(obj.GroupVersionKind()) || len(next) <= len(inv) {
+		return next, nil
+	}
+
+	if err := waitForCRD(ctx, dyn, obj); err != nil {
+		return inv, err
+	}
+
+	// Discovery cached the available types before this CRD existed.
+	mapper.Reset()
+
+	return next, nil
+}
+
+// readyManifests returns the manifests that can be applied now, and the ID of the ordered manifest
+// that holds back the ones after it, if there is one.
+//
+// A failed download leaves a gap in the ordered manifests. The later ones are on the node all the
+// same: talosctl upgrade-k8s deletes the objects of manifests that the node does not have.
+func readyManifests(manifests []resource.Resource, cfg *k8s.ExtraManifestsConfig) (ready []resource.Resource, missing resource.ID) {
+	ordered := map[resource.ID]resource.Resource{}
+
+	for _, manifest := range manifests {
+		if id := manifest.Metadata().ID(); strings.HasPrefix(id, orderedPriority) {
+			ordered[id] = manifest
+		} else {
+			ready = append(ready, manifest)
+		}
+	}
+
+	if cfg == nil {
+		return ready, ""
+	}
+
+	for _, extra := range cfg.TypedSpec().ExtraManifests {
+		if !strings.HasPrefix(extra.Priority, orderedPriority) {
+			continue
+		}
+
+		id := extraManifestID(extra)
+
+		manifest, ok := ordered[id]
+		if !ok {
+			return ready, id
+		}
+
+		ready = append(ready, manifest)
+	}
+
+	return ready, ""
+}
+
+func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Unstructured) error {
+	crds := dyn.Resource(schema.GroupVersionResource{
+		Group: obj.GroupVersionKind().Group, Version: obj.GroupVersionKind().Version, Resource: "customresourcedefinitions",
+	})
+
 	err := wait.PollUntilContextTimeout(ctx, crdPollInterval, crdTimeout, true, func(ctx context.Context) (bool, error) {
-		crd, err := dyn.Resource(resource).Get(ctx, obj.GetName(), metav1.GetOptions{})
+		crd, err := crds.Get(ctx, obj.GetName(), metav1.GetOptions{})
 		if apierrors.IsNotFound(err) {
 			return false, nil
 		}
@@ -138,23 +192,30 @@ func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Un
 			return false, fmt.Errorf("reading CRD: %w", err)
 		}
 
-		conditions, _, err := unstructured.NestedSlice(crd.Object, "status", "conditions")
-		if err != nil {
-			return false, fmt.Errorf("reading CRD conditions: %w", err)
-		}
-
-		for _, condition := range conditions {
-			fields, ok := condition.(map[string]any)
-			if ok && fields["type"] == "Established" && fields["status"] == "True" {
-				return true, nil
-			}
-		}
-
-		return false, nil
+		return isEstablished(crd), nil
 	})
 	if err != nil {
 		return fmt.Errorf("waiting up to %s for CRD %q to become established: %w", crdTimeout, obj.GetName(), err)
 	}
 
 	return nil
+}
+
+func isEstablished(crd *unstructured.Unstructured) bool {
+	// The API server returns "conditions: null" until its controller has looked at a new CRD.
+	conditions, found, err := unstructured.NestedFieldNoCopy(crd.Object, "status", "conditions")
+	if err != nil || !found {
+		return false
+	}
+
+	list, ok := conditions.([]any)
+	if !ok {
+		return false
+	}
+
+	return slices.ContainsFunc(list, func(condition any) bool {
+		fields, ok := condition.(map[string]any)
+
+		return ok && fields["type"] == "Established" && fields["status"] == "True"
+	})
 }

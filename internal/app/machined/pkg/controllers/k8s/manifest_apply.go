@@ -70,6 +70,12 @@ func (ctrl *ManifestApplyController) Inputs() []controller.Input {
 			Kind:      controller.InputWeak,
 		},
 		{
+			Namespace: k8s.ControlPlaneNamespaceName,
+			Type:      k8s.ExtraManifestsConfigType,
+			ID:        optional.Some(k8s.ExtraManifestsConfigID),
+			Kind:      controller.InputWeak,
+		},
+		{
 			Namespace: v1alpha1.NamespaceName,
 			Type:      v1alpha1.ServiceType,
 			ID:        optional.Some("etcd"),
@@ -132,6 +138,18 @@ func (ctrl *ManifestApplyController) Run(ctx context.Context, r controller.Runti
 		slices.SortFunc(manifests.Items, func(a, b resource.Resource) int {
 			return cmp.Compare(a.Metadata().ID(), b.Metadata().ID())
 		})
+
+		extraManifests, err := safe.ReaderGetByID[*k8s.ExtraManifestsConfig](ctx, r, k8s.ExtraManifestsConfigID)
+		if err != nil && !state.IsNotFoundError(err) {
+			return fmt.Errorf("error getting the extra manifests config: %w", err)
+		}
+
+		var missing resource.ID
+
+		manifests.Items, missing = readyManifests(manifests.Items, extraManifests)
+		if missing != "" {
+			logger.Info("the manifests after this one wait until it is available", zap.String("manifest", missing))
+		}
 
 		if len(manifests.Items) > 0 {
 			if err = ctrl.applyManifests(ctx, logger, manifests, secrets); err != nil {

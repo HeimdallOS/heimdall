@@ -213,7 +213,7 @@ func (ClusterConfig) Doc() *encoder.Doc {
 				Name:        "orderedManifests",
 				Type:        "bool",
 				Note:        "",
-				Description: "Apply bootstrap manifests in configuration order.\nApply extraManifests first, then inlineManifests, then external and inline manifest documents in document order.\nWait up to one minute for each CustomResourceDefinition to become established before applying the next object.\nBy default, bootstrap sorts namespaces and custom resource definitions first and does not wait.",
+				Description: "Apply bootstrap manifests in configuration order.\nApply extraManifests first, then inlineManifests, then external and inline manifest documents in document order.\nWait up to one minute for each new CustomResourceDefinition to become established before applying the next object.\nStop at the first manifest that cannot be downloaded or applied, and try again until it succeeds.\nBy default, bootstrap sorts namespaces and custom resource definitions first and does not wait.",
 				Comments:    [3]string{"" /* encoder.HeadComment */, "Apply bootstrap manifests in configuration order." /* encoder.LineComment */, "" /* encoder.FootComment */},
 			},
 			{
