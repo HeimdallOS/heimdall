@@ -35,7 +35,7 @@ func appendReplacements(root *yaml.Node, docs []config.Document, idx int) ([]con
 		return nil, err
 	}
 
-	return docs, rejectLeftMarkers(root)
+	return docs, rejectLeftMarkers(root, map[*yaml.Node]struct{}{})
 }
 
 // listPlace is where walkLists is in the patch.
@@ -104,14 +104,27 @@ func walkList(list *yaml.Node, place listPlace, replace func(listPlace)) error {
 
 // rejectLeftMarkers finds the markers that neither delete nor replace anything. The merge would add
 // them to the configuration, for example as a label or an argument named $patch.
-func rejectLeftMarkers(node *yaml.Node) error {
+//
+// An alias can be the last use of a node, if a marker has deleted the place with its anchor. A node can
+// contain an alias of itself, so checked has the nodes that need no second look.
+func rejectLeftMarkers(node *yaml.Node, checked map[*yaml.Node]struct{}) error {
+	if node.Kind == yaml.AliasNode {
+		node = node.Alias
+	}
+
+	if _, ok := checked[node]; ok {
+		return nil
+	}
+
+	checked[node] = struct{}{}
+
 	for i, child := range node.Content {
 		if node.Kind == yaml.MappingNode && i%2 == 0 && child.Value == "$patch" {
 			return fmt.Errorf("$patch: %s at line %d has no effect: use {$patch: replace} as the first item of a list, or $patch: delete in the item to delete",
 				node.Content[i+1].Value, child.Line)
 		}
 
-		if err := rejectLeftMarkers(child); err != nil {
+		if err := rejectLeftMarkers(child, checked); err != nil {
 			return err
 		}
 	}

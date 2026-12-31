@@ -15,7 +15,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config/config"
 )
 
-// Selector represents a delete selector for a document.
+// Selector deletes a part of a document, or clears a list that a patch replaces.
 type Selector interface {
 	config.Document
 	DocIdx() int

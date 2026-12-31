@@ -4,6 +4,7 @@
 package configpatcher_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -259,6 +260,7 @@ func TestMalformedPatches(t *testing.T) {
 		{"a marker with a typing error", "machine: {pods: [{$patch: replac}, {kind: new}]}", noEffect},
 		{"a marker in a map", "machine: {nodeLabels: {$patch: replace, new: label}}", noEffect},
 		{"a marker in a map with arguments", "apiVersion: v1alpha1\nkind: KubeletConfig\nextraArgs: {$patch: replace, new: y}", noEffect},
+		{"a deletion that an alias repeats", "machine: {nodeLabels: &delete {$patch: delete}, sysctls: *delete}", noEffect},
 		{"a list with an anchor", "machine: {certSANs: &sans [{$patch: replace}, new]}\ncluster: {apiServer: {certSANs: *sans}}", "YAML anchor"},
 		{"a list below an anchor", "machine: &machine {certSANs: [{$patch: replace}, new]}", "YAML anchor"},
 		{"a marker with an anchor", "machine: {certSANs: [&marker {$patch: replace}, new], pods: [*marker]}", "YAML anchor"},
@@ -314,9 +316,46 @@ annotations: {example.com/build: "0x10", example.com/rotated: "2026-12-31"}
 `)), string(result))
 }
 
+func TestTargetedPatchKeepsTheModeOfAVolume(t *testing.T) {
+	base := []byte(`apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: shared
+provisioning: {diskSelector: {match: "true"}, maxSize: 50GiB}
+mount: {mode: 0o2770}
+`)
+
+	for _, tc := range []struct{ name, op, size, mode string }{
+		{"in a field that the patch leaves alone", "{op: replace, path: /provisioning/maxSize, value: 100GiB}", "100GiB", "0o2770"},
+		{"in the patch", "{op: replace, path: /mount/mode, value: 0o750}", "50GiB", "0o750"},
+		{"in the patch, in the short form", "{op: replace, path: /mount, value: {mode: 0750}}", "50GiB", "0o750"},
+		{"in a test operation", "{op: test, path: /mount/mode, value: 0o2770}", "50GiB", "0o2770"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := string(applyPatches(t, base, "target: {kind: UserVolumeConfig}\npatch: ["+tc.op+"]"))
+
+			require.Contains(t, result, "maxSize: "+tc.size)
+			require.Contains(t, result, "mode: "+tc.mode)
+		})
+	}
+}
+
+func TestTargetedPatchKeepsLiteralsInStrings(t *testing.T) {
+	base := []byte("apiVersion: v1alpha1\nkind: KubeNodeConfig\nlabels: {old: x}\n")
+
+	for _, literal := range []string{"1.30", "0750", "0x10", "2026-12-31", "1e3", "7"} {
+		t.Run(literal, func(t *testing.T) {
+			result := applyPatches(t, base, "target: {kind: KubeNodeConfig}\npatch: [{op: add, path: /labels/new, value: "+literal+"}]")
+
+			expected := fmt.Sprintf("apiVersion: v1alpha1\nkind: KubeNodeConfig\nlabels: {old: x, new: %q}\n", literal)
+			require.YAMLEq(t, normalized(t, []byte(expected)), string(result))
+		})
+	}
+}
+
 func TestTargetedPatchLoadsTheResult(t *testing.T) {
 	for _, tc := range []struct{ name, patch, reason string }{
 		{"an unknown field", "[{op: add, path: /typo, value: 1}]", "unknown keys"},
+		{"a list that is not there", "[{op: add, path: /typo/-, value: 1}]", "an empty list or map counts as missing"},
 		{"a document that already exists", "[{op: replace, path: /name, value: other}]", "duplicate"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

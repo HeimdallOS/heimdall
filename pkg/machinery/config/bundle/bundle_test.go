@@ -59,3 +59,18 @@ func TestGenerateConfig(t *testing.T) {
 		assert.Equal(t, "foo", cfg.K8sClusterConfig().ClusterName())
 	}
 }
+
+func TestPatchErrorNamesTheConfiguration(t *testing.T) {
+	configBundle, err := bundle.NewBundle(bundle.WithInputOptions(&bundle.InputOptions{
+		ClusterName: "test-cluster",
+		Endpoint:    "https://127.0.0.1:6443",
+		KubeVersion: "1.222.2",
+	}))
+	require.NoError(t, err)
+
+	patches, err := configpatcher.LoadPatches([]string{"target: {kind: NoSuchConfig}\npatch: [{op: remove, path: /name}]"})
+	require.NoError(t, err)
+
+	require.ErrorContains(t, configBundle.ApplyPatches(patches, true, false), "control plane configuration: ")
+	require.ErrorContains(t, configBundle.ApplyPatches(patches, false, true), "worker configuration: ")
+}
