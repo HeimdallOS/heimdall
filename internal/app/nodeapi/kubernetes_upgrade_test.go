@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,7 @@ import (
 	authorizationv1 "k8s.io/api/authorization/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -104,6 +106,7 @@ func upgradeTestCluster(extra ...runtime.Object) *fake.Clientset {
 	}, extra...)
 
 	client := fake.NewClientset(objects...)
+	checkLeaseVersions(client)
 
 	client.PrependReactor("create", "subjectaccessreviews", func(action k8stesting.Action) (bool, runtime.Object, error) {
 		review := action.(k8stesting.CreateAction).GetObject().(*authorizationv1.SubjectAccessReview)
@@ -114,6 +117,48 @@ func upgradeTestCluster(extra ...runtime.Object) *fake.Clientset {
 	})
 
 	return client
+}
+
+// checkLeaseVersions makes the fake refuse an update of a Lease whose resource version is not the
+// stored one, as kube-apiserver does; the fake tracker writes over the stored object. Without it
+// a renewal could undo a cancel request written between its read and its write.
+func checkLeaseVersions(client *fake.Clientset) {
+	leases := coordinationv1.SchemeGroupVersion.WithResource("leases")
+
+	var mu sync.Mutex
+
+	// kube-apiserver gives a created object a resource version, which the fake tracker does not
+	client.PrependReactor("create", "leases", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		mu.Lock()
+		defer mu.Unlock()
+
+		lease := action.(k8stesting.CreateAction).GetObject().(*coordinationv1.Lease).DeepCopy()
+		lease.ResourceVersion = "1"
+
+		return true, lease, client.Tracker().Create(leases, lease, lease.Namespace)
+	})
+
+	client.PrependReactor("update", "leases", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		mu.Lock()
+		defer mu.Unlock()
+
+		lease := action.(k8stesting.UpdateAction).GetObject().(*coordinationv1.Lease).DeepCopy()
+
+		stored, err := client.Tracker().Get(leases, lease.Namespace, lease.Name)
+		if err != nil {
+			return true, nil, err
+		}
+
+		current := stored.(*coordinationv1.Lease).ResourceVersion
+		if lease.ResourceVersion != "" && lease.ResourceVersion != current {
+			return true, nil, apierrors.NewConflict(leases.GroupResource(), lease.Name, errors.New("the object has been modified; please apply your changes to the latest version and try again"))
+		}
+
+		version, _ := strconv.Atoi(current)
+		lease.ResourceVersion = strconv.Itoa(version + 1)
+
+		return true, lease, client.Tracker().Update(leases, lease, lease.Namespace)
+	})
 }
 
 // upgradeTest is nodeapi on a control plane node of a test cluster, with the log it writes.

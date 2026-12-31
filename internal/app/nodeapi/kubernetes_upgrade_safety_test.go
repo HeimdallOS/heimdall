@@ -13,12 +13,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8stesting "k8s.io/client-go/testing"
+	"k8s.io/client-go/util/retry"
 
 	k8sup "github.com/siderolabs/talos/pkg/cluster/kubernetes"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
@@ -33,15 +35,21 @@ func TestKubernetesUpgradeCancelRequestWithoutAUserStopsTheRun(t *testing.T) {
 	createUpgrade(t, ut.s, "nameless", `"toVersion":"1.38.1"`)
 	waitForPhase(t, ut.s, "nameless", PhaseRunning)
 
-	// anyone who may update Leases in kube-system can write the cancel request without a user
+	// anyone who may update Leases in kube-system can write the cancel request without a user;
+	// a renewal may write the Lease in between, as on a real cluster
 	leases := ut.cluster.CoordinationV1().Leases(ServiceNamespace)
 
-	lease, err := leases.Get(t.Context(), kubernetesUpgradeLease, metav1.GetOptions{})
-	require.NoError(t, err)
+	require.NoError(t, retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		lease, err := leases.Get(t.Context(), kubernetesUpgradeLease, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
 
-	lease.Annotations = map[string]string{annotationCancel: "nameless"}
-	_, err = leases.Update(t.Context(), lease, metav1.UpdateOptions{})
-	require.NoError(t, err)
+		lease.Annotations = map[string]string{annotationCancel: "nameless"}
+		_, err = leases.Update(t.Context(), lease, metav1.UpdateOptions{})
+
+		return err
+	}))
 
 	status := waitForPhase(t, ut.s, "nameless", PhaseFailed)
 	assert.Contains(t, status["message"], "was canceled by "+unknownUser)
@@ -90,8 +98,14 @@ func TestKubernetesUpgradeMarkInterruptedLeavesAFinishedRecord(t *testing.T) {
 	finished := endedRecord("done", PhaseSucceeded)
 	require.NoError(t, createRecord(ctx, cluster, k, &finished))
 
+	before, err := cluster.CoreV1().ConfigMaps(ServiceNamespace).Get(ctx, recordName("done"), metav1.GetOptions{})
+	require.NoError(t, err)
+
 	require.NoError(t, markInterrupted(ctx, cluster, "done", expired, time.Now()))
-	assert.Equal(t, PhaseSucceeded, leaseRecordPhase(t, cluster, "done"))
+
+	after, err := cluster.CoreV1().ConfigMaps(ServiceNamespace).Get(ctx, recordName("done"), metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, before.Data, after.Data, "the record of a finished upgrade was written")
 }
 
 func TestKubernetesUpgradeMarkInterruptedYieldsToALateResult(t *testing.T) {
@@ -397,4 +411,40 @@ func TestKubernetesUpgradeStartedWhileNodeAPIStopsIsWaitedFor(t *testing.T) {
 	assert.False(t, stoppedBeforeTheRun.Load(), "nodeapi stopped before the upgrade it accepted had run")
 	assert.Equal(t, PhaseFailed, leaseRecordPhase(t, ut.cluster, "late"))
 	assert.Empty(t, leaseHolder(t, ut.cluster), "the lock was not released when nodeapi stopped")
+}
+
+func TestKubernetesUpgradeCancelRequestSurvivesARenewal(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	cluster := upgradeTestCluster()
+	leases := coordinationv1.SchemeGroupVersion.WithResource("leases")
+
+	_, err := cluster.CoordinationV1().Leases(ServiceNamespace).Create(ctx, newLease("busy", time.Now(), defaultLeaseTiming), metav1.CreateOptions{})
+	require.NoError(t, err)
+
+	var renewed atomic.Bool
+
+	// the run renews the Lease between the read and the write of the cancel request
+	cluster.PrependReactor("update", "leases", func(k8stesting.Action) (bool, runtime.Object, error) {
+		if renewed.Swap(true) {
+			return false, nil, nil
+		}
+
+		stored, err := cluster.Tracker().Get(leases, ServiceNamespace, kubernetesUpgradeLease)
+		require.NoError(t, err)
+
+		renewal := stored.(*coordinationv1.Lease).DeepCopy()
+		renewal.ResourceVersion = "renewed"
+		require.NoError(t, cluster.Tracker().Update(leases, renewal, ServiceNamespace))
+
+		return false, nil, nil
+	})
+
+	require.NoError(t, requestCancel(ctx, cluster, "busy", "admin"))
+
+	lease, err := cluster.CoordinationV1().Leases(ServiceNamespace).Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, "busy", lease.Annotations[annotationCancel])
+	assert.Equal(t, "admin", lease.Annotations[annotationCanceledBy])
 }

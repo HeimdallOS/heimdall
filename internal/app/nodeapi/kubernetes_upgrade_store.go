@@ -19,6 +19,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/util/retry"
 )
 
 // A Kubernetes upgrade keeps its state in kube-system, so that every control plane node can
@@ -355,28 +356,37 @@ func renewLease(ctx context.Context, kube kubernetes.Interface, name string, now
 func requestCancel(ctx context.Context, kube kubernetes.Interface, name, user string) error {
 	leases := kube.CoordinationV1().Leases(ServiceNamespace)
 
-	lease, err := leases.Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		return errNotRunning
-	}
+	// a renewal may write the Lease between the read and the write here, so a conflict is read
+	// again rather than returned
+	err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		lease, err := leases.Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
+		if apierrors.IsNotFound(err) {
+			return errNotRunning
+		}
 
+		if err != nil {
+			return fmt.Errorf("reading the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
+		}
+
+		if lease.Spec.HolderIdentity == nil || *lease.Spec.HolderIdentity != name {
+			return errNotRunning
+		}
+
+		if lease.Annotations == nil {
+			lease.Annotations = map[string]string{}
+		}
+
+		lease.Annotations[annotationCancel] = name
+		lease.Annotations[annotationCanceledBy] = user
+
+		if _, err = leases.Update(ctx, lease, metav1.UpdateOptions{FieldManager: fieldManager}); err != nil {
+			return fmt.Errorf("writing the cancel request into the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
+		}
+
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("reading the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
-	}
-
-	if lease.Spec.HolderIdentity == nil || *lease.Spec.HolderIdentity != name {
-		return errNotRunning
-	}
-
-	if lease.Annotations == nil {
-		lease.Annotations = map[string]string{}
-	}
-
-	lease.Annotations[annotationCancel] = name
-	lease.Annotations[annotationCanceledBy] = user
-
-	if _, err = leases.Update(ctx, lease, metav1.UpdateOptions{FieldManager: fieldManager}); err != nil {
-		return fmt.Errorf("writing the cancel request into the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
+		return fmt.Errorf("asking Kubernetes upgrade %s to stop: %w", name, err)
 	}
 
 	return nil
