@@ -16,6 +16,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/siderolabs/crypto/x509"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
@@ -124,8 +125,53 @@ func (c *credentials) kubernetesRoot(ctx context.Context) (*secrets.KubernetesRo
 	if spec.IssuingCA == nil || len(spec.IssuingCA.Key) == 0 {
 		return nil, errors.New("this node holds no key of the cluster CA, so it does not serve the cluster API")
 	}
+	if len(spec.IssuingCA.Crt) == 0 {
+		return nil, errors.New("the cluster CA certificate is empty; the cluster may not be fully bootstrapped yet")
+	}
 
 	return spec, nil
+}
+
+// aggregatorCAs returns the CA pool used to verify the front-proxy client certificate.
+//
+// It first tries AcceptedAggregatorCAs and AggregatorCA from KubernetesRootSpec. When those
+// are empty (older Talos providers do not populate them), it falls back to reading
+// "requestheader-client-ca-file" from the kube-system/extension-apiserver-authentication
+// ConfigMap, which kube-apiserver always writes and keeps up to date.
+func (c *credentials) aggregatorCAs(ctx context.Context, root *secrets.KubernetesRootSpec) (*stdx509.CertPool, error) {
+	var certs []*x509.PEMEncodedCertificate
+
+	certs = append(certs, root.AcceptedAggregatorCAs...)
+	if root.AggregatorCA != nil && len(root.AggregatorCA.Crt) > 0 {
+		certs = append(certs, &x509.PEMEncodedCertificate{Crt: root.AggregatorCA.Crt})
+	}
+
+	if len(certs) > 0 {
+		return poolOf(certs), nil
+	}
+
+	// Fallback: read from the ConfigMap kube-apiserver writes on every control plane node.
+	kube, err := c.kube(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("AggregatorCA is not set and the Kubernetes client is not available: %w", err)
+	}
+
+	cm, err := kube.CoreV1().ConfigMaps("kube-system").Get(ctx, "extension-apiserver-authentication", metav1.GetOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("AggregatorCA is not set and reading extension-apiserver-authentication failed: %w", err)
+	}
+
+	pem, ok := cm.Data["requestheader-client-ca-file"]
+	if !ok || pem == "" {
+		return nil, errors.New("AggregatorCA is not set and requestheader-client-ca-file is missing from extension-apiserver-authentication")
+	}
+
+	pool := stdx509.NewCertPool()
+	if !pool.AppendCertsFromPEM([]byte(pem)) {
+		return nil, errors.New("requestheader-client-ca-file from extension-apiserver-authentication contains no valid certificates")
+	}
+
+	return pool, nil
 }
 
 // aggregatedTLS is the TLS configuration for kube-apiserver: a certificate of the cluster CA for
@@ -142,16 +188,16 @@ func (c *credentials) aggregatedTLS(ctx context.Context) (*tls.Config, error) {
 		return nil, err
 	}
 
-	clientCAs := root.AcceptedAggregatorCAs
-	if root.AggregatorCA != nil {
-		clientCAs = append(clientCAs, &x509.PEMEncodedCertificate{Crt: root.AggregatorCA.Crt})
+	clientCAs, err := c.aggregatorCAs(ctx, root)
+	if err != nil {
+		return nil, err
 	}
 
 	return &tls.Config{
 		MinVersion:   tls.VersionTLS12,
 		Certificates: []tls.Certificate{*cert},
 		ClientAuth:   tls.VerifyClientCertIfGiven,
-		ClientCAs:    poolOf(clientCAs),
+		ClientCAs:    clientCAs,
 		NextProtos:   []string{"h2", "http/1.1"},
 	}, nil
 }
@@ -238,13 +284,19 @@ func (c *credentials) adminKubeconfig(ctx context.Context) (string, error) {
 }
 
 // caBundle is the cluster CA certificates kube-apiserver checks the serving certificate with.
+// It returns nil if the issuing CA certificate is not yet available; callers must treat nil as
+// "not ready" and must not apply an empty caBundle to the APIService (Kubernetes rejects it).
 func caBundle(root *secrets.KubernetesRootSpec) []byte {
+	if root.IssuingCA == nil || len(root.IssuingCA.Crt) == 0 {
+		return nil
+	}
+
 	var bundle []byte
 
 	bundle = append(bundle, root.IssuingCA.Crt...)
 
 	for _, ca := range root.AcceptedCAs {
-		if ca != nil && !bytes.Contains(bundle, ca.Crt) {
+		if ca != nil && len(ca.Crt) > 0 && !bytes.Contains(bundle, ca.Crt) {
 			bundle = append(bundle, ca.Crt...)
 		}
 	}
