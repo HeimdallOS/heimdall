@@ -17,6 +17,9 @@ import (
 // ManifestType is type of Manifest resource.
 const ManifestType = resource.Type("Manifests.kubernetes.talos.dev")
 
+// DefaultManifestsOwner is the controller which owns the default manifests, such as CoreDNS.
+const DefaultManifestsOwner = "k8s.ManifestController"
+
 // Manifest resource holds definition of kubelet static pod.
 type Manifest = typed.Resource[ManifestSpec, ManifestExtension]
 

@@ -145,9 +145,9 @@ func Upgrade(ctx context.Context, cluster UpgradeProvider, options UpgradeOption
 	manifestsCtx := client.WithNode(ctx, options.controlPlaneNodes[0])
 
 	// PerformManifestsSync checks this again, but it is better to stop before anything is upgraded.
-	if useSSA && !options.NoPrune {
-		if err = checkManifestsDownloaded(manifestsCtx, talosClient.State()); err != nil {
-			return fmt.Errorf("node %q: %w", options.controlPlaneNodes[0], err)
+	if !options.DryRun {
+		if err = checkPrune(manifestsCtx, talosClient.State(), useSSA, options); err != nil {
+			return err
 		}
 	}
 
@@ -518,7 +518,7 @@ func PerformManifestsSync(
 	useSSA bool,
 	options UpgradeOptions,
 ) error {
-	objects, err := getManifests(ctx, cluster, useSSA && !options.NoPrune)
+	objects, err := getManifests(ctx, cluster, useSSA, options)
 	if err != nil {
 		return err
 	}
@@ -531,7 +531,7 @@ func PerformManifestsSync(
 	return syncManifests(ctx, objects, cluster, options)
 }
 
-func getManifests(ctx context.Context, cluster UpgradeProvider, prune bool) ([]*unstructured.Unstructured, error) {
+func getManifests(ctx context.Context, cluster UpgradeProvider, useSSA bool, options UpgradeOptions) ([]*unstructured.Unstructured, error) {
 	talosclient, err := cluster.Client()
 	if err != nil {
 		return nil, err
@@ -539,10 +539,8 @@ func getManifests(ctx context.Context, cluster UpgradeProvider, prune bool) ([]*
 
 	defer cluster.Close() //nolint:errcheck
 
-	if prune {
-		if err = checkManifestsDownloaded(ctx, talosclient.State()); err != nil {
-			return nil, err
-		}
+	if err = checkPrune(ctx, talosclient.State(), useSSA, options); err != nil {
+		return nil, err
 	}
 
 	return manifests.GetBootstrapManifests(ctx, talosclient.State(), nil)
