@@ -13492,7 +13492,7 @@ categories:
         - --talosconfig
     - id: talosctl.reboot
       name: talosctl reboot
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: Reboot a node
       flags:
         - --cluster
@@ -13698,7 +13698,7 @@ categories:
         - --talosconfig
     - id: talosctl.upgrade
       name: talosctl upgrade
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: Upgrade Talos on the target node(s)
       flags:
         - --cluster
@@ -17856,73 +17856,73 @@ categories:
       type: string
     - id: talosctl.reboot.--cluster
       name: talosctl reboot --cluster
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.reboot.--context
       name: talosctl reboot --context
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: context to be used in command
       type: string
     - id: talosctl.reboot.--debug
       name: talosctl reboot --debug
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: debug operation from kernel logs. --wait is set to true when this flag
         is set
       type: bool
     - id: talosctl.reboot.--drain
       name: talosctl reboot --drain
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: drain the Kubernetes node before rebooting (cordon + evict pods)
       type: bool
     - id: talosctl.reboot.--drain-timeout
       name: talosctl reboot --drain-timeout
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: timeout for draining the Kubernetes node
       type: duration
     - id: talosctl.reboot.--endpoints
       name: talosctl reboot --endpoints
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.reboot.--mode
       name: talosctl reboot --mode
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: 'select the reboot mode during upgrade. Mode "powercycle" bypasses kexec.
         Values: [default force powercycle]'
       type: string
     - id: talosctl.reboot.--nodes
       name: talosctl reboot --nodes
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.reboot.--progress
       name: talosctl reboot --progress
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: 'output mode for upgrade progress. Values: [auto plain]'
       type: string
     - id: talosctl.reboot.--siderov1-keys-dir
       name: talosctl reboot --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.reboot.--talosconfig
       name: talosctl reboot --talosconfig
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.reboot.--timeout
       name: talosctl reboot --timeout
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: time to wait for the operation is complete if --debug or --wait is set
       type: duration
     - id: talosctl.reboot.--wait
       name: talosctl reboot --wait
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:47
       doc: wait for the operation to complete, tracking its progress. always set to
         true when --debug is set
       type: bool
@@ -18732,143 +18732,143 @@ categories:
       type: bool
     - id: talosctl.upgrade.--cluster
       name: talosctl upgrade --cluster
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.upgrade.--context
       name: talosctl upgrade --context
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: context to be used in command
       type: string
     - id: talosctl.upgrade.--debug
       name: talosctl upgrade --debug
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: debug operation from kernel logs. --wait is set to true when this flag
         is set
       type: bool
     - id: talosctl.upgrade.--drain
       name: talosctl upgrade --drain
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: drain the Kubernetes node before rebooting (cordon + evict pods)
       type: bool
     - id: talosctl.upgrade.--drain-timeout
       name: talosctl upgrade --drain-timeout
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: timeout for draining the Kubernetes node
       type: duration
     - id: talosctl.upgrade.--endpoints
       name: talosctl upgrade --endpoints
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.upgrade.--force
       name: talosctl upgrade --force
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: force the upgrade (skip checks on etcd health and members, might lead to
         data loss)
       type: bool
       hidden: true
     - id: talosctl.upgrade.--image
       name: talosctl upgrade --image
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: the container image to use for performing the install
       type: string
     - id: talosctl.upgrade.--image-factory-host
       name: talosctl upgrade --image-factory-host
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: Image Factory host to use for the installer image, e.g. factory.talos.dev
         (defaults to the node's factory)
       type: string
     - id: talosctl.upgrade.--k8s-endpoint
       name: talosctl upgrade --k8s-endpoint
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: use endpoint instead of kubeconfig default when draining the Kubernetes
         node
       type: string
     - id: talosctl.upgrade.--legacy
       name: talosctl upgrade --legacy
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: force use of legacy upgrade method
       type: bool
     - id: talosctl.upgrade.--namespace
       name: talosctl upgrade --namespace
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: 'namespace to use: "system" (etcd and kubelet images), "cri" for all Kubernetes
         workloads, "inmem" for in-memory containerd instance (the only one supported
         when SELinux is in enforcing mode)'
       type: string
     - id: talosctl.upgrade.--no-reboot
       name: talosctl upgrade --no-reboot
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: do not reboot the node after upgrade (skip reboot and drain)
       type: bool
     - id: talosctl.upgrade.--nodes
       name: talosctl upgrade --nodes
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.upgrade.--preserve
       name: talosctl upgrade --preserve
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: preserve data
       type: bool
       hidden: true
     - id: talosctl.upgrade.--progress
       name: talosctl upgrade --progress
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: 'output mode for upgrade progress. Values: [auto plain]'
       type: string
     - id: talosctl.upgrade.--reboot-mode
       name: talosctl upgrade --reboot-mode
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: 'select the reboot mode during upgrade. Mode "powercycle" bypasses kexec.
         Values: [default force powercycle]'
       type: string
     - id: talosctl.upgrade.--schematic-id
       name: talosctl upgrade --schematic-id
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: Image Factory schematic ID to use for the installer image (defaults to
         the node's current schematic)
       type: string
     - id: talosctl.upgrade.--secure-boot
       name: talosctl upgrade --secure-boot
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: use the SecureBoot installer image (defaults to the node's current SecureBoot
         state)
       type: bool
     - id: talosctl.upgrade.--siderov1-keys-dir
       name: talosctl upgrade --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.upgrade.--stage
       name: talosctl upgrade --stage
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: stage the upgrade to perform it after a reboot
       type: bool
       hidden: true
     - id: talosctl.upgrade.--talos-version
       name: talosctl upgrade --talos-version
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: Talos version to upgrade to (defaults to talosctl version)
       type: string
     - id: talosctl.upgrade.--talosconfig
       name: talosctl upgrade --talosconfig
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.upgrade.--timeout
       name: talosctl upgrade --timeout
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: time to wait for the operation is complete if --debug or --wait is set
       type: duration
     - id: talosctl.upgrade.--wait
       name: talosctl upgrade --wait
-      source: cmd/talosctl/cmd/talos/upgrade.go:103
+      source: cmd/talosctl/cmd/talos/upgrade.go:107
       doc: wait for the operation to complete, tracking its progress. always set to
         true when --debug is set
       type: bool

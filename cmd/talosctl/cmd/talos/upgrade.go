@@ -81,7 +81,11 @@ For nodes running Talos versions before 1.14 supplying an --image flag is necess
 
 For nodes running Talos 1.14 and newer, the upgrade image is automatically detected for each node.
 This means that each node retains its schematic, Image Factory host, platform and secureboot setting as they are set on that node.
-The options can be optionally modified with the cli flags.`
+The options can be optionally modified with the cli flags.
+
+` + rollingRebootDescription + `
+A node gets the new version when its turn comes, so an upgrade that stops halfway
+leaves the remaining nodes on the old version.`
 )
 
 // upgradeCmd represents the processes command.
@@ -133,7 +137,7 @@ var (
 // If the server returns codes.Unimplemented, it falls back to the legacy MachineService.Upgrade.
 //
 //nolint:gocyclo,cyclop
-func upgradeViaLifecycleService(ctx context.Context, clientFactory *global.ClientFactory, flags *pflag.FlagSet) (retErr error) {
+func upgradeViaLifecycleService(ctx context.Context, clientFactory *global.ClientFactory, flags *pflag.FlagSet) error {
 	if upgradeCmdFlags.debug {
 		upgradeCmdFlags.wait = true
 	}
@@ -214,40 +218,35 @@ func upgradeViaLifecycleService(ctx context.Context, clientFactory *global.Clien
 	// (e.g. `repo:tag@digest` is stored as `repo@digest`), so upgrade using the pulled reference.
 	maps.Copy(nodeImageMap, pulledImageMap)
 
-	_, err = upgradeInternal(ctx, clientFactory, containerdInstance, nodeImageMap, rep)
-	if err != nil {
-		return fmt.Errorf("error during upgrade: %w", err)
-	}
-
-	var nodeNames map[string]string
-
-	if upgradeCmdFlags.drain {
-		nodeNames, err = drainNodes(ctx, clientFactory, upgradeCmdFlags.k8sEndpoint, upgradeCmdFlags.drainTimeout, rep)
-		if err != nil {
-			return err
-		}
-	}
-
-	defer func() {
-		if !upgradeCmdFlags.drain {
-			return
-		}
-
-		if len(nodeNames) > 0 {
-			if uncordonErr := uncordonNodes(ctx, clientFactory, upgradeCmdFlags.k8sEndpoint, nodeNames, upgradeCmdFlags.timeout, rep); uncordonErr != nil {
-				retErr = errors.Join(retErr, uncordonErr)
-			}
-		}
-	}()
-
-	if !upgradeCmdFlags.noReboot {
-		err = rebootInternal(ctx, clientFactory, upgradeCmdFlags.wait, upgradeCmdFlags.debug, upgradeCmdFlags.timeout, rep, opts...)
-		if err != nil {
+	install := func(ctx context.Context, clients nodeClients) error {
+		if _, err := upgradeInternal(ctx, clients, containerdInstance, nodeImageMap, rep); err != nil {
 			return fmt.Errorf("error during upgrade: %w", err)
 		}
+
+		return nil
 	}
 
-	return nil
+	reboot := func(ctx context.Context, clients nodeClients) error {
+		return rebootInternal(ctx, clients, upgradeCmdFlags.wait, upgradeCmdFlags.debug, upgradeCmdFlags.timeout, rep, opts...)
+	}
+
+	if upgradeCmdFlags.noReboot || !upgradeCmdFlags.wait {
+		if err = install(ctx, clientFactory); err != nil || upgradeCmdFlags.noReboot {
+			return err
+		}
+
+		return reboot(ctx, clientFactory)
+	}
+
+	return rollingReboot{
+		prepare:      install,
+		reboot:       reboot,
+		drain:        upgradeCmdFlags.drain,
+		drainTimeout: upgradeCmdFlags.drainTimeout,
+		k8sEndpoint:  upgradeCmdFlags.k8sEndpoint,
+		timeout:      upgradeCmdFlags.timeout,
+		rep:          rep,
+	}.run(ctx, clientFactory)
 }
 
 // nodeImageParams are the components the installer image reference is built from.
@@ -419,7 +418,7 @@ func getNodeInstallImageMap(ctx context.Context, nodes []string, clientFactory *
 
 func upgradeInternal(
 	ctx context.Context,
-	clientFactory *global.ClientFactory,
+	clientFactory nodeClients,
 	containerdInstance *common.ContainerdInstance,
 	nodeImageMap map[string]string,
 	rep *reporter.Reporter,

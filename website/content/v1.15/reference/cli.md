@@ -3299,6 +3299,15 @@ talosctl read <path> [flags]
 
 Reboot a node
 
+### Synopsis
+
+Reboot a node, or several nodes.
+
+Control plane nodes reboot one at a time, so that etcd keeps its quorum. Before the
+next one, talosctl waits until etcd on the last one works again. The other nodes
+reboot together after them. If a node does not come back, the remaining nodes are
+left alone. With --wait=false all nodes reboot at once.
+
 ```
 talosctl reboot [flags]
 ```
@@ -3705,6 +3714,13 @@ For nodes running Talos versions before 1.14 supplying an --image flag is necess
 For nodes running Talos 1.14 and newer, the upgrade image is automatically detected for each node.
 This means that each node retains its schematic, Image Factory host, platform and secureboot setting as they are set on that node.
 The options can be optionally modified with the cli flags.
+
+Control plane nodes reboot one at a time, so that etcd keeps its quorum. Before the
+next one, talosctl waits until etcd on the last one works again. The other nodes
+reboot together after them. If a node does not come back, the remaining nodes are
+left alone. With --wait=false all nodes reboot at once.
+A node gets the new version when its turn comes, so an upgrade that stops halfway
+leaves the remaining nodes on the old version.
 
 ```
 talosctl upgrade [flags]
