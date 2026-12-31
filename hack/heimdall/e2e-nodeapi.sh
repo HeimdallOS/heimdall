@@ -6,8 +6,9 @@
 # kubectl: reading node state, reading a service log, the safety rules of
 # resets, Kubernetes RBAC for a restricted service account, the SELinux domain
 # and the memory use of nodeapi, a reboot, the audit log entry the reset
-# requests leave, a Kubernetes upgrade (e2e-nodeapi-kubernetes-upgrade.sh,
-# recorded to /tmp/e2e/kubernetes-upgrade.cast), and, when
+# requests leave, Kubernetes upgrades with kubectl and with the thin talosctl,
+# one of them canceled (e2e-nodeapi-kubernetes-upgrade.sh, recorded to
+# /tmp/e2e/kubernetes-upgrade.cast), and, when
 # NODEAPI_UPGRADE_IMAGE names an installer image, the
 # upgrade of a worker and the control plane node (e2e-nodeapi-upgrade.sh,
 # recorded to NODEAPI_UPGRADE_CAST).
