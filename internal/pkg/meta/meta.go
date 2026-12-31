@@ -35,10 +35,11 @@ import (
 type Meta struct {
 	mu sync.Mutex
 
-	legacy adv.ADV
-	talos  adv.ADV
-	state  state.State
-	opts   Options
+	legacy              adv.ADV
+	legacyDeletePending bool
+	talos               adv.ADV
+	state               state.State
+	opts                Options
 }
 
 // Options configures the META.
@@ -264,37 +265,41 @@ func (meta *Meta) Flush() error {
 		return err
 	}
 
-	serialized, err := meta.talos.Bytes()
+	primary, err := meta.talos.Bytes()
 	if err != nil {
 		return err
 	}
 
-	n, err := f.WriteAt(serialized, 0)
+	legacy, err := meta.legacy.Bytes()
 	if err != nil {
 		return err
 	}
 
-	if n != len(serialized) {
-		return fmt.Errorf("expected to write %d bytes, wrote %d", len(serialized), n)
-	}
-
-	serialized, err = meta.legacy.Bytes()
+	// Readers fall back to the legacy region when the primary tag is
+	// absent. Make legacy deletions durable before exposing that fallback.
+	offset, err := f.Seek(-int64(len(legacy)), io.SeekEnd)
 	if err != nil {
 		return err
 	}
 
-	offset, err := f.Seek(-int64(len(serialized)), io.SeekEnd)
-	if err != nil {
+	if offset < int64(len(primary)) {
+		return fmt.Errorf("META regions overlap on %s", path)
+	}
+
+	if _, err = f.WriteAt(legacy, offset); err != nil {
 		return err
 	}
 
-	n, err = f.WriteAt(serialized, offset)
-	if err != nil {
-		return err
+	if meta.legacyDeletePending {
+		if err = f.Sync(); err != nil {
+			return err
+		}
+
+		meta.legacyDeletePending = false
 	}
 
-	if n != len(serialized) {
-		return fmt.Errorf("expected to write %d bytes, wrote %d", len(serialized), n)
+	if _, err = f.WriteAt(primary, 0); err != nil {
+		return err
 	}
 
 	meta.opts.printer("META: saved %d keys", len(meta.talos.ListTags()))
@@ -368,8 +373,9 @@ func (meta *Meta) DeleteTag(ctx context.Context, t uint8) (bool, error) {
 	defer meta.mu.Unlock()
 
 	ok := meta.talos.DeleteTag(t)
-	if !ok {
-		ok = meta.legacy.DeleteTag(t)
+	if meta.legacy.DeleteTag(t) {
+		meta.legacyDeletePending = true
+		ok = true
 	}
 
 	if meta.state == nil {
