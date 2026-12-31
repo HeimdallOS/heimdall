@@ -144,7 +144,7 @@ func (ctrl *ExtraManifestController) Run(ctx context.Context, r controller.Runti
 }
 
 func (ctrl *ExtraManifestController) process(ctx context.Context, r controller.Runtime, logger *zap.Logger, manifest k8s.ExtraManifest) (id resource.ID, err error) {
-	id = fmt.Sprintf("%s-%s", manifest.Priority, manifest.Name)
+	id = manifest.ManifestID()
 
 	// inline manifests don't require download
 	if manifest.InlineManifest != "" {

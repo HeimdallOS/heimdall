@@ -11175,7 +11175,7 @@ categories:
         - extensions
     - id: resource.ExtraManifestsConfigs.kubernetes.talos.dev
       name: ExtraManifestsConfigs.kubernetes.talos.dev
-      source: pkg/machinery/resources/k8s/extramanifests_config.go:25
+      source: pkg/machinery/resources/k8s/extramanifests_config.go:27
       doc: ExtraManifestsConfig represents configuration for extra bootstrap manifests.
       goType: k8s.ExtraManifestsConfig
       namespace: controlplane

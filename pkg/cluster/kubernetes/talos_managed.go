@@ -141,6 +141,16 @@ func Upgrade(ctx context.Context, cluster UpgradeProvider, options UpgradeOption
 		return err
 	}
 
+	useSSA := minTalosVersion.SupportsSSAManifestSync()
+	manifestsCtx := client.WithNode(ctx, options.controlPlaneNodes[0])
+
+	// PerformManifestsSync checks this again, but it is better to stop before anything is upgraded.
+	if useSSA && !options.NoPrune {
+		if err = checkManifestsDownloaded(manifestsCtx, talosClient.State()); err != nil {
+			return fmt.Errorf("node %q: %w", options.controlPlaneNodes[0], err)
+		}
+	}
+
 	if options.PrePullImages {
 		if err = prePullImages(ctx, talosClient, options); err != nil {
 			return fmt.Errorf("failed pre-pulling images: %w", err)
@@ -163,9 +173,7 @@ func Upgrade(ctx context.Context, cluster UpgradeProvider, options UpgradeOption
 		}
 	}
 
-	useSSA := minTalosVersion.SupportsSSAManifestSync()
-
-	return PerformManifestsSync(client.WithNode(ctx, options.controlPlaneNodes[0]), cluster, useSSA, options)
+	return PerformManifestsSync(manifestsCtx, cluster, useSSA, options)
 }
 
 func prePullImages(ctx context.Context, talosClient *client.Client, options UpgradeOptions) error {
@@ -510,7 +518,7 @@ func PerformManifestsSync(
 	useSSA bool,
 	options UpgradeOptions,
 ) error {
-	objects, err := getManifests(ctx, cluster)
+	objects, err := getManifests(ctx, cluster, useSSA && !options.NoPrune)
 	if err != nil {
 		return err
 	}
@@ -523,13 +531,19 @@ func PerformManifestsSync(
 	return syncManifests(ctx, objects, cluster, options)
 }
 
-func getManifests(ctx context.Context, cluster UpgradeProvider) ([]*unstructured.Unstructured, error) {
+func getManifests(ctx context.Context, cluster UpgradeProvider, prune bool) ([]*unstructured.Unstructured, error) {
 	talosclient, err := cluster.Client()
 	if err != nil {
 		return nil, err
 	}
 
 	defer cluster.Close() //nolint:errcheck
+
+	if prune {
+		if err = checkManifestsDownloaded(ctx, talosclient.State()); err != nil {
+			return nil, err
+		}
+	}
 
 	return manifests.GetBootstrapManifests(ctx, talosclient.State(), nil)
 }
