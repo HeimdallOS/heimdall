@@ -189,9 +189,15 @@ func acquireLease(ctx context.Context, kube kubernetes.Interface, observer *leas
 		return errUpgradeRunning(k, name, state.holder)
 	}
 
+	if state.lease == nil {
+		if restoreErr := restoreDeletedLease(ctx, kube, observer, now, timing); restoreErr != nil {
+			return restoreErr
+		}
+	}
+
 	if settle != nil {
-		if err = settle(ctx, kube, state); err != nil {
-			return err
+		if settleErr := settle(ctx, kube, state); settleErr != nil {
+			return settleErr
 		}
 	}
 
@@ -217,6 +223,59 @@ func acquireLease(ctx context.Context, kube kubernetes.Interface, observer *leas
 	}
 
 	return nil
+}
+
+// restoreDeletedLease handles a Lease that is missing while an upgrade is in progress: someone
+// deleted it, and the run of that upgrade may still change the cluster until it notices at its
+// next renewal. Starting another upgrade at once could run two at a time, so the Lease is created
+// again for the upgrade in progress and the request is refused. A run that still goes on keeps
+// renewing the Lease; a run that ended leaves it to expire, and then the next request takes it.
+func restoreDeletedLease(ctx context.Context, kube kubernetes.Interface, observer *leaseObserver, now time.Time, timing leaseTiming) error {
+	holder, err := latestInProgress(ctx, kube)
+	if err != nil {
+		return errUnavailable("reading the Kubernetes upgrade records in namespace %s, to see whether one is in progress, failed: %s", ServiceNamespace, err)
+	}
+
+	if holder == "" {
+		return nil
+	}
+
+	created, err := kube.CoordinationV1().Leases(ServiceNamespace).Create(ctx, newLease(holder, now, timing), metav1.CreateOptions{FieldManager: fieldManager})
+
+	switch {
+	case err == nil:
+		// this node saw the Lease from the moment it created it, so it counts the wait from now
+		observer.active(created, now)
+	case !apierrors.IsAlreadyExists(err):
+		return errUnavailable("the Lease %s/%s was deleted while Kubernetes upgrade %s was in progress, and creating it again failed: %s; send the request again",
+			ServiceNamespace, kubernetesUpgradeLease, holder, err)
+	}
+
+	return answered{errUnavailable("the lock was deleted: the Lease %s/%s was missing while Kubernetes upgrade %s was in progress, so it was created again for %s, "+
+		"which keeps it if its run still goes on; wait %s and send the request again", ServiceNamespace, kubernetesUpgradeLease, holder, holder, timing.duration)}
+}
+
+// latestInProgress returns the name of the upgrade in progress that started last, or an empty
+// string when none is in progress.
+func latestInProgress(ctx context.Context, kube kubernetes.Interface) (string, error) {
+	records, err := listRecords(ctx, kube, zap.NewNop())
+	if err != nil {
+		return "", err
+	}
+
+	var latest *record
+
+	for _, r := range records {
+		if inProgress(r.upgrade.Status.Phase) && (latest == nil || startOf(r).After(startOf(latest))) {
+			latest = r
+		}
+	}
+
+	if latest == nil {
+		return "", nil
+	}
+
+	return latest.upgrade.Name, nil
 }
 
 func newLease(name string, now time.Time, timing leaseTiming) *coordinationv1.Lease {
@@ -248,8 +307,14 @@ func holdLease(lease *coordinationv1.Lease, name string, now time.Time, timing l
 	}
 }
 
+// unknownUser names the user of a cancel request that carries no name, such as one written into
+// the Lease by hand.
+const unknownUser = "an unknown user"
+
 // renewLease renews the Lease of the upgrade name. It returns the user who asked to cancel the
 // upgrade, if one did, and errLeaseLost when the Lease was deleted or another upgrade holds it.
+// Only when it returns neither did it renew the Lease: a cancel request leaves the Lease as it
+// is, so that it expires if the run does not stop.
 func renewLease(ctx context.Context, kube kubernetes.Interface, name string, now time.Time) (canceledBy string, err error) {
 	leases := kube.CoordinationV1().Leases(ServiceNamespace)
 
@@ -268,7 +333,11 @@ func renewLease(ctx context.Context, kube kubernetes.Interface, name string, now
 	case *lease.Spec.HolderIdentity != name:
 		return "", fmt.Errorf("%w: Kubernetes upgrade %s holds it now", errLeaseLost, *lease.Spec.HolderIdentity)
 	case lease.Annotations[annotationCancel] == name:
-		return lease.Annotations[annotationCanceledBy], nil
+		if user := lease.Annotations[annotationCanceledBy]; user != "" {
+			return user, nil
+		}
+
+		return unknownUser, nil
 	}
 
 	at := metav1.NewMicroTime(now)
@@ -658,33 +727,58 @@ func reconcileInterrupted(r *record, lease leaseState) {
 	status.Message = interruptedMessage(node)
 }
 
+// markInterruptedAttempts bounds how often markInterrupted reads a record again after another
+// write changed it in between.
+const markInterruptedAttempts = 3
+
 // markInterrupted writes the result into the record of an upgrade whose run ended without
 // writing it, as reconcileInterrupted reports it from lease. Readers compare a record with the
-// Lease, so the record reads the same when this write fails.
+// Lease, so the record reads the same when this write fails. A record that already holds a
+// result is left as it is: the run may write its result late, and that result is the true one.
 func markInterrupted(ctx context.Context, kube kubernetes.Interface, name string, lease leaseState, now time.Time) error {
-	cm, err := kube.CoreV1().ConfigMaps(ServiceNamespace).Get(ctx, recordName(name), metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		return nil
-	}
-
-	if err != nil {
-		return fmt.Errorf("reading ConfigMap %s/%s: %w", ServiceNamespace, recordName(name), err)
-	}
-
-	r, err := recordOf(cm)
-	if err != nil {
-		return err
-	}
-
-	if !inProgress(r.upgrade.Status.Phase) {
-		return nil
-	}
-
+	configMaps := kube.CoreV1().ConfigMaps(ServiceNamespace)
 	lease.active = false
-	reconcileInterrupted(r, lease)
 
-	finished := metav1.NewTime(now.UTC().Truncate(time.Second))
-	r.upgrade.Status.FinishTime = &finished
+	for attempt := 1; ; attempt++ {
+		cm, err := configMaps.Get(ctx, recordName(name), metav1.GetOptions{})
+		if apierrors.IsNotFound(err) {
+			return nil
+		}
 
-	return updateRecord(ctx, kube, r)
+		if err != nil {
+			return fmt.Errorf("reading ConfigMap %s/%s: %w", ServiceNamespace, recordName(name), err)
+		}
+
+		r, err := recordOf(cm)
+		if err != nil {
+			return err
+		}
+
+		if !inProgress(r.upgrade.Status.Phase) {
+			return nil
+		}
+
+		reconcileInterrupted(r, lease)
+
+		finished := metav1.NewTime(now.UTC().Truncate(time.Second))
+		r.upgrade.Status.FinishTime = &finished
+
+		updated, err := r.configMap()
+		if err != nil {
+			return err
+		}
+
+		// the resource version of the record read above makes the write fail if the run wrote in
+		// between, and the record is then read and judged again
+		_, err = configMaps.Update(ctx, updated, metav1.UpdateOptions{FieldManager: fieldManager})
+		if apierrors.IsConflict(err) && attempt < markInterruptedAttempts {
+			continue
+		}
+
+		if err != nil {
+			return fmt.Errorf("writing ConfigMap %s/%s: %w", ServiceNamespace, recordName(name), err)
+		}
+
+		return nil
+	}
 }

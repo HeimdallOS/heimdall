@@ -109,11 +109,19 @@ func (b *bookkeeper) client(ctx context.Context, i int) (kubernetes.Interface, e
 	return kube, nil
 }
 
+// answered is an error that an API server gave as its answer, such as a refusal that the
+// bookkeeping decided on what it read, rather than a request that did not reach the server.
+// Another API server of the same cluster gives the same answer, so it is not asked.
+type answered struct{ error }
+
+func (a answered) Unwrap() error { return a.error }
+
 // answersElsewhere reports whether another API server might answer where this one failed: the
 // request did not reach it, or it was unavailable or overloaded. errUnavailable wraps a failed
 // read in the same status, so such reads are tried again too.
 func answersElsewhere(err error) bool {
-	if errors.Is(err, errLeaseLost) || errors.Is(err, errNotRunning) {
+	var answer answered
+	if errors.Is(err, errLeaseLost) || errors.Is(err, errNotRunning) || errors.As(err, &answer) {
 		return false
 	}
 

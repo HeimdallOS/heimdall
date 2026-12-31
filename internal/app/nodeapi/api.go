@@ -271,6 +271,9 @@ type KubernetesUpgradeSpec struct {
 	Endpoint string `json:"endpoint,omitempty"`
 	// Timeout bounds the whole upgrade once it is accepted; 1h when not set, at most 6h.
 	Timeout *metav1.Duration `json:"timeout,omitempty"`
+	// AllowDowngrade lets toVersion be lower than the version the cluster runs, such as a
+	// release candidate of the release the cluster runs.
+	AllowDowngrade bool `json:"allowDowngrade,omitempty"`
 
 	// The image repositories, without a tag: the tag v<toVersion> is added. Empty means the
 	// images talosctl uses.
@@ -307,9 +310,12 @@ type KubernetesUpgradeStatus struct {
 	FromVersion string `json:"fromVersion,omitempty"`
 	ToVersion   string `json:"toVersion,omitempty"`
 	// CurrentStep is the last line the upgrade logged.
-	CurrentStep string       `json:"currentStep,omitempty"`
-	StartTime   *metav1.Time `json:"startTime,omitempty"`
-	FinishTime  *metav1.Time `json:"finishTime,omitempty"`
+	CurrentStep string `json:"currentStep,omitempty"`
+	// LogLines counts every line the upgrade logged, including the oldest lines its record no
+	// longer keeps; the log subresource returns the lines after a count with sinceLine.
+	LogLines   int          `json:"logLines,omitempty"`
+	StartTime  *metav1.Time `json:"startTime,omitempty"`
+	FinishTime *metav1.Time `json:"finishTime,omitempty"`
 
 	ControlPlaneNodes []string                 `json:"controlPlaneNodes,omitempty"`
 	WorkerNodes       []string                 `json:"workerNodes,omitempty"`

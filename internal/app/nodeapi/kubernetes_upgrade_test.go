@@ -647,8 +647,8 @@ func TestKubernetesUpgradeReaderSeesTheResultOfARunThatEndsWhileItReads(t *testi
 		Spec:       KubernetesUpgradeSpec{ToVersion: "1.38.1"},
 		Status:     KubernetesUpgradeStatus{Phase: PhaseRunning, FromVersion: "1.38.0", ToVersion: "1.38.1"},
 	}}
-	require.NoError(t, createRecord(ctx, cluster, k, &running))
 	require.NoError(t, acquireLease(ctx, cluster, s.leases, k, "ending", time.Now(), defaultLeaseTiming, nil))
+	require.NoError(t, createRecord(ctx, cluster, k, &running))
 
 	// the run ends between the two reads of the reader, in the order a run ends: it writes its
 	// result into the record, then releases the Lease

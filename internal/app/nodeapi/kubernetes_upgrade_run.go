@@ -73,6 +73,10 @@ type kubernetesUpgradeRun struct {
 
 	// acquired is when the run took the Lease.
 	acquired time.Time
+	// fenced runs stop when their Lease could expire before they notice. A run on the only
+	// control plane node is not fenced: no other node could take the Lease, and the renewals
+	// fail for as long as the upgrade restarts kube-apiserver on this node.
+	fenced bool
 
 	mu     sync.Mutex
 	record record
@@ -92,6 +96,7 @@ func (r *kubernetesUpgradeRun) Write(p []byte) (int, error) {
 
 	r.mu.Lock()
 	r.record.log = appendLog(r.record.log, lines...)
+	r.record.upgrade.Status.LogLines += len(lines)
 	r.record.upgrade.Status.CurrentStep = strings.TrimSpace(lines[len(lines)-1])
 	r.dirty = true
 	r.mu.Unlock()
@@ -195,10 +200,8 @@ func (r *kubernetesUpgradeRun) keepLease(ctx context.Context) {
 	ticker := time.NewTicker(r.timing.renewInterval)
 	defer ticker.Stop()
 
-	fenceAfter := r.timing.duration - r.timing.margin
-	fence := time.NewTimer(time.Until(r.acquired.Add(fenceAfter)))
-
-	defer fence.Stop()
+	fence := newLeaseFence(r.fenced, r.acquired, r.timing.duration-r.timing.margin)
+	defer fence.stop()
 
 	var lastErr error
 
@@ -206,8 +209,8 @@ func (r *kubernetesUpgradeRun) keepLease(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-fence.C:
-			err := fmt.Errorf("the lock could not be renewed for %s, so the upgrade stopped before another control plane could take the lock", fenceAfter)
+		case <-fence.expired():
+			err := fmt.Errorf("the lock could not be renewed for %s, so the upgrade stopped before another control plane could take the lock", fence.after)
 			if lastErr != nil {
 				err = fmt.Errorf("%w: %w", err, lastErr)
 			}
@@ -238,7 +241,7 @@ func (r *kubernetesUpgradeRun) keepLease(ctx context.Context) {
 
 			return
 		case err == nil:
-			fence.Reset(time.Until(sent.Add(fenceAfter)))
+			fence.renewed(sent)
 		case errors.Is(err, errLeaseLost):
 			r.logger.Error("stopping the Kubernetes upgrade", zap.Error(err))
 			r.cancel(err)
@@ -249,6 +252,45 @@ func (r *kubernetesUpgradeRun) keepLease(ctx context.Context) {
 
 			r.logger.Warn("renewing the lock of the Kubernetes upgrade failed; trying again", zap.Error(err))
 		}
+	}
+}
+
+// leaseFence fires when the Lease of a run was not renewed for after, measured from the time the
+// last successful renewal was sent. A fence that is not enabled never fires.
+type leaseFence struct {
+	after time.Duration
+	timer *time.Timer
+}
+
+func newLeaseFence(enabled bool, acquired time.Time, after time.Duration) *leaseFence {
+	f := &leaseFence{after: after}
+	if enabled {
+		f.timer = time.NewTimer(time.Until(acquired.Add(after)))
+	}
+
+	return f
+}
+
+// expired returns the channel the fence fires on; a nil channel, which never delivers, when the
+// fence is not enabled.
+func (f *leaseFence) expired() <-chan time.Time {
+	if f.timer == nil {
+		return nil
+	}
+
+	return f.timer.C
+}
+
+// renewed moves the fence after a renewal sent at the given time succeeded.
+func (f *leaseFence) renewed(sent time.Time) {
+	if f.timer != nil {
+		f.timer.Reset(time.Until(sent.Add(f.after)))
+	}
+}
+
+func (f *leaseFence) stop() {
+	if f.timer != nil {
+		f.timer.Stop()
 	}
 }
 

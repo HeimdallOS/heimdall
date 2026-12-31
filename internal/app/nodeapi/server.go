@@ -65,8 +65,11 @@ type Server struct {
 	// runsCtx ends with stopRuns, which ends every Kubernetes upgrade running on this node.
 	runsCtx  context.Context //nolint:containedctx // the runs outlive the requests that start them
 	stopRuns context.CancelCauseFunc
+	// runsMu guards runs, stopping and the calls of runsWG.Add, so that no run is counted after
+	// a stopping nodeapi started to wait for the runs.
 	runsMu   sync.Mutex
 	runs     map[string]*kubernetesUpgradeRun
+	stopping bool
 	runsWG   sync.WaitGroup
 }
 

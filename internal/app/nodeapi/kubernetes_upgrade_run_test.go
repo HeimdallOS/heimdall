@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/siderolabs/go-kubernetes/kubernetes/ssa"
+	ssacli "github.com/siderolabs/go-kubernetes/kubernetes/ssa/cli"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -25,6 +27,7 @@ import (
 
 	k8sup "github.com/siderolabs/talos/pkg/cluster/kubernetes"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/textdiff"
 )
 
 // errConnectionRefused is what a client returns when the API server does not answer.
@@ -77,6 +80,73 @@ const secretDiff = "--- a/v1.Secret/kube-system/bootstrap-token-abcdef\n" +
 	"+  password: hunter2-plain\n"
 
 var secretValues = []string{"c2VjcmV0LXRva2Vu", "hunter2-plain"}
+
+// A Secret before and after the manifest sync changed it, as server-side apply diffs it.
+const (
+	secretBefore = "apiVersion: v1\ndata:\n  token-secret: b2xkLXRva2Vu\nkind: Secret\nmetadata:\n" +
+		"  name: bootstrap-token-abcdef\n  namespace: kube-system\n"
+	secretAfter = "apiVersion: v1\ndata:\n  token-secret: c2VjcmV0LXRva2Vu\nkind: Secret\nmetadata:\n" +
+		"  name: bootstrap-token-abcdef\n  namespace: kube-system\nstringData:\n  password: hunter2-plain\n"
+	secretSubject = "v1/Secret/kube-system/bootstrap-token-abcdef"
+)
+
+// logRealSecretDiffs logs the creation, the change and the deletion of a Secret with the code
+// pkg/cluster/kubernetes uses: textdiff makes the diffs and ssacli logs the changes.
+func logRealSecretDiffs(t *testing.T, options k8sup.UpgradeOptions) {
+	t.Helper()
+
+	diff := func(before, after string) string {
+		path := "v1.Secret/kube-system/bootstrap-token-abcdef"
+
+		text, err := textdiff.DiffWithCustomPaths(before, after, "a/"+path, "b/"+path)
+		require.NoError(t, err)
+		require.NotEmpty(t, text)
+
+		return text
+	}
+
+	changes := []ssa.Change{
+		{ChangeSetEntry: ssa.ChangeSetEntry{Subject: secretSubject, Action: ssa.CreatedAction}, Diff: diff("", secretAfter)},
+		{ChangeSetEntry: ssa.ChangeSetEntry{Subject: secretSubject, Action: ssa.ConfiguredAction}, Diff: diff(secretBefore, secretAfter)},
+		{ChangeSetEntry: ssa.ChangeSetEntry{Subject: secretSubject, Action: ssa.DeletedAction}, Diff: diff(secretAfter, "")},
+	}
+
+	ssacli.LogApplyResults(t.Context(), changes, nil, options.Log)
+}
+
+func TestKubernetesUpgradeRunKeepsNoRealDiffs(t *testing.T) {
+	t.Parallel()
+
+	ut := newUpgradeTest(t, "cp-1", upgradeTestCluster(), &fakeUpgrader{lowest: "1.38.0"})
+
+	ku := KubernetesUpgrade{
+		ObjectMeta: metav1.ObjectMeta{Name: "diffs", Labels: map[string]string{NodeLabel: "cp-1"}},
+		Spec:       KubernetesUpgradeSpec{ToVersion: "1.38.1", Timeout: &metav1.Duration{Duration: time.Minute}},
+	}
+
+	run := ut.s.newKubernetesUpgradeRun(&ku, time.Now())
+	defer run.cancel(nil)
+
+	logRealSecretDiffs(t, k8sup.UpgradeOptions{LogOutput: run})
+
+	log := strings.Join(run.record.log, "\n")
+	assertNoSecret(t, "the log of the record", log)
+
+	for _, marker := range []string{"--- a/", "+++ b/", "@@ ", "token-secret", "stringData"} {
+		assert.NotContains(t, log, marker, "the log of the record holds a diff")
+	}
+
+	for _, action := range []string{"created", "configured", "deleted"} {
+		assert.Contains(t, log, " < "+action+" "+secretSubject, "the line that names the change is kept")
+	}
+
+	assert.Equal(t, 3, strings.Count(log, diffOmitted), "each diff is replaced by one line")
+
+	for _, entry := range ut.logs.All() {
+		assertNoSecret(t, "the log of nodeapi", entry.Message)
+		assert.NotContains(t, entry.Message, "+++ b/", "the log of nodeapi holds a diff")
+	}
+}
 
 // logSecretDiffs logs a Secret as the server-side apply and the older manifest sync log it.
 func logSecretDiffs(options k8sup.UpgradeOptions) {
@@ -175,6 +245,18 @@ func TestKubernetesUpgradeDryRunLogIsBounded(t *testing.T) {
 // duration in whole seconds.
 var fastLeaseTiming = leaseTiming{duration: 2 * time.Second, renewInterval: 20 * time.Millisecond, margin: time.Second}
 
+// secondControlPlane is a control plane node besides cp-1, whose nodeapi serves
+// kubernetesupgrades once newUpgradeTestWithPeers stubs it.
+func secondControlPlane() *corev1.Node {
+	return &corev1.Node{
+		ObjectMeta: metav1.ObjectMeta{Name: "cp-2", Labels: map[string]string{constants.LabelNodeRoleControlPlane: ""}},
+		Status:     corev1.NodeStatus{Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: "172.20.0.4"}}},
+	}
+}
+
+// servesEverywhere answers for the other control plane nodes that they serve kubernetesupgrades.
+func servesEverywhere(context.Context, target) (bool, error) { return true, nil }
+
 func TestKubernetesUpgradeStopsWhenTheLockCannotBeRenewed(t *testing.T) {
 	t.Parallel()
 
@@ -191,7 +273,8 @@ func TestKubernetesUpgradeStopsWhenTheLockCannotBeRenewed(t *testing.T) {
 		},
 	}
 
-	cluster := upgradeTestCluster()
+	// another control plane node could take the lock once it expires
+	cluster := upgradeTestCluster(secondControlPlane())
 
 	var failLeases atomic.Bool
 
@@ -199,6 +282,7 @@ func TestKubernetesUpgradeStopsWhenTheLockCannotBeRenewed(t *testing.T) {
 
 	ut := newUpgradeTest(t, "cp-1", cluster, upgrader)
 	ut.s.leaseTiming = fastLeaseTiming
+	ut.s.peerServesKubernetesUpgrades = servesEverywhere
 
 	createUpgrade(t, ut.s, "fenced", `"toVersion":"1.38.1"`)
 	waitForPhase(t, ut.s, "fenced", PhaseRunning)
@@ -212,6 +296,59 @@ func TestKubernetesUpgradeStopsWhenTheLockCannotBeRenewed(t *testing.T) {
 
 	failLeases.Store(false)
 	waitForRelease(t, cluster)
+}
+
+func TestKubernetesUpgradeOnTheOnlyControlPlaneOutlastsFailedRenewals(t *testing.T) {
+	t.Parallel()
+
+	finish := make(chan struct{})
+	upgrader := &fakeUpgrader{
+		lowest: "1.38.0",
+		upgrade: func(ctx context.Context, _ k8sup.UpgradeOptions) error {
+			select {
+			case <-finish:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		},
+	}
+
+	cluster := upgradeTestCluster()
+
+	var failLeases atomic.Bool
+
+	failWhile(cluster, "update", "leases", &failLeases)
+
+	ut := newUpgradeTest(t, "cp-1", cluster, upgrader)
+	ut.s.leaseTiming = fastLeaseTiming
+
+	createUpgrade(t, ut.s, "alone", `"toVersion":"1.38.1"`)
+	waitForPhase(t, ut.s, "alone", PhaseRunning)
+
+	// the renewals fail for longer than the fence of a cluster with several control planes, as
+	// they do while the upgrade restarts the only kube-apiserver
+	failLeases.Store(true)
+	time.Sleep(fastLeaseTiming.duration - fastLeaseTiming.margin + 500*time.Millisecond)
+	failLeases.Store(false)
+
+	assert.Equal(t, PhaseRunning, leaseRecordPhase(t, cluster, "alone"), "the run on the only control plane stopped while kube-apiserver was away")
+
+	close(finish)
+	waitForPhase(t, ut.s, "alone", PhaseSucceeded)
+}
+
+// leaseRecordPhase reads the phase in the record of an upgrade, as its run wrote it.
+func leaseRecordPhase(t *testing.T, cluster kubernetes.Interface, name string) string {
+	t.Helper()
+
+	cm, err := cluster.CoreV1().ConfigMaps(ServiceNamespace).Get(t.Context(), recordName(name), metav1.GetOptions{})
+	require.NoError(t, err)
+
+	r, err := recordOf(cm)
+	require.NoError(t, err)
+
+	return r.upgrade.Status.Phase
 }
 
 func TestKubernetesUpgradeStopsWhenTheLockIsLost(t *testing.T) {
@@ -612,8 +749,14 @@ func TestKubernetesUpgradeKeepsTheLastRecords(t *testing.T) {
 		require.NoError(t, createRecord(ctx, ut.cluster, k, &r))
 	}
 
-	// the oldest record says it runs, so it is never deleted
+	// the oldest record says it runs, so it is never deleted; the Lease, released by another
+	// upgrade, no longer names it
 	add("stale-running", PhaseRunning, base)
+
+	released := newLease("old-20", base, defaultLeaseTiming)
+	released.Spec.HolderIdentity = nil
+	_, err := ut.cluster.CoordinationV1().Leases(ServiceNamespace).Create(ctx, released, metav1.CreateOptions{})
+	require.NoError(t, err)
 
 	for i := range maxRecords + 1 {
 		add(fmt.Sprintf("old-%02d", i), PhaseSucceeded, base.Add(time.Duration(i+1)*time.Hour))
@@ -720,6 +863,9 @@ func TestKubernetesUpgradeNeedsEveryControlPlaneToServeIt(t *testing.T) {
 		serves func(context.Context, target) (bool, error)
 		code   int
 		want   string
+		// a dry run answers as a real create unless these are set
+		dryRunCode int
+		dryRunWant string
 	}{
 		{
 			name:   "another control plane runs an older release",
@@ -728,10 +874,12 @@ func TestKubernetesUpgradeNeedsEveryControlPlaneToServeIt(t *testing.T) {
 			want:   "control plane node cp-2 runs a release of HeimdallOS whose nodeapi does not serve kubernetesupgrades",
 		},
 		{
-			name:   "another control plane does not answer",
-			serves: func(context.Context, target) (bool, error) { return false, errConnectionRefused },
-			code:   http.StatusServiceUnavailable,
-			want:   "checking that control plane node cp-2 serves kubernetesupgrades failed",
+			name:       "another control plane does not answer",
+			serves:     func(context.Context, target) (bool, error) { return false, errConnectionRefused },
+			code:       http.StatusServiceUnavailable,
+			want:       "checking that control plane node cp-2 serves kubernetesupgrades failed",
+			dryRunCode: http.StatusCreated,
+			dryRunWant: "nothing was changed; warning: the real upgrade would be refused now, because checking that control plane node cp-2 serves kubernetesupgrades failed",
 		},
 		{
 			name:   "every control plane serves it",
@@ -742,10 +890,7 @@ func TestKubernetesUpgradeNeedsEveryControlPlaneToServeIt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			cluster := upgradeTestCluster(&corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{Name: "cp-2", Labels: map[string]string{constants.LabelNodeRoleControlPlane: ""}},
-				Status:     corev1.NodeStatus{Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: "172.20.0.4"}}},
-			})
+			cluster := upgradeTestCluster(secondControlPlane())
 
 			var asked []target
 
@@ -756,11 +901,18 @@ func TestKubernetesUpgradeNeedsEveryControlPlaneToServeIt(t *testing.T) {
 				return tc.serves(ctx, t)
 			}
 
-			for _, query := range []string{"?dryRun=All", ""} {
-				w := serve(t, ut.s, nodeRequest(http.MethodPost, kubernetesUpgradesPath+query, "os:admin", kubernetesUpgradeBody(``, `"toVersion":"1.38.1"`)))
-				require.Equal(t, tc.code, w.Code, w.Body.String())
-				assert.Contains(t, w.Body.String(), tc.want)
+			dryRunCode, dryRunWant := tc.code, tc.want
+			if tc.dryRunCode != 0 {
+				dryRunCode, dryRunWant = tc.dryRunCode, tc.dryRunWant
 			}
+
+			w := serve(t, ut.s, nodeRequest(http.MethodPost, kubernetesUpgradesPath+"?dryRun=All", "os:admin", kubernetesUpgradeBody(``, `"toVersion":"1.38.1"`)))
+			require.Equal(t, dryRunCode, w.Code, w.Body.String())
+			assert.Contains(t, w.Body.String(), dryRunWant)
+
+			w = serve(t, ut.s, nodeRequest(http.MethodPost, kubernetesUpgradesPath, "os:admin", kubernetesUpgradeBody(``, `"toVersion":"1.38.1"`)))
+			require.Equal(t, tc.code, w.Code, w.Body.String())
+			assert.Contains(t, w.Body.String(), tc.want)
 
 			assert.Equal(t, []target{{Name: "cp-2", Address: "172.20.0.4"}, {Name: "cp-2", Address: "172.20.0.4"}}, asked,
 				"only the other control plane is asked, not this node or the worker")
