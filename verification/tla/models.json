@@ -39,6 +39,40 @@
       "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
       "expect": "violation",
       "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "removal-reboot",
+      "spec": "removal-reboot/RemovalReboot.tla",
+      "config": "removal-reboot/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "removal-reboot",
+      "spec": "removal-reboot/RemovalReboot.tla",
+      "config": "removal-reboot/MC_hunt_silent.cfg",
+      "expect": "violation",
+      "invariant": "RemovalReported"
+    },
+    {
+      "target": "removal-reboot",
+      "spec": "removal-reboot/RemovalReboot.tla",
+      "config": "removal-reboot/MC_hunt_noquorum.cfg",
+      "expect": "violation",
+      "invariant": "ReportIsTrue"
+    },
+    {
+      "target": "removal-reboot",
+      "spec": "removal-reboot/RemovalReboot.tla",
+      "config": "removal-reboot/MC_hunt_autowipe.cfg",
+      "expect": "violation",
+      "invariant": "DataKeptUntilAsked"
+    },
+    {
+      "target": "removal-reboot",
+      "spec": "removal-reboot/RemovalReboot.tla",
+      "config": "removal-reboot/MC_hunt_liveid.cfg",
+      "expect": "violation",
+      "invariant": "LeaveWorks"
     }
   ]
 }

@@ -34,6 +34,7 @@ const (
 	membershipJoinRetryInterval    = 3 * time.Second
 	membershipPromoteRetryInterval = 2 * time.Second
 	membershipLeaveRetryInterval   = 5 * time.Second
+	membershipMemberCheckInterval  = time.Minute
 
 	// membershipLearnerStartTimeout is the time given to etcd to start after the machine joined the cluster as a learner.
 	//
@@ -83,6 +84,9 @@ type MembershipController struct {
 	SnapshotPath string
 	// LearnerStartTimeout is the time given to etcd to start as a learner, defaults to 15 minutes.
 	LearnerStartTimeout time.Duration
+	// MemberCheckInterval is how long etcd of a voting member may be unhealthy before its membership
+	// is checked, and the time between the checks, defaults to 1 minute.
+	MemberCheckInterval time.Duration
 
 	// the etcd client URLs of the voting members as seen at the moment this machine joined the cluster
 	//
@@ -93,6 +97,8 @@ type MembershipController struct {
 	learnerSeenRunning bool
 	// the moment the controller started waiting for etcd to start as a learner
 	learnerWaitingSince time.Time
+	// the moment to check if the voting member is still in the cluster, zero while etcd is healthy
+	nextMemberCheck time.Time
 	// whether the member was already removed from the cluster while leaving
 	//
 	// this is also recorded as the finalizer on the leave request, so it survives the controller restart
@@ -204,6 +210,10 @@ func (ctrl *MembershipController) Run(ctx context.Context, r controller.Runtime,
 
 	if ctrl.LearnerStartTimeout == 0 {
 		ctrl.LearnerStartTimeout = membershipLearnerStartTimeout
+	}
+
+	if ctrl.MemberCheckInterval == 0 {
+		ctrl.MemberCheckInterval = membershipMemberCheckInterval
 	}
 
 	retryTimer := time.NewTimer(0)
@@ -404,8 +414,85 @@ func (ctrl *MembershipController) reconcile(ctx context.Context, r controller.Ru
 		return ctrl.reconcileLearner(ctx, r, logger, st, learnerMemberID)
 	}
 
-	// voting member: keep the member ID in sync
-	return 0, ctrl.updateMemberStatus(ctx, r, st.status.MemberID)
+	return ctrl.reconcileMember(ctx, r, logger, st)
+}
+
+// reconcileMember keeps the member ID of the voting member in sync, and reports the member which is gone from the cluster.
+func (ctrl *MembershipController) reconcileMember(ctx context.Context, r controller.Runtime, logger *zap.Logger, st membershipState) (time.Duration, error) {
+	_, err := safe.ReaderGetByID[*etcd.Member](ctx, r, etcd.LocalMemberID)
+	if err == nil {
+		// etcd is healthy
+		ctrl.nextMemberCheck = time.Time{}
+
+		return 0, ctrl.updateMemberStatus(ctx, r, st.status.MemberID)
+	}
+
+	if !state.IsNotFoundError(err) {
+		return 0, fmt.Errorf("error getting etcd member: %w", err)
+	}
+
+	if ctrl.nextMemberCheck.IsZero() {
+		ctrl.nextMemberCheck = time.Now().Add(ctrl.MemberCheckInterval)
+	}
+
+	if remaining := time.Until(ctrl.nextMemberCheck); remaining > 0 {
+		if st.status.Phase == etcd.MembershipPhaseMember {
+			// keep the result of the last check
+			return remaining, nil
+		}
+
+		return remaining, ctrl.updateMemberStatus(ctx, r, st.status.MemberID)
+	}
+
+	ctrl.nextMemberCheck = time.Now().Add(ctrl.MemberCheckInterval)
+
+	return ctrl.MemberCheckInterval, ctrl.checkMemberRemoved(ctx, r, logger, st)
+}
+
+// checkMemberRemoved reports the voting member which was removed from the cluster while the machine still has its data.
+//
+// This happens if a removal reaches the cluster after the machine which requested it has rebooted, or if the member
+// is removed by another machine. etcd doesn't start with such data. The data is not wiped without a request,
+// as it might be the only good copy, e.g. if the cluster has been recovered from an old snapshot.
+func (ctrl *MembershipController) checkMemberRemoved(ctx context.Context, r controller.Runtime, logger *zap.Logger, st membershipState) error {
+	memberID, known, err := ctrl.localMemberID(ctx, r, st)
+	if err != nil {
+		return err
+	}
+
+	if !known || memberID == 0 {
+		return ctrl.updateMemberStatus(ctx, r, st.status.MemberID)
+	}
+
+	formattedMemberID := etcd.FormatMemberID(memberID)
+
+	checkCtx, cancel := context.WithTimeout(ctx, membershipClusterOpTimeout)
+	defer cancel()
+
+	memberState, err := ctrl.Cluster.GetMemberState(checkCtx, st.client, memberID)
+	if err != nil {
+		// the cluster might have no quorum without this member, so it is not known if the member was removed
+		logger.Debug("failed to check the etcd membership", zap.String("member_id", formattedMemberID), zap.Error(err))
+
+		return nil
+	}
+
+	if memberState != etcdcli.MemberStateAbsent {
+		return ctrl.updateMemberStatus(ctx, r, formattedMemberID)
+	}
+
+	message := fmt.Sprintf("member %s was removed from the etcd cluster, and etcd can't start with its data: "+
+		"to join the cluster as a new member, delete the data with `talosctl etcd leave` and reboot the machine", formattedMemberID)
+
+	if st.status.Error != message {
+		logger.Warn(message)
+	}
+
+	return ctrl.updateStatus(ctx, r, etcd.MembershipStatusSpec{
+		Phase:    etcd.MembershipPhaseMember,
+		MemberID: formattedMemberID,
+		Error:    message,
+	})
 }
 
 // releaseBootstrapRequest lets go of the bootstrap request which is being replaced with a new one.
@@ -563,6 +650,7 @@ func (ctrl *MembershipController) resetState() {
 	ctrl.votingMemberEndpoints = nil
 	ctrl.learnerSeenRunning = false
 	ctrl.learnerWaitingSince = time.Time{}
+	ctrl.nextMemberCheck = time.Time{}
 	ctrl.leaveMemberRemoved = false
 }
 
@@ -653,7 +741,10 @@ func (ctrl *MembershipController) reconcileLaunch(ctx context.Context, r control
 			return 0, err
 		}
 
-		return 0, ctrl.updateMemberStatus(ctx, r, "")
+		// etcd might not start with this data, and nothing else wakes the controller up then
+		ctrl.nextMemberCheck = time.Now().Add(ctrl.MemberCheckInterval)
+
+		return ctrl.MemberCheckInterval, ctrl.updateMemberStatus(ctx, r, "")
 	}
 
 	// etcd data is empty
@@ -998,7 +1089,7 @@ func (ctrl *MembershipController) reconcileLeave(ctx context.Context, r controll
 	}
 
 	if !ctrl.leaveMemberRemoved {
-		memberID, known, err := ctrl.leavingMemberID(ctx, r, st)
+		memberID, known, err := ctrl.localMemberID(ctx, r, st)
 		if err != nil {
 			return 0, err
 		}
@@ -1152,12 +1243,12 @@ func (ctrl *MembershipController) releaseLeaveRequest(ctx context.Context, r con
 	return nil
 }
 
-// leavingMemberID figures out the ID of the etcd member to remove from the cluster.
+// localMemberID figures out the ID of the etcd member on this machine.
 //
 // It returns zero ID if the machine is not a member of the cluster, and false if the member ID is not known (yet).
 //
 //nolint:gocyclo
-func (ctrl *MembershipController) leavingMemberID(ctx context.Context, r controller.Runtime, st membershipState) (uint64, bool, error) {
+func (ctrl *MembershipController) localMemberID(ctx context.Context, r controller.Runtime, st membershipState) (uint64, bool, error) {
 	member, err := safe.ReaderGetByID[*etcd.Member](ctx, r, etcd.LocalMemberID)
 	if err != nil && !state.IsNotFoundError(err) {
 		return 0, false, fmt.Errorf("error getting etcd member: %w", err)
@@ -1199,8 +1290,12 @@ func (ctrl *MembershipController) leavingMemberID(ctx context.Context, r control
 		return 0, false, fmt.Errorf("error checking etcd data directory: %w", err)
 	}
 
-	// no data: the machine is not a member, so there is nothing to remove from the cluster
-	return 0, !hasData, nil
+	if !hasData {
+		// the machine is not a member, so there is nothing to remove from the cluster
+		return 0, true, nil
+	}
+
+	return st.dataDir.MemberID()
 }
 
 // etcdCluster implements MembershipCluster with the real etcd client.
