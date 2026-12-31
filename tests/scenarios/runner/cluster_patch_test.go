@@ -25,7 +25,7 @@ func TestSchedulingPatchWithMultipleDocuments(t *testing.T) {
 
 	for _, version := range []string{"v1.14", "v1.15"} {
 		t.Run(version, func(t *testing.T) {
-			base, err := os.ReadFile(filepath.Join("../../../pkg/machinery/config/types/v1alpha1/testdata/stability", version, "base-controlplane.yaml"))
+			base, err := os.ReadFile(filepath.Join("..", "..", "..", "pkg", "machinery", "config", "types", "v1alpha1", "testdata", "stability", version, "base-controlplane.yaml"))
 			require.NoError(t, err)
 
 			out, err := configpatcher.Apply(configpatcher.WithBytes(base), patches)
