@@ -21,8 +21,12 @@
 #   - the next patch release, when registry.k8s.io and ghcr.io/siderolabs/kubelet
 #     have its images; both upgrades go to it;
 #   - otherwise the newest release candidate of the version the cluster runs: the
-#     first upgrade moves the cluster to it, within the same minor version, and
-#     the thin talosctl moves it back, so the cluster ends where it began.
+#     first upgrade moves the cluster to it, within the same minor version, which
+#     is a downgrade and sets spec.allowDowngrade, and the thin talosctl moves it
+#     back, so the cluster ends where it began.
+#
+# NODEAPI_K8S_UPGRADE_ALLOW_DOWNGRADE=true sets spec.allowDowngrade for an
+# explicit NODEAPI_K8S_UPGRADE_TO below the version the cluster runs.
 #
 # Without any of them the script fails rather than upgrade to the version the
 # cluster runs. NODEAPI_K8S_UPGRADE_TIMEOUT is how many seconds one upgrade may
@@ -160,6 +164,20 @@ check_version() {
   [[ "${LAST}" == "v${version}" ]] || fail "kube-apiserver reports ${LAST}, not v${version}"
 }
 
+# check_no_diffs checks that neither the record of an upgrade nor its log subresource keeps a
+# diff of a manifest or the data of a Secret: readers of the node API can read both.
+check_no_diffs() {
+  local name="$1" record log marker
+  record="$(kubectl get configmap -n kube-system "heimdallos-kubernetes-upgrade-${name}" -o jsonpath='{.data.log}')" ||
+    fail "the record of ${name} cannot be read"
+  log="$(kubectl get --raw "/apis/${GROUP}/v1alpha1/kubernetesupgrades/${name}/log")" || fail "the log of ${name} cannot be read"
+  for marker in '--- a/' '+++ b/' '@@ -' 'stringData:' 'token-secret:' 'token-id:'; do
+    [[ "${record}" != *"${marker}"* ]] || fail "the record of ${name} keeps a diff or Secret data: it contains ${marker}"
+    [[ "${log}" != *"${marker}"* ]] || fail "the log of ${name} keeps a diff or Secret data: it contains ${marker}"
+  done
+  printf '\n# the record and the log of %s keep no diff and no Secret data\n' "${name}"
+}
+
 # check_restart checks that an upgrade to a new version restarted kube-apiserver: its log says
 # so, and the kube-apiserver pod is a new one.
 check_restart() {
@@ -184,6 +202,8 @@ cd "${WORK}"
 CURRENT="$(server_version)"
 [[ -n "${CURRENT}" ]] || fail "kube-apiserver does not report its version"
 
+ALLOW_DOWNGRADE="${NODEAPI_K8S_UPGRADE_ALLOW_DOWNGRADE:-false}"
+
 if [[ -n "${NODEAPI_K8S_UPGRADE_TO:-}" ]]; then
   FIRST="${NODEAPI_K8S_UPGRADE_TO}"
   FINAL="${FIRST}"
@@ -197,6 +217,7 @@ else
   else
     FIRST="$(newest_candidate "${CURRENT}")"
     FINAL="${CURRENT}"
+    ALLOW_DOWNGRADE=true
     [[ -n "${FIRST}" ]] || fail "neither Kubernetes ${next} nor a release candidate of ${CURRENT} has every image, so no upgrade can change the version; set NODEAPI_K8S_UPGRADE_TO to a version with images"
     printf '\n# Kubernetes %s has no images yet: the cluster moves to the release candidate %s and back to %s\n' "${next}" "${FIRST}" "${CURRENT}"
   fi
@@ -209,6 +230,7 @@ metadata:
   generateName: kubernetes-upgrade-
 spec:
   toVersion: ${FIRST}
+  allowDowngrade: ${ALLOW_DOWNGRADE}
 EOF
 
 show "kubectl get nodes"
@@ -261,6 +283,7 @@ case "${PHASE}" in
 esac
 
 show "kubectl get kubernetesupgrade ${NAME} -o yaml"
+check_no_diffs "${NAME}"
 check_version "${FIRST}"
 [[ "${FIRST}" == "${CURRENT}" ]] || check_restart "${NAME}" "${FIRST}" "${PODS}"
 
@@ -276,6 +299,7 @@ grep -q "kubectl get --raw /apis/${GROUP}/v1alpha1/kubernetesupgrades/" alias.lo
 grep -qE "Kubernetes upgrade kubernetes-upgrade-[a-z0-9]+ succeeded" alias.log || fail "talosctl upgrade-k8s did not wait for the upgrade to succeed"
 ALIAS_NAME="$(grep -oE 'Kubernetes upgrade kubernetes-upgrade-[a-z0-9]+ succeeded' alias.log | awk '{print $3}')"
 
+check_no_diffs "${ALIAS_NAME}"
 check_version "${FINAL}"
 [[ "${FINAL}" == "${FIRST}" ]] || check_restart "${ALIAS_NAME}" "${FINAL}" "${PODS}"
 
