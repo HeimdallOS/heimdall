@@ -40,6 +40,10 @@ func table(k *kind, items []object) (*metav1.Table, error) {
 		Rows: make([]metav1.TableRow, 0, len(items)),
 	}
 
+	if k.NodeColumn != "" {
+		t.ColumnDefinitions[1].Description = k.NodeColumn
+	}
+
 	parsers := make([]*jsonpath.JSONPath, 0, len(k.Columns))
 
 	for _, c := range k.Columns {

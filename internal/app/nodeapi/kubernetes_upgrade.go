@@ -18,6 +18,7 @@ import (
 	"github.com/siderolabs/go-kubernetes/kubernetes/ssa"
 	"github.com/siderolabs/go-kubernetes/kubernetes/upgrade"
 	"go.uber.org/zap"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -26,27 +27,28 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/client-go/kubernetes"
 
+	"github.com/siderolabs/talos/pkg/cluster"
 	k8sup "github.com/siderolabs/talos/pkg/cluster/kubernetes"
 	"github.com/siderolabs/talos/pkg/machinery/config/encoder"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 )
 
 const (
-	// kubernetesUpgradeRunTime bounds a whole upgrade once it is accepted.
-	kubernetesUpgradeRunTime = time.Hour
+	// defaultKubernetesUpgradeTimeout bounds an upgrade whose spec sets no timeout, and
+	// maxKubernetesUpgradeTimeout any upgrade.
+	defaultKubernetesUpgradeTimeout = time.Hour
+	maxKubernetesUpgradeTimeout     = 6 * time.Hour
 	// defaultReconcileTimeout is how long the manifest sync waits for objects, as in talosctl.
 	defaultReconcileTimeout = 5 * time.Minute
 	// defaultKubernetesUpgradePrefix names an upgrade created without a name or generateName.
 	defaultKubernetesUpgradePrefix = "kubernetes-upgrade-"
-	// dryRunLogLines bounds the log lines a dry run returns in its status.
+	// dryRunLogLines bounds the log lines a dry run keeps and returns in its status.
 	dryRunLogLines = 200
 	// recordFlushInterval is how often a run writes new log lines into its ConfigMap.
 	recordFlushInterval = 5 * time.Second
-	// recordWriteTimeout bounds one attempt to write the record or the Lease.
-	recordWriteTimeout = 20 * time.Second
-	// finalWriteTimeout bounds the writes at the end of a run, which retry while
-	// kube-apiserver restarts.
-	finalWriteTimeout = 2 * time.Minute
+	// runStopTimeout bounds how long a stopping nodeapi waits for its runs to write their result
+	// and release the Lease; the nodeapi service gives it more time before it is killed.
+	runStopTimeout = 30 * time.Second
 )
 
 // These bound the steps of a create request, so that it answers before kube-apiserver gives up
@@ -79,6 +81,8 @@ func (s *Server) serveKubernetesUpgrade(w http.ResponseWriter, r *http.Request, 
 		s.serveKubernetesUpgradeGet(w, r, req)
 	case req.verb == verbCreate:
 		s.serveKubernetesUpgradeCreate(w, r, c, req)
+	case req.verb == verbDelete:
+		s.serveKubernetesUpgradeDelete(w, r, c, req)
 	}
 }
 
@@ -113,7 +117,7 @@ func (s *Server) serveKubernetesUpgradeList(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	records, err := s.readKubernetesUpgrades(ctx, req.kind, "")
+	records, _, err := s.readKubernetesUpgrades(ctx, s.bookkeeper(), req.kind, "")
 	if err != nil {
 		s.writeError(w, err)
 
@@ -141,7 +145,7 @@ func (s *Server) serveKubernetesUpgradeList(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *Server) serveKubernetesUpgradeGet(w http.ResponseWriter, r *http.Request, req *request) {
-	records, err := s.readKubernetesUpgrades(r.Context(), req.kind, req.name)
+	records, _, err := s.readKubernetesUpgrades(r.Context(), s.bookkeeper(), req.kind, req.name)
 	if err != nil {
 		s.writeError(w, err)
 
@@ -175,7 +179,7 @@ func (s *Server) serveKubernetesUpgradeLog(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	records, err := s.readKubernetesUpgrades(r.Context(), req.kind, req.name)
+	records, _, err := s.readKubernetesUpgrades(r.Context(), s.bookkeeper(), req.kind, req.name)
 	if err != nil {
 		s.writeError(w, err)
 
@@ -191,38 +195,42 @@ func (s *Server) serveKubernetesUpgradeLog(w http.ResponseWriter, r *http.Reques
 }
 
 // readKubernetesUpgrades reads one upgrade, or all when name is empty, and reports an upgrade
-// whose run stopped without a result as Failed.
-func (s *Server) readKubernetesUpgrades(ctx context.Context, k *kind, name string) ([]*record, error) {
-	kube, err := s.upgradeKube(ctx)
+// whose run stopped without a result as Failed. It returns the Lease as well.
+func (s *Server) readKubernetesUpgrades(ctx context.Context, books *bookkeeper, k *kind, name string) ([]*record, leaseState, error) {
+	var (
+		records []*record
+		lease   leaseState
+	)
+
+	err := books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error {
+		var err error
+
+		if name == "" {
+			records, err = listRecords(ctx, kube, s.logger)
+		} else {
+			var rec *record
+
+			rec, err = getRecord(ctx, kube, k, name)
+			records = []*record{rec}
+		}
+
+		if err != nil {
+			return err
+		}
+
+		lease, err = readLease(ctx, kube, s.leases, s.now())
+
+		return err
+	})
 	if err != nil {
-		return nil, err
-	}
-
-	var records []*record
-
-	if name == "" {
-		records, err = listRecords(ctx, kube)
-	} else {
-		var rec *record
-
-		rec, err = getRecord(ctx, kube, k, name)
-		records = []*record{rec}
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	lease, err := readLease(ctx, kube, time.Now())
-	if err != nil {
-		return nil, err
+		return nil, leaseState{}, err
 	}
 
 	for _, rec := range records {
 		reconcileInterrupted(rec, lease)
 	}
 
-	return records, nil
+	return records, lease, nil
 }
 
 func (s *Server) serveKubernetesUpgradeCreate(w http.ResponseWriter, r *http.Request, c *caller, req *request) {
@@ -275,12 +283,24 @@ func (s *Server) createKubernetesUpgrade(ctx context.Context, k *kind, body []by
 
 	ku.Labels = map[string]string{NodeLabel: node}
 
-	kube, err := s.upgradeKube(ctx)
-	if err != nil {
-		return nil, err
-	}
+	books := s.bookkeeper()
 
-	lease, err := readLease(ctx, kube, time.Now())
+	var (
+		lease leaseState
+		nodes []corev1.Node
+	)
+
+	err = books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error {
+		var readErr error
+
+		if lease, readErr = readLease(ctx, kube, s.leases, s.now()); readErr != nil {
+			return readErr
+		}
+
+		nodes, readErr = listNodes(ctx, kube)
+
+		return readErr
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +309,11 @@ func (s *Server) createKubernetesUpgrade(ctx context.Context, k *kind, body []by
 		return nil, errUpgradeRunning(k, ku.Name, lease.holder)
 	}
 
-	upgrader, err := s.newUpgrader(ctx)
+	if err = s.checkControlPlanesServeKubernetesUpgrades(ctx, k, nodes, node); err != nil {
+		return nil, err
+	}
+
+	upgrader, err := s.newUpgrader(ctx, ku.Spec.Endpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +328,7 @@ func (s *Server) createKubernetesUpgrade(ctx context.Context, k *kind, body []by
 		}
 	}()
 
-	if err = s.planKubernetesUpgrade(ctx, k, kube, upgrader, &ku, &options); err != nil {
+	if err = s.planKubernetesUpgrade(ctx, k, upgrader, nodes, &ku, &options); err != nil {
 		return nil, err
 	}
 
@@ -312,7 +336,7 @@ func (s *Server) createKubernetesUpgrade(ctx context.Context, k *kind, body []by
 		return s.dryRunKubernetesUpgrade(ctx, upgrader, &ku, options)
 	}
 
-	if err = s.startKubernetesUpgrade(ctx, k, kube, upgrader, &ku, options, user); err != nil {
+	if err = s.startKubernetesUpgrade(ctx, k, books, upgrader, &ku, options, user); err != nil {
 		return nil, err
 	}
 
@@ -321,8 +345,10 @@ func (s *Server) createKubernetesUpgrade(ctx context.Context, k *kind, body []by
 	return toObject(ku)
 }
 
-// validateKubernetesUpgrade checks the fields of a KubernetesUpgrade, fills in its name, and
-// returns the upgrade options it asks for, without the upgrade path.
+// validateKubernetesUpgrade checks the fields of a KubernetesUpgrade, fills in its name and its
+// timeout, and returns the upgrade options it asks for, without the upgrade path.
+//
+//nolint:gocyclo,cyclop
 func validateKubernetesUpgrade(k *kind, ku *KubernetesUpgrade) (k8sup.UpgradeOptions, error) {
 	spec := &ku.Spec
 
@@ -348,6 +374,24 @@ func validateKubernetesUpgrade(k *kind, ku *KubernetesUpgrade) (k8sup.UpgradeOpt
 
 	if spec.FromVersion != "" {
 		errs = append(errs, checkKubernetesVersion(field.NewPath("spec", "fromVersion"), spec.FromVersion)...)
+	}
+
+	if spec.Endpoint != "" {
+		if err := cluster.ValidateKubernetesEndpoint(spec.Endpoint); err != nil {
+			errs = append(errs, field.Invalid(field.NewPath("spec", "endpoint"), spec.Endpoint,
+				"must be a Kubernetes API endpoint such as https://192.168.0.10:6443 or k8s.example.com"))
+		}
+	}
+
+	if spec.Timeout == nil {
+		spec.Timeout = &metav1.Duration{Duration: defaultKubernetesUpgradeTimeout}
+	}
+
+	timeout := spec.Timeout.Duration
+
+	if timeout <= 0 || timeout > maxKubernetesUpgradeTimeout {
+		errs = append(errs, field.Invalid(field.NewPath("spec", "timeout"), timeout.String(),
+			fmt.Sprintf("must be a duration longer than zero and at most %s", maxKubernetesUpgradeTimeout)))
 	}
 
 	images := []struct {
@@ -397,9 +441,9 @@ func validateKubernetesUpgrade(k *kind, ku *KubernetesUpgrade) (k8sup.UpgradeOpt
 	if t := spec.Manifests.ReconcileTimeout; t != nil {
 		reconcileTimeout = t.Duration
 
-		if reconcileTimeout < 0 || reconcileTimeout >= kubernetesUpgradeRunTime {
+		if reconcileTimeout < 0 || reconcileTimeout >= timeout {
 			errs = append(errs, field.Invalid(field.NewPath("spec", "manifests", "reconcileTimeout"), t.Duration.String(),
-				fmt.Sprintf("must be zero, to skip the wait, or a duration shorter than %s, the time an upgrade may take", kubernetesUpgradeRunTime)))
+				fmt.Sprintf("must be zero, to skip the wait, or a duration shorter than spec.timeout, %s", timeout)))
 		}
 	}
 
@@ -458,10 +502,62 @@ func checkKubernetesVersion(path *field.Path, version string) field.ErrorList {
 	return nil
 }
 
+func listNodes(ctx context.Context, kube kubernetes.Interface) ([]corev1.Node, error) {
+	nodes, err := kube.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, errUnavailable("listing the nodes of the cluster: %s", err)
+	}
+
+	return nodes.Items, nil
+}
+
+func isControlPlaneNode(node *corev1.Node) bool {
+	_, ok := node.Labels[constants.LabelNodeRoleControlPlane]
+
+	return ok
+}
+
+// checkControlPlanesServeKubernetesUpgrades refuses an upgrade while a control plane node runs
+// an older nodeapi. Each control plane registers the RBAC roles of the group with the rules its
+// own release knows, so an older one takes the rules for kubernetesupgrades away again every
+// time it registers, and a node that does not serve the kind cannot answer for it.
+func (s *Server) checkControlPlanesServeKubernetesUpgrades(ctx context.Context, k *kind, nodes []corev1.Node, local string) error {
+	for i := range nodes {
+		node := &nodes[i]
+
+		if !isControlPlaneNode(node) || node.Name == local {
+			continue
+		}
+
+		t := target{Name: node.Name}
+
+		for _, addr := range node.Status.Addresses {
+			if addr.Type == corev1.NodeInternalIP {
+				t.Address = addr.Address
+
+				break
+			}
+		}
+
+		serves, err := s.peerServesKubernetesUpgrades(ctx, t)
+		if err != nil {
+			return errUnavailable("checking that control plane node %s serves %s failed: %s; "+
+				"a Kubernetes upgrade starts only when every control plane node runs a release that serves it", node.Name, k.Plural, err)
+		}
+
+		if !serves {
+			return apierrors.NewBadRequest(fmt.Sprintf("control plane node %s runs a release of HeimdallOS whose nodeapi does not serve %s; "+
+				"upgrade every control plane node to the release of this node first, then create the KubernetesUpgrade again", node.Name, k.Plural))
+		}
+	}
+
+	return nil
+}
+
 // planKubernetesUpgrade detects the version to upgrade from when the spec does not name it,
 // checks the upgrade path, and writes the plan into the status: the versions, the nodes and
 // the images.
-func (s *Server) planKubernetesUpgrade(ctx context.Context, k *kind, kube kubernetes.Interface, upgrader kubernetesUpgrader,
+func (s *Server) planKubernetesUpgrade(ctx context.Context, k *kind, upgrader kubernetesUpgrader, nodes []corev1.Node,
 	ku *KubernetesUpgrade, options *k8sup.UpgradeOptions,
 ) error {
 	from := ku.Spec.FromVersion
@@ -490,10 +586,7 @@ func (s *Server) planKubernetesUpgrade(ctx context.Context, k *kind, kube kubern
 
 	options.Path = path
 
-	controlPlanes, workers, err := clusterNodeNames(ctx, kube)
-	if err != nil {
-		return err
-	}
+	controlPlanes, workers := clusterNodeNames(nodes)
 
 	status := &ku.Status
 	status.FromVersion = path.FromVersion()
@@ -517,33 +610,78 @@ func (s *Server) planKubernetesUpgrade(ctx context.Context, k *kind, kube kubern
 }
 
 // clusterNodeNames returns the names of the control plane nodes and of the workers.
-func clusterNodeNames(ctx context.Context, kube kubernetes.Interface) (controlPlanes, workers []string, err error) {
-	nodes, err := kube.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return nil, nil, errUnavailable("listing the nodes of the cluster: %s", err)
-	}
-
-	for _, node := range nodes.Items {
-		if _, ok := node.Labels[constants.LabelNodeRoleControlPlane]; ok {
-			controlPlanes = append(controlPlanes, node.Name)
+func clusterNodeNames(nodes []corev1.Node) (controlPlanes, workers []string) {
+	for i := range nodes {
+		if isControlPlaneNode(&nodes[i]) {
+			controlPlanes = append(controlPlanes, nodes[i].Name)
 		} else {
-			workers = append(workers, node.Name)
+			workers = append(workers, nodes[i].Name)
 		}
 	}
 
 	slices.Sort(controlPlanes)
 	slices.Sort(workers)
 
-	return controlPlanes, workers, nil
+	return controlPlanes, workers
+}
+
+// dryRunStep is a check of a dry run, found by the line pkg/cluster/kubernetes logs when the
+// check starts.
+type dryRunStep struct {
+	marker      string
+	description string
+	// kubelet steps run only when the upgrade includes the kubelets.
+	kubelet bool
+}
+
+var dryRunSteps = []dryRunStep{
+	{marker: "discovered controlplane nodes", description: "finding the nodes"},
+	{marker: "checking for removed Kubernetes component flags", description: "the check for removed component flags"},
+	{marker: "checking for removed Kubernetes API resource versions", description: "the check for removed API versions"},
+	{marker: `updating "kube-apiserver"`, description: "the kube-apiserver plan"},
+	{marker: `updating "kube-controller-manager"`, description: "the kube-controller-manager plan"},
+	{marker: `updating "kube-scheduler"`, description: "the kube-scheduler plan"},
+	{marker: "updating kube-proxy", description: "the kube-proxy plan"},
+	{marker: "updating kubelet", description: "the kubelet plan", kubelet: true},
+	{marker: "updating manifests", description: "the diff of the bootstrap manifests"},
+}
+
+// skippedDryRunSteps returns the checks of a dry run that did not start, judged by the lines it
+// logged: every check after the last one that started.
+func skippedDryRunSteps(lines []string, kubelet bool) []string {
+	reached := -1
+
+	for i, step := range dryRunSteps {
+		for _, line := range lines {
+			if strings.Contains(line, step.marker) {
+				reached = i
+
+				break
+			}
+		}
+	}
+
+	var skipped []string
+
+	for _, step := range dryRunSteps[reached+1:] {
+		if step.kubelet && !kubelet {
+			continue
+		}
+
+		skipped = append(skipped, step.description)
+	}
+
+	return skipped
 }
 
 // dryRunKubernetesUpgrade runs the upgrade with DryRun set, which reads every node and diffs the
 // manifests without changing anything. Pre-pulling images is turned off, because a pull changes
-// the nodes. A dry run that does not finish in time returns the plan and the lines it logged.
+// the nodes. A dry run that does not finish in time returns the plan, the lines it logged and
+// the phase DryRunIncomplete, naming the checks it skipped.
 func (s *Server) dryRunKubernetesUpgrade(ctx context.Context, upgrader kubernetesUpgrader, ku *KubernetesUpgrade,
 	options k8sup.UpgradeOptions,
 ) (object, error) {
-	log := &lineLog{}
+	log := newLineLog(dryRunLogLines)
 
 	options.DryRun = true
 	options.PrePullImages = false
@@ -555,15 +693,17 @@ func (s *Server) dryRunKubernetesUpgrade(ctx context.Context, upgrader kubernete
 	err := upgrader.Upgrade(runCtx, options)
 
 	status := &ku.Status
-	status.Phase = PhaseDryRun
-	status.Log = log.tail(dryRunLogLines)
+	status.Log = log.lines()
 
 	switch {
 	case err == nil:
+		status.Phase = PhaseDryRun
 		status.Message = fmt.Sprintf("the upgrade from Kubernetes %s to %s passed the dry run; nothing was changed", status.FromVersion, status.ToVersion)
 	case errors.Is(runCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil:
-		status.Message = fmt.Sprintf("the dry run of the upgrade from Kubernetes %s to %s did not finish within %s; "+
-			"status shows the plan and status.log how far the checks got, and nothing was changed", status.FromVersion, status.ToVersion, dryRunTimeout)
+		status.Phase = PhaseDryRunIncomplete
+		status.Message = fmt.Sprintf("the dry run of the upgrade from Kubernetes %s to %s did not finish within %s, so these checks did not run: %s; "+
+			"status.log shows how far the checks got, and nothing was changed", status.FromVersion, status.ToVersion, dryRunTimeout,
+			strings.Join(skippedDryRunSteps(status.Log, options.UpgradeKubelet), ", "))
 	default:
 		return nil, apierrors.NewBadRequest(fmt.Sprintf("the dry run of the upgrade from Kubernetes %s to %s failed: %s; nothing was changed",
 			status.FromVersion, status.ToVersion, err))
@@ -574,21 +714,29 @@ func (s *Server) dryRunKubernetesUpgrade(ctx context.Context, upgrader kubernete
 
 // startKubernetesUpgrade takes the Lease, saves the upgrade in its ConfigMap and starts the run
 // in the background.
-func (s *Server) startKubernetesUpgrade(ctx context.Context, k *kind, kube kubernetes.Interface, upgrader kubernetesUpgrader,
+func (s *Server) startKubernetesUpgrade(ctx context.Context, k *kind, books *bookkeeper, upgrader kubernetesUpgrader,
 	ku *KubernetesUpgrade, options k8sup.UpgradeOptions, user string,
 ) error {
-	now := time.Now()
+	if err := context.Cause(s.runsCtx); err != nil {
+		return errUnavailable("nodeapi on this node is stopping, so it does not start a Kubernetes upgrade; send the request again")
+	}
 
-	interrupted, err := acquireLease(ctx, kube, k, ku.Name, now)
+	now := s.now()
+
+	var previous leaseState
+
+	err := books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error {
+		var err error
+
+		previous, err = acquireLease(ctx, kube, s.leases, k, ku.Name, now, s.leaseTiming)
+
+		return err
+	})
 	if err != nil {
 		return err
 	}
 
-	if interrupted != "" {
-		if err = markInterrupted(ctx, kube, interrupted, now); err != nil {
-			s.logger.Warn("recording an interrupted Kubernetes upgrade", zap.String("name", interrupted), zap.Error(err))
-		}
-	}
+	s.recordEndedUpgrades(ctx, books, ku.Name, previous, now)
 
 	node := ku.Labels[NodeLabel]
 	started := metav1.NewTime(now.UTC().Truncate(time.Second))
@@ -598,18 +746,29 @@ func (s *Server) startKubernetesUpgrade(ctx context.Context, k *kind, kube kuber
 	ku.Status.Message = fmt.Sprintf("control plane node %s is upgrading Kubernetes from %s to %s; "+
 		"follow it with kubectl get kubernetesupgrade %s", node, ku.Status.FromVersion, ku.Status.ToVersion, ku.Name)
 
-	run := &kubernetesUpgradeRun{
-		kube:   s.upgradeKube,
-		logger: s.logger.With(zap.String("kubernetes_upgrade", ku.Name)),
-		record: record{upgrade: *ku},
-	}
+	run := s.newKubernetesUpgradeRun(ku, now)
 
-	if err = createRecord(ctx, kube, k, &run.record); err != nil {
-		if releaseErr := releaseLease(ctx, kube, ku.Name); releaseErr != nil {
+	err = books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error {
+		return createRecord(ctx, kube, k, &run.record)
+	})
+	if err != nil {
+		run.cancel(nil)
+
+		// the request may have ended, which is no reason to keep the lock until it expires
+		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+		defer cancel()
+
+		if releaseErr := run.release(releaseCtx, nil); releaseErr != nil {
 			s.logger.Warn("releasing the Lease of a Kubernetes upgrade which could not be saved", zap.String("name", ku.Name), zap.Error(releaseErr))
 		}
 
 		return err
+	}
+
+	ku.UID = run.record.upgrade.UID
+
+	if err = books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error { return pruneRecords(ctx, kube, s.logger) }); err != nil {
+		s.logger.Warn("deleting old Kubernetes upgrade records failed; they are deleted when the next upgrade starts", zap.Error(err))
 	}
 
 	run.logger.Info("Kubernetes upgrade accepted",
@@ -617,7 +776,179 @@ func (s *Server) startKubernetesUpgrade(ctx context.Context, k *kind, kube kuber
 
 	options.LogOutput = run
 
-	go run.execute(upgrader, options)
+	s.startRun(run, upgrader, options)
 
 	return nil
+}
+
+// recordEndedUpgrades writes the result of the upgrades whose runs ended without writing it: the
+// one whose Lease expired, and the one whose result the Lease kept.
+func (s *Server) recordEndedUpgrades(ctx context.Context, books *bookkeeper, name string, previous leaseState, now time.Time) {
+	var ended []string
+
+	if previous.holder != "" && previous.holder != name {
+		ended = append(ended, previous.holder)
+	}
+
+	if previous.lease != nil {
+		if kept := previous.lease.Annotations[annotationResultOf]; kept != "" && !slices.Contains(ended, kept) {
+			ended = append(ended, kept)
+		}
+	}
+
+	for _, upgrade := range ended {
+		err := books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error {
+			return markInterrupted(ctx, kube, upgrade, previous, now)
+		})
+		if err != nil {
+			s.logger.Warn("recording the result of an ended Kubernetes upgrade", zap.String("name", upgrade), zap.Error(err))
+		}
+	}
+}
+
+func (s *Server) newKubernetesUpgradeRun(ku *KubernetesUpgrade, acquired time.Time) *kubernetesUpgradeRun {
+	timeout := ku.Spec.Timeout.Duration
+
+	ctx, cancel := context.WithCancelCause(s.runsCtx)
+	ctx, cancelTimeout := context.WithTimeoutCause(ctx, timeout, errRunTimedOut(timeout))
+
+	return &kubernetesUpgradeRun{
+		books:    s.bookkeeper(),
+		logger:   s.logger.With(zap.String("kubernetes_upgrade", ku.Name)),
+		timing:   s.leaseTiming,
+		ctx:      ctx,
+		acquired: acquired,
+		cancel: func(cause error) {
+			cancel(cause)
+			cancelTimeout()
+		},
+		record: record{upgrade: *ku},
+	}
+}
+
+// startRun runs an upgrade in the background and keeps it in the runs of the server until it
+// ends, so that a delete request can cancel it and a stopping nodeapi can wait for it.
+func (s *Server) startRun(run *kubernetesUpgradeRun, upgrader kubernetesUpgrader, options k8sup.UpgradeOptions) {
+	name := run.name()
+
+	s.runsMu.Lock()
+	s.runs[name] = run
+	s.runsWG.Add(1)
+	s.runsMu.Unlock()
+
+	go func() {
+		defer s.runsWG.Done()
+
+		run.execute(upgrader, options)
+
+		s.runsMu.Lock()
+		delete(s.runs, name)
+		s.runsMu.Unlock()
+	}()
+}
+
+func (s *Server) localRun(name string) *kubernetesUpgradeRun {
+	s.runsMu.Lock()
+	defer s.runsMu.Unlock()
+
+	return s.runs[name]
+}
+
+// stopKubernetesUpgrades stops the runs of this node and waits, at most timeout, until they
+// wrote their result and released the Lease.
+func (s *Server) stopKubernetesUpgrades(timeout time.Duration) {
+	s.stopRuns(errNodeAPIStopped)
+
+	done := make(chan struct{})
+
+	go func() {
+		s.runsWG.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(timeout):
+		s.logger.Warn("a Kubernetes upgrade did not write its result in time before nodeapi stopped; its lock expires on its own",
+			zap.Duration("waited", timeout))
+	}
+}
+
+// serveKubernetesUpgradeDelete cancels a running upgrade, or deletes the record of one that ended.
+func (s *Server) serveKubernetesUpgradeDelete(w http.ResponseWriter, r *http.Request, c *caller, req *request) {
+	ctx := r.Context()
+	user := callerName(c.User, c.Roles)
+	books := s.bookkeeper()
+
+	records, _, err := s.readKubernetesUpgrades(ctx, books, req.kind, req.name)
+	if err != nil {
+		s.writeError(w, err)
+
+		return
+	}
+
+	rec := records[0]
+
+	if inProgress(rec.upgrade.Status.Phase) {
+		s.cancelKubernetesUpgrade(w, r, books, req, rec, user)
+
+		return
+	}
+
+	if err = books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error { return deleteRecord(ctx, kube, req.name) }); err != nil {
+		s.writeError(w, errUnavailable("deleting Kubernetes upgrade %s: %s", req.name, err))
+
+		return
+	}
+
+	s.logger.Info("action accepted", zap.String("resource", req.kind.Plural), zap.String("name", req.name),
+		zap.String("user", user), zap.String("action", "delete"))
+
+	s.writeJSON(w, http.StatusOK, &metav1.Status{
+		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Status"},
+		Status:   metav1.StatusSuccess,
+		Details:  &metav1.StatusDetails{Name: req.name, Group: Group, Kind: req.kind.Plural, UID: rec.upgrade.UID},
+	})
+}
+
+// cancelKubernetesUpgrade asks the run of an upgrade to stop: at once when it runs on this
+// node, and otherwise through the Lease, which the run reads every time it renews it.
+func (s *Server) cancelKubernetesUpgrade(w http.ResponseWriter, r *http.Request, books *bookkeeper, req *request, rec *record, user string) {
+	node := rec.upgrade.Labels[NodeLabel]
+
+	if run := s.localRun(req.name); run != nil {
+		run.cancel(canceledError{user: user})
+	} else {
+		err := books.do(r.Context(), func(ctx context.Context, kube kubernetes.Interface) error {
+			return requestCancel(ctx, kube, req.name, user)
+		})
+
+		switch {
+		case errors.Is(err, errNotRunning):
+			s.writeError(w, apierrors.NewConflict(groupResource(req.kind), req.name,
+				errors.New("the upgrade ended while it was being canceled; delete it again to delete its record")))
+
+			return
+		case err != nil:
+			s.writeError(w, errUnavailable("asking Kubernetes upgrade %s to stop failed: %s; delete it again", req.name, err))
+
+			return
+		}
+	}
+
+	s.logger.Info("action accepted", zap.String("resource", req.kind.Plural), zap.String("name", req.name),
+		zap.String("user", user), zap.String("action", "cancel"))
+
+	// The details carry no UID: kubectl delete then sees the object that stays, now Failed, as a
+	// different one and does not wait for it to disappear, which it would do with a watch this
+	// API does not serve.
+	s.writeJSON(w, http.StatusAccepted, &metav1.Status{
+		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Status"},
+		Status:   metav1.StatusSuccess,
+		Code:     http.StatusAccepted,
+		Message: fmt.Sprintf("Kubernetes upgrade %s is being canceled: control plane node %s stops it within %s, "+
+			"and kubectl get kubernetesupgrade %s then shows it as Failed; delete it again to delete its record", req.name, node,
+			s.leaseTiming.renewInterval, req.name),
+		Details: &metav1.StatusDetails{Name: req.name, Group: Group, Kind: req.kind.Plural},
+	})
 }

@@ -92,6 +92,11 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 			"resources": []any{resourceReboots, resourceResets, resourceUpgrades, resourceKubernetesUpgrades},
 			"verbs":     []any{"create"},
 		},
+		map[string]any{
+			"apiGroups": []any{Group},
+			"resources": []any{resourceKubernetesUpgrades},
+			"verbs":     []any{"delete"},
+		},
 	}, readRules...)
 
 	clusterRole := func(name string, rules []any) *unstructured.Unstructured {

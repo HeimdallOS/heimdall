@@ -18,7 +18,10 @@ import (
 	"github.com/siderolabs/go-kubernetes/kubernetes/ssa"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest"
+	"go.uber.org/zap/zaptest/observer"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -38,9 +41,10 @@ type fakeUpgrader struct {
 	lowest  string
 	upgrade func(ctx context.Context, options k8sup.UpgradeOptions) error
 
-	mu      sync.Mutex
-	options []k8sup.UpgradeOptions
-	closed  int
+	mu        sync.Mutex
+	options   []k8sup.UpgradeOptions
+	endpoints []string
+	closed    int
 }
 
 func (u *fakeUpgrader) LowestVersion(context.Context, io.Writer) (string, error) {
@@ -75,10 +79,18 @@ func (u *fakeUpgrader) calls() []k8sup.UpgradeOptions {
 	return append([]k8sup.UpgradeOptions(nil), u.options...)
 }
 
+// blockingUpgrade is an upgrade that runs until its context ends.
+func blockingUpgrade(ctx context.Context, options k8sup.UpgradeOptions) error {
+	options.Log("updating %q to version %q", "kube-apiserver", options.Path.ToVersion())
+	<-ctx.Done()
+
+	return ctx.Err()
+}
+
 // upgradeTestCluster is a cluster with the control plane node cp-1 and the worker worker-1, whose
-// kube-apiserver lets only the user admin create objects.
-func upgradeTestCluster() *fake.Clientset {
-	client := fake.NewClientset(
+// kube-apiserver lets every user read and only the user admin change objects.
+func upgradeTestCluster(extra ...runtime.Object) *fake.Clientset {
+	objects := append([]runtime.Object{
 		&corev1.Node{
 			ObjectMeta: metav1.ObjectMeta{Name: "cp-1", Labels: map[string]string{constants.LabelNodeRoleControlPlane: ""}},
 			Status:     corev1.NodeStatus{Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: "172.20.0.2"}}},
@@ -87,11 +99,14 @@ func upgradeTestCluster() *fake.Clientset {
 			ObjectMeta: metav1.ObjectMeta{Name: "worker-1"},
 			Status:     corev1.NodeStatus{Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: "172.20.0.3"}}},
 		},
-	)
+	}, extra...)
+
+	client := fake.NewClientset(objects...)
 
 	client.PrependReactor("create", "subjectaccessreviews", func(action k8stesting.Action) (bool, runtime.Object, error) {
 		review := action.(k8stesting.CreateAction).GetObject().(*authorizationv1.SubjectAccessReview)
-		review.Status.Allowed = review.Spec.ResourceAttributes.Verb != "create" || review.Spec.User == "admin"
+		verb := review.Spec.ResourceAttributes.Verb
+		review.Status.Allowed = verb == "get" || verb == "list" || review.Spec.User == "admin"
 
 		return true, review, nil
 	})
@@ -99,19 +114,44 @@ func upgradeTestCluster() *fake.Clientset {
 	return client
 }
 
-// newUpgradeServer returns nodeapi on the control plane node cp-1 of upgradeTestCluster.
+// upgradeTest is nodeapi on a control plane node of a test cluster, with the log it writes.
+type upgradeTest struct {
+	s       *Server
+	cluster *fake.Clientset
+	logs    *observer.ObservedLogs
+}
+
+// newUpgradeServer returns nodeapi on the control plane node cp-1 of upgradeTestCluster. Both
+// ways to reach the cluster API lead to the same fake cluster.
 func newUpgradeServer(t *testing.T, upgrader *fakeUpgrader) (*Server, *fake.Clientset) {
 	t.Helper()
 
-	node := newNode(t, "cp-1", machine.TypeControlPlane)
-	cluster := upgradeTestCluster()
+	ut := newUpgradeTest(t, "cp-1", upgradeTestCluster(), upgrader)
 
-	s := NewServer(node, zaptest.NewLogger(t))
+	return ut.s, ut.cluster
+}
+
+func newUpgradeTest(t *testing.T, nodeName string, cluster *fake.Clientset, upgrader *fakeUpgrader) *upgradeTest {
+	t.Helper()
+
+	core, logs := observer.New(zapcore.DebugLevel)
+	logger := zap.New(zapcore.NewTee(zaptest.NewLogger(t).Core(), core))
+
+	s := NewServer(newNode(t, nodeName, machine.TypeControlPlane), logger)
 	s.kubeClient = func(context.Context) (kubernetes.Interface, error) { return cluster, nil }
-	s.upgradeKube = s.kubeClient
-	s.newUpgrader = func(context.Context) (kubernetesUpgrader, error) { return upgrader, nil }
+	s.clusterKube = s.kubeClient
+	s.newUpgrader = func(_ context.Context, endpoint string) (kubernetesUpgrader, error) {
+		upgrader.mu.Lock()
+		upgrader.endpoints = append(upgrader.endpoints, endpoint)
+		upgrader.mu.Unlock()
 
-	return s, cluster
+		return upgrader, nil
+	}
+
+	// a run must end before the test does, as it logs to the test
+	t.Cleanup(func() { s.stopKubernetesUpgrades(10 * time.Second) })
+
+	return &upgradeTest{s: s, cluster: cluster, logs: logs}
 }
 
 func kubernetesUpgradeBody(metadata, spec string) string {
@@ -179,6 +219,30 @@ func TestKubernetesUpgradeRefusesInvalidRequests(t *testing.T) {
 			body: kubernetesUpgradeBody(``, `"fromVersion":"1.36.2","toVersion":"1.38.1"`),
 			code: http.StatusUnprocessableEntity,
 			want: "an upgrade from 1.36.2 to 1.38.1 is not supported",
+		},
+		{
+			name: "with an endpoint that is not one",
+			body: kubernetesUpgradeBody(``, `"toVersion":"1.38.1","endpoint":"https://10.5.0.2:6443/api"`),
+			code: http.StatusUnprocessableEntity,
+			want: "spec.endpoint: Invalid value",
+		},
+		{
+			name: "with a timeout of zero",
+			body: kubernetesUpgradeBody(``, `"toVersion":"1.38.1","timeout":"0s"`),
+			code: http.StatusUnprocessableEntity,
+			want: "spec.timeout: Invalid value",
+		},
+		{
+			name: "with a timeout longer than six hours",
+			body: kubernetesUpgradeBody(``, `"toVersion":"1.38.1","timeout":"7h"`),
+			code: http.StatusUnprocessableEntity,
+			want: "must be a duration longer than zero and at most 6h0m0s",
+		},
+		{
+			name: "with a reconcile timeout as long as the timeout",
+			body: kubernetesUpgradeBody(``, `"toVersion":"1.38.1","timeout":"10m","manifests":{"reconcileTimeout":"10m"}`),
+			code: http.StatusUnprocessableEntity,
+			want: "shorter than spec.timeout",
 		},
 		{
 			name: "with a name too long for its ConfigMap",
@@ -263,7 +327,7 @@ func TestKubernetesUpgradeDryRunReportsAFailedCheck(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "the dry run of the upgrade from Kubernetes 1.38.0 to 1.38.1 failed: the cluster uses APIs removed")
 }
 
-func TestKubernetesUpgradeDryRunReturnsThePlanWhenTheChecksTakeTooLong(t *testing.T) { //nolint:paralleltest // changes dryRunTimeout
+func TestKubernetesUpgradeDryRunThatDoesNotFinishIsIncomplete(t *testing.T) { //nolint:paralleltest // changes dryRunTimeout
 	saved := dryRunTimeout
 	dryRunTimeout = 50 * time.Millisecond
 
@@ -272,7 +336,8 @@ func TestKubernetesUpgradeDryRunReturnsThePlanWhenTheChecksTakeTooLong(t *testin
 	upgrader := &fakeUpgrader{
 		lowest: "1.38.0",
 		upgrade: func(ctx context.Context, options k8sup.UpgradeOptions) error {
-			options.Log("checking the nodes")
+			options.Log("discovered controlplane nodes %q", []string{"172.20.0.2"})
+			options.Log("checking for removed Kubernetes component flags")
 			<-ctx.Done()
 
 			return ctx.Err()
@@ -284,10 +349,23 @@ func TestKubernetesUpgradeDryRunReturnsThePlanWhenTheChecksTakeTooLong(t *testin
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	status := statusOfObject(t, decode(t, w))
-	assert.Equal(t, PhaseDryRun, status["phase"])
-	assert.Contains(t, status["message"], "did not finish within 50ms")
-	assert.Equal(t, []any{"checking the nodes"}, status["log"])
+	assert.Equal(t, PhaseDryRunIncomplete, status["phase"], "a dry run that did not finish must not look like one that passed")
+	assert.Contains(t, status["message"], "did not finish within 50ms, so these checks did not run: the check for removed API versions, "+
+		"the kube-apiserver plan, the kube-controller-manager plan, the kube-scheduler plan, the kube-proxy plan, the kubelet plan, "+
+		"the diff of the bootstrap manifests;")
+	assert.Equal(t, []any{`discovered controlplane nodes ["172.20.0.2"]`, "checking for removed Kubernetes component flags"}, status["log"])
 	assert.Equal(t, []any{"cp-1"}, status["controlPlaneNodes"])
+}
+
+func TestKubernetesUpgradeSkippedDryRunSteps(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, []string{"the diff of the bootstrap manifests"},
+		skippedDryRunSteps([]string{"discovered controlplane nodes", `updating "kube-scheduler"`, "updating kube-proxy", "updating kubelet"}, true))
+	assert.Equal(t, []string{"the diff of the bootstrap manifests"},
+		skippedDryRunSteps([]string{"updating kube-proxy"}, false), "the kubelet plan is no check of an upgrade without the kubelets")
+	assert.Len(t, skippedDryRunSteps(nil, true), len(dryRunSteps))
+	assert.Empty(t, skippedDryRunSteps([]string{"updating manifests (dry run)"}, true))
 }
 
 // getKubernetesUpgrade reads an upgrade through the cluster API as the user reader.
@@ -344,6 +422,7 @@ func TestKubernetesUpgradeRunsInTheBackgroundOneAtATime(t *testing.T) {
 	created := decode(t, w)
 	assert.Equal(t, PhaseAccepted, statusOfObject(t, created)["phase"])
 	assert.Equal(t, "cp-1", created["metadata"].(map[string]any)["labels"].(map[string]any)[NodeLabel])
+	assert.Equal(t, "1h0m0s", created["spec"].(map[string]any)["timeout"], "the default timeout is written into the spec")
 
 	waitForPhase(t, s, "first", PhaseRunning)
 
@@ -411,6 +490,8 @@ func TestKubernetesUpgradeRunsInTheBackgroundOneAtATime(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &table))
 	require.Len(t, table.Rows, 1)
 	assert.Equal(t, []any{"first", "cp-1", PhaseSucceeded, "1.38.0", "1.38.1"}, table.Rows[0].Cells[:5])
+	assert.Equal(t, "Node", table.ColumnDefinitions[1].Name)
+	assert.Equal(t, "The control plane node that runs the upgrade", table.ColumnDefinitions[1].Description)
 }
 
 func TestKubernetesUpgradeRecordsAFailure(t *testing.T) {
@@ -460,6 +541,14 @@ func TestKubernetesUpgradeNeedsTheAdminRole(t *testing.T) {
 	w = serve(t, s, nodeRequest(http.MethodPost, kubernetesUpgradesPath, "os:operator", body))
 	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
 
+	w = serve(t, s, aggregatedRequest(http.MethodDelete, kubernetesUpgradesPath+"/any", "reader", ""))
+	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+	assert.Contains(t, decode(t, w)["message"], `user "reader" cannot delete kubernetesupgrades`)
+
+	w = serve(t, s, nodeRequest(http.MethodDelete, kubernetesUpgradesPath+"/any", "os:operator", ""))
+	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+	assert.Contains(t, decode(t, w)["message"], "delete of kubernetesupgrades needs the node API role os:admin")
+
 	assert.Empty(t, upgrader.calls())
 }
 
@@ -473,14 +562,37 @@ func TestKubernetesUpgradeIsRefusedOnAWorker(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "node worker-1 is a worker; kubernetesupgrades are served by control plane nodes")
 }
 
+// testClock is a clock a test moves forward.
+type testClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *testClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.now
+}
+
+func (c *testClock) Add(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.now = c.now.Add(d)
+}
+
 func TestKubernetesUpgradeInterruptedRunIsReportedAndTakenOver(t *testing.T) {
 	t.Parallel()
 
 	upgrader := &fakeUpgrader{lowest: "1.38.0"}
 	s, cluster := newUpgradeServer(t, upgrader)
+	clock := &testClock{now: time.Now()}
+	s.now = clock.Now
 	ctx := t.Context()
 
-	// the node that ran "stale" stopped: its record says Running and its lock expired
+	// the node that ran "stale" stopped: its record says Running and nobody renews its lock;
+	// the renew time it wrote comes from its own clock, which is far behind
 	stale := record{upgrade: KubernetesUpgrade{
 		ObjectMeta: metav1.ObjectMeta{Name: "stale", Labels: map[string]string{NodeLabel: "cp-2"}},
 		Spec:       KubernetesUpgradeSpec{ToVersion: "1.38.1"},
@@ -488,16 +600,26 @@ func TestKubernetesUpgradeInterruptedRunIsReportedAndTakenOver(t *testing.T) {
 	}}
 	require.NoError(t, createRecord(ctx, cluster, findKind(handwrittenKinds(), resourceKubernetesUpgrades), &stale))
 
-	lease := newLease("stale", time.Now().Add(-2*leaseDuration))
+	lease := newLease("stale", time.Now().Add(-time.Hour), defaultLeaseTiming)
 	_, err := cluster.CoordinationV1().Leases(ServiceNamespace).Create(ctx, lease, metav1.CreateOptions{})
 	require.NoError(t, err)
 
+	// this node has just seen the lock, so it counts as held, whatever time the holder wrote
+	assert.Equal(t, PhaseRunning, statusOfObject(t, getKubernetesUpgrade(t, s, "stale"))["phase"])
+
+	w := serve(t, s, aggregatedRequest(http.MethodPost, kubernetesUpgradesPath, "admin", kubernetesUpgradeBody(`"name":"fresh"`, `"toVersion":"1.38.1"`)))
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+
+	// it expires once this node saw it unchanged for its whole duration
+	clock.Add(defaultLeaseTiming.duration + time.Second)
+
 	status := statusOfObject(t, getKubernetesUpgrade(t, s, "stale"))
 	assert.Equal(t, PhaseFailed, status["phase"])
-	assert.Contains(t, status["message"], "interrupted: nodeapi on control plane node cp-2 stopped")
+	assert.Contains(t, status["message"], "interrupted: its run on control plane node cp-2 ended without writing its result")
+	assert.Contains(t, status["message"], "the log of nodeservice cp-2.nodeapi")
 
 	// a new upgrade takes the expired lock and records the old one as Failed for good
-	w := serve(t, s, aggregatedRequest(http.MethodPost, kubernetesUpgradesPath, "admin", kubernetesUpgradeBody(`"name":"fresh"`, `"toVersion":"1.38.1"`)))
+	w = serve(t, s, aggregatedRequest(http.MethodPost, kubernetesUpgradesPath, "admin", kubernetesUpgradeBody(`"name":"fresh"`, `"toVersion":"1.38.1"`)))
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	cm, err := cluster.CoreV1().ConfigMaps(ServiceNamespace).Get(ctx, recordName("stale"), metav1.GetOptions{})
@@ -574,38 +696,123 @@ func TestKubernetesUpgradeLease(t *testing.T) {
 	ctx := t.Context()
 	cluster := fake.NewClientset()
 	k := findKind(handwrittenKinds(), resourceKubernetesUpgrades)
+	timing := defaultLeaseTiming
 	now := time.Now()
+	thisNode, otherNode := &leaseObserver{}, &leaseObserver{}
 
-	interrupted, err := acquireLease(ctx, cluster, k, "one", now)
+	previous, err := acquireLease(ctx, cluster, thisNode, k, "one", now, timing)
 	require.NoError(t, err)
-	assert.Empty(t, interrupted)
+	assert.Empty(t, previous.holder)
 
-	_, err = acquireLease(ctx, cluster, k, "two", now)
+	_, err = acquireLease(ctx, cluster, thisNode, k, "two", now, timing)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "Kubernetes upgrade one is running")
 
-	require.NoError(t, renewLease(ctx, cluster, "one", now.Add(time.Minute)))
-	assert.ErrorIs(t, renewLease(ctx, cluster, "two", now), errLeaseLost)
-
-	// once the holder stops renewing, the lock expires and another upgrade takes it over
-	interrupted, err = acquireLease(ctx, cluster, k, "two", now.Add(time.Minute+leaseDuration+time.Second))
+	canceledBy, err := renewLease(ctx, cluster, "one", now.Add(time.Minute))
 	require.NoError(t, err)
-	assert.Equal(t, "one", interrupted)
-	assert.ErrorIs(t, renewLease(ctx, cluster, "one", now), errLeaseLost)
+	assert.Empty(t, canceledBy)
+
+	_, err = renewLease(ctx, cluster, "two", now)
+	require.ErrorIs(t, err, errLeaseLost)
+	assert.Contains(t, err.Error(), "Kubernetes upgrade one holds it now")
+
+	// the other node first sees the renewed lock now, and takes it only after it stayed
+	// unchanged for the whole duration by its own clock
+	seen := now.Add(10 * time.Minute)
+
+	_, err = acquireLease(ctx, cluster, otherNode, k, "two", seen, timing)
+	require.Error(t, err)
+
+	_, err = acquireLease(ctx, cluster, otherNode, k, "two", seen.Add(timing.duration-time.Second), timing)
+	require.Error(t, err)
+
+	previous, err = acquireLease(ctx, cluster, otherNode, k, "two", seen.Add(timing.duration+time.Second), timing)
+	require.NoError(t, err)
+	assert.Equal(t, "one", previous.holder)
+
+	_, err = renewLease(ctx, cluster, "one", now)
+	require.ErrorIs(t, err, errLeaseLost)
 
 	// releasing by an upgrade which no longer holds the lock changes nothing
-	require.NoError(t, releaseLease(ctx, cluster, "one"))
+	require.NoError(t, releaseLease(ctx, cluster, "one", nil))
 
-	state, err := readLease(ctx, cluster, now.Add(2*time.Minute+leaseDuration))
+	state, err := readLease(ctx, cluster, &leaseObserver{}, now)
 	require.NoError(t, err)
 	assert.Equal(t, "two", state.holder)
+	assert.True(t, state.active)
 
-	require.NoError(t, releaseLease(ctx, cluster, "two"))
+	// a cancel request reaches the holder when it renews
+	require.NoError(t, requestCancel(ctx, cluster, "two", "admin"))
+	require.ErrorIs(t, requestCancel(ctx, cluster, "one", "admin"), errNotRunning)
+
+	canceledBy, err = renewLease(ctx, cluster, "two", now)
+	require.NoError(t, err)
+	assert.Equal(t, "admin", canceledBy)
+
+	// a result the run could not write stays on the Lease, and the cancel request goes
+	require.NoError(t, releaseLease(ctx, cluster, "two", &leaseResult{phase: PhaseFailed, message: "canceled by admin"}))
 
 	lease, err := cluster.CoordinationV1().Leases(ServiceNamespace).Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
 	require.NoError(t, err)
 	assert.Nil(t, lease.Spec.HolderIdentity)
-	assert.Equal(t, int32(leaseDuration/time.Second), *lease.Spec.LeaseDurationSeconds)
+	assert.Equal(t, int32(timing.duration/time.Second), *lease.Spec.LeaseDurationSeconds)
+	assert.Equal(t, map[string]string{
+		annotationResultOf:      "two",
+		annotationResultPhase:   PhaseFailed,
+		annotationResultMessage: "canceled by admin",
+	}, lease.Annotations)
+
+	// the next upgrade gets the kept result with the Lease and clears it
+	previous, err = acquireLease(ctx, cluster, thisNode, k, "three", now, timing)
+	require.NoError(t, err)
+	assert.Equal(t, "two", previous.lease.Annotations[annotationResultOf])
+
+	lease, err = cluster.CoordinationV1().Leases(ServiceNamespace).Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Empty(t, lease.Annotations)
+
+	// a deleted Lease is lost as well
+	require.NoError(t, cluster.CoordinationV1().Leases(ServiceNamespace).Delete(ctx, kubernetesUpgradeLease, metav1.DeleteOptions{}))
+
+	_, err = renewLease(ctx, cluster, "three", now)
+	require.ErrorIs(t, err, errLeaseLost)
+	assert.Contains(t, err.Error(), "was deleted")
+}
+
+func TestKubernetesUpgradeLeaseExpiryIgnoresTheClockOfTheHolder(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	timing := defaultLeaseTiming
+
+	for _, tc := range []struct {
+		name    string
+		renewed time.Time
+	}{
+		{name: "the clock of the holder is behind", renewed: now.Add(-time.Hour)},
+		{name: "the clock of the holder is ahead", renewed: now.Add(time.Hour)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			lease := newLease("one", tc.renewed, timing)
+			observer := &leaseObserver{}
+
+			assert.True(t, observer.active(lease, now), "a Lease seen for the first time is held")
+			assert.True(t, observer.active(lease, now.Add(timing.duration-time.Second)))
+			assert.False(t, observer.active(lease, now.Add(timing.duration+time.Second)), "a Lease unchanged for its duration expired")
+
+			renewed := lease.DeepCopy()
+			at := metav1.NewMicroTime(tc.renewed.Add(time.Second))
+			renewed.Spec.RenewTime = &at
+
+			assert.True(t, observer.active(renewed, now.Add(timing.duration+2*time.Second)), "a renewal makes the Lease held again")
+		})
+	}
+
+	released := newLease("one", now, timing)
+	released.Spec.HolderIdentity = nil
+	assert.False(t, (&leaseObserver{}).active(released, now))
 }
 
 func TestKubernetesUpgradeRBAC(t *testing.T) {
@@ -634,6 +841,10 @@ func TestKubernetesUpgradeRBAC(t *testing.T) {
 	}
 
 	assert.True(t, allows(ClusterRoleAdmin, resourceKubernetesUpgrades, "create"))
+	assert.True(t, allows(ClusterRoleAdmin, resourceKubernetesUpgrades, "delete"))
+	assert.False(t, allows(ClusterRoleAdmin, resourceUpgrades, "delete"), "delete is granted for kubernetesupgrades only")
+	assert.False(t, allows(ClusterRoleOperator, resourceKubernetesUpgrades, "delete"))
+	assert.False(t, allows(ClusterRoleReader, resourceKubernetesUpgrades, "delete"))
 	assert.True(t, allows(ClusterRoleAdmin, resourceKubernetesUpgrades, "get"))
 	assert.True(t, allows(ClusterRoleReader, resourceKubernetesUpgrades, "get"))
 	assert.True(t, allows(ClusterRoleReader, resourceKubernetesUpgrades, "list"))
@@ -642,6 +853,7 @@ func TestKubernetesUpgradeRBAC(t *testing.T) {
 
 	k := findKind(handwrittenKinds(), resourceKubernetesUpgrades)
 	assert.Equal(t, "os:admin", string(k.nodeRole(verbCreate)))
+	assert.Equal(t, "os:admin", string(k.nodeRole(verbDelete)))
 	assert.Equal(t, "os:reader", string(k.nodeRole(verbList)))
 }
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"time"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/events"
@@ -82,6 +83,9 @@ func (n *NodeAPI) Runner(r runtime.Runtime) (runner.Runner, error) {
 			runner.WithGID(constants.MachineSocketGroupID),
 			runner.WithSelinuxLabel(selabel.NodeAPI()),
 			runner.WithCgroupPath(constants.CgroupNodeAPI),
+			// nodeapi records a Kubernetes upgrade it runs as Failed and releases its lock
+			// before it exits; the default of ten seconds is too short for that
+			runner.WithGracefulShutdownTimeout(nodeapi.ShutdownTimeout+10*time.Second),
 		),
 		restart.WithType(restart.Forever),
 	), nil

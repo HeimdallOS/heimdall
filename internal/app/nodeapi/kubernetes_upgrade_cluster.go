@@ -5,16 +5,21 @@ package nodeapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"slices"
 	"sync"
 	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 
+	"github.com/siderolabs/talos/pkg/cluster"
 	k8sup "github.com/siderolabs/talos/pkg/cluster/kubernetes"
 	k8s "github.com/siderolabs/talos/pkg/kubernetes"
 	"github.com/siderolabs/talos/pkg/machinery/client"
@@ -46,8 +51,8 @@ type clusterUpgrader struct {
 	cluster *upgradeCluster
 }
 
-func (s *Server) newClusterUpgrader(context.Context) (kubernetesUpgrader, error) {
-	return clusterUpgrader{cluster: &upgradeCluster{creds: s.creds}}, nil
+func (s *Server) newClusterUpgrader(_ context.Context, endpoint string) (kubernetesUpgrader, error) {
+	return clusterUpgrader{cluster: &upgradeCluster{creds: s.creds, endpoint: endpoint}}, nil
 }
 
 // LowestVersion implements kubernetesUpgrader.
@@ -77,11 +82,13 @@ func (u clusterUpgrader) Close() error {
 //     requests with and the role os:admin in the metadata of every call, so that apid forwards
 //     each call to the node it names as it forwards any request;
 //   - a Kubernetes client through the cluster endpoint, because the upgrade restarts
-//     kube-apiserver on this node.
+//     kube-apiserver on this node, or through the endpoint the spec names, as talosctl
+//     upgrade-k8s --endpoint does.
 //
 // It implements cluster.ClientProvider and cluster.K8sProvider.
 type upgradeCluster struct {
-	creds *credentials
+	creds    *credentials
+	endpoint string
 
 	mu         sync.Mutex
 	talos      *client.Client
@@ -178,6 +185,10 @@ func (c *upgradeCluster) K8sRestConfig(ctx context.Context) (*rest.Config, error
 
 	config.UserAgent = "heimdall-nodeapi"
 
+	if err = cluster.ApplyKubernetesEndpointOverride(config, c.endpoint); err != nil {
+		return nil, fmt.Errorf("using the endpoint of the Kubernetes upgrade: %w", err)
+	}
+
 	return config, nil
 }
 
@@ -238,4 +249,57 @@ func (c *upgradeCluster) K8sClose() error {
 	}
 
 	return nil
+}
+
+// discoverKubernetesUpgrades reports whether nodeapi on another control plane node serves
+// kubernetesupgrades with every verb this node serves, from the discovery document it returns.
+func (s *Server) discoverKubernetesUpgrades(ctx context.Context, t target) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, forwardTimeout)
+	defer cancel()
+
+	resp, err := s.forward(ctx, t, &caller{}, role.Reader, http.MethodGet, "/apis/"+GroupVersion, nil, nil)
+	if err != nil {
+		return false, err
+	}
+
+	defer resp.Body.Close() //nolint:errcheck
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBodySize))
+	if err != nil {
+		return false, fmt.Errorf("reading the API discovery of node %s: %w", t.Name, err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return false, remoteError(t, resp.StatusCode, raw)
+	}
+
+	var resources metav1.APIResourceList
+
+	if err = json.Unmarshal(raw, &resources); err != nil {
+		return false, fmt.Errorf("decoding the API discovery of node %s: %w", t.Name, err)
+	}
+
+	return servesKubernetesUpgrades(&resources), nil
+}
+
+// servesKubernetesUpgrades reports whether a discovery document lists kubernetesupgrades with
+// every verb of this release.
+func servesKubernetesUpgrades(resources *metav1.APIResourceList) bool {
+	want := findKind(handwrittenKinds(), resourceKubernetesUpgrades).Verbs
+
+	for _, r := range resources.APIResources {
+		if r.Name != resourceKubernetesUpgrades {
+			continue
+		}
+
+		for _, verb := range want {
+			if !slices.Contains(r.Verbs, verb) {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	return false
 }

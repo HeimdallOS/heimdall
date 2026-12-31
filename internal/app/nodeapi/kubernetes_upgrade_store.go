@@ -8,9 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"go.uber.org/zap"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -30,24 +33,53 @@ const (
 	labelKubernetesUpgrade = Group + "/kubernetes-upgrade"
 	labelManagedBy         = "app.kubernetes.io/managed-by"
 
-	// leaseDuration is how long the Lease stays valid without a renewal: longer than a restart
-	// of kube-apiserver, during which the run cannot renew it.
-	leaseDuration = 5 * time.Minute
-	// leaseRenewInterval is how often a run renews its Lease.
-	leaseRenewInterval = 30 * time.Second
+	// annotationCancel on the Lease names the upgrade a user asked to cancel, and
+	// annotationCanceledBy the user. The run reads them when it renews the Lease.
+	annotationCancel     = Group + "/cancel"
+	annotationCanceledBy = Group + "/canceled-by"
+	// annotationResultOf, annotationResultPhase and annotationResultMessage keep the result of
+	// an upgrade on the Lease when its run could not write the result into its ConfigMap.
+	annotationResultOf      = Group + "/result-of"
+	annotationResultPhase   = Group + "/result-phase"
+	annotationResultMessage = Group + "/result-message"
 
 	// maxLogLines and maxLogBytes bound the log a ConfigMap keeps, well below the size limit
 	// of an object; older lines are dropped first.
 	maxLogLines = 1000
 	maxLogBytes = 512 * 1024
+	// maxRecords is how many upgrades kube-system keeps; the oldest finished ones are deleted
+	// when a new upgrade starts.
+	maxRecords = 20
+	// maxResultMessage bounds a result kept in an annotation of the Lease.
+	maxResultMessage = 4096
 
 	recordKeySpec   = "spec"
 	recordKeyStatus = "status"
 	recordKeyLog    = "log"
 )
 
-// errLeaseLost is returned when another upgrade holds the Lease of a run.
-var errLeaseLost = errors.New("another Kubernetes upgrade took the lock of this one")
+// recordSelector selects the ConfigMaps of Kubernetes upgrades that nodeapi wrote.
+var recordSelector = labelKubernetesUpgrade + "," + labelManagedBy + "=" + fieldManager
+
+// leaseTiming is how the Lease of a run is kept.
+type leaseTiming struct {
+	// duration is how long the Lease stays valid without a renewal: longer than a restart of
+	// kube-apiserver, during which the run cannot renew it.
+	duration time.Duration
+	// renewInterval is how often a run renews its Lease and looks for a cancel request.
+	renewInterval time.Duration
+	// margin is how long before the Lease could expire a run that cannot renew it stops, so
+	// that it no longer changes the cluster when another control plane may take the Lease.
+	margin time.Duration
+}
+
+var defaultLeaseTiming = leaseTiming{duration: 5 * time.Minute, renewInterval: 30 * time.Second, margin: time.Minute}
+
+// errLeaseLost is returned when the Lease of a run was taken over, released or deleted.
+var errLeaseLost = errors.New("the upgrade lost its lock")
+
+// errNotRunning is returned by a cancel request for an upgrade that no longer holds the Lease.
+var errNotRunning = errors.New("the upgrade no longer runs")
 
 // leaseState is who holds the Lease, and whether the holder still renews it.
 type leaseState struct {
@@ -56,7 +88,60 @@ type leaseState struct {
 	lease  *coordinationv1.Lease
 }
 
-func readLease(ctx context.Context, kube kubernetes.Interface, now time.Time) (leaseState, error) {
+// leaseObserver judges whether a Lease expired by the time of this node, as the leader election
+// of client-go does: a Lease counts as expired only after this node saw it unchanged for its
+// whole duration. The renew time a holder writes comes from the clock of another node, so
+// comparing it with the clock of this node would let clock skew end a Lease that is renewed.
+type leaseObserver struct {
+	mu         sync.Mutex
+	seen       string
+	observedAt time.Time
+}
+
+// active reports whether the holder of lease still renews it at now.
+func (o *leaseObserver) active(lease *coordinationv1.Lease, now time.Time) bool {
+	if lease.Spec.HolderIdentity == nil || *lease.Spec.HolderIdentity == "" {
+		return false
+	}
+
+	duration := defaultLeaseTiming.duration
+	if lease.Spec.LeaseDurationSeconds != nil {
+		duration = time.Duration(*lease.Spec.LeaseDurationSeconds) * time.Second
+	}
+
+	o.mu.Lock()
+	defer o.mu.Unlock()
+
+	if seen := leaseVersion(lease); seen != o.seen {
+		o.seen = seen
+		o.observedAt = now
+
+		return true
+	}
+
+	return now.Sub(o.observedAt) < duration
+}
+
+// leaseVersion identifies what a holder wrote into the Lease; it changes with every renewal.
+func leaseVersion(lease *coordinationv1.Lease) string {
+	var holder, acquired, renewed string
+
+	if lease.Spec.HolderIdentity != nil {
+		holder = *lease.Spec.HolderIdentity
+	}
+
+	if lease.Spec.AcquireTime != nil {
+		acquired = lease.Spec.AcquireTime.UTC().Format(time.RFC3339Nano)
+	}
+
+	if lease.Spec.RenewTime != nil {
+		renewed = lease.Spec.RenewTime.UTC().Format(time.RFC3339Nano)
+	}
+
+	return holder + "|" + acquired + "|" + renewed
+}
+
+func readLease(ctx context.Context, kube kubernetes.Interface, observer *leaseObserver, now time.Time) (leaseState, error) {
 	lease, err := kube.CoordinationV1().Leases(ServiceNamespace).Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return leaseState{}, nil
@@ -72,19 +157,9 @@ func readLease(ctx context.Context, kube kubernetes.Interface, now time.Time) (l
 		state.holder = *lease.Spec.HolderIdentity
 	}
 
-	state.active = state.holder != "" && !leaseExpired(lease, now)
+	state.active = observer.active(lease, now)
 
 	return state, nil
-}
-
-func leaseExpired(lease *coordinationv1.Lease, now time.Time) bool {
-	if lease.Spec.RenewTime == nil || lease.Spec.LeaseDurationSeconds == nil {
-		return true
-	}
-
-	expiry := lease.Spec.RenewTime.Add(time.Duration(*lease.Spec.LeaseDurationSeconds) * time.Second)
-
-	return now.After(expiry)
 }
 
 // errUpgradeRunning refuses an upgrade while another one holds the Lease.
@@ -94,25 +169,25 @@ func errUpgradeRunning(k *kind, name, holder string) error {
 }
 
 // acquireLease takes the Lease for the upgrade name, or refuses with a Conflict that names the
-// upgrade which holds it. An expired Lease is taken over; then it returns the name of the
-// upgrade that held it, whose run was interrupted.
-func acquireLease(ctx context.Context, kube kubernetes.Interface, k *kind, name string, now time.Time) (string, error) {
-	state, err := readLease(ctx, kube, now)
+// upgrade which holds it. It returns the Lease as it was before, so that the caller can record
+// the result of an upgrade whose run ended without writing it.
+func acquireLease(ctx context.Context, kube kubernetes.Interface, observer *leaseObserver, k *kind, name string, now time.Time, timing leaseTiming) (leaseState, error) {
+	state, err := readLease(ctx, kube, observer, now)
 	if err != nil {
-		return "", err
+		return leaseState{}, err
 	}
 
 	if state.active {
-		return "", errUpgradeRunning(k, name, state.holder)
+		return leaseState{}, errUpgradeRunning(k, name, state.holder)
 	}
 
 	leases := kube.CoordinationV1().Leases(ServiceNamespace)
 
 	if state.lease == nil {
-		_, err = leases.Create(ctx, newLease(name, now), metav1.CreateOptions{FieldManager: fieldManager})
+		_, err = leases.Create(ctx, newLease(name, now, timing), metav1.CreateOptions{FieldManager: fieldManager})
 	} else {
 		lease := state.lease.DeepCopy()
-		holdLease(lease, name, now)
+		holdLease(lease, name, now, timing)
 
 		// the resource version in the object makes the update fail if another node took the
 		// Lease since it was read
@@ -121,20 +196,16 @@ func acquireLease(ctx context.Context, kube kubernetes.Interface, k *kind, name 
 
 	switch {
 	case apierrors.IsAlreadyExists(err), apierrors.IsConflict(err):
-		return "", apierrors.NewConflict(groupResource(k), name, errors.New(
+		return leaseState{}, apierrors.NewConflict(groupResource(k), name, errors.New(
 			"another Kubernetes upgrade was created at the same moment and holds the lock; see kubectl get kubernetesupgrades"))
 	case err != nil:
-		return "", errUnavailable("taking the Lease %s/%s for Kubernetes upgrade %s: %s", ServiceNamespace, kubernetesUpgradeLease, name, err)
+		return leaseState{}, errUnavailable("taking the Lease %s/%s for Kubernetes upgrade %s: %s", ServiceNamespace, kubernetesUpgradeLease, name, err)
 	}
 
-	if state.holder == name {
-		return "", nil
-	}
-
-	return state.holder, nil
+	return state, nil
 }
 
-func newLease(name string, now time.Time) *coordinationv1.Lease {
+func newLease(name string, now time.Time, timing leaseTiming) *coordinationv1.Lease {
 	lease := &coordinationv1.Lease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      kubernetesUpgradeLease,
@@ -143,50 +214,106 @@ func newLease(name string, now time.Time) *coordinationv1.Lease {
 		},
 	}
 
-	holdLease(lease, name, now)
+	holdLease(lease, name, now, timing)
 
 	return lease
 }
 
-func holdLease(lease *coordinationv1.Lease, name string, now time.Time) {
-	seconds := int32(leaseDuration / time.Second)
+// holdLease makes name the holder and clears what the annotations said about earlier upgrades.
+func holdLease(lease *coordinationv1.Lease, name string, now time.Time, timing leaseTiming) {
+	seconds := int32(timing.duration / time.Second)
 	at := metav1.NewMicroTime(now)
 
 	lease.Spec.HolderIdentity = &name
 	lease.Spec.LeaseDurationSeconds = &seconds
 	lease.Spec.AcquireTime = &at
 	lease.Spec.RenewTime = &at
+
+	for _, key := range []string{annotationCancel, annotationCanceledBy, annotationResultOf, annotationResultPhase, annotationResultMessage} {
+		delete(lease.Annotations, key)
+	}
 }
 
-// renewLease renews the Lease of the upgrade name, and returns errLeaseLost when another
-// upgrade holds it.
-func renewLease(ctx context.Context, kube kubernetes.Interface, name string, now time.Time) error {
+// renewLease renews the Lease of the upgrade name. It returns the user who asked to cancel the
+// upgrade, if one did, and errLeaseLost when the Lease was deleted or another upgrade holds it.
+func renewLease(ctx context.Context, kube kubernetes.Interface, name string, now time.Time) (canceledBy string, err error) {
 	leases := kube.CoordinationV1().Leases(ServiceNamespace)
 
 	lease, err := leases.Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
-	if err != nil {
-		return fmt.Errorf("reading the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
+	if apierrors.IsNotFound(err) {
+		return "", fmt.Errorf("%w: the Lease %s/%s was deleted", errLeaseLost, ServiceNamespace, kubernetesUpgradeLease)
 	}
 
-	if lease.Spec.HolderIdentity == nil || *lease.Spec.HolderIdentity != name {
-		return errLeaseLost
+	if err != nil {
+		return "", fmt.Errorf("reading the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
+	}
+
+	switch {
+	case lease.Spec.HolderIdentity == nil || *lease.Spec.HolderIdentity == "":
+		return "", fmt.Errorf("%w: the Lease %s/%s was released", errLeaseLost, ServiceNamespace, kubernetesUpgradeLease)
+	case *lease.Spec.HolderIdentity != name:
+		return "", fmt.Errorf("%w: Kubernetes upgrade %s holds it now", errLeaseLost, *lease.Spec.HolderIdentity)
+	case lease.Annotations[annotationCancel] == name:
+		return lease.Annotations[annotationCanceledBy], nil
 	}
 
 	at := metav1.NewMicroTime(now)
 	lease.Spec.RenewTime = &at
 
 	if _, err = leases.Update(ctx, lease, metav1.UpdateOptions{FieldManager: fieldManager}); err != nil {
-		return fmt.Errorf("renewing the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
+		return "", fmt.Errorf("renewing the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
+	}
+
+	return "", nil
+}
+
+// requestCancel asks the run of the upgrade name, on whichever node it runs, to stop: the run
+// finds the request when it next renews the Lease.
+func requestCancel(ctx context.Context, kube kubernetes.Interface, name, user string) error {
+	leases := kube.CoordinationV1().Leases(ServiceNamespace)
+
+	lease, err := leases.Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return errNotRunning
+	}
+
+	if err != nil {
+		return fmt.Errorf("reading the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
+	}
+
+	if lease.Spec.HolderIdentity == nil || *lease.Spec.HolderIdentity != name {
+		return errNotRunning
+	}
+
+	if lease.Annotations == nil {
+		lease.Annotations = map[string]string{}
+	}
+
+	lease.Annotations[annotationCancel] = name
+	lease.Annotations[annotationCanceledBy] = user
+
+	if _, err = leases.Update(ctx, lease, metav1.UpdateOptions{FieldManager: fieldManager}); err != nil {
+		return fmt.Errorf("writing the cancel request into the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
 	}
 
 	return nil
 }
 
-// releaseLease clears the holder of the Lease if it is still the upgrade name.
-func releaseLease(ctx context.Context, kube kubernetes.Interface, name string) error {
+// leaseResult is the result of an upgrade kept on the Lease.
+type leaseResult struct {
+	phase, message string
+}
+
+// releaseLease clears the holder of the Lease if it is still the upgrade name. A result is kept
+// in the annotations of the Lease when the run could not write it into the ConfigMap.
+func releaseLease(ctx context.Context, kube kubernetes.Interface, name string, result *leaseResult) error {
 	leases := kube.CoordinationV1().Leases(ServiceNamespace)
 
 	lease, err := leases.Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+
 	if err != nil {
 		return fmt.Errorf("reading the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
 	}
@@ -196,6 +323,24 @@ func releaseLease(ctx context.Context, kube kubernetes.Interface, name string) e
 	}
 
 	lease.Spec.HolderIdentity = nil
+
+	delete(lease.Annotations, annotationCancel)
+	delete(lease.Annotations, annotationCanceledBy)
+
+	if result != nil {
+		if lease.Annotations == nil {
+			lease.Annotations = map[string]string{}
+		}
+
+		message := result.message
+		if len(message) > maxResultMessage {
+			message = message[:maxResultMessage]
+		}
+
+		lease.Annotations[annotationResultOf] = name
+		lease.Annotations[annotationResultPhase] = result.phase
+		lease.Annotations[annotationResultMessage] = message
+	}
 
 	if _, err = leases.Update(ctx, lease, metav1.UpdateOptions{FieldManager: fieldManager}); err != nil {
 		return fmt.Errorf("releasing the Lease %s/%s: %w", ServiceNamespace, kubernetesUpgradeLease, err)
@@ -263,6 +408,7 @@ func recordOf(cm *corev1.ConfigMap) (*record, error) {
 	r.upgrade.APIVersion = GroupVersion
 	r.upgrade.Kind = "KubernetesUpgrade"
 	r.upgrade.Name = name
+	r.upgrade.UID = cm.UID
 	r.upgrade.CreationTimestamp = cm.CreationTimestamp
 
 	if node := cm.Labels[NodeLabel]; node != "" {
@@ -329,6 +475,7 @@ func createRecord(ctx context.Context, kube kubernetes.Interface, k *kind, r *re
 	}
 
 	r.resourceVersion = created.ResourceVersion
+	r.upgrade.UID = created.UID
 
 	return nil
 }
@@ -373,15 +520,17 @@ func getRecord(ctx context.Context, kube kubernetes.Interface, k *kind, name str
 		return nil, errUnavailable("reading Kubernetes upgrade %s from ConfigMap %s/%s: %s", name, ServiceNamespace, recordName(name), err)
 	}
 
-	if cm.Labels[labelKubernetesUpgrade] != name {
+	if cm.Labels[labelKubernetesUpgrade] != name || cm.Labels[labelManagedBy] != fieldManager {
 		return nil, errNotFound(k, name)
 	}
 
 	return recordOf(cm)
 }
 
-func listRecords(ctx context.Context, kube kubernetes.Interface) ([]*record, error) {
-	list, err := kube.CoreV1().ConfigMaps(ServiceNamespace).List(ctx, metav1.ListOptions{LabelSelector: labelKubernetesUpgrade})
+// listRecords returns the upgrades kept in kube-system. A ConfigMap that does not decode is
+// logged and left out, so that one damaged record does not hide the others.
+func listRecords(ctx context.Context, kube kubernetes.Interface, logger *zap.Logger) ([]*record, error) {
+	list, err := kube.CoreV1().ConfigMaps(ServiceNamespace).List(ctx, metav1.ListOptions{LabelSelector: recordSelector})
 	if err != nil {
 		return nil, errUnavailable("listing the ConfigMaps of Kubernetes upgrades in %s: %s", ServiceNamespace, err)
 	}
@@ -391,13 +540,67 @@ func listRecords(ctx context.Context, kube kubernetes.Interface) ([]*record, err
 	for i := range list.Items {
 		r, err := recordOf(&list.Items[i])
 		if err != nil {
-			return nil, err
+			logger.Warn("leaving a damaged Kubernetes upgrade record out of the list; delete the ConfigMap or repair it",
+				zap.String("configmap", ServiceNamespace+"/"+list.Items[i].Name), zap.Error(err))
+
+			continue
 		}
 
 		records = append(records, r)
 	}
 
 	return records, nil
+}
+
+// pruneRecords deletes the oldest finished upgrades beyond maxRecords. An upgrade whose record
+// says it runs is never deleted.
+func pruneRecords(ctx context.Context, kube kubernetes.Interface, logger *zap.Logger) error {
+	records, err := listRecords(ctx, kube, logger)
+	if err != nil {
+		return err
+	}
+
+	excess := len(records) - maxRecords
+	if excess <= 0 {
+		return nil
+	}
+
+	finished := slices.DeleteFunc(records, func(r *record) bool { return inProgress(r.upgrade.Status.Phase) })
+
+	slices.SortFunc(finished, func(a, b *record) int {
+		if c := startOf(a).Compare(startOf(b)); c != 0 {
+			return c
+		}
+
+		return strings.Compare(a.upgrade.Name, b.upgrade.Name)
+	})
+
+	for _, r := range finished[:min(excess, len(finished))] {
+		if err := deleteRecord(ctx, kube, r.upgrade.Name); err != nil {
+			return err
+		}
+
+		logger.Info("deleted an old Kubernetes upgrade record", zap.String("name", r.upgrade.Name), zap.Int("kept", maxRecords))
+	}
+
+	return nil
+}
+
+func startOf(r *record) time.Time {
+	if r.upgrade.Status.StartTime != nil {
+		return r.upgrade.Status.StartTime.Time
+	}
+
+	return r.upgrade.CreationTimestamp.Time
+}
+
+func deleteRecord(ctx context.Context, kube kubernetes.Interface, name string) error {
+	err := kube.CoreV1().ConfigMaps(ServiceNamespace).Delete(ctx, recordName(name), metav1.DeleteOptions{})
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("deleting ConfigMap %s/%s: %w", ServiceNamespace, recordName(name), err)
+	}
+
+	return nil
 }
 
 // inProgress reports whether a phase belongs to an upgrade that has not ended.
@@ -407,12 +610,14 @@ func inProgress(phase string) bool {
 
 // interruptedMessage explains an upgrade whose run ended without writing its result.
 func interruptedMessage(node string) string {
-	return fmt.Sprintf("the upgrade was interrupted: nodeapi on control plane node %s stopped before the upgrade finished, "+
-		"so its lock expired; read the log subresource and the log of the nodeapi service of that node, then create a new KubernetesUpgrade", node)
+	return fmt.Sprintf("the upgrade was interrupted: its run on control plane node %s ended without writing its result, "+
+		"because nodeapi stopped or could not reach the cluster API; the log subresource shows the steps written before, "+
+		"and the log of nodeservice %s.nodeapi holds the rest; create a new KubernetesUpgrade to continue", node, node)
 }
 
-// reconcileInterrupted reports an upgrade as Failed when its status says it runs but it no
-// longer holds the Lease, which happens when the node or nodeapi stopped during the run.
+// reconcileInterrupted reports the result of an upgrade whose status says it runs but which no
+// longer holds the Lease: the result its run kept on the Lease, or Failed when the node or
+// nodeapi stopped during the run.
 func reconcileInterrupted(r *record, lease leaseState) {
 	status := &r.upgrade.Status
 
@@ -424,14 +629,25 @@ func reconcileInterrupted(r *record, lease leaseState) {
 		return
 	}
 
+	node := r.upgrade.Labels[NodeLabel]
+
+	if lease.lease != nil && lease.lease.Annotations[annotationResultOf] == r.upgrade.Name {
+		status.Phase = lease.lease.Annotations[annotationResultPhase]
+		status.Message = fmt.Sprintf("%s (the run on control plane node %s could not write this result into ConfigMap %s/%s; "+
+			"the log subresource may miss the last steps, which the log of nodeservice %s.nodeapi holds)",
+			lease.lease.Annotations[annotationResultMessage], node, ServiceNamespace, recordName(r.upgrade.Name), node)
+
+		return
+	}
+
 	status.Phase = PhaseFailed
-	status.Message = interruptedMessage(r.upgrade.Labels[NodeLabel])
+	status.Message = interruptedMessage(node)
 }
 
-// markInterrupted writes the Failed phase into the record of an upgrade whose expired Lease was
-// taken over. Readers compare a record with the Lease, so the record reads as interrupted even
-// when this write fails.
-func markInterrupted(ctx context.Context, kube kubernetes.Interface, name string, now time.Time) error {
+// markInterrupted writes the result into the record of an upgrade whose run ended without
+// writing it, as reconcileInterrupted reports it from lease. Readers compare a record with the
+// Lease, so the record reads the same when this write fails.
+func markInterrupted(ctx context.Context, kube kubernetes.Interface, name string, lease leaseState, now time.Time) error {
 	cm, err := kube.CoreV1().ConfigMaps(ServiceNamespace).Get(ctx, recordName(name), metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return nil
@@ -450,7 +666,8 @@ func markInterrupted(ctx context.Context, kube kubernetes.Interface, name string
 		return nil
 	}
 
-	reconcileInterrupted(r, leaseState{})
+	lease.active = false
+	reconcileInterrupted(r, lease)
 
 	finished := metav1.NewTime(now.UTC().Truncate(time.Second))
 	r.upgrade.Status.FinishTime = &finished

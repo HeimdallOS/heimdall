@@ -265,6 +265,12 @@ type KubernetesUpgradeSpec struct {
 	PrePullImages *bool `json:"prePullImages,omitempty"`
 	// UpgradeKubelet upgrades the kubelet on every node; true when not set.
 	UpgradeKubelet *bool `json:"upgradeKubelet,omitempty"`
+	// Endpoint is the Kubernetes API endpoint the upgrade reaches the cluster through, as
+	// talosctl upgrade-k8s --endpoint: [https://]host[:port]. Empty means the cluster endpoint
+	// of the machine configuration.
+	Endpoint string `json:"endpoint,omitempty"`
+	// Timeout bounds the whole upgrade once it is accepted; 1h when not set, at most 6h.
+	Timeout *metav1.Duration `json:"timeout,omitempty"`
 
 	// The image repositories, without a tag: the tag v<toVersion> is added. Empty means the
 	// images talosctl uses.
@@ -293,7 +299,8 @@ type KubernetesUpgradeManifests struct {
 
 // KubernetesUpgradeStatus is the progress and the result of a Kubernetes upgrade.
 type KubernetesUpgradeStatus struct {
-	// Phase is Accepted, Running, Succeeded or Failed, or DryRun for a server-side dry run.
+	// Phase is Accepted, Running, Succeeded or Failed, or for a server-side dry run DryRun
+	// when every check ran and DryRunIncomplete when the checks did not finish in time.
 	Phase   string `json:"phase,omitempty"`
 	Message string `json:"message,omitempty"`
 
@@ -329,4 +336,6 @@ const (
 	PhaseRunning   = "Running"
 	PhaseSucceeded = "Succeeded"
 	PhaseFailed    = "Failed"
+	// PhaseDryRunIncomplete is a dry run of a Kubernetes upgrade whose checks did not finish.
+	PhaseDryRunIncomplete = "DryRunIncomplete"
 )

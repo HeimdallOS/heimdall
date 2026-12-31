@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.uber.org/zap"
@@ -26,19 +27,47 @@ import (
 // maxBodySize bounds the body of a create request.
 const maxBodySize = 1 << 20
 
+// httpShutdownTimeout bounds the wait for the requests in flight when nodeapi stops.
+const httpShutdownTimeout = 5 * time.Second
+
+// ShutdownTimeout is how long Run takes at most to return once its context ends: it waits for
+// the requests in flight and then for a Kubernetes upgrade to write its result and release its
+// lock. The nodeapi service waits longer than this before it kills the process.
+const ShutdownTimeout = httpShutdownTimeout + runStopTimeout
+
 // Server is nodeapi on one node.
 type Server struct {
 	local  *local
 	creds  *credentials
 	logger *zap.Logger
 
-	// kubeClient returns a client of the cluster API; tests replace it.
+	// kubeClient returns a client of kube-apiserver on this node; tests replace it.
 	kubeClient func(context.Context) (kubernetes.Interface, error)
-	// upgradeKube returns a client of the cluster API through the cluster endpoint, which
-	// Kubernetes upgrades keep their state with; tests replace it.
-	upgradeKube func(context.Context) (kubernetes.Interface, error)
-	// newUpgrader returns what runs a Kubernetes upgrade; tests replace it.
-	newUpgrader func(context.Context) (kubernetesUpgrader, error)
+	// clusterKube returns a client of the cluster API through the cluster endpoint, which
+	// Kubernetes upgrades fall back to when kube-apiserver on this node does not answer; tests
+	// replace it.
+	clusterKube func(context.Context) (kubernetes.Interface, error)
+	// newUpgrader returns what runs a Kubernetes upgrade through the endpoint, or the cluster
+	// endpoint when it is empty; tests replace it.
+	newUpgrader func(ctx context.Context, endpoint string) (kubernetesUpgrader, error)
+	// peerServesKubernetesUpgrades reports whether nodeapi on another control plane node serves
+	// kubernetesupgrades; tests replace it.
+	peerServesKubernetesUpgrades func(context.Context, target) (bool, error)
+
+	// now is the clock the Lease of Kubernetes upgrades is judged by; tests replace it.
+	now func() time.Time
+	// leases watches the Lease of Kubernetes upgrades, to judge by the clock of this node when
+	// it expires.
+	leases *leaseObserver
+	// leaseTiming is how runs keep the Lease; tests shorten it.
+	leaseTiming leaseTiming
+
+	// runsCtx ends with stopRuns, which ends every Kubernetes upgrade running on this node.
+	runsCtx  context.Context //nolint:containedctx // the runs outlive the requests that start them
+	stopRuns context.CancelCauseFunc
+	runsMu   sync.Mutex
+	runs     map[string]*kubernetesUpgradeRun
+	runsWG   sync.WaitGroup
 }
 
 // NewServer creates the server for the node machine runs on.
@@ -50,8 +79,15 @@ func NewServer(machine Machine, logger *zap.Logger) *Server {
 	}
 
 	s.kubeClient = s.creds.kube
-	s.upgradeKube = s.creds.clusterKube
+	s.clusterKube = s.creds.clusterKube
 	s.newUpgrader = s.newClusterUpgrader
+	s.peerServesKubernetesUpgrades = s.discoverKubernetesUpgrades
+
+	s.now = time.Now
+	s.leases = &leaseObserver{}
+	s.leaseTiming = defaultLeaseTiming
+	s.runsCtx, s.stopRuns = context.WithCancelCause(context.Background())
+	s.runs = map[string]*kubernetesUpgradeRun{}
 
 	return s
 }
@@ -72,7 +108,8 @@ func (s *Server) TLSConfig(ctx context.Context) *tls.Config {
 }
 
 // Run serves the API on Port until ctx is canceled. On control plane nodes it also keeps the
-// APIService and its RBAC roles registered in the cluster.
+// APIService and its RBAC roles registered in the cluster. Before it returns, it stops the
+// Kubernetes upgrade this node runs, which records it as Failed and releases its lock.
 func (s *Server) Run(ctx context.Context) error {
 	var lc net.ListenConfig
 
@@ -105,10 +142,12 @@ func (s *Server) Run(ctx context.Context) error {
 	case <-ctx.Done():
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), httpShutdownTimeout)
 	defer cancel()
 
 	server.Shutdown(shutdownCtx) //nolint:errcheck,contextcheck
+
+	s.stopKubernetesUpgrades(runStopTimeout)
 
 	return nil
 }
@@ -171,8 +210,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // dispatch passes an authorized request to the handler of its verb, logging every action.
 func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req *request) {
-	if req.verb == verbCreate {
+	if req.verb == verbCreate || req.verb == verbDelete {
 		s.logger.Info("action requested",
+			zap.String("verb", req.verb),
 			zap.String("resource", req.kind.Plural),
 			zap.String("user", callerName(c.User, c.Roles)),
 			zap.String("forwarded_by", r.Header.Get(headerForwardedFor)),
@@ -297,6 +337,8 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 		return verbGet, nil
 	case method == http.MethodPost && req.name == "":
 		return verbCreate, nil
+	case method == http.MethodDelete && req.name != "":
+		return verbDelete, nil
 	default:
 		return "", errMethodNotSupported(req.kind, strings.ToLower(method))
 	}
