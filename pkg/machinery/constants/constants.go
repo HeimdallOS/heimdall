@@ -904,6 +904,27 @@ const (
 	// CgroupNodeAPI is the cgroup name for the nodeapi process.
 	CgroupNodeAPI = CgroupSystem + "/nodeapi"
 
+	// MetricsdServiceID is the ID of the metricsd service and the name of its process.
+	MetricsdServiceID = "metricsd"
+
+	// MetricsdUserID is the user ID of the metricsd process.
+	MetricsdUserID = 57
+
+	// MetricsdMaxProcs is the maximum number of GOMAXPROCS for metricsd.
+	MetricsdMaxProcs = 2
+
+	// CgroupMetricsd is the cgroup name for the metricsd process.
+	CgroupMetricsd = CgroupSystem + "/" + MetricsdServiceID
+
+	// CgroupMetricsdReservedMemory is the hard memory protection for the metricsd process.
+	CgroupMetricsdReservedMemory = 16 * 1024 * 1024
+
+	// CgroupMetricsdMaxMemory is the hard memory limit for the metricsd process.
+	CgroupMetricsdMaxMemory = 128 * 1024 * 1024
+
+	// CgroupMetricsdMillicores is the CPU weight for the metricsd process.
+	CgroupMetricsdMillicores = 100
+
 	// CgroupSystemSandbox is the cgroup name for the sandbox processe for the CRI workloads.
 	CgroupSystemSandbox = CgroupSystem + "/sandbox"
 

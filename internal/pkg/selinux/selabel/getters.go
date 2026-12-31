@@ -28,6 +28,9 @@ func Diagnostics() string { return labels.Diagnostics.String() }
 // NodeAPI returns the label of nodeapi, the server of the node.heimdallos.dev API group.
 func NodeAPI() string { return labels.NodeAPI.String() }
 
+// Metricsd returns the label of metricsd, the server of the operating system metrics.
+func Metricsd() string { return labels.Metricsd.String() }
+
 // SysContainerd returns the label of the system containerd.
 func SysContainerd() string { return labels.SysContainerd.String() }
 
