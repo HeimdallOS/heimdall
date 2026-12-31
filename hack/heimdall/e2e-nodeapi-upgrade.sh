@@ -50,12 +50,37 @@ version_of() {
   kubectl get nodeinfo "$1" -o jsonpath='{.status.version}' 2>/dev/null || true
 }
 
+# cordoned_of prints true or false, or unknown when kube-apiserver does not answer, because an
+# empty answer also means that the node is not cordoned.
+cordoned_of() {
+  local cordoned
+
+  cordoned="$(kubectl get node "$1" -o jsonpath='{.spec.unschedulable}' 2>/dev/null)" || cordoned=unknown
+  echo "${cordoned:-false}"
+}
+
+# wait_for runs a command every five seconds until it prints the expected value, and leaves the
+# last value in ANSWER. The caller decides by that value and does not ask again, because a single
+# request can fail shortly after the control plane node has started.
+wait_for() {
+  local attempts="$1" expected="$2"
+  shift 2
+
+  for _ in $(seq 1 "${attempts}"); do
+    ANSWER="$("$@")"
+    [[ "${ANSWER}" == "${expected}" ]] && return
+    sleep 5
+  done
+
+  return 1
+}
+
 # upgrade creates an Upgrade for the node, saved under a file name with the role of the node,
 # and waits until the node reports the new version, Kubernetes reports it ready and the node
 # is schedulable again. For the
 # worker it first shows what a server-side dry run returns.
 upgrade() {
-  local node="$1" file="upgrade-$2.yaml" current=""
+  local node="$1" file="upgrade-$2.yaml"
 
   cat > "${file}" <<EOF
 apiVersion: ${GROUP}/v1alpha1
@@ -78,31 +103,16 @@ EOF
 
   printf '\n# waiting for %s to report %s\n' "${node}" "${VERSION}"
 
-  for _ in $(seq 1 240); do
-    current="$(version_of "${node}")"
-    [[ "${current}" == "${VERSION}" ]] && break
-    sleep 5
-  done
-
-  [[ "${current}" == "${VERSION}" ]] || fail "node ${node} reports version ${current:-nothing}, not ${VERSION}"
+  wait_for 240 "${VERSION}" version_of "${node}" ||
+    fail "node ${node} reports version ${ANSWER:-nothing}, not ${VERSION}"
 
   kubectl wait --for=condition=Ready "node/${node}" --timeout=600s >/dev/null ||
     fail "node ${node} is not ready after the upgrade"
 
-  for _ in $(seq 1 60); do
-    [[ "$(ready_of "${node}")" == true ]] && break
-    sleep 5
-  done
-
-  [[ "$(ready_of "${node}")" == true ]] || fail "node ${node} does not report itself ready after the upgrade"
+  wait_for 60 true ready_of "${node}" || fail "node ${node} does not report itself ready after the upgrade"
 
   # the node cordoned itself for the drain and takes the cordon back once it is up again
-  for _ in $(seq 1 60); do
-    [[ "$(kubectl get node "${node}" -o jsonpath='{.spec.unschedulable}')" != true ]] && return
-    sleep 5
-  done
-
-  fail "node ${node} is still cordoned after the upgrade"
+  wait_for 60 false cordoned_of "${node}" || fail "node ${node} is still cordoned after the upgrade (${ANSWER})"
 }
 
 cd "${WORK}"
@@ -127,7 +137,7 @@ show "kubectl get nodeinfos"
 show "kubectl get nodes"
 
 for node in "${WORKER}" "${CONTROLPLANE}"; do
-  [[ "$(version_of "${node}")" == "${VERSION}" ]] || fail "node ${node} does not report ${VERSION} at the end"
+  wait_for 12 "${VERSION}" version_of "${node}" || fail "node ${node} does not report ${VERSION} at the end"
 done
 
 cd /
