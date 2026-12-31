@@ -19,6 +19,7 @@ import (
 	"github.com/siderolabs/gen/optional"
 	"go.uber.org/zap"
 
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/grpc/gen"
 	"github.com/siderolabs/talos/pkg/grpc/middleware/auth/basic"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
@@ -306,6 +307,7 @@ func (ctrl *APIController) generateControlPlane(ctx context.Context, r controlle
 		x509.IPAddresses(certSANs.StdIPs()),
 		x509.DNSNames(certSANs.DNSNames),
 		x509.CommonName(certSANs.FQDN),
+		certtime.NotBefore(),
 		x509.NotAfter(time.Now().Add(x509.DefaultCertificateValidityDuration)),
 		x509.KeyUsage(stdlibx509.KeyUsageDigitalSignature),
 		x509.ExtKeyUsage([]stdlibx509.ExtKeyUsage{
@@ -320,6 +322,7 @@ func (ctrl *APIController) generateControlPlane(ctx context.Context, r controlle
 		ca,
 		x509.CommonName(certSANs.FQDN),
 		x509.Organization(string(role.Impersonator)),
+		certtime.NotBefore(),
 		x509.NotAfter(time.Now().Add(x509.DefaultCertificateValidityDuration)),
 		x509.KeyUsage(stdlibx509.KeyUsageDigitalSignature),
 		x509.ExtKeyUsage([]stdlibx509.ExtKeyUsage{
@@ -545,6 +548,7 @@ func (ctrl *APIController) reconcileMaintenance(ctx context.Context, r controlle
 			x509.IPAddresses(certSANs.TypedSpec().StdIPs()),
 			x509.DNSNames(certSANs.TypedSpec().DNSNames),
 			x509.CommonName(certSANs.TypedSpec().FQDN),
+			certtime.NotBefore(),
 			x509.NotAfter(time.Now().Add(x509.DefaultCertificateValidityDuration)),
 			x509.KeyUsage(stdlibx509.KeyUsageDigitalSignature),
 			x509.ExtKeyUsage([]stdlibx509.ExtKeyUsage{

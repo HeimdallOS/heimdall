@@ -17,6 +17,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/ctest"
 	secretsctrl "github.com/siderolabs/talos/internal/app/machined/pkg/controllers/secrets"
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
@@ -100,6 +101,8 @@ func (suite *APISuite) TestReconcileControlPlane() {
 				return
 			}
 
+			asrt.WithinDuration(time.Now().Add(-certtime.ClockSkew), serverCert.NotBefore, time.Minute)
+
 			asrt.Equal([]string{"example.com", "foo", "foo.example.com"}, serverCert.DNSNames)
 			asrt.Equal("[10.2.1.3 10.4.3.2 172.16.0.1]", fmt.Sprintf("%v", serverCert.IPAddresses))
 
@@ -116,6 +119,8 @@ func (suite *APISuite) TestReconcileControlPlane() {
 			if !asrt.NoError(err) {
 				return
 			}
+
+			asrt.WithinDuration(time.Now().Add(-certtime.ClockSkew), clientCert.NotBefore, time.Minute)
 
 			asrt.Empty(clientCert.DNSNames)
 			asrt.Empty(clientCert.IPAddresses)
@@ -172,6 +177,8 @@ func (suite *APISuite) TestReconcileMaintenance() {
 			if !asrt.NoError(err) {
 				return
 			}
+
+			asrt.WithinDuration(time.Now().Add(-certtime.ClockSkew), serverCert.NotBefore, time.Minute)
 
 			asrt.Equal([]string{"example.com"}, serverCert.DNSNames)
 			asrt.Equal("[10.2.1.3]", fmt.Sprintf("%v", serverCert.IPAddresses))

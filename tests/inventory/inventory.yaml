@@ -10144,14 +10144,14 @@ categories:
       goType: secrets.APICertSANsController
     - id: controller.secrets.APIController
       name: secrets.APIController
-      source: internal/app/machined/pkg/controllers/secrets/api.go:36
+      source: internal/app/machined/pkg/controllers/secrets/api.go:37
       doc: APIController manages secrets.API based on configuration to provide apid
         certificate.
       area: secrets
       goType: secrets.APIController
     - id: controller.secrets.DiscoveryServiceController
       name: secrets.DiscoveryServiceController
-      source: internal/app/machined/pkg/controllers/secrets/discovery_service.go:35
+      source: internal/app/machined/pkg/controllers/secrets/discovery_service.go:36
       doc: DiscoveryServiceController issues the certificate of the discovery service
         that runs on control plane nodes.
       area: secrets
@@ -10189,7 +10189,7 @@ categories:
       goType: secrets.KubernetesController
     - id: controller.secrets.KubernetesDynamicCertsController
       name: secrets.KubernetesDynamicCertsController
-      source: internal/app/machined/pkg/controllers/secrets/kubernetes_dynamic_certs.go:30
+      source: internal/app/machined/pkg/controllers/secrets/kubernetes_dynamic_certs.go:31
       doc: KubernetesDynamicCertsController manages secrets.KubernetesDynamicCerts
         based on configuration.
       area: secrets
@@ -10226,7 +10226,7 @@ categories:
       goType: secrets.RootOSController
     - id: controller.secrets.TrustdController
       name: secrets.TrustdController
-      source: internal/app/machined/pkg/controllers/secrets/trustd.go:32
+      source: internal/app/machined/pkg/controllers/secrets/trustd.go:33
       doc: TrustdController manages secrets.API based on configuration to provide
         apid certificate.
       area: secrets

@@ -14,6 +14,7 @@ import (
 	"github.com/siderolabs/crypto/x509"
 	"github.com/siderolabs/gen/xslices"
 
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 )
 
@@ -45,6 +46,7 @@ func (gen *CertificateGenerator) buildOptions(autoSANs, includeLocalhost bool) [
 	}
 
 	result := []x509.Option{
+		certtime.NotBefore(),
 		x509.NotAfter(time.Now().Add(87600 * time.Hour)),
 		x509.KeyUsage(stdlibx509.KeyUsageDigitalSignature | stdlibx509.KeyUsageKeyEncipherment),
 	}
