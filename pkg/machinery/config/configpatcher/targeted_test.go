@@ -200,6 +200,24 @@ func TestStrategicLists(t *testing.T) {
 			"machine: {network: {interfaces: [{interface: eth0}, {interface: eth1, vlans: [{vlanId: 2}]}]}}",
 		},
 		{
+			"replaces nested addresses by device selector",
+			"machine: {network: {interfaces: [{deviceSelector: {driver: a}, addresses: [a]}, {deviceSelector: {driver: b}, addresses: [b]}]}}",
+			"machine: {network: {interfaces: [{deviceSelector: {driver: b}, addresses: [{$patch: replace}, new]}]}}",
+			"machine: {network: {interfaces: [{deviceSelector: {driver: a}, addresses: [a]}, {deviceSelector: {driver: b}, addresses: [new]}]}}",
+		},
+		{
+			"ignores a second marker in a replaced list",
+			"machine: {disks: [{device: old, partitions: [{mountpoint: old}]}]}",
+			"machine: {disks: [{$patch: replace}, {device: new, partitions: [{$patch: replace}, {mountpoint: new}]}]}",
+			"machine: {disks: [{device: new, partitions: [{mountpoint: new}]}]}",
+		},
+		{
+			"keeps YAML anchors without a marker",
+			"machine: {certSANs: [old]}",
+			"machine: {certSANs: &sans [new]}\ncluster: {apiServer: {certSANs: *sans}}",
+			"machine: {certSANs: [old, new]}\ncluster: {apiServer: {certSANs: [new]}}",
+		},
+		{
 			"replaces the list in the named admission plugin",
 			"cluster: {apiServer: {admissionControl: [{name: A, configuration: {items: [old]}}]}}",
 			"cluster: {apiServer: {admissionControl: [{name: A, configuration: {items: [{$patch: replace}, new]}}]}}",
@@ -232,16 +250,87 @@ environment:
 	require.Contains(t, string(result), "mountPath: /etc/foo")
 }
 
-func TestMalformedMarkers(t *testing.T) {
-	for _, input := range []string{
-		"machine: {certSANs: [old, {$patch: replace}]}",
-		"machine: {certSANs: [{$patch: replace, name: invalid}]}",
-		"target: {name: foo}\npatch: []",
-		"target: {kind: foo, typo: bad}\npatch: []",
-		"target: {kind: foo}\npatch: []\n---\npatch: []",
+func TestMalformedPatches(t *testing.T) {
+	const noEffect = "has no effect"
+
+	for _, tc := range []struct{ name, patch, reason string }{
+		{"a marker after an item", "machine: {pods: [{kind: old}, {$patch: replace}]}", "at the start of the list"},
+		{"a marker with other keys", "machine: {pods: [{$patch: replace, name: invalid}]}", "at the start of the list"},
+		{"a marker with a typing error", "machine: {pods: [{$patch: replac}, {kind: new}]}", noEffect},
+		{"a marker in a map", "machine: {nodeLabels: {$patch: replace, new: label}}", noEffect},
+		{"a marker in a map with arguments", "apiVersion: v1alpha1\nkind: KubeletConfig\nextraArgs: {$patch: replace, new: y}", noEffect},
+		{"a list with an anchor", "machine: {certSANs: &sans [{$patch: replace}, new]}\ncluster: {apiServer: {certSANs: *sans}}", "YAML anchor"},
+		{"a list below an anchor", "machine: &machine {certSANs: [{$patch: replace}, new]}", "YAML anchor"},
+		{"a marker with an anchor", "machine: {certSANs: [&marker {$patch: replace}, new], pods: [*marker]}", "YAML anchor"},
+		{"a list in a merge key", "machine: {<<: {certSANs: [{$patch: replace}, new]}}", "merge key"},
+		{"a target without a kind", "target: {name: foo}\npatch: []", "requires target.kind"},
+		{"a target with an unknown key", "target: {kind: foo, typo: bad}\npatch: []", "consists of target.kind"},
+		{"a target with an empty name", "target: {kind: foo, name: }\npatch: []", "is empty"},
+		{"a target with an empty string as its name", "target: {kind: foo, name: ''}\npatch: []", "is empty"},
+		{"two documents", "target: {kind: foo}\npatch: []\n---\npatch: []", "separate patch argument"},
 	} {
-		_, err := configpatcher.LoadPatch([]byte(input))
-		require.Error(t, err)
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := configpatcher.LoadPatch([]byte(tc.patch))
+			require.ErrorContains(t, err, tc.reason)
+		})
+	}
+}
+
+// The items of an ordinary list are appended, so there is no old list inside of them to replace.
+func TestReplacementInsideAppendedItem(t *testing.T) {
+	base := []byte(`apiVersion: v1alpha1
+kind: WireguardConfig
+name: wg0
+peers: [{publicKey: X, allowedIPs: [10.1.0.0/16]}]
+`)
+	patches, err := configpatcher.LoadPatches([]string{`apiVersion: v1alpha1
+kind: WireguardConfig
+name: wg0
+peers: [{publicKey: X, allowedIPs: [{$patch: replace}, 10.2.0.0/16]}]
+`})
+	require.NoError(t, err)
+
+	_, err = configpatcher.Apply(configpatcher.WithBytes(base), patches)
+	require.ErrorContains(t, err, `patch replace: document v1alpha1/WireguardConfig: the items of "peers" are added to the list`)
+}
+
+func TestTargetedPatchKeepsPlainValues(t *testing.T) {
+	base := []byte(`apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  release: 1.30
+  2: number
+annotations:
+  example.com/build: 0x10
+  example.com/rotated: 2026-12-31
+`)
+	result := applyPatches(t, base, `target: {kind: KubeNodeConfig}
+patch: [{op: add, path: /labels/new, value: label}]`)
+
+	require.YAMLEq(t, normalized(t, []byte(`apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels: {release: "1.30", "2": number, new: label}
+annotations: {example.com/build: "0x10", example.com/rotated: "2026-12-31"}
+`)), string(result))
+}
+
+func TestTargetedPatchLoadsTheResult(t *testing.T) {
+	for _, tc := range []struct{ name, patch, reason string }{
+		{"an unknown field", "[{op: add, path: /typo, value: 1}]", "unknown keys"},
+		{"a document that already exists", "[{op: replace, path: /name, value: other}]", "duplicate"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			patches, err := configpatcher.LoadPatches([]string{"target: {kind: ExtensionServiceConfig, name: foo}\npatch: " + tc.patch})
+			require.NoError(t, err)
+
+			_, err = configpatcher.Apply(configpatcher.WithBytes([]byte(string(configMultidoc)+`---
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: other
+`)), patches)
+			require.ErrorContains(t, err, tc.reason)
+			require.ErrorContains(t, err, `"ExtensionServiceConfig/foo"`)
+		})
 	}
 }
 
@@ -263,8 +352,10 @@ patch:
 	result := applyPatches(t, base, patch)
 	cfg, err := configloader.NewFromBytes(result)
 	require.NoError(t, err)
+
 	docs := cfg.Documents()
 	require.Len(t, docs, 2)
+
 	for i, want := range []struct {
 		name string
 		env  []string

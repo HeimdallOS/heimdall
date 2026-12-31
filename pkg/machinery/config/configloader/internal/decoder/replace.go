@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.yaml.in/yaml/v4"
 
@@ -27,36 +28,91 @@ func appendReplacements(root *yaml.Node, docs []config.Document, idx int) ([]con
 
 	// Clear each selected field on the cloned base before normal typed merging.
 	// This also handles lists with custom Merge methods and empty replacements.
-	err := walkLists(root, nil, nil, func(path []string, parents listParents) {
-		docs = append(docs, newSelector(path, root, idx, "", "", slices.Clone(parents)))
+	err := walkLists(root, listPlace{}, func(place listPlace) {
+		docs = append(docs, newSelector(place.path, root, idx, "", "", slices.Clone(place.parents)))
 	})
+	if err != nil {
+		return nil, err
+	}
 
-	return docs, err
+	return docs, rejectLeftMarkers(root)
 }
 
-func walkLists(node *yaml.Node, path []string, parents listParents, replace func([]string, listParents)) error {
+// listPlace is where walkLists is in the patch.
+type listPlace struct {
+	path    []string
+	parents listParents
+	// replaced is set inside a list that is replaced as a whole.
+	replaced bool
+	// shared is set inside a node that YAML aliases or merge keys can repeat in other places.
+	shared bool
+}
+
+func (p listPlace) enter(key string, item *yaml.Node) listPlace {
+	p.path = append(p.path, key)
+	p.parents = append(p.parents, item)
+	p.shared = p.shared || key == "<<"
+
+	return p
+}
+
+func walkLists(node *yaml.Node, place listPlace, replace func(listPlace)) error {
+	place.shared = place.shared || node.Anchor != ""
+
 	switch node.Kind {
 	case yaml.MappingNode:
 		for i := 0; i < len(node.Content); i += 2 {
-			key := node.Content[i].Value
-			if err := walkLists(node.Content[i+1], append(path, key), append(parents, nil), replace); err != nil {
+			if err := walkLists(node.Content[i+1], place.enter(node.Content[i].Value, nil), replace); err != nil {
 				return err
 			}
 		}
 	case yaml.SequenceNode:
-		if len(node.Content) > 0 && isReplaceMarker(node.Content[0]) && len(node.Content[0].Content) == 2 {
-			replace(path, parents)
-			node.Content = node.Content[1:]
+		return walkList(node, place, replace)
+	case yaml.DocumentNode, yaml.ScalarNode, yaml.AliasNode, yaml.StreamNode:
+	}
+
+	return nil
+}
+
+func walkList(list *yaml.Node, place listPlace, replace func(listPlace)) error {
+	if len(list.Content) > 0 && isReplaceMarker(list.Content[0]) && len(list.Content[0].Content) == 2 {
+		// The path of a repeated list is known only for the place where it is written out.
+		if place.shared || list.Content[0].Anchor != "" {
+			return fmt.Errorf("{$patch: replace} at line %d is in a YAML anchor or merge key: write the list out in every place that needs it", list.Content[0].Line)
 		}
 
-		for i, item := range node.Content {
-			if isReplaceMarker(item) {
-				return fmt.Errorf("put {$patch: replace} alone at the start of the list at line %d", node.Line)
-			}
+		if !place.replaced {
+			replace(place)
+		}
 
-			if err := walkLists(item, append(path, "["+strconv.Itoa(i)+"]"), append(parents, item), replace); err != nil {
-				return err
-			}
+		place.replaced = true
+		list.Content = list.Content[1:]
+	}
+
+	for i, item := range list.Content {
+		if isReplaceMarker(item) {
+			return fmt.Errorf("put {$patch: replace} alone at the start of the list at line %d", list.Line)
+		}
+
+		if err := walkLists(item, place.enter("["+strconv.Itoa(i)+"]", item), replace); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// rejectLeftMarkers finds the markers that neither delete nor replace anything. The merge would add
+// them to the configuration, for example as a label or an argument named $patch.
+func rejectLeftMarkers(node *yaml.Node) error {
+	for i, child := range node.Content {
+		if node.Kind == yaml.MappingNode && i%2 == 0 && child.Value == "$patch" {
+			return fmt.Errorf("$patch: %s at line %d has no effect: use {$patch: replace} as the first item of a list, or $patch: delete in the item to delete",
+				node.Content[i+1].Value, child.Line)
+		}
+
+		if err := rejectLeftMarkers(child); err != nil {
+			return err
 		}
 	}
 
@@ -70,8 +126,7 @@ func isReplaceMarker(item *yaml.Node) bool {
 func (s *selector) clearNestedList(base reflect.Value, remaining []string) error {
 	item := s.parents[len(s.parents)-len(remaining)-1]
 
-	// Ordinary slices append their items, so a nested list in one of those
-	// items has no existing value to clear. Only keyed lists reuse existing items.
+	// Only keyed lists merge an item into the existing one.
 	switch list := base.Interface().(type) {
 	case v1alpha1.AdmissionPluginConfigList:
 		name := findValue(item, "name", false)
@@ -93,9 +148,22 @@ func (s *selector) clearNestedList(base reflect.Value, remaining []string) error
 				return s.deleteForPath(reflect.ValueOf(current), remaining)
 			}
 		}
+	default:
+		outer := strings.Join(s.path[:len(s.path)-len(remaining)-1], ".")
+
+		return fmt.Errorf("the items of %q are added to the list and never merged, so a list inside of an item cannot be replaced: put {$patch: replace} at the start of %q", outer, outer)
 	}
 
 	return nil
+}
+
+// operation names what the selector does, for error messages.
+func (s *selector) operation() string {
+	if s.parents != nil {
+		return "patch replace"
+	}
+
+	return "patch delete"
 }
 
 func (s *selector) clearDeviceList(devices v1alpha1.NetworkDeviceList, item *yaml.Node, remaining []string) error {

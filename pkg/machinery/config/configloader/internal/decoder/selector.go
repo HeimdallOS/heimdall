@@ -92,7 +92,7 @@ var ErrZeroedDocument = errors.New("document is empty now")
 // ApplyTo applies the delete selector to the given document.
 func (s *selector) ApplyTo(doc config.Document) error {
 	if err := s.applyTo(doc); err != nil {
-		return fmt.Errorf("patch delete: path '%s' in document '%s/%s': %w", s.PathAsString(), doc.APIVersion(), doc.Kind(), err)
+		return fmt.Errorf("%s: path '%s' in document '%s/%s': %w", s.operation(), s.PathAsString(), doc.APIVersion(), doc.Kind(), err)
 	}
 
 	return nil
@@ -122,9 +122,14 @@ func (s *selector) applyTo(doc config.Document) error {
 	}
 
 	err := s.deleteForPath(val.Elem(), s.path)
-	// A missing parent will be created by the merge that follows a replacement.
-	if s.parents != nil && errors.Is(err, ErrLookupFailed) {
-		return nil
+
+	if s.parents != nil {
+		// the merge that follows a replacement creates a missing parent
+		if errors.Is(err, ErrLookupFailed) {
+			return nil
+		}
+
+		return err
 	}
 
 	if err != nil {
@@ -310,7 +315,7 @@ func (n *namedSelector) Clone() config.Document {
 // ApplyTo applies the delete selector to the given document.
 func (n *namedSelector) ApplyTo(doc config.Document) error {
 	if err := n.applyTo(doc); err != nil {
-		return fmt.Errorf("named patch delete: document %s/%s: %w", doc.APIVersion(), doc.Kind(), err)
+		return fmt.Errorf("named %s: document %s/%s: %w", n.operation(), doc.APIVersion(), doc.Kind(), err)
 	}
 
 	return nil

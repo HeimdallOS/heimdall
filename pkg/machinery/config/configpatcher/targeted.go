@@ -12,22 +12,69 @@ import (
 
 	jsonpatch "github.com/evanphx/json-patch"
 	"go.yaml.in/yaml/v4"
+
+	coreconfig "github.com/siderolabs/talos/pkg/machinery/config"
+	"github.com/siderolabs/talos/pkg/machinery/config/config"
+	"github.com/siderolabs/talos/pkg/machinery/config/configloader"
+	"github.com/siderolabs/talos/pkg/machinery/config/container"
+	"github.com/siderolabs/talos/pkg/machinery/config/encoder"
 )
 
-type documentTarget struct {
-	Kind string `yaml:"kind"`
-	Name string `yaml:"name,omitempty"`
-}
-
-type targetedPatch struct {
+// TargetedJSONPatch is a JSON Patch for one document of the machine configuration.
+type TargetedJSONPatch struct {
 	target documentTarget
 	ops    jsonpatch.Patch
 }
 
-func loadTargetedPatch(data []byte) (targetedPatch, bool, error) {
+// documentTarget selects a document. The name is empty if the kind is enough.
+type documentTarget struct {
+	kind, name string
+}
+
+func (t documentTarget) String() string {
+	if t.name == "" {
+		return t.kind
+	}
+
+	return t.kind + "/" + t.name
+}
+
+func (t documentTarget) matches(doc config.Document) bool {
+	if doc.Kind() != t.kind {
+		return false
+	}
+
+	if t.name == "" {
+		return true
+	}
+
+	named, ok := doc.(config.NamedDocument)
+
+	return ok && named.Name() == t.name
+}
+
+type targetSpec struct {
+	Kind string    `yaml:"kind"`
+	Name yaml.Node `yaml:"name"`
+}
+
+func (t targetSpec) parse() (documentTarget, error) {
+	if t.Kind == "" {
+		return documentTarget{}, errors.New("targeted JSON Patch requires target.kind")
+	}
+
+	// An unset template variable must not select a document that the user did not name.
+	if !t.Name.IsZero() && (t.Name.Value == "" || t.Name.ShortTag() == "!!null") {
+		return documentTarget{}, fmt.Errorf("target.name for %q is empty: set it, or leave it out to patch the only document of this kind", t.Kind)
+	}
+
+	return documentTarget{kind: t.Kind, name: t.Name.Value}, nil
+}
+
+func loadTargetedPatch(data []byte) (TargetedJSONPatch, bool, error) {
 	var spec struct {
-		Target *documentTarget `yaml:"target"`
-		Patch  patch           `yaml:"patch"`
+		Target *targetSpec `yaml:"target"`
+		Patch  patch       `yaml:"patch"`
 	}
 
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -35,150 +82,108 @@ func loadTargetedPatch(data []byte) (targetedPatch, bool, error) {
 
 	err := dec.Decode(&spec)
 	if spec.Target == nil && spec.Patch == nil {
-		return targetedPatch{}, false, nil
+		return TargetedJSONPatch{}, false, nil
 	}
 
 	if err != nil {
-		return targetedPatch{}, true, fmt.Errorf("decoding targeted JSON Patch: %w", err)
+		return TargetedJSONPatch{}, true, fmt.Errorf("a JSON Patch for one document consists of target.kind, an optional target.name and a patch array: %w", err)
 	}
 
-	if spec.Target == nil || spec.Target.Kind == "" || spec.Patch == nil {
-		return targetedPatch{}, true, errors.New("targeted JSON Patch requires target.kind and a patch array")
+	if spec.Target == nil || spec.Patch == nil {
+		return TargetedJSONPatch{}, true, errors.New("targeted JSON Patch requires target.kind and a patch array")
+	}
+
+	target, err := spec.Target.parse()
+	if err != nil {
+		return TargetedJSONPatch{}, true, err
 	}
 
 	if err = dec.Decode(new(yaml.Node)); !errors.Is(err, io.EOF) {
-		return targetedPatch{}, true, errors.New("use a separate patch argument for each targeted JSON Patch")
+		return TargetedJSONPatch{}, true, errors.New("use a separate patch argument for each targeted JSON Patch")
 	}
 
 	raw, err := json.Marshal(spec.Patch)
 	if err != nil {
-		return targetedPatch{}, true, fmt.Errorf("encoding JSON Patch for %q: %w", spec.Target.Kind, err)
+		return TargetedJSONPatch{}, true, fmt.Errorf("encoding JSON Patch for %q: %w", target, err)
 	}
 
 	ops, err := jsonpatch.DecodePatch(raw)
 	if err != nil {
-		return targetedPatch{}, true, fmt.Errorf("decoding JSON Patch for %q: %w", spec.Target.Kind, err)
+		return TargetedJSONPatch{}, true, fmt.Errorf("decoding JSON Patch for %q: %w", target, err)
 	}
 
-	return targetedPatch{target: *spec.Target, ops: ops}, true, nil
+	return TargetedJSONPatch{target: target, ops: ops}, true, nil
 }
 
-func (t documentTarget) matches(doc *yaml.Node) (bool, error) {
-	var identity struct {
-		documentTarget `yaml:",inline"`
-		Version        string `yaml:"version"`
-	}
+func (p TargetedJSONPatch) apply(cfg coreconfig.Provider) (coreconfig.Provider, error) {
+	docs := cfg.Documents()
+	selected := -1
 
-	if err := doc.Decode(&identity); err != nil {
-		return false, fmt.Errorf("reading JSON Patch document identity at line %d: %w", doc.Line, err)
-	}
-
-	if identity.Kind == "" && (identity.Version == "v1alpha1" || hasLegacyFields(doc)) {
-		identity.Kind = "v1alpha1"
-	}
-
-	return identity.Kind == t.Kind && (t.Name == "" || identity.Name == t.Name), nil
-}
-
-// The configuration decoder also accepts a legacy document without version.
-func hasLegacyFields(doc *yaml.Node) bool {
-	root := doc.Content[0]
-	if root.Kind != yaml.MappingNode {
-		return false
-	}
-
-	for i := 0; i < len(root.Content); i += 2 {
-		switch root.Content[i].Value {
-		case "machine", "cluster", "debug", "persist":
-			return true
-		}
-	}
-
-	return false
-}
-
-func (p targetedPatch) apply(data []byte) ([]byte, error) {
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-
-	var docs []*yaml.Node
-	var selected *yaml.Node
-
-	for {
-		doc := new(yaml.Node)
-		if err := dec.Decode(doc); errors.Is(err, io.EOF) {
-			break
-		} else if err != nil {
-			return nil, fmt.Errorf("reading documents for JSON Patch: %w", err)
-		}
-
-		docs = append(docs, doc)
-
-		match, err := p.target.matches(doc)
-		if err != nil {
-			return nil, err
-		}
-
-		if !match {
+	for i, doc := range docs {
+		if !p.target.matches(doc) {
 			continue
 		}
 
-		if selected != nil {
-			return nil, fmt.Errorf("JSON Patch target %s/%s matches multiple documents, specify a unique name", p.target.Kind, p.target.Name)
+		if selected >= 0 {
+			return nil, fmt.Errorf("JSON Patch target %q matches multiple documents, specify a unique name", p.target)
 		}
 
-		selected = doc
+		selected = i
 	}
 
-	if selected == nil {
-		return nil, fmt.Errorf("no document matches JSON Patch target %s/%s", p.target.Kind, p.target.Name)
+	if selected < 0 {
+		return nil, fmt.Errorf("no document matches JSON Patch target %q", p.target)
 	}
 
-	if err := p.update(selected); err != nil {
-		return nil, fmt.Errorf("patching %s/%s: %w", p.target.Kind, p.target.Name, err)
+	patched, err := p.update(docs[selected])
+	if err != nil {
+		return nil, fmt.Errorf("patching %q: %w", p.target, err)
 	}
 
-	var out bytes.Buffer
-	enc := yaml.NewEncoder(&out)
+	docs[selected] = patched
 
-	for _, doc := range docs {
-		if err := enc.Encode(doc); err != nil {
-			return nil, fmt.Errorf("encoding document at line %d: %w", doc.Line, err)
-		}
+	result, err := container.New(docs...)
+	if err != nil {
+		return nil, fmt.Errorf("replacing %q with the patched document: %w", p.target, err)
 	}
 
-	if err := enc.Close(); err != nil {
-		return nil, fmt.Errorf("finishing patched configuration: %w", err)
-	}
-
-	return out.Bytes(), nil
+	return result, nil
 }
 
-func (p targetedPatch) update(doc *yaml.Node) error {
+// update starts from the typed document, not from the YAML text. In the text, a label can be a plain
+// 1.30 or 2026-12-31, which JSON would turn into 1.3 or a timestamp.
+func (p TargetedJSONPatch) update(doc config.Document) (config.Document, error) {
+	data, err := encoder.NewEncoder(doc, encoder.WithComments(encoder.CommentsDisabled)).Encode()
+	if err != nil {
+		return nil, fmt.Errorf("encoding the document: %w", err)
+	}
+
 	// Decode with the same YAML version used by the machine configuration
 	// loader. YAML 1.1 would turn strings such as "on" into booleans.
 	var fields map[string]any
-	if err := doc.Decode(&fields); err != nil {
-		return fmt.Errorf("reading selected document: %w", err)
+	if err = yaml.Unmarshal(data, &fields); err != nil {
+		return nil, fmt.Errorf("reading the document: %w", err)
 	}
 
 	raw, err := json.Marshal(fields)
 	if err != nil {
-		return fmt.Errorf("encoding selected document: %w", err)
+		return nil, fmt.Errorf("converting the document to JSON: %w", err)
 	}
 
 	patched, err := p.ops.Apply(raw)
 	if err != nil {
-		return fmt.Errorf("applying JSON Patch: %w", err)
+		return nil, fmt.Errorf("applying JSON Patch: %w", err)
 	}
 
-	var result map[string]any
-	if err := yaml.Unmarshal(patched, &result); err != nil {
-		return fmt.Errorf("decoding patched document: %w", err)
+	// JSON is a subset of YAML
+	result, err := configloader.NewFromBytes(patched)
+	if err != nil {
+		return nil, fmt.Errorf("loading the patched document: %w", err)
 	}
 
-	if err := doc.Content[0].Encode(result); err != nil {
-		return fmt.Errorf("encoding patched document: %w", err)
+	if documents := result.Documents(); len(documents) == 1 {
+		return documents[0], nil
 	}
 
-	return nil
+	return nil, errors.New("the patch leaves no document")
 }
