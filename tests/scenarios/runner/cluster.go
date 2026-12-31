@@ -491,7 +491,12 @@ func Create(ctx context.Context, rec *Recorder, o CreateOptions) (*Cluster, erro
 // appendSetupPatches writes setup documents before starting any node.
 func appendSetupPatches(args []string, o CreateOptions) ([]string, error) {
 	if o.Topology.Workers == 0 {
-		args = append(args, "--config-patch", "cluster:\n  allowSchedulingOnControlPlanes: true\n")
+		// Remove only the generated control-plane taint. The legacy
+		// scheduling field conflicts with the generated KubeNodeConfig.
+		args = append(args, "--config-patch", `target: {kind: KubeNodeConfig}
+patch:
+  - op: remove
+    path: /taints/node-role.kubernetes.io~1control-plane`)
 	}
 
 	patches := slices.Clone(o.Setup.Patches)

@@ -4,6 +4,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -21,21 +23,24 @@ func TestSchedulingPatchWithMultipleDocuments(t *testing.T) {
 	patches, err := configpatcher.LoadPatches(args[1:])
 	require.NoError(t, err)
 
-	base := []byte(`version: v1alpha1
-cluster:
-  allowSchedulingOnControlPlanes: false
----
-apiVersion: v1alpha1
-kind: DummyLinkConfig
-name: patch-a
-`)
-	out, err := configpatcher.Apply(configpatcher.WithBytes(base), patches)
-	require.NoError(t, err)
+	for _, version := range []string{"v1.14", "v1.15"} {
+		t.Run(version, func(t *testing.T) {
+			base, err := os.ReadFile(filepath.Join("../../../pkg/machinery/config/types/v1alpha1/testdata/stability", version, "base-controlplane.yaml"))
+			require.NoError(t, err)
 
-	data, err := out.Bytes()
-	require.NoError(t, err)
-	require.Contains(t, string(data), "allowSchedulingOnControlPlanes: true")
-	require.Contains(t, string(data), "name: patch-a")
+			out, err := configpatcher.Apply(configpatcher.WithBytes(base), patches)
+			require.NoError(t, err)
+
+			data, err := out.Bytes()
+			require.NoError(t, err)
+			require.NotContains(t, string(data), "allowSchedulingOnControlPlanes")
+
+			cfg, err := out.Config()
+			require.NoError(t, err)
+			require.NotContains(t, cfg.K8sNodeConfig().Taints(), "node-role.kubernetes.io/control-plane")
+			require.Contains(t, cfg.K8sNodeConfig().Labels(), "node-role.kubernetes.io/control-plane")
+		})
+	}
 
 	opts.Topology.Workers = 1
 	args, err = appendSetupPatches(nil, opts)
