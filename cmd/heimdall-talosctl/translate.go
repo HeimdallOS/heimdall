@@ -126,7 +126,10 @@ func execute(ctx context.Context, call invocation, kubectl kubectlFunc, stdin io
 func runKubectl(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	cmd := exec.CommandContext(ctx, "kubectl", args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
-	return cmd.Run()
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("kubectl failed: %w", err)
+	}
+	return nil
 }
 
 func display(call invocation) string {

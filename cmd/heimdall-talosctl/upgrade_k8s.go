@@ -28,41 +28,57 @@ type kubernetesUpgradeOptions struct {
 	reconcileTimeout time.Duration
 }
 
+// stringFlag and boolFlag bind a flag of upgrade-k8s to its option.
+type (
+	stringFlag struct {
+		value *string
+		usage string
+	}
+	boolFlag struct {
+		value    *bool
+		fallback bool
+		usage    string
+	}
+)
+
+func (k *kubernetesUpgradeOptions) stringFlags() map[string]stringFlag {
+	return map[string]stringFlag{
+		"endpoint":                   {&k.endpoint, "Kubernetes API endpoint the upgrade reaches the cluster through; the cluster endpoint when not set"},
+		"from":                       {&k.from, "Kubernetes version to upgrade from; detected when not set"},
+		"to":                         {&k.to, "Kubernetes version to upgrade to"},
+		"kubelet-image":              {&k.kubeletImage, "kubelet image repository"},
+		"apiserver-image":            {&k.apiServerImage, "kube-apiserver image repository"},
+		"controller-manager-image":   {&k.controllerImage, "kube-controller-manager image repository"},
+		"scheduler-image":            {&k.schedulerImage, "kube-scheduler image repository"},
+		"proxy-image":                {&k.proxyImage, "kube-proxy image repository"},
+		"manifests-inventory-policy": {&k.inventoryPolicy, "MustMatch, AdoptIfNoInventory or AdoptAll"},
+	}
+}
+
+func (k *kubernetesUpgradeOptions) boolFlags() map[string]boolFlag {
+	return map[string]boolFlag{
+		"pre-pull-images":    {&k.prePullImages, true, "Pre-pull the images before the upgrade"},
+		"upgrade-kubelet":    {&k.upgradeKubelet, true, "Upgrade the kubelet on every node"},
+		"manifests-force":    {&k.manifestsForce, false, "Recreate objects whose immutable fields change"},
+		"manifests-no-prune": {&k.manifestsNoPrune, false, "Keep objects that the new manifests no longer contain"},
+	}
+}
+
 func bindKubernetesUpgradeFlag(flags *pflag.FlagSet, name string, opts *options) error {
 	k := &opts.k8s
-	switch name {
-	case "endpoint":
-		flags.StringVar(&k.endpoint, name, "", "Kubernetes API endpoint the upgrade reaches the cluster through; the cluster endpoint when not set")
-	case "from":
-		flags.StringVar(&k.from, name, "", "Kubernetes version to upgrade from; detected when not set")
-	case "to":
-		flags.StringVar(&k.to, name, "", "Kubernetes version to upgrade to")
-	case "pre-pull-images":
-		flags.BoolVar(&k.prePullImages, name, true, "Pre-pull the images before the upgrade")
-	case "upgrade-kubelet":
-		flags.BoolVar(&k.upgradeKubelet, name, true, "Upgrade the kubelet on every node")
-	case "kubelet-image":
-		flags.StringVar(&k.kubeletImage, name, "", "kubelet image repository")
-	case "apiserver-image":
-		flags.StringVar(&k.apiServerImage, name, "", "kube-apiserver image repository")
-	case "controller-manager-image":
-		flags.StringVar(&k.controllerImage, name, "", "kube-controller-manager image repository")
-	case "scheduler-image":
-		flags.StringVar(&k.schedulerImage, name, "", "kube-scheduler image repository")
-	case "proxy-image":
-		flags.StringVar(&k.proxyImage, name, "", "kube-proxy image repository")
-	case "manifests-force":
-		flags.BoolVar(&k.manifestsForce, name, false, "Recreate objects whose immutable fields change")
-	case "manifests-no-prune":
-		flags.BoolVar(&k.manifestsNoPrune, name, false, "Keep objects that the new manifests no longer contain")
-	case "manifests-inventory-policy":
-		flags.StringVar(&k.inventoryPolicy, name, "", "MustMatch, AdoptIfNoInventory or AdoptAll")
-	case "manifests-reconcile-timeout":
-		flags.DurationVar(&k.reconcileTimeout, name, 0, "How long to wait for the applied objects; zero skips the wait")
-	default:
-		return fmt.Errorf("translation table has no handler for --%s", name)
+	if f, ok := k.stringFlags()[name]; ok {
+		flags.StringVar(f.value, name, "", f.usage)
+		return nil
 	}
-	return nil
+	if f, ok := k.boolFlags()[name]; ok {
+		flags.BoolVar(f.value, name, f.fallback, f.usage)
+		return nil
+	}
+	if name == "manifests-reconcile-timeout" {
+		flags.DurationVar(&k.reconcileTimeout, name, 0, "How long to wait for the applied objects; zero skips the wait")
+		return nil
+	}
+	return fmt.Errorf("translation table has no handler for --%s", name)
 }
 
 // kubernetesUpgradeRequest builds a KubernetesUpgrade with only the fields whose flags were set,

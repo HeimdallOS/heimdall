@@ -9,22 +9,28 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
 // fakeKubectl answers the commands of upgrade-k8s as kube-apiserver with the node API would:
-// each command takes the next of its answers, and the last answer repeats.
+// each command takes the next of its answers, and the last answer repeats. The log subresource
+// is served from log by the line counts in the query, as the node API serves it, unless log
+// answers are given.
 type fakeKubectl struct {
 	answers map[string][]fakeAnswer
+	log     []string
 	calls   [][]string
 }
 
 type fakeAnswer struct {
 	stdout string
 	err    error
+	stderr string
 }
 
 // command names a call by its kubectl command without the context: "create", "get" or "log".
@@ -43,16 +49,48 @@ func command(args []string) string {
 	return strings.Join(args, " ")
 }
 
+func (f *fakeKubectl) next(name string) (fakeAnswer, bool) {
+	answers := f.answers[name]
+	if len(answers) == 0 {
+		return fakeAnswer{}, false
+	}
+	if len(answers) > 1 {
+		f.answers[name] = answers[1:]
+	}
+	return answers[0], true
+}
+
+// logRange serves the lines from sinceLine up to untilLine of the query in the last argument.
+func (f *fakeKubectl) logRange(args []string) (fakeAnswer, error) {
+	u, err := url.Parse(args[len(args)-1])
+	if err != nil {
+		return fakeAnswer{}, err
+	}
+	since, sinceErr := strconv.Atoi(u.Query().Get("sinceLine"))
+	until, untilErr := strconv.Atoi(u.Query().Get("untilLine"))
+	if sinceErr != nil || untilErr != nil || since > until || until > len(f.log) {
+		return fakeAnswer{}, fmt.Errorf("the fake kubectl got a log range it cannot serve: %q", args)
+	}
+	var text strings.Builder
+	for _, line := range f.log[since:until] {
+		text.WriteString(line + "\n")
+	}
+	return fakeAnswer{stdout: text.String()}, nil
+}
+
 func (f *fakeKubectl) run(_ context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	f.calls = append(f.calls, args)
 	name := command(args)
-	answers := f.answers[name]
-	if len(answers) == 0 {
-		return fmt.Errorf("the fake kubectl has no answer for %q", args)
+	answer, ok := f.next(name)
+	if !ok && name == "log" {
+		var err error
+		if answer, err = f.logRange(args); err != nil {
+			return err
+		}
+		ok = true
 	}
-	answer := answers[0]
-	if len(answers) > 1 {
-		f.answers[name] = answers[1:]
+	if !ok {
+		return fmt.Errorf("the fake kubectl has no answer for %q", args)
 	}
 	if stdin != nil {
 		if _, err := io.ReadAll(stdin); err != nil {
@@ -60,16 +98,29 @@ func (f *fakeKubectl) run(_ context.Context, args []string, stdin io.Reader, std
 		}
 	}
 	if answer.err != nil {
-		fmt.Fprintln(stderr, "Unable to connect to the server: EOF") //nolint:errcheck
+		if answer.stderr == "" {
+			answer.stderr = "Unable to connect to the server: EOF"
+		}
+		fmt.Fprintln(stderr, answer.stderr) //nolint:errcheck
 		return answer.err
 	}
 	_, err := io.WriteString(stdout, answer.stdout)
 	return err
 }
 
-func upgradeObject(phase, message, timeout string) string {
+func (f *fakeKubectl) count(name string) int {
+	n := 0
+	for _, call := range f.calls {
+		if command(call) == name {
+			n++
+		}
+	}
+	return n
+}
+
+func upgradeObject(phase, message, timeout string, logLines int) string {
 	return fmt.Sprintf(`{"apiVersion":"node.heimdallos.dev/v1alpha1","kind":"KubernetesUpgrade","metadata":{"name":"kubernetes-upgrade-abcde"},`+
-		`"spec":{"toVersion":"1.38.1","timeout":%q},"status":{"phase":%q,"message":%q}}`, timeout, phase, message)
+		`"spec":{"toVersion":"1.38.1","timeout":%q},"status":{"phase":%q,"message":%q,"logLines":%d}}`, timeout, phase, message, logLines)
 }
 
 func fastWait(t *testing.T) {
@@ -90,32 +141,40 @@ func runAlias(t *testing.T, kubectl *fakeKubectl, args ...string) (stdout, stder
 	return out.String(), errOut.String(), err
 }
 
+var notFound = fakeAnswer{
+	err:    errors.New("exit status 1"),
+	stderr: `Error from server (NotFound): kubernetesupgrades.node.heimdallos.dev "kubernetes-upgrade-abcde" not found`,
+}
+
 func TestUpgradeK8sWaitsUntilTheUpgradeEnds(t *testing.T) {
 	fastWait(t)
-	kubectl := &fakeKubectl{answers: map[string][]fakeAnswer{
-		"create": {{stdout: upgradeObject("Accepted", "control plane node cp-1 is upgrading Kubernetes", "1h0m0s")}},
-		"get": {
-			{stdout: upgradeObject("Running", "", "1h0m0s")},
-			// kube-apiserver restarts during the upgrade
-			{err: errors.New("exit status 1")},
-			{stdout: upgradeObject("Running", "", "1h0m0s")},
-			{stdout: upgradeObject("Succeeded", "Kubernetes was upgraded from 1.38.0 to 1.38.1", "1h0m0s")},
+	kubectl := &fakeKubectl{
+		log: []string{
+			"discovered controlplane nodes",
+			`updating "kube-apiserver" to version "1.38.1"`,
+			` > "172.20.0.2": waiting for kube-apiserver pod update`,
+			` < "172.20.0.2": successfully updated`,
+			"updating manifests",
 		},
-		"log": {
-			{stdout: "discovered controlplane nodes\nupdating \"kube-apiserver\"\n"},
-			{stdout: "discovered controlplane nodes\nupdating \"kube-apiserver\"\n < \"172.20.0.2\": successfully updated\n"},
-			// the log returns only its newest lines
-			{stdout: "updating \"kube-apiserver\"\n < \"172.20.0.2\": successfully updated\nupdating manifests\n"},
+		answers: map[string][]fakeAnswer{
+			"create": {{stdout: upgradeObject("Accepted", "control plane node cp-1 is upgrading Kubernetes", "1h0m0s", 0)}},
+			"get": {
+				{stdout: upgradeObject("Running", "", "1h0m0s", 2)},
+				// kube-apiserver restarts during the upgrade
+				{err: errors.New("exit status 1")},
+				{stdout: upgradeObject("Running", "", "1h0m0s", 2)},
+				{stdout: upgradeObject("Running", "", "1h0m0s", 4)},
+				{stdout: upgradeObject("Succeeded", "Kubernetes was upgraded from 1.38.0 to 1.38.1", "1h0m0s", 5)},
+			},
 		},
-	}}
+	}
 
 	stdout, stderr, err := runAlias(t, kubectl, "upgrade-k8s", "--context", "lab", "--to", "1.38.1")
 	if err != nil {
 		t.Fatalf("got %v, want the alias to succeed when the upgrade succeeds; stderr: %s", err, stderr)
 	}
 
-	wantLog := "discovered controlplane nodes\nupdating \"kube-apiserver\"\n < \"172.20.0.2\": successfully updated\nupdating manifests\n"
-	if !strings.HasSuffix(stdout, wantLog) {
+	if want := strings.Join(kubectl.log, "\n") + "\n"; !strings.HasSuffix(stdout, want) {
 		t.Fatalf("got stdout %q, want each log line printed once after the created object", stdout)
 	}
 
@@ -123,7 +182,7 @@ func TestUpgradeK8sWaitsUntilTheUpgradeEnds(t *testing.T) {
 	for _, want := range []string{
 		"| kubectl --context lab create --raw /apis/node.heimdallos.dev/v1alpha1/kubernetesupgrades -f -",
 		"kubectl --context lab get --raw /apis/node.heimdallos.dev/v1alpha1/kubernetesupgrades/kubernetes-upgrade-abcde\n",
-		"kubectl --context lab get --raw '/apis/node.heimdallos.dev/v1alpha1/kubernetesupgrades/kubernetes-upgrade-abcde/log?tailLines=200'",
+		"kubectl --context lab get --raw '/apis/node.heimdallos.dev/v1alpha1/kubernetesupgrades/kubernetes-upgrade-abcde/log?sinceLine=0&untilLine=0'",
 		"note: talosctl upgrade-k8s ran until the upgrade ended",
 		"Kubernetes upgrade kubernetes-upgrade-abcde succeeded: Kubernetes was upgraded from 1.38.0 to 1.38.1",
 	} {
@@ -137,15 +196,22 @@ func TestUpgradeK8sWaitsUntilTheUpgradeEnds(t *testing.T) {
 			t.Fatalf("got the call %q without --context lab", call)
 		}
 	}
+
+	// the log is read only when the object reports new lines
+	if got := kubectl.count("log"); got != 3 {
+		t.Fatalf("got %d reads of the log, want 3, one for each new count of lines", got)
+	}
 }
 
 func TestUpgradeK8sFailsWhenTheUpgradeFails(t *testing.T) {
 	fastWait(t)
-	kubectl := &fakeKubectl{answers: map[string][]fakeAnswer{
-		"create": {{stdout: upgradeObject("Accepted", "", "1h0m0s")}},
-		"get":    {{stdout: upgradeObject("Failed", "the upgrade from Kubernetes 1.38.0 to 1.38.1 failed: image not found", "1h0m0s")}},
-		"log":    {{stdout: " > \"172.20.0.2\": pre-pulling registry.k8s.io/kube-apiserver:v1.38.1\n"}},
-	}}
+	kubectl := &fakeKubectl{
+		log: []string{` > "172.20.0.2": pre-pulling registry.k8s.io/kube-apiserver:v1.38.1`},
+		answers: map[string][]fakeAnswer{
+			"create": {{stdout: upgradeObject("Accepted", "", "1h0m0s", 0)}},
+			"get":    {{stdout: upgradeObject("Failed", "the upgrade from Kubernetes 1.38.0 to 1.38.1 failed: image not found", "1h0m0s", 1)}},
+		},
+	}
 
 	stdout, _, err := runAlias(t, kubectl, "upgrade-k8s", "--to", "1.38.1")
 	if err == nil || !strings.Contains(err.Error(), "Kubernetes upgrade kubernetes-upgrade-abcde failed: the upgrade from Kubernetes 1.38.0 to 1.38.1 failed: image not found") {
@@ -153,6 +219,62 @@ func TestUpgradeK8sFailsWhenTheUpgradeFails(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "pre-pulling") {
 		t.Fatalf("got stdout %q, want the log lines before the failure", stdout)
+	}
+}
+
+func TestUpgradeK8sReadsThePhaseWhenTheLogCannotBeRead(t *testing.T) {
+	fastWait(t)
+	kubectl := &fakeKubectl{answers: map[string][]fakeAnswer{
+		"create": {{stdout: upgradeObject("Accepted", "", "1h0m0s", 0)}},
+		"get":    {{stdout: upgradeObject("Failed", "the upgrade failed: image not found", "1h0m0s", 3)}},
+		"log":    {{err: errors.New("exit status 1")}},
+	}}
+
+	_, _, err := runAlias(t, kubectl, "upgrade-k8s", "--to", "1.38.1")
+	if err == nil || !strings.Contains(err.Error(), "Kubernetes upgrade kubernetes-upgrade-abcde failed: the upgrade failed: image not found") {
+		t.Fatalf("got %v, want the failure the object reports although its log could not be read", err)
+	}
+}
+
+func TestUpgradeK8sStopsWhenReadsAreRefused(t *testing.T) {
+	fastWait(t)
+	for _, tc := range []struct {
+		name    string
+		answers map[string][]fakeAnswer
+		want    string
+	}{
+		{
+			name: "the upgrade was deleted",
+			answers: map[string][]fakeAnswer{
+				"create": {{stdout: upgradeObject("Accepted", "", "1h0m0s", 0)}},
+				"get":    {notFound},
+			},
+			want: "(NotFound)",
+		},
+		{
+			name: "the log may not be read",
+			answers: map[string][]fakeAnswer{
+				"create": {{stdout: upgradeObject("Accepted", "", "1h0m0s", 0)}},
+				"get":    {{stdout: upgradeObject("Running", "", "1h0m0s", 2)}},
+				"log": {{
+					err:    errors.New("exit status 1"),
+					stderr: `Error from server (Forbidden): kubernetesupgrades.node.heimdallos.dev "kubernetes-upgrade-abcde" is forbidden`,
+				}},
+			},
+			want: "(Forbidden)",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			kubectl := &fakeKubectl{answers: tc.answers}
+
+			_, _, err := runAlias(t, kubectl, "upgrade-k8s", "--to", "1.38.1")
+			if err == nil || !strings.Contains(err.Error(), "kubectl was refused 3 times in a row") || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want the wait to stop after three refusals with %s", err, tc.want)
+			}
+			if got := kubectl.count("get"); got != maxRefusals {
+				t.Fatalf("got %d reads of the upgrade, want %d", got, maxRefusals)
+			}
+		})
 	}
 }
 
@@ -169,7 +291,7 @@ func TestUpgradeK8sDryRun(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			kubectl := &fakeKubectl{answers: map[string][]fakeAnswer{
-				"create": {{stdout: upgradeObject(tc.phase, "these checks did not run: the diff of the bootstrap manifests", "1h0m0s")}},
+				"create": {{stdout: upgradeObject(tc.phase, "these checks did not run: the diff of the bootstrap manifests", "1h0m0s", 0)}},
 			}}
 			_, _, err := runAlias(t, kubectl, "upgrade-k8s", "--to", "1.38.1", "--dry-run")
 			switch {
@@ -188,9 +310,8 @@ func TestUpgradeK8sDryRun(t *testing.T) {
 func TestUpgradeK8sStopsWaitingAfterTheRunLimit(t *testing.T) {
 	fastWait(t)
 	kubectl := &fakeKubectl{answers: map[string][]fakeAnswer{
-		"create": {{stdout: upgradeObject("Accepted", "", "20ms")}},
-		"get":    {{stdout: upgradeObject("Running", "", "20ms")}},
-		"log":    {{stdout: ""}},
+		"create": {{stdout: upgradeObject("Accepted", "", "20ms", 0)}},
+		"get":    {{stdout: upgradeObject("Running", "", "20ms", 0)}},
 	}}
 
 	started := time.Now()
@@ -200,27 +321,5 @@ func TestUpgradeK8sStopsWaitingAfterTheRunLimit(t *testing.T) {
 	}
 	if elapsed := time.Since(started); elapsed > 5*time.Second {
 		t.Fatalf("waited %s, longer than the run limit and the margin", elapsed)
-	}
-}
-
-func TestNewLogLines(t *testing.T) {
-	cases := []struct {
-		name          string
-		seen, current []string
-		want          []string
-	}{
-		{name: "nothing seen", current: []string{"a", "b"}, want: []string{"a", "b"}},
-		{name: "lines appended", seen: []string{"a", "b"}, current: []string{"a", "b", "c"}, want: []string{"c"}},
-		{name: "nothing new", seen: []string{"a", "b"}, current: []string{"a", "b"}, want: []string{}},
-		{name: "older lines dropped from the tail", seen: []string{"a", "b", "c"}, current: []string{"b", "c", "d"}, want: []string{"d"}},
-		{name: "repeated lines", seen: []string{"x", "x"}, current: []string{"x", "x", "x"}, want: []string{"x"}},
-		{name: "no overlap", seen: []string{"a"}, current: []string{"b", "c"}, want: []string{"b", "c"}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := newLogLines(tc.seen, tc.current); !reflect.DeepEqual(got, tc.want) && len(got)+len(tc.want) != 0 {
-				t.Fatalf("got %q, want %q", got, tc.want)
-			}
-		})
 	}
 }
