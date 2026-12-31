@@ -243,8 +243,90 @@ type ResetEtcdStatus struct {
 	Unchecked []string `json:"unchecked,omitempty"`
 }
 
+// KubernetesUpgrade upgrades the control plane components, kube-proxy, the kubelets and the
+// bootstrap manifests of the cluster, as talosctl upgrade-k8s does.
+type KubernetesUpgrade struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+
+	Spec   KubernetesUpgradeSpec   `json:"spec"`
+	Status KubernetesUpgradeStatus `json:"status,omitzero"`
+}
+
+// KubernetesUpgradeSpec has the options of talosctl upgrade-k8s.
+type KubernetesUpgradeSpec struct {
+	// ToVersion is the Kubernetes version to upgrade to, such as 1.38.1.
+	ToVersion string `json:"toVersion"`
+	// FromVersion is the version to upgrade from; when empty, the lowest version the control
+	// plane components and kube-proxy run is used.
+	FromVersion string `json:"fromVersion,omitempty"`
+	// PrePullImages pulls the new control plane images on every control plane node before the
+	// upgrade, and the kubelet image on every node; true when not set.
+	PrePullImages *bool `json:"prePullImages,omitempty"`
+	// UpgradeKubelet upgrades the kubelet on every node; true when not set.
+	UpgradeKubelet *bool `json:"upgradeKubelet,omitempty"`
+
+	// The image repositories, without a tag: the tag v<toVersion> is added. Empty means the
+	// images talosctl uses.
+	KubeletImage           string `json:"kubeletImage,omitempty"`
+	APIServerImage         string `json:"apiServerImage,omitempty"`
+	ControllerManagerImage string `json:"controllerManagerImage,omitempty"`
+	SchedulerImage         string `json:"schedulerImage,omitempty"`
+	ProxyImage             string `json:"proxyImage,omitempty"`
+
+	// Manifests says how the bootstrap manifests are applied after the components are upgraded.
+	Manifests KubernetesUpgradeManifests `json:"manifests,omitzero"`
+}
+
+// KubernetesUpgradeManifests are the options of the bootstrap manifest sync.
+type KubernetesUpgradeManifests struct {
+	// Force recreates objects whose immutable fields change.
+	Force bool `json:"force,omitempty"`
+	// NoPrune keeps objects that the new manifests no longer contain.
+	NoPrune bool `json:"noPrune,omitempty"`
+	// InventoryPolicy is MustMatch, AdoptIfNoInventory or AdoptAll; empty means AdoptIfNoInventory.
+	InventoryPolicy string `json:"inventoryPolicy,omitempty"`
+	// ReconcileTimeout is how long to wait for the applied objects to become ready; five minutes
+	// when not set, and zero skips the wait.
+	ReconcileTimeout *metav1.Duration `json:"reconcileTimeout,omitempty"`
+}
+
+// KubernetesUpgradeStatus is the progress and the result of a Kubernetes upgrade.
+type KubernetesUpgradeStatus struct {
+	// Phase is Accepted, Running, Succeeded or Failed, or DryRun for a server-side dry run.
+	Phase   string `json:"phase,omitempty"`
+	Message string `json:"message,omitempty"`
+
+	FromVersion string `json:"fromVersion,omitempty"`
+	ToVersion   string `json:"toVersion,omitempty"`
+	// CurrentStep is the last line the upgrade logged.
+	CurrentStep string       `json:"currentStep,omitempty"`
+	StartTime   *metav1.Time `json:"startTime,omitempty"`
+	FinishTime  *metav1.Time `json:"finishTime,omitempty"`
+
+	ControlPlaneNodes []string                 `json:"controlPlaneNodes,omitempty"`
+	WorkerNodes       []string                 `json:"workerNodes,omitempty"`
+	Images            *KubernetesUpgradeImages `json:"images,omitempty"`
+
+	// Log holds the log lines of a server-side dry run. The log of an upgrade is its log subresource.
+	Log []string `json:"log,omitempty"`
+}
+
+// KubernetesUpgradeImages are the images the upgrade installs.
+type KubernetesUpgradeImages struct {
+	Kubelet           string `json:"kubelet,omitempty"`
+	APIServer         string `json:"apiServer"`
+	ControllerManager string `json:"controllerManager"`
+	Scheduler         string `json:"scheduler"`
+	Proxy             string `json:"proxy"`
+}
+
 // Action phases.
 const (
 	PhaseAccepted = "Accepted"
 	PhaseDryRun   = "DryRun"
+	// Phases of a Kubernetes upgrade after it was accepted.
+	PhaseRunning   = "Running"
+	PhaseSucceeded = "Succeeded"
+	PhaseFailed    = "Failed"
 )

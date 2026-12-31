@@ -34,6 +34,8 @@ const (
 	resourceResets       = "resets"
 	resourceUpgrades     = "upgrades"
 
+	resourceKubernetesUpgrades = "kubernetesupgrades"
+
 	subresourceLog = "log"
 )
 
@@ -75,7 +77,7 @@ func (k *kind) nodeRole(verb string) role.Role {
 	switch {
 	case verb != verbCreate:
 		return role.Reader
-	case k.Plural == resourceResets || k.Plural == resourceUpgrades:
+	case k.Plural == resourceResets || k.Plural == resourceUpgrades || k.Plural == resourceKubernetesUpgrades:
 		return role.Admin
 	default:
 		return role.Operator
@@ -155,6 +157,23 @@ func handwrittenKinds() []*kind {
 			Singular: "upgrade",
 			Kind:     "Upgrade",
 			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:      resourceKubernetesUpgrades,
+			Singular:    "kubernetesupgrade",
+			Kind:        "KubernetesUpgrade",
+			Verbs:       []string{verbGet, verbList, verbCreate},
+			HasLog:      true,
+			ClusterWide: true,
+			Columns: []column{
+				{Name: "Phase", JSONPath: "{.status.phase}"},
+				{Name: "From", JSONPath: "{.status.fromVersion}"},
+				{Name: "To", JSONPath: "{.status.toVersion}"},
+				{Name: "Started", JSONPath: "{.status.startTime}"},
+				{Name: "Finished", JSONPath: "{.status.finishTime}"},
+				{Name: "Step", JSONPath: "{.status.currentStep}"},
+				{Name: "Message", JSONPath: "{.status.message}", Priority: 1},
+			},
 		},
 	}
 }

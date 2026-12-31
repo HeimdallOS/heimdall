@@ -34,6 +34,11 @@ type Server struct {
 
 	// kubeClient returns a client of the cluster API; tests replace it.
 	kubeClient func(context.Context) (kubernetes.Interface, error)
+	// upgradeKube returns a client of the cluster API through the cluster endpoint, which
+	// Kubernetes upgrades keep their state with; tests replace it.
+	upgradeKube func(context.Context) (kubernetes.Interface, error)
+	// newUpgrader returns what runs a Kubernetes upgrade; tests replace it.
+	newUpgrader func(context.Context) (kubernetesUpgrader, error)
 }
 
 // NewServer creates the server for the node machine runs on.
@@ -45,6 +50,8 @@ func NewServer(machine Machine, logger *zap.Logger) *Server {
 	}
 
 	s.kubeClient = s.creds.kube
+	s.upgradeKube = s.creds.clusterKube
+	s.newUpgrader = s.newClusterUpgrader
 
 	return s
 }
@@ -173,6 +180,8 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	switch {
+	case req.kind.Plural == resourceKubernetesUpgrades:
+		s.serveKubernetesUpgrade(w, r, c, req)
 	case req.subresource == subresourceLog:
 		s.serveLog(w, r, c, req)
 	case req.verb == verbList:
