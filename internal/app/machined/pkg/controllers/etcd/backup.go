@@ -23,6 +23,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
+	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 )
 
 const (
@@ -41,9 +42,9 @@ const (
 type BackupController struct {
 	Logging runtime.LoggingManager
 
-	// Backup replaces the backup in tests. It returns the time until the next one is due, or
-	// concurrency.ErrLocked if another control plane node is taking the backup.
-	Backup func(ctx context.Context, logger *zap.Logger, spec *BackupSpec, varLib string) (time.Duration, error)
+	// Backup replaces the backup in tests. The error is concurrency.ErrLocked if another control plane
+	// node is taking the backup.
+	Backup func(ctx context.Context, logger *zap.Logger, spec *BackupSpec, varLib string) (BackupOutcome, error)
 
 	job   *backupJob
 	retry *backoff.ExponentialBackOff
@@ -85,6 +86,10 @@ func (ctrl *BackupController) Outputs() []controller.Output {
 			Type: block.VolumeMountRequestType,
 			Kind: controller.OutputShared,
 		},
+		{
+			Type: etcd.BackupStatusType,
+			Kind: controller.OutputExclusive,
+		},
 	}
 }
 
@@ -113,9 +118,14 @@ func (ctrl *BackupController) Run(ctx context.Context, r controller.Runtime, log
 		case <-r.EventCh():
 		case <-next.C:
 		case result := <-ctrl.jobDone():
-			next.Reset(ctrl.nextStart(logger, result))
+			delay := ctrl.nextStart(logger, result)
+			next.Reset(delay)
 
 			ctrl.job = nil
+
+			if err := updateBackupStatus(ctx, r, result, time.Now().Add(delay)); err != nil {
+				return err
+			}
 
 			continue
 		}
@@ -137,7 +147,7 @@ func (ctrl *BackupController) reconcile(ctx context.Context, r controller.Runtim
 	if spec == nil {
 		ctrl.stopJob()
 
-		return ctrl.releaseVolume(ctx, r)
+		return errors.Join(removeBackupStatus(ctx, r), ctrl.releaseVolume(ctx, r))
 	}
 
 	varLib, err := ctrl.acquireVolume(ctx, r)
@@ -251,9 +261,8 @@ type backupJob struct {
 }
 
 type backupResult struct {
-	// next is the time until the next backup.
-	next time.Duration
-	err  error
+	outcome BackupOutcome
+	err     error
 }
 
 func (ctrl *BackupController) startJob(ctx context.Context, logger *zap.Logger, spec *BackupSpec, varLib string) {
@@ -264,8 +273,8 @@ func (ctrl *BackupController) startJob(ctx context.Context, logger *zap.Logger, 
 	go func() {
 		defer cancel()
 
-		next, err := ctrl.Backup(ctx, logger, spec, varLib)
-		job.done <- backupResult{next: next, err: err}
+		outcome, err := ctrl.Backup(ctx, logger, spec, varLib)
+		job.done <- backupResult{outcome: outcome, err: err}
 	}()
 
 	ctrl.job = job
@@ -276,7 +285,7 @@ func (ctrl *BackupController) nextStart(logger *zap.Logger, result backupResult)
 	if result.err == nil {
 		ctrl.retry.Reset()
 
-		return result.next
+		return result.outcome.Next
 	}
 
 	if errors.Is(result.err, concurrency.ErrLocked) {

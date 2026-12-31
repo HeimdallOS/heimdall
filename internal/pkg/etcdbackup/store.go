@@ -87,6 +87,11 @@ func NewSnapshotKey(clusterID, series string, slot time.Time) string {
 	return path.Join("heimdall", cluster, series, TimeID(slot)+snapshotSuffix)
 }
 
+// URL returns the location of a snapshot as talosctl bootstrap takes it.
+func URL(bucket, key string) string {
+	return "s3://" + bucket + "/" + key
+}
+
 // TimeID returns a unique name that starts with the time, so that names sort by age.
 func TimeID(t time.Time) string {
 	return t.UTC().Format(slotLayout) + "-" + strings.ToLower(rand.Text()[:randomLength])

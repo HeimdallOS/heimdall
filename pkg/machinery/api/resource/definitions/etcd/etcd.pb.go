@@ -13,6 +13,7 @@ import (
 
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 
 	common "github.com/siderolabs/talos/pkg/machinery/api/common"
 	enums "github.com/siderolabs/talos/pkg/machinery/api/resource/definitions/enums"
@@ -70,6 +71,79 @@ func (x *ArgValues) GetValues() []string {
 	return nil
 }
 
+// BackupStatusSpec describes the backups of the cluster as this machine knows them.
+type BackupStatusSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// LastBackup is the time of the last backup that any control plane machine has taken.
+	LastBackup *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=last_backup,json=lastBackup,proto3" json:"last_backup,omitempty"`
+	// Location is the URL of the last backup.
+	Location string `protobuf:"bytes,2,opt,name=location,proto3" json:"location,omitempty"`
+	// NextAttempt is the time when this machine checks again whether a backup is due.
+	NextAttempt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=next_attempt,json=nextAttempt,proto3" json:"next_attempt,omitempty"`
+	// Error is the reason why the last attempt of this machine failed, or why it could not delete old backups.
+	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupStatusSpec) Reset() {
+	*x = BackupStatusSpec{}
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupStatusSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupStatusSpec) ProtoMessage() {}
+
+func (x *BackupStatusSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupStatusSpec.ProtoReflect.Descriptor instead.
+func (*BackupStatusSpec) Descriptor() ([]byte, []int) {
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *BackupStatusSpec) GetLastBackup() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastBackup
+	}
+	return nil
+}
+
+func (x *BackupStatusSpec) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *BackupStatusSpec) GetNextAttempt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextAttempt
+	}
+	return nil
+}
+
+func (x *BackupStatusSpec) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 // BootstrapRequestSpec describes the etcd bootstrap request.
 type BootstrapRequestSpec struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -83,7 +157,7 @@ type BootstrapRequestSpec struct {
 
 func (x *BootstrapRequestSpec) Reset() {
 	*x = BootstrapRequestSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[1]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -95,7 +169,7 @@ func (x *BootstrapRequestSpec) String() string {
 func (*BootstrapRequestSpec) ProtoMessage() {}
 
 func (x *BootstrapRequestSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[1]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -108,7 +182,7 @@ func (x *BootstrapRequestSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootstrapRequestSpec.ProtoReflect.Descriptor instead.
 func (*BootstrapRequestSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{1}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *BootstrapRequestSpec) GetRecoverFromSnapshot() bool {
@@ -145,7 +219,7 @@ type ClientSpecSpec struct {
 
 func (x *ClientSpecSpec) Reset() {
 	*x = ClientSpecSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[2]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -157,7 +231,7 @@ func (x *ClientSpecSpec) String() string {
 func (*ClientSpecSpec) ProtoMessage() {}
 
 func (x *ClientSpecSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[2]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -170,7 +244,7 @@ func (x *ClientSpecSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientSpecSpec.ProtoReflect.Descriptor instead.
 func (*ClientSpecSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{2}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ClientSpecSpec) GetAcceptedCAs() []*common.PEMEncodedCertificate {
@@ -216,7 +290,7 @@ type ConfigSpec struct {
 
 func (x *ConfigSpec) Reset() {
 	*x = ConfigSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[3]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -228,7 +302,7 @@ func (x *ConfigSpec) String() string {
 func (*ConfigSpec) ProtoMessage() {}
 
 func (x *ConfigSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[3]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -241,7 +315,7 @@ func (x *ConfigSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigSpec.ProtoReflect.Descriptor instead.
 func (*ConfigSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{3}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ConfigSpec) GetAdvertiseValidSubnets() []string {
@@ -308,7 +382,7 @@ type LaunchSpecSpec struct {
 
 func (x *LaunchSpecSpec) Reset() {
 	*x = LaunchSpecSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[4]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -320,7 +394,7 @@ func (x *LaunchSpecSpec) String() string {
 func (*LaunchSpecSpec) ProtoMessage() {}
 
 func (x *LaunchSpecSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[4]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -333,7 +407,7 @@ func (x *LaunchSpecSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchSpecSpec.ProtoReflect.Descriptor instead.
 func (*LaunchSpecSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{4}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *LaunchSpecSpec) GetInitialClusterState() string {
@@ -367,7 +441,7 @@ type MemberSpec struct {
 
 func (x *MemberSpec) Reset() {
 	*x = MemberSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[5]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -379,7 +453,7 @@ func (x *MemberSpec) String() string {
 func (*MemberSpec) ProtoMessage() {}
 
 func (x *MemberSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[5]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -392,7 +466,7 @@ func (x *MemberSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberSpec.ProtoReflect.Descriptor instead.
 func (*MemberSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{5}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MemberSpec) GetMemberId() string {
@@ -422,7 +496,7 @@ type MembershipSpecSpec struct {
 
 func (x *MembershipSpecSpec) Reset() {
 	*x = MembershipSpecSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[6]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -434,7 +508,7 @@ func (x *MembershipSpecSpec) String() string {
 func (*MembershipSpecSpec) ProtoMessage() {}
 
 func (x *MembershipSpecSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[6]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -447,7 +521,7 @@ func (x *MembershipSpecSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MembershipSpecSpec.ProtoReflect.Descriptor instead.
 func (*MembershipSpecSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{6}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *MembershipSpecSpec) GetName() string {
@@ -500,7 +574,7 @@ type MembershipStatusSpec struct {
 
 func (x *MembershipStatusSpec) Reset() {
 	*x = MembershipStatusSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[7]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -512,7 +586,7 @@ func (x *MembershipStatusSpec) String() string {
 func (*MembershipStatusSpec) ProtoMessage() {}
 
 func (x *MembershipStatusSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[7]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -525,7 +599,7 @@ func (x *MembershipStatusSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MembershipStatusSpec.ProtoReflect.Descriptor instead.
 func (*MembershipStatusSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{7}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MembershipStatusSpec) GetPhase() enums.EtcdMembershipPhase {
@@ -564,7 +638,7 @@ type PKIStatusSpec struct {
 
 func (x *PKIStatusSpec) Reset() {
 	*x = PKIStatusSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[8]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +650,7 @@ func (x *PKIStatusSpec) String() string {
 func (*PKIStatusSpec) ProtoMessage() {}
 
 func (x *PKIStatusSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[8]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +663,7 @@ func (x *PKIStatusSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PKIStatusSpec.ProtoReflect.Descriptor instead.
 func (*PKIStatusSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{8}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PKIStatusSpec) GetReady() bool {
@@ -640,7 +714,7 @@ type ServiceSpecSpec struct {
 
 func (x *ServiceSpecSpec) Reset() {
 	*x = ServiceSpecSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[9]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -652,7 +726,7 @@ func (x *ServiceSpecSpec) String() string {
 func (*ServiceSpecSpec) ProtoMessage() {}
 
 func (x *ServiceSpecSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[9]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -665,7 +739,7 @@ func (x *ServiceSpecSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceSpecSpec.ProtoReflect.Descriptor instead.
 func (*ServiceSpecSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{9}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ServiceSpecSpec) GetImage() string {
@@ -711,7 +785,7 @@ type SpecSpec struct {
 
 func (x *SpecSpec) Reset() {
 	*x = SpecSpec{}
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[10]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +797,7 @@ func (x *SpecSpec) String() string {
 func (*SpecSpec) ProtoMessage() {}
 
 func (x *SpecSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[10]
+	mi := &file_resource_definitions_etcd_etcd_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,7 +810,7 @@ func (x *SpecSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpecSpec.ProtoReflect.Descriptor instead.
 func (*SpecSpec) Descriptor() ([]byte, []int) {
-	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{10}
+	return file_resource_definitions_etcd_etcd_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SpecSpec) GetName() string {
@@ -785,9 +859,15 @@ var File_resource_definitions_etcd_etcd_proto protoreflect.FileDescriptor
 
 const file_resource_definitions_etcd_etcd_proto_rawDesc = "" +
 	"\n" +
-	"$resource/definitions/etcd/etcd.proto\x12\x1ftalos.resource.definitions.etcd\x1a\x13common/common.proto\x1a&resource/definitions/enums/enums.proto\"#\n" +
+	"$resource/definitions/etcd/etcd.proto\x12\x1ftalos.resource.definitions.etcd\x1a\x13common/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a&resource/definitions/enums/enums.proto\"#\n" +
 	"\tArgValues\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\tR\x06values\"\x81\x01\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"\xc0\x01\n" +
+	"\x10BackupStatusSpec\x12;\n" +
+	"\vlast_backup\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastBackup\x12\x1a\n" +
+	"\blocation\x18\x02 \x01(\tR\blocation\x12=\n" +
+	"\fnext_attempt\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vnextAttempt\x12\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\"\x81\x01\n" +
 	"\x14BootstrapRequestSpec\x122\n" +
 	"\x15recover_from_snapshot\x18\x01 \x01(\bR\x13recoverFromSnapshot\x125\n" +
 	"\x17recover_skip_hash_check\x18\x02 \x01(\bR\x14recoverSkipHashCheck\"\xf0\x01\n" +
@@ -860,43 +940,47 @@ func file_resource_definitions_etcd_etcd_proto_rawDescGZIP() []byte {
 	return file_resource_definitions_etcd_etcd_proto_rawDescData
 }
 
-var file_resource_definitions_etcd_etcd_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_resource_definitions_etcd_etcd_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_resource_definitions_etcd_etcd_proto_goTypes = []any{
-	(*ArgValues)(nil),                    // 0: talos.resource.definitions.etcd.ArgValues
-	(*BootstrapRequestSpec)(nil),         // 1: talos.resource.definitions.etcd.BootstrapRequestSpec
-	(*ClientSpecSpec)(nil),               // 2: talos.resource.definitions.etcd.ClientSpecSpec
-	(*ConfigSpec)(nil),                   // 3: talos.resource.definitions.etcd.ConfigSpec
-	(*LaunchSpecSpec)(nil),               // 4: talos.resource.definitions.etcd.LaunchSpecSpec
-	(*MemberSpec)(nil),                   // 5: talos.resource.definitions.etcd.MemberSpec
-	(*MembershipSpecSpec)(nil),           // 6: talos.resource.definitions.etcd.MembershipSpecSpec
-	(*MembershipStatusSpec)(nil),         // 7: talos.resource.definitions.etcd.MembershipStatusSpec
-	(*PKIStatusSpec)(nil),                // 8: talos.resource.definitions.etcd.PKIStatusSpec
-	(*ServiceSpecSpec)(nil),              // 9: talos.resource.definitions.etcd.ServiceSpecSpec
-	(*SpecSpec)(nil),                     // 10: talos.resource.definitions.etcd.SpecSpec
-	nil,                                  // 11: talos.resource.definitions.etcd.ConfigSpec.ExtraArgsEntry
-	nil,                                  // 12: talos.resource.definitions.etcd.SpecSpec.ExtraArgsEntry
-	(*common.PEMEncodedCertificate)(nil), // 13: common.PEMEncodedCertificate
-	(*common.PEMEncodedCertificateAndKey)(nil), // 14: common.PEMEncodedCertificateAndKey
-	(*common.NetIP)(nil),                       // 15: common.NetIP
-	(enums.EtcdMembershipPhase)(0),             // 16: talos.resource.definitions.enums.EtcdMembershipPhase
+	(*ArgValues)(nil),                          // 0: talos.resource.definitions.etcd.ArgValues
+	(*BackupStatusSpec)(nil),                   // 1: talos.resource.definitions.etcd.BackupStatusSpec
+	(*BootstrapRequestSpec)(nil),               // 2: talos.resource.definitions.etcd.BootstrapRequestSpec
+	(*ClientSpecSpec)(nil),                     // 3: talos.resource.definitions.etcd.ClientSpecSpec
+	(*ConfigSpec)(nil),                         // 4: talos.resource.definitions.etcd.ConfigSpec
+	(*LaunchSpecSpec)(nil),                     // 5: talos.resource.definitions.etcd.LaunchSpecSpec
+	(*MemberSpec)(nil),                         // 6: talos.resource.definitions.etcd.MemberSpec
+	(*MembershipSpecSpec)(nil),                 // 7: talos.resource.definitions.etcd.MembershipSpecSpec
+	(*MembershipStatusSpec)(nil),               // 8: talos.resource.definitions.etcd.MembershipStatusSpec
+	(*PKIStatusSpec)(nil),                      // 9: talos.resource.definitions.etcd.PKIStatusSpec
+	(*ServiceSpecSpec)(nil),                    // 10: talos.resource.definitions.etcd.ServiceSpecSpec
+	(*SpecSpec)(nil),                           // 11: talos.resource.definitions.etcd.SpecSpec
+	nil,                                        // 12: talos.resource.definitions.etcd.ConfigSpec.ExtraArgsEntry
+	nil,                                        // 13: talos.resource.definitions.etcd.SpecSpec.ExtraArgsEntry
+	(*timestamppb.Timestamp)(nil),              // 14: google.protobuf.Timestamp
+	(*common.PEMEncodedCertificate)(nil),       // 15: common.PEMEncodedCertificate
+	(*common.PEMEncodedCertificateAndKey)(nil), // 16: common.PEMEncodedCertificateAndKey
+	(*common.NetIP)(nil),                       // 17: common.NetIP
+	(enums.EtcdMembershipPhase)(0),             // 18: talos.resource.definitions.enums.EtcdMembershipPhase
 }
 var file_resource_definitions_etcd_etcd_proto_depIdxs = []int32{
-	13, // 0: talos.resource.definitions.etcd.ClientSpecSpec.accepted_c_as:type_name -> common.PEMEncodedCertificate
-	14, // 1: talos.resource.definitions.etcd.ClientSpecSpec.certificate:type_name -> common.PEMEncodedCertificateAndKey
-	11, // 2: talos.resource.definitions.etcd.ConfigSpec.extra_args:type_name -> talos.resource.definitions.etcd.ConfigSpec.ExtraArgsEntry
-	15, // 3: talos.resource.definitions.etcd.MembershipSpecSpec.advertised_addresses:type_name -> common.NetIP
-	16, // 4: talos.resource.definitions.etcd.MembershipStatusSpec.phase:type_name -> talos.resource.definitions.enums.EtcdMembershipPhase
-	15, // 5: talos.resource.definitions.etcd.SpecSpec.advertised_addresses:type_name -> common.NetIP
-	15, // 6: talos.resource.definitions.etcd.SpecSpec.listen_peer_addresses:type_name -> common.NetIP
-	15, // 7: talos.resource.definitions.etcd.SpecSpec.listen_client_addresses:type_name -> common.NetIP
-	12, // 8: talos.resource.definitions.etcd.SpecSpec.extra_args:type_name -> talos.resource.definitions.etcd.SpecSpec.ExtraArgsEntry
-	0,  // 9: talos.resource.definitions.etcd.ConfigSpec.ExtraArgsEntry.value:type_name -> talos.resource.definitions.etcd.ArgValues
-	0,  // 10: talos.resource.definitions.etcd.SpecSpec.ExtraArgsEntry.value:type_name -> talos.resource.definitions.etcd.ArgValues
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	14, // 0: talos.resource.definitions.etcd.BackupStatusSpec.last_backup:type_name -> google.protobuf.Timestamp
+	14, // 1: talos.resource.definitions.etcd.BackupStatusSpec.next_attempt:type_name -> google.protobuf.Timestamp
+	15, // 2: talos.resource.definitions.etcd.ClientSpecSpec.accepted_c_as:type_name -> common.PEMEncodedCertificate
+	16, // 3: talos.resource.definitions.etcd.ClientSpecSpec.certificate:type_name -> common.PEMEncodedCertificateAndKey
+	12, // 4: talos.resource.definitions.etcd.ConfigSpec.extra_args:type_name -> talos.resource.definitions.etcd.ConfigSpec.ExtraArgsEntry
+	17, // 5: talos.resource.definitions.etcd.MembershipSpecSpec.advertised_addresses:type_name -> common.NetIP
+	18, // 6: talos.resource.definitions.etcd.MembershipStatusSpec.phase:type_name -> talos.resource.definitions.enums.EtcdMembershipPhase
+	17, // 7: talos.resource.definitions.etcd.SpecSpec.advertised_addresses:type_name -> common.NetIP
+	17, // 8: talos.resource.definitions.etcd.SpecSpec.listen_peer_addresses:type_name -> common.NetIP
+	17, // 9: talos.resource.definitions.etcd.SpecSpec.listen_client_addresses:type_name -> common.NetIP
+	13, // 10: talos.resource.definitions.etcd.SpecSpec.extra_args:type_name -> talos.resource.definitions.etcd.SpecSpec.ExtraArgsEntry
+	0,  // 11: talos.resource.definitions.etcd.ConfigSpec.ExtraArgsEntry.value:type_name -> talos.resource.definitions.etcd.ArgValues
+	0,  // 12: talos.resource.definitions.etcd.SpecSpec.ExtraArgsEntry.value:type_name -> talos.resource.definitions.etcd.ArgValues
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_resource_definitions_etcd_etcd_proto_init() }
@@ -910,7 +994,7 @@ func file_resource_definitions_etcd_etcd_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_resource_definitions_etcd_etcd_proto_rawDesc), len(file_resource_definitions_etcd_etcd_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

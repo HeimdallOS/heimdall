@@ -95,7 +95,7 @@ func (BackupConfigV1Alpha1) Doc() *encoder.Doc {
 	doc := &encoder.Doc{
 		Type:        "EtcdBackupConfig",
 		Comments:    [3]string{"" /* encoder.HeadComment */, "EtcdBackupConfig schedules encrypted snapshots at UTC intervals." /* encoder.LineComment */, "" /* encoder.FootComment */},
-		Description: "EtcdBackupConfig schedules encrypted snapshots at UTC intervals.\nOne control plane node takes each etcd snapshot, encrypts it with age and uploads it to S3.\n\nThe objects are named `heimdall/<cluster>/<series>/<time>-<random>.db.age`.\n`<cluster>` is the cluster ID in unpadded URL-safe Base64.\nEvery new and every restored etcd cluster starts a new series.\n",
+		Description: "EtcdBackupConfig schedules encrypted snapshots at UTC intervals.\nOne control plane node takes each etcd snapshot, encrypts it with age and uploads it to S3.\n\nThe objects are named `heimdall/<cluster>/<series>/<time>-<random>.db.age`.\n`<cluster>` is the cluster ID in unpadded URL-safe Base64.\nEvery new and every restored etcd cluster starts a new series.\n\n`talosctl get etcdbackupstatus` shows the last backup and the error of a failed one.\n",
 		Fields: []encoder.Doc{
 			{
 				Type:   "Meta",
@@ -140,7 +140,7 @@ func (BackupConfigV1Alpha1) Doc() *encoder.Doc {
 				Name:        "keep",
 				Type:        "int",
 				Note:        "",
-				Description: "Number of recent snapshots to keep, at least one.\nOlder snapshots of the same series are deleted after each upload.\nIf that fails, the backup still counts, and the node logs a warning.\nSnapshots of other series stay in the bucket until you delete them.",
+				Description: "Number of recent snapshots to keep, at least one.\nOlder snapshots of the same series are deleted after each upload.\nIf that fails, the backup still counts, and the status shows the error.\nSnapshots of other series stay in the bucket until you delete them.",
 				Comments:    [3]string{"" /* encoder.HeadComment */, "Number of recent snapshots to keep, at least one." /* encoder.LineComment */, "" /* encoder.FootComment */},
 			},
 			{

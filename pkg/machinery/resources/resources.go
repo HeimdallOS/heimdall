@@ -108,6 +108,7 @@ func All() []meta.ResourceWithRD {
 		&config.MachineType{},
 		&cri.ImageCacheConfig{},
 		&cri.SeccompProfile{},
+		&etcd.BackupStatus{},
 		&etcd.BootstrapRequest{},
 		&etcd.ClientSpec{},
 		&etcd.Config{},

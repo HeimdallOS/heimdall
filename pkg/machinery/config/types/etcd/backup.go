@@ -48,6 +48,8 @@ var (
 //	  The objects are named `heimdall/<cluster>/<series>/<time>-<random>.db.age`.
 //	  `<cluster>` is the cluster ID in unpadded URL-safe Base64.
 //	  Every new and every restored etcd cluster starts a new series.
+//
+//	  `talosctl get etcdbackupstatus` shows the last backup and the error of a failed one.
 //	alias: EtcdBackupConfig
 //	schemaRoot: true
 //	schemaMeta: v1alpha1/EtcdBackupConfig
@@ -81,7 +83,7 @@ type BackupConfigV1Alpha1 struct {
 	//   description: |
 	//     Number of recent snapshots to keep, at least one.
 	//     Older snapshots of the same series are deleted after each upload.
-	//     If that fails, the backup still counts, and the node logs a warning.
+	//     If that fails, the backup still counts, and the status shows the error.
 	//     Snapshots of other series stay in the bucket until you delete them.
 	//   schemaRequired: true
 	BackupKeep int `yaml:"keep"`

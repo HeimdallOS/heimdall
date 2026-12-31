@@ -138,10 +138,21 @@ check_process() {
   echo 'SELinux denials for etcd-backup: none'
 }
 
+# check_status fails unless the status names a snapshot that is in the bucket and shows no error.
+check_status() {
+  local status location
+  "$ctl" -n "$machine" get etcdbackupstatus
+  status=$("$ctl" -n "$machine" get etcdbackupstatus -o yaml)
+  location=$(sed -n 's/^ *location: //p' <<<"$status")
+  if grep '^ *error:' <<<"$status"; then echo 'the backups work, but the status shows an error'; return 1; fi
+  "${bucket[@]}" list 2 | grep -Fx "${location#s3://snapshots/}" || { echo "the status names a snapshot that is not in the bucket: $location"; return 1; }
+}
+
 echo 'Enabling scheduled snapshots and waiting for two encrypted objects'
 enable_backups
 retry "${bucket[@]}" list 2
 check_process
+check_status
 echo 'Deleting the cluster and its disks'
 destroy
 echo 'Creating an empty machine and applying the original configuration'
@@ -168,6 +179,7 @@ echo 'Enabling backups again: the restored cluster starts a series of its own'
 enable_backups
 retry "${bucket[@]}" list 4
 check_process
+check_status
 "${bucket[@]}" list 4 >"$work/after"
 head -2 "$work/after" | cmp - "$work/before" || { echo 'the restored cluster changed the earlier snapshots'; cat "$work/after"; exit 1; }
 tail -n +3 "$work/after"

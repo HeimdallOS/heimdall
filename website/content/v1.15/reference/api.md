@@ -515,6 +515,7 @@ description: Talos gRPC API reference.
   
 - [resource/definitions/etcd/etcd.proto](#resource/definitions/etcd/etcd.proto)
     - [ArgValues](#talos.resource.definitions.etcd.ArgValues)
+    - [BackupStatusSpec](#talos.resource.definitions.etcd.BackupStatusSpec)
     - [BootstrapRequestSpec](#talos.resource.definitions.etcd.BootstrapRequestSpec)
     - [ClientSpecSpec](#talos.resource.definitions.etcd.ClientSpecSpec)
     - [ConfigSpec](#talos.resource.definitions.etcd.ConfigSpec)
@@ -9135,6 +9136,24 @@ ArgValues represents values for a command line argument which can be specified m
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | values | [string](#string) | repeated |  |
+
+
+
+
+
+
+<a name="talos.resource.definitions.etcd.BackupStatusSpec"></a>
+
+### BackupStatusSpec
+BackupStatusSpec describes the backups of the cluster as this machine knows them.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| last_backup | [google.protobuf.Timestamp](#google.protobuf.Timestamp) |  | LastBackup is the time of the last backup that any control plane machine has taken. |
+| location | [string](#string) |  | Location is the URL of the last backup. |
+| next_attempt | [google.protobuf.Timestamp](#google.protobuf.Timestamp) |  | NextAttempt is the time when this machine checks again whether a backup is due. |
+| error | [string](#string) |  | Error is the reason why the last attempt of this machine failed, or why it could not delete old backups. |
 
 
 
