@@ -315,6 +315,9 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		&etcd.SpecController{},
 		&etcd.MemberController{},
 		&etcd.MembershipController{},
+		&etcd.BackupController{
+			Logging: ctrl.loggingManager,
+		},
 		&etcd.MembershipSpecController{},
 		&etcd.ServiceController{
 			V1Alpha1Services: system.Services(ctrl.v1alpha1Runtime),

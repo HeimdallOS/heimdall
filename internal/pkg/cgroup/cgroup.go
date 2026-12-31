@@ -284,6 +284,17 @@ func getCgroupV2Resources(name string) *cgroup2.Resources {
 				Weight: new(MillicoresToCPUWeight(MilliCores(constants.CgroupDiscoverydMillicores))),
 			},
 		}
+	case constants.CgroupEtcdBackup:
+		// No memory reservation: the process runs only during an upload, and a failed one is repeated.
+		return &cgroup2.Resources{
+			Memory: &cgroup2.Memory{
+				Max:  zeroIfRace(new(int64(constants.CgroupEtcdBackupMaxMemory))),
+				Swap: new(int64(0)),
+			},
+			CPU: &cgroup2.CPU{
+				Weight: new(MillicoresToCPUWeight(MilliCores(constants.CgroupEtcdBackupMillicores))),
+			},
+		}
 	case constants.CgroupSystemSandbox:
 		return &cgroup2.Resources{
 			Memory: &cgroup2.Memory{

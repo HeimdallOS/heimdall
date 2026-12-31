@@ -122,4 +122,5 @@ type Config interface { //nolint:interfacebloat
 	SecurityProfileConfig() SecurityProfileConfig
 	ShutdownConfig() ShutdownConfig
 	NodeMetricsConfig() NodeMetricsConfig
+	EtcdBackupConfig() EtcdBackupConfig
 }

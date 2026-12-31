@@ -49,7 +49,10 @@
       "--context": "This option has no translation; use the full talosctl when this option is required.",
       "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--nodes": "This option has no translation; use the full talosctl when this option is required.",
+      "--recover-endpoint": "This option has no translation; use the full talosctl when this option is required.",
       "--recover-from": "This option has no translation; use the full talosctl when this option is required.",
+      "--recover-identity": "This option has no translation; use the full talosctl when this option is required.",
+      "--recover-region": "This option has no translation; use the full talosctl when this option is required.",
       "--recover-skip-hash-check": "This option has no translation; use the full talosctl when this option is required.",
       "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead."

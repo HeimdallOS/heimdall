@@ -2598,6 +2598,94 @@
       ],
       "description": "SeccompProfileConfig declares a named seccomp profile.\\nSeccompProfileConfig declares a seccomp profile which can be referenced by name.\\n\\nEvery profile is written to `/var/lib/kubelet/seccomp/profiles/\u003cname\u003e`, so Kubernetes pods\\ncan use it with `securityContext.seccompProfile.type: Localhost` and\\n`localhostProfile: profiles/\u003cname\u003e`.\\n\\nThis document replaces the deprecated `.machine.seccompProfiles` field.\\n"
     },
+    "etcd.BackupConfigV1Alpha1": {
+      "properties": {
+        "apiVersion": {
+          "enum": [
+            "v1alpha1"
+          ],
+          "title": "apiVersion",
+          "description": "apiVersion is the API version of the resource.\n",
+          "markdownDescription": "apiVersion is the API version of the resource.",
+          "x-intellij-html-description": "\u003cp\u003eapiVersion is the API version of the resource.\u003c/p\u003e\n"
+        },
+        "kind": {
+          "enum": [
+            "EtcdBackupConfig"
+          ],
+          "title": "kind",
+          "description": "kind is the kind of the resource.\n",
+          "markdownDescription": "kind is the kind of the resource.",
+          "x-intellij-html-description": "\u003cp\u003ekind is the kind of the resource.\u003c/p\u003e\n"
+        },
+        "interval": {
+          "type": "string",
+          "title": "interval",
+          "description": "Time between backups, at least one minute.\n",
+          "markdownDescription": "Time between backups, at least one minute.",
+          "x-intellij-html-description": "\u003cp\u003eTime between backups, at least one minute.\u003c/p\u003e\n"
+        },
+        "endpoint": {
+          "type": "string",
+          "title": "endpoint",
+          "description": "HTTPS endpoint of the S3 service.\n",
+          "markdownDescription": "HTTPS endpoint of the S3 service.",
+          "x-intellij-html-description": "\u003cp\u003eHTTPS endpoint of the S3 service.\u003c/p\u003e\n"
+        },
+        "region": {
+          "type": "string",
+          "title": "region",
+          "description": "Signing region for the bucket.\n",
+          "markdownDescription": "Signing region for the bucket.",
+          "x-intellij-html-description": "\u003cp\u003eSigning region for the bucket.\u003c/p\u003e\n"
+        },
+        "bucket": {
+          "type": "string",
+          "title": "bucket",
+          "description": "Bucket for encrypted snapshots.\nThe credentials need the right to write, list and delete objects in it.\nAdd a lifecycle rule to the bucket that removes incomplete multipart uploads:\na node that loses power during an upload can leave one behind.\n",
+          "markdownDescription": "Bucket for encrypted snapshots.\nThe credentials need the right to write, list and delete objects in it.\nAdd a lifecycle rule to the bucket that removes incomplete multipart uploads:\na node that loses power during an upload can leave one behind.",
+          "x-intellij-html-description": "\u003cp\u003eBucket for encrypted snapshots.\nThe credentials need the right to write, list and delete objects in it.\nAdd a lifecycle rule to the bucket that removes incomplete multipart uploads:\na node that loses power during an upload can leave one behind.\u003c/p\u003e\n"
+        },
+        "credentialsSecret": {
+          "type": "string",
+          "title": "credentialsSecret",
+          "description": "Name of an InlineDataVolumeConfig with secret: true and the files accessKeyID and secretAccessKey.\n",
+          "markdownDescription": "Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID` and `secretAccessKey`.",
+          "x-intellij-html-description": "\u003cp\u003eName of an InlineDataVolumeConfig with \u003ccode\u003esecret: true\u003c/code\u003e and the files \u003ccode\u003eaccessKeyID\u003c/code\u003e and \u003ccode\u003esecretAccessKey\u003c/code\u003e.\u003c/p\u003e\n"
+        },
+        "keep": {
+          "type": "integer",
+          "title": "keep",
+          "description": "Number of recent snapshots to keep, at least one.\nOlder snapshots of the same series are deleted after each upload.\nIf that fails, the backup still counts, and the node logs a warning.\nSnapshots of other series stay in the bucket until you delete them.\n",
+          "markdownDescription": "Number of recent snapshots to keep, at least one.\nOlder snapshots of the same series are deleted after each upload.\nIf that fails, the backup still counts, and the node logs a warning.\nSnapshots of other series stay in the bucket until you delete them.",
+          "x-intellij-html-description": "\u003cp\u003eNumber of recent snapshots to keep, at least one.\nOlder snapshots of the same series are deleted after each upload.\nIf that fails, the backup still counts, and the node logs a warning.\nSnapshots of other series stay in the bucket until you delete them.\u003c/p\u003e\n"
+        },
+        "recipients": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "recipients",
+          "description": "Public age X25519 keys. The owner of any of the private keys can decrypt the snapshots.\n",
+          "markdownDescription": "Public age X25519 keys. The owner of any of the private keys can decrypt the snapshots.",
+          "x-intellij-html-description": "\u003cp\u003ePublic age X25519 keys. The owner of any of the private keys can decrypt the snapshots.\u003c/p\u003e\n"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "bucket",
+        "credentialsSecret",
+        "endpoint",
+        "interval",
+        "keep",
+        "kind",
+        "recipients",
+        "region"
+      ],
+      "description": "EtcdBackupConfig schedules encrypted snapshots at UTC intervals.\\nOne control plane node takes each etcd snapshot, encrypts it with age and uploads it to S3.\\n\\nThe objects are named `heimdall/\u003ccluster\u003e/\u003cseries\u003e/\u003ctime\u003e-\u003crandom\u003e.db.age`.\\n`\u003ccluster\u003e` is the cluster ID in unpadded URL-safe Base64.\\nEvery new and every restored etcd cluster starts a new series.\\n"
+    },
     "etcd.EtcdCAConfigV1Alpha1": {
       "properties": {
         "apiVersion": {
@@ -8169,8 +8257,8 @@
           "type": "string",
           "title": "image",
           "description": "Allows for supplying the image used to perform the installation.\nImage reference for each Talos release can be found on\nGitHub releases page.\n\nIf not set, it will run installer based on the current Talos version\nand current schematic (this requires booting asset built by Image\nFactory).\n",
-          "markdownDescription": "Allows for supplying the image used to perform the installation.\nImage reference for each Talos release can be found on\n[GitHub releases page](https://github.com/siderolabs/talos/releases).\n\nIf not set, it will run installer based on the current Talos version\nand current schematic (this requires booting asset built by Image\nFactory).",
-          "x-intellij-html-description": "\u003cp\u003eAllows for supplying the image used to perform the installation.\nImage reference for each Talos release can be found on\n\u003ca href=\"https://github.com/siderolabs/talos/releases\" target=\"_blank\"\u003eGitHub releases page\u003c/a\u003e.\u003c/p\u003e\n\n\u003cp\u003eIf not set, it will run installer based on the current Talos version\nand current schematic (this requires booting asset built by Image\nFactory).\u003c/p\u003e\n"
+          "markdownDescription": "Allows for supplying the image used to perform the installation.\nImage reference for each Talos release can be found on\n[GitHub releases page](https://github.com/HeimdallOS/heimdall/releases).\n\nIf not set, it will run installer based on the current Talos version\nand current schematic (this requires booting asset built by Image\nFactory).",
+          "x-intellij-html-description": "\u003cp\u003eAllows for supplying the image used to perform the installation.\nImage reference for each Talos release can be found on\n\u003ca href=\"https://github.com/HeimdallOS/heimdall/releases\" target=\"_blank\"\u003eGitHub releases page\u003c/a\u003e.\u003c/p\u003e\n\n\u003cp\u003eIf not set, it will run installer based on the current Talos version\nand current schematic (this requires booting asset built by Image\nFactory).\u003c/p\u003e\n"
         }
       },
       "additionalProperties": false,
@@ -9404,6 +9492,9 @@
     },
     {
       "$ref": "#/$defs/cri.SeccompProfileConfigV1Alpha1"
+    },
+    {
+      "$ref": "#/$defs/etcd.BackupConfigV1Alpha1"
     },
     {
       "$ref": "#/$defs/etcd.EtcdCAConfigV1Alpha1"

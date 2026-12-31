@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright The HeimdallOS Authors.
+
+package etcd
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strconv"
+
+	"github.com/siderolabs/go-cmd/pkg/cmd/proc/reaper"
+
+	"github.com/siderolabs/talos/internal/app/machined/pkg/system/events"
+	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner"
+	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/process"
+	"github.com/siderolabs/talos/internal/pkg/capability"
+	"github.com/siderolabs/talos/internal/pkg/etcdbackup"
+	"github.com/siderolabs/talos/internal/pkg/selinux/selabel"
+	"github.com/siderolabs/talos/pkg/machinery/constants"
+)
+
+var errNotPruned = errors.New("old snapshots could not be deleted, see \"talosctl logs " + constants.EtcdBackupProcessID + "\"")
+
+// upload runs the etcd-backup process and waits for it. The process gets the snapshot as its standard
+// input, so it needs no access to the file system. The error is errNotPruned if the snapshot is saved.
+func (ctrl *BackupController) upload(ctx context.Context, spec *BackupSpec, key, snapshot string) error {
+	uploader := process.NewRunner(
+		false, &runner.Args{
+			ID: constants.EtcdBackupProcessID,
+			ProcessArgs: []string{
+				"/usr/bin/" + constants.EtcdBackupProcessID,
+				"--endpoint=" + spec.Endpoint,
+				"--region=" + spec.Region,
+				"--bucket=" + spec.Bucket,
+				"--key=" + key,
+				"--keep=" + strconv.Itoa(spec.Keep),
+			},
+		},
+		runner.WithLoggingManager(ctrl.Logging),
+		runner.WithEnv(append([]string{
+			etcdbackup.AccessKeyIDEnv + "=" + spec.AccessKeyID,
+			etcdbackup.SecretAccessKeyEnv + "=" + spec.SecretAccessKey,
+			constants.EnvEtcdBackupGomemlimit(),
+		}, spec.Environment...)),
+		runner.WithOnlyOwnEnv(),
+		runner.WithStdinFile(snapshot),
+		runner.WithDroppedCapabilities(capability.AllCapabilitiesSetLowercase()),
+		runner.WithUID(constants.EtcdBackupUserID),
+		runner.WithGID(constants.EtcdBackupUserID),
+		runner.WithSelinuxLabel(selabel.EtcdBackup()),
+		runner.WithCgroupPath(constants.CgroupEtcdBackup),
+	)
+
+	if err := uploader.Open(); err != nil {
+		return fmt.Errorf("preparing the upload: %w", err)
+	}
+
+	defer uploader.Close() //nolint:errcheck
+
+	_, err := uploader.Run(ctx, func(events.ServiceState, string, ...any) {}, nil)
+	if exitStatus(err) == constants.EtcdBackupExitNotPruned {
+		return errNotPruned
+	}
+
+	if err != nil {
+		return fmt.Errorf("uploading the snapshot, see \"talosctl logs %s\": %w", constants.EtcdBackupProcessID, err)
+	}
+
+	// The runner reports no error when it stops the process because the context has ended.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("uploading the snapshot: %w", err)
+	}
+
+	return nil
+}
+
+// exitStatus returns 0 if the process has not ended by itself.
+func exitStatus(err error) int {
+	if exit, ok := errors.AsType[*reaper.ExitError](err); ok {
+		return exit.ExitCode
+	}
+
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		return exit.ExitCode()
+	}
+
+	return 0
+}

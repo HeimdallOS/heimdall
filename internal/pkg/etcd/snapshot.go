@@ -5,6 +5,7 @@
 package etcd
 
 import (
+	"crypto/rand"
 	"fmt"
 	"os"
 
@@ -54,6 +55,9 @@ func RestoreSnapshot(logger *zap.Logger, opts RestoreSnapshotOptions) error {
 		PeerURLs: opts.PeerURLs,
 
 		InitialCluster: FormatInitialCluster(opts.Name, opts.PeerURLs),
+		// etcd computes the cluster ID from this token and the peer URLs. A random token gives every
+		// recovered cluster an ID of its own, even at the addresses of an earlier one.
+		InitialClusterToken: rand.Text(),
 
 		SkipHashCheck: opts.SkipHashCheck,
 	}); err != nil {

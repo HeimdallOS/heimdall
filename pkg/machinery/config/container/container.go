@@ -409,6 +409,16 @@ func (container *Container) NodeMetricsConfig() config.NodeMetricsConfig {
 	return matching[0]
 }
 
+// EtcdBackupConfig implements config.Config interface.
+func (container *Container) EtcdBackupConfig() config.EtcdBackupConfig {
+	matching := findMatchingDocs[config.EtcdBackupConfig](container.documents)
+	if len(matching) == 0 {
+		return nil
+	}
+
+	return matching[0]
+}
+
 // ShutdownConfig implements config.Config interface.
 func (container *Container) ShutdownConfig() config.ShutdownConfig {
 	matching := findMatchingDocs[config.ShutdownConfig](container.documents)

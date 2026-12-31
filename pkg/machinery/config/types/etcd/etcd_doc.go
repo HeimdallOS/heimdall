@@ -91,6 +91,71 @@ func (EtcdMemberConfigV1Alpha1) Doc() *encoder.Doc {
 	return doc
 }
 
+func (BackupConfigV1Alpha1) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "EtcdBackupConfig",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "EtcdBackupConfig schedules encrypted snapshots at UTC intervals." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "EtcdBackupConfig schedules encrypted snapshots at UTC intervals.\nOne control plane node takes each etcd snapshot, encrypts it with age and uploads it to S3.\n\nThe objects are named `heimdall/<cluster>/<series>/<time>-<random>.db.age`.\n`<cluster>` is the cluster ID in unpadded URL-safe Base64.\nEvery new and every restored etcd cluster starts a new series.\n",
+		Fields: []encoder.Doc{
+			{
+				Type:   "Meta",
+				Inline: true,
+			},
+			{
+				Name:        "interval",
+				Type:        "Duration",
+				Note:        "",
+				Description: "Time between backups, at least one minute.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Time between backups, at least one minute." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "endpoint",
+				Type:        "string",
+				Note:        "",
+				Description: "HTTPS endpoint of the S3 service.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "HTTPS endpoint of the S3 service." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "region",
+				Type:        "string",
+				Note:        "",
+				Description: "Signing region for the bucket.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Signing region for the bucket." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "bucket",
+				Type:        "string",
+				Note:        "",
+				Description: "Bucket for encrypted snapshots.\nThe credentials need the right to write, list and delete objects in it.\nAdd a lifecycle rule to the bucket that removes incomplete multipart uploads:\na node that loses power during an upload can leave one behind.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Bucket for encrypted snapshots." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "credentialsSecret",
+				Type:        "string",
+				Note:        "",
+				Description: "Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID` and `secretAccessKey`.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID` and `secretAccessKey`." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "keep",
+				Type:        "int",
+				Note:        "",
+				Description: "Number of recent snapshots to keep, at least one.\nOlder snapshots of the same series are deleted after each upload.\nIf that fails, the backup still counts, and the node logs a warning.\nSnapshots of other series stay in the bucket until you delete them.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Number of recent snapshots to keep, at least one." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "recipients",
+				Type:        "[]string",
+				Note:        "",
+				Description: "Public age X25519 keys. The owner of any of the private keys can decrypt the snapshots.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Public age X25519 keys. The owner of any of the private keys can decrypt the snapshots." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
+
+	return doc
+}
+
 // GetFileDoc returns documentation for the file etcd_doc.go.
 func GetFileDoc() *encoder.FileDoc {
 	return &encoder.FileDoc{
@@ -99,6 +164,7 @@ func GetFileDoc() *encoder.FileDoc {
 		Structs: []*encoder.Doc{
 			EtcdCAConfigV1Alpha1{}.Doc(),
 			EtcdMemberConfigV1Alpha1{}.Doc(),
+			BackupConfigV1Alpha1{}.Doc(),
 		},
 	}
 }

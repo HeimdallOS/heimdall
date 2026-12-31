@@ -5,20 +5,25 @@
 package talos
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	snapshot "go.etcd.io/etcd/etcdutl/v3/snapshot"
 
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/safeout"
+	"github.com/siderolabs/talos/internal/pkg/etcdbackup"
 	"github.com/siderolabs/talos/pkg/logging"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 )
 
 var bootstrapCmdFlags struct {
-	recoverFrom          string
-	recoverSkipHashCheck bool
+	recoverEndpoint, recoverRegion, recoverIdentity string
+	recoverFrom                                     string
+	recoverSkipHashCheck                            bool
 }
 
 // bootstrapCmd represents the bootstrap command.
@@ -35,6 +40,10 @@ This command should not be used when "init" type node are used.
 Talos etcd cluster can be recovered from a known snapshot with '--recover-from=' flag.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := checkRecoverFlags(cmd.Flags()); err != nil {
+			return err
+		}
+
 		ctx := cmd.Context()
 
 		clientFactory, err := NewClientFactory(ctx, &bootstrapCmdFlags)
@@ -49,10 +58,10 @@ Talos etcd cluster can be recovered from a known snapshot with '--recover-from='
 			return err
 		}
 
-		if bootstrapCmdFlags.recoverFrom != "" {
+		upload := func(path string) error {
 			manager := snapshot.NewV3(logging.Wrap(os.Stderr)) //nolint:forbidigo // a zap sink, not a render path
 
-			status, err := manager.Status(bootstrapCmdFlags.recoverFrom)
+			status, err := manager.Status(path)
 			if err != nil {
 				return err
 			}
@@ -60,7 +69,7 @@ Talos etcd cluster can be recovered from a known snapshot with '--recover-from='
 			safeout.Printf("recovering from snapshot %q: hash %08x, revision %d, total keys %d, total size %d\n",
 				bootstrapCmdFlags.recoverFrom, status.Hash, status.Revision, status.TotalKey, status.TotalSize)
 
-			snapshot, err := os.Open(bootstrapCmdFlags.recoverFrom)
+			snapshot, err := os.Open(path)
 			if err != nil {
 				return fmt.Errorf("error opening snapshot file: %w", err)
 			}
@@ -70,6 +79,18 @@ Talos etcd cluster can be recovered from a known snapshot with '--recover-from='
 			_, err = c.EtcdRecover(ctx, snapshot)
 			if err != nil {
 				return fmt.Errorf("error uploading snapshot: %w", err)
+			}
+
+			return nil
+		}
+
+		if source := bootstrapCmdFlags.recoverFrom; strings.HasPrefix(source, s3Scheme) {
+			if err := etcdbackup.Restore(ctx, source, bootstrapCmdFlags.recoverEndpoint, bootstrapCmdFlags.recoverRegion, bootstrapCmdFlags.recoverIdentity, upload); err != nil {
+				return err
+			}
+		} else if source != "" {
+			if err := upload(source); err != nil {
+				return err
 			}
 		}
 
@@ -84,8 +105,43 @@ Talos etcd cluster can be recovered from a known snapshot with '--recover-from='
 	},
 }
 
+const s3Scheme = "s3://"
+
+// checkRecoverFlags refuses flags that contradict each other. Without this check a forgotten
+// --recover-from would bootstrap an empty cluster, although the user asked for a recovery from S3.
+func checkRecoverFlags(flags *pflag.FlagSet) error {
+	fromS3 := strings.HasPrefix(bootstrapCmdFlags.recoverFrom, s3Scheme)
+
+	if fromS3 && bootstrapCmdFlags.recoverSkipHashCheck {
+		return errors.New("--recover-skip-hash-check does not work with a snapshot from S3")
+	}
+
+	for _, name := range []string{"recover-endpoint", "recover-region", "recover-identity"} {
+		flag := flags.Lookup(name)
+
+		switch {
+		case fromS3 && flag.Value.String() == "":
+			return fmt.Errorf("a snapshot from S3 needs --%s", name)
+		case !fromS3 && flag.Changed:
+			return fmt.Errorf("--%s needs a snapshot from S3: set --recover-from to s3://bucket/key", name)
+		}
+	}
+
+	return nil
+}
+
+func newRecoverFlags() *pflag.FlagSet {
+	flags := pflag.NewFlagSet("recover", pflag.ContinueOnError)
+	flags.StringVar(&bootstrapCmdFlags.recoverEndpoint, "recover-endpoint", "", "HTTPS S3 endpoint for --recover-from s3://bucket/key")
+	flags.StringVar(&bootstrapCmdFlags.recoverRegion, "recover-region", "", "S3 region for recovery")
+	flags.StringVar(&bootstrapCmdFlags.recoverIdentity, "recover-identity", "", "age identity file for S3 recovery")
+	flags.StringVar(&bootstrapCmdFlags.recoverFrom, "recover-from", "", "recover etcd cluster from the snapshot, a file or s3://bucket/key")
+	flags.BoolVar(&bootstrapCmdFlags.recoverSkipHashCheck, "recover-skip-hash-check", false, "skip integrity check when recovering etcd (use when recovering from data directory copy)")
+
+	return flags
+}
+
 func init() {
-	bootstrapCmd.Flags().StringVar(&bootstrapCmdFlags.recoverFrom, "recover-from", "", "recover etcd cluster from the snapshot")
-	bootstrapCmd.Flags().BoolVar(&bootstrapCmdFlags.recoverSkipHashCheck, "recover-skip-hash-check", false, "skip integrity check when recovering etcd (use when recovering from data directory copy)")
+	bootstrapCmd.Flags().AddFlagSet(newRecoverFlags())
 	addCommand(bootstrapCmd)
 }

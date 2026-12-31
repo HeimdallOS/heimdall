@@ -202,6 +202,33 @@ func (suite *ProcessSuite) TestRunAmbientCapabilities() {
 	}, time.Second, 10*time.Millisecond)
 }
 
+// TestRunOnlyOwnEnv: the variables of machined stay with machined.
+func (suite *ProcessSuite) TestRunOnlyOwnEnv() {
+	suite.T().Setenv("USERDATA", "machine configuration")
+
+	r := process.NewRunner(false, &runner.Args{
+		ID:          "envtest",
+		ProcessArgs: []string{"/bin/bash", "-c", "echo \"$OWN ${USERDATA:-none}\""},
+	},
+		runner.WithLoggingManager(suite.loggingManager),
+		runner.WithEnv([]string{"OWN=own"}),
+		runner.WithOnlyOwnEnv(),
+	)
+
+	suite.Assert().NoError(r.Open())
+
+	defer func() { suite.Assert().NoError(r.Close()) }()
+
+	suite.assertRunSucceeds(r, nil)
+
+	// the log file is written asynchronously, so we need to wait a bit
+	suite.EventuallyWithT(func(collect *assert.CollectT) {
+		logContents, err := os.ReadFile(filepath.Join(suite.tmpDir, "envtest.log"))
+		assert.NoError(collect, err)
+		assert.Equal(collect, "own none\n", string(logContents))
+	}, time.Second, 10*time.Millisecond)
+}
+
 func (suite *ProcessSuite) TestRunRestartFailed() {
 	testFile := filepath.Join(suite.tmpDir, "talos-test")
 	//nolint:errcheck

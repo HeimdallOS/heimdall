@@ -63,7 +63,10 @@ talosctl bootstrap [flags]
   -e, --endpoints strings                      override default endpoints in Talos configuration
   -h, --help[=true|false]                      help for bootstrap
   -n, --nodes strings                          target the specified nodes
-      --recover-from string                    recover etcd cluster from the snapshot
+      --recover-endpoint string                HTTPS S3 endpoint for --recover-from s3://bucket/key
+      --recover-from string                    recover etcd cluster from the snapshot, a file or s3://bucket/key
+      --recover-identity string                age identity file for S3 recovery
+      --recover-region string                  S3 region for recovery
       --recover-skip-hash-check[=true|false]   skip integrity check when recovering etcd (use when recovering from data directory copy)
       --siderov1-keys-dir string               the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string                     the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order

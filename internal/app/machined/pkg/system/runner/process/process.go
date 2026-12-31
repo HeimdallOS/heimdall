@@ -170,12 +170,22 @@ func beforeExecCallback(pa *syscall.ProcAttr, data any) error {
 	return nil
 }
 
+// env returns the environment of the process. The first value of a variable wins.
+func (p *processRunner) env() []string {
+	env := slices.Concat([]string{constants.EnvPath}, p.opts.Env)
+
+	if p.opts.OnlyOwnEnv {
+		return env
+	}
+
+	return append(env, os.Environ()...)
+}
+
 //nolint:gocyclo,cyclop
 func (p *processRunner) build(extraLogWriter io.Writer) (commandWrapper, error) {
 	wrapper := commandWrapper{}
 
-	env := slices.Concat([]string{constants.EnvPath}, p.opts.Env, os.Environ())
-	launcher := cap.NewLauncher(p.args.ProcessArgs[0], p.args.ProcessArgs, env)
+	launcher := cap.NewLauncher(p.args.ProcessArgs[0], p.args.ProcessArgs, p.env())
 
 	if p.opts.UID > 0 {
 		launcher.SetUID(int(p.opts.UID))
@@ -548,11 +558,9 @@ func (p *processRunner) runInSandbox(
 		return status, fmt.Errorf("sandbox namespace not available yet")
 	}
 
-	env := slices.Concat([]string{constants.EnvPath}, p.opts.Env, os.Environ())
-
 	cfg := runtime.LaunchConfig{
 		Args:                p.args.ProcessArgs,
-		Env:                 env,
+		Env:                 p.env(),
 		DroppedCapabilities: p.opts.DroppedCapabilities,
 		SelinuxLabel:        p.opts.SelinuxLabel,
 		Stdin:               cmdWrapper.stdin,

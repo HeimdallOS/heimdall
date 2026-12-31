@@ -31,6 +31,9 @@ func NodeAPI() string { return labels.NodeAPI.String() }
 // Metricsd returns the label of metricsd, the server of the operating system metrics.
 func Metricsd() string { return labels.Metricsd.String() }
 
+// EtcdBackup returns the label of etcd-backup, which uploads encrypted etcd snapshots.
+func EtcdBackup() string { return labels.EtcdBackup.String() }
+
 // SysContainerd returns the label of the system containerd.
 func SysContainerd() string { return labels.SysContainerd.String() }
 
@@ -189,6 +192,9 @@ func EtcdPKI() string { return labels.EtcdPKI.String() }
 
 // EtcdData returns the label of the data directory of etcd.
 func EtcdData() string { return labels.EtcdData.String() }
+
+// EtcdBackupData returns the label of the encrypted etcd snapshots that wait for their upload.
+func EtcdBackupData() string { return labels.EtcdBackupData.String() }
 
 // DiscoverydRuntime returns the label of the directory with the certificate and key of discoveryd.
 func DiscoverydRuntime() string { return labels.DiscoverydRuntime.String() }
