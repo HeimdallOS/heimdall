@@ -203,24 +203,32 @@ func (ctrl *ManifestApplyController) applyManifests(
 			return fmt.Errorf("error getting inventory: %w", err)
 		}
 
-		inventoryContents := inv.Get()
-
-		inventoryContents, applyErr := ctrl.apply(ctx, logger, mapper, dyn, manifests, inventoryContents)
-
-		inv.Update(inventoryContents)
-
-		// update inventory even if the apply process failed half way through
-		err = inv.Write(ctx)
-		if err != nil {
-			err = fmt.Errorf("updating inventory failed: %w", err)
-		}
-
-		return errors.Join(applyErr, err)
+		return ctrl.applyAndStore(ctx, logger, mapper, dyn, manifests, inv)
 	}); err != nil {
 		return err
 	}
 
 	return nil
+}
+
+// applyAndStore writes the inventory even if the apply process failed half way through.
+func (ctrl *ManifestApplyController) applyAndStore(
+	ctx context.Context,
+	logger *zap.Logger,
+	mapper *restmapper.DeferredDiscoveryRESTMapper,
+	dyn dynamic.Interface,
+	manifests resource.List,
+	inv inventory.Inventory,
+) error {
+	contents, applyErr := ctrl.apply(ctx, logger, mapper, dyn, manifests, inv.Get())
+
+	inv.Update(contents)
+
+	if err := inv.Write(ctx); err != nil {
+		return errors.Join(applyErr, fmt.Errorf("updating inventory failed: %w", err))
+	}
+
+	return applyErr
 }
 
 // apply returns the new contents of the inventory, also with an error: the caller stores them in any case.
