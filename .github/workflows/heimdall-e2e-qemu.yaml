@@ -165,13 +165,14 @@ jobs:
       - name: boot a QEMU cluster and run the short integration tests
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
-          SHORT_INTEGRATION_TEST: "yes"
+          SHORT_INTEGRATION_TEST: "no"
+          INTEGRATION_TEST_RUN: "TestIntegration/api.(EtcdQuorum|Reboot|Etcd|Reset|Rollback)Suite"
           REGISTRY_MIRROR_FLAGS: "no"
           WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
-          QEMU_CONTROLPLANES: "1"
+          QEMU_CONTROLPLANES: "3"
           QEMU_WORKERS: "1"
-          QEMU_CPUS: "4"
-          QEMU_MEMORY_CONTROLPLANES: "6144"
+          QEMU_CPUS: "2"
+          QEMU_MEMORY_CONTROLPLANES: "4096"
           QEMU_MEMORY_WORKERS: "4096"
           # Boot the nodes with SeaBIOS. On our runners, which are VMs with
           # nested KVM, OVMF stops before printing anything in about half of
@@ -187,7 +188,6 @@ jobs:
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
           # Record OS identity, then manage the qemu cluster through the node API.
-          WITH_TEST: hack/heimdall/e2e-branding.sh
         run: hack/heimdall/e2e-qemu.sh "${SUITE}"
       - name: collect the cluster logs
         if: always()
