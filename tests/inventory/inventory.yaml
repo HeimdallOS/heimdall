@@ -7,11 +7,11 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 105
-  config_field: 1271
-  controller: 272
+  config_document: 106
+  config_field: 1273
+  controller: 273
   kernel_arg: 34
-  nodeapi_resource: 6
+  nodeapi_resource: 7
   resource: 229
   talosctl_command: 134
   talosctl_flag: 961
@@ -10639,6 +10639,10 @@ categories:
     - id: nodeapi.etcdmembers
       name: etcdmembers
       source: internal/app/nodeapi/kinds.go:32
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.kubernetesupgrades
+      name: kubernetesupgrades
+      source: internal/app/nodeapi/kinds.go:37
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.nodeinfos
       name: nodeinfos

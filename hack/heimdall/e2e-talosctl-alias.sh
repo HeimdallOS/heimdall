@@ -85,7 +85,13 @@ run logs kubelet -n "${WORKER}" --tail 5
 run reset -n "${WORKER}" --confirm-node-name "${WORKER}" --dry-run
 [[ "${LAST}" == *'"phase":"DryRun"'* ]] || fail "the dry run of a reset of ${WORKER} did not return the DryRun phase"
 
+# upgrade-k8s becomes a KubernetesUpgrade; a dry run to the version the cluster runs changes nothing.
+K8S_VERSION="$("${KUBECTL}" version -o json | jq -r '.serverVersion.gitVersion' | sed 's/^v//')"
+run upgrade-k8s --to "${K8S_VERSION}" --dry-run
+[[ "${LAST}" == *'"phase":"DryRun"'* ]] || fail "the dry run of upgrade-k8s did not return the DryRun phase"
+
 refused "confirm-node-name=${WORKER}" reset -n "${WORKER}"
+refused "endpoint in its machine configuration" upgrade-k8s --to "${K8S_VERSION}" --endpoint https://10.5.0.2:6443
 refused "full talosctl" bootstrap
 refused "IP address" get links -n 10.5.0.2
 refused "KUBECONFIG" services --talosconfig /dev/null
