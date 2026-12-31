@@ -128,10 +128,12 @@ provisioner_is_restricted() {
   ! grep -qi "would violate" restricted.txt || fail "the pod of the provisioner needs more than the restricted standard allows"
 }
 
-# The connection ends whenever a machine restarts, so it is opened again.
+# The connection ends whenever a machine restarts, so it is opened again. The
+# kubeconfig appears a few seconds before the Service sees that the machine is
+# ready, and until then it refuses connections.
 forward() {
   (while :; do outer port-forward deployment/demo-provisioner 6443 50000 || true; sleep 1; done) >forward.log 2>&1 &
-  sleep 3
+  wait_for 120 inner get --raw /readyz
 }
 
 credentials() {
