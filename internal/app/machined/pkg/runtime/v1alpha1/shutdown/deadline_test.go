@@ -225,6 +225,34 @@ func TestDeadlineSequenceFailure(t *testing.T) {
 	})
 }
 
+func TestDeadlineTellsWhenTheNodeStaysUp(t *testing.T) {
+	t.Parallel()
+
+	stopped := func(d *shutdown.Deadline) bool {
+		select {
+		case <-d.Stopped():
+			return true
+		default:
+			return false
+		}
+	}
+
+	d := shutdown.NewDeadline(newFakeMachine().options())
+	assert.True(t, stopped(d), "no sequence is stopping the node")
+
+	d.Arm(t.Context(), shutdown.ArmRequest{Sequence: runtime.SequenceReboot.String(), Timeout: time.Hour})
+	waiting := d.Stopped()
+
+	d.SequenceFinished(runtime.SequenceReboot.String(), errors.New("a hook has failed"))
+	assert.False(t, stopped(d), "the node still reboots when the deadline passes")
+
+	d.Disarm("an upgrade is writing to the disk")
+	assert.True(t, stopped(d))
+
+	_, open := <-waiting
+	assert.False(t, open, "who waits learns about it")
+}
+
 func TestDeadlineGivesUpOnAHungSync(t *testing.T) {
 	t.Parallel()
 

@@ -45,7 +45,6 @@ import (
 	"go.etcd.io/etcd/api/v3/etcdserverpb"
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	clientv3 "go.etcd.io/etcd/client/v3"
-	"go.etcd.io/etcd/client/v3/concurrency"
 	"go.uber.org/zap"
 	"golang.org/x/net/bpf"
 	"golang.org/x/sys/unix"
@@ -62,6 +61,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/lifecycle"
 	"github.com/siderolabs/talos/internal/app/lvmd"
 	"github.com/siderolabs/talos/internal/app/machined/internal/server/v1alpha1/internal/volumes"
+	"github.com/siderolabs/talos/internal/app/machined/pkg/quorum"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/bootloader"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/bootloader/options"
@@ -96,7 +96,6 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config/configdiff"
 	"github.com/siderolabs/talos/pkg/machinery/config/configloader"
 	"github.com/siderolabs/talos/pkg/machinery/config/generate/secrets"
-	machinetype "github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/meta"
 	"github.com/siderolabs/talos/pkg/machinery/nethelpers"
@@ -110,12 +109,6 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/role"
 	"github.com/siderolabs/talos/pkg/machinery/version"
 )
-
-// MinimumEtcdUpgradeLeaseLockSeconds indicates the minimum number of seconds for which we open a lease lock for upgrading Etcd nodes.
-// This is not intended to lock for the duration of an upgrade.
-// Rather, it is intended to make sure only one node processes the various pre-upgrade checks at a time.
-// Thus, this timeout should be reflective of the expected time for the pre-upgrade checks, NOT the time to perform the upgrade itself.
-const MinimumEtcdUpgradeLeaseLockSeconds = 60
 
 // OSPathSeparator is the string version of the os.PathSeparator.
 const OSPathSeparator = string(os.PathSeparator)
@@ -140,6 +133,8 @@ type Server struct {
 
 	server *grpc.Server
 
+	quorum quorumGuard
+
 	applyConfigMu sync.Mutex
 }
 
@@ -159,6 +154,12 @@ func (s *Server) Register(obj *grpc.Server) {
 
 	// wrap resources with the access filter, and with the redaction the requester asked for
 	rawResourceState := s.Controller.Runtime().State().V1Alpha2().Resources()
+
+	guard := quorum.NewGuard(rawResourceState, s.Logger)
+	s.quorum = guard
+
+	go guard.ForgetOldNote(s.ShutdownCtx)
+
 	resourceState := state.WrapCore(state.Filter(resources.Redact(rawResourceState), resources.AccessPolicy(rawResourceState)))
 
 	machine.RegisterMachineServiceServer(obj, s)
@@ -357,9 +358,16 @@ func (s *Server) Reboot(ctx context.Context, in *machine.RebootRequest) (reply *
 		return nil, err
 	}
 
-	rebootCtx := context.WithValue(context.Background(), runtime.ActorIDCtxKey{}, actorID)
+	hold, err := s.permitStop(ctx, rebootStop(in))
+	if err != nil {
+		return nil, err
+	}
+
+	rebootCtx := hold.Context(context.WithValue(context.Background(), runtime.ActorIDCtxKey{}, actorID))
 
 	go func() {
+		defer releaseIfNodeStays(hold)
+
 		if err := s.Controller.Run(rebootCtx, runtime.SequenceReboot, in); err != nil {
 			if !runtime.IsRebootError(err) {
 				log.Println("reboot failed:", err)
@@ -395,6 +403,11 @@ func (s *Server) Rollback(ctx context.Context, _ *machine.RollbackRequest) (*mac
 		return nil, status.Errorf(codes.FailedPrecondition, "system disk not found")
 	}
 
+	hold, err := s.permitStop(ctx, rollbackStop())
+	if err != nil {
+		return nil, err
+	}
+
 	if err := func() error {
 		config, err := bootloader.Probe(systemDisk.DevPath, options.ProbeOptions{})
 		if err != nil {
@@ -403,14 +416,18 @@ func (s *Server) Rollback(ctx context.Context, _ *machine.RollbackRequest) (*mac
 
 		return config.Revert(systemDisk.DevPath)
 	}(); err != nil {
+		hold.Release()
+
 		return nil, err
 	}
 
 	go func() {
+		defer releaseIfNodeStays(hold)
+
 		// the reboot sequence reads its options from a RebootRequest; the default
 		// one reboots the way a rollback always did, and the sequence no longer
 		// logs that the request is missing
-		if err := s.Controller.Run(context.Background(), runtime.SequenceReboot, &machine.RebootRequest{}, runtime.WithTakeover()); err != nil {
+		if err := s.Controller.Run(hold.Context(context.Background()), runtime.SequenceReboot, &machine.RebootRequest{}, runtime.WithTakeover()); err != nil {
 			if !runtime.IsRebootError(err) {
 				log.Println("reboot failed:", err)
 			}
@@ -497,9 +514,16 @@ func (s *Server) Shutdown(ctx context.Context, in *machine.ShutdownRequest) (rep
 		return nil, err
 	}
 
-	shutdownCtx := context.WithValue(context.Background(), runtime.ActorIDCtxKey{}, actorID)
+	hold, err := s.permitStop(ctx, shutdownStop(in))
+	if err != nil {
+		return nil, err
+	}
+
+	shutdownCtx := hold.Context(context.WithValue(context.Background(), runtime.ActorIDCtxKey{}, actorID))
 
 	go func() {
+		defer releaseIfNodeStays(hold)
+
 		if err := s.Controller.Run(shutdownCtx, runtime.SequenceShutdown, in, runtime.WithTakeover()); err != nil {
 			if !runtime.IsRebootError(err) {
 				log.Println("shutdown failed:", err)
@@ -552,33 +576,18 @@ func (s *Server) Upgrade(ctx context.Context, in *machine.UpgradeRequest) (*mach
 		return nil, fmt.Errorf("error validating installer image %q: %w", in.GetImage(), err)
 	}
 
-	if !inMaintenance && s.Controller.Runtime().Config().Machine().Type() != machinetype.TypeWorker && !in.GetForce() && !in.GetPreserve() {
-		etcdClient, err := etcd.NewClientFromControlPlaneIPs(ctx, s.Controller.Runtime().State().V1Alpha2().Resources())
-		if err != nil {
-			return nil, fmt.Errorf("failed to create etcd client: %w", err)
-		}
-
-		defer etcdClient.Close() //nolint:errcheck
-
-		// acquire the upgrade mutex
-		unlocker, err := tryLockUpgradeMutex(ctx, etcdClient)
-		if err != nil {
-			return nil, fmt.Errorf("failed to acquire upgrade mutex: %w", err)
-		}
-
-		// unlock the mutex once the API call is done, as it protects only pre-upgrade checks
-		defer unlocker()
-
-		if err = etcdClient.ValidateForUpgrade(ctx, s.Controller.Runtime().Config()); err != nil {
-			return nil, fmt.Errorf("error validating etcd for upgrade: %w", err)
-		}
+	hold, err := s.permitStop(ctx, upgradeStop(in))
+	if err != nil {
+		return nil, err
 	}
 
-	runCtx := context.WithValue(context.Background(), runtime.ActorIDCtxKey{}, actorID)
+	runCtx := hold.Context(context.WithValue(context.Background(), runtime.ActorIDCtxKey{}, actorID))
 
 	switch {
 	case inMaintenance:
 		go func() {
+			defer releaseIfNodeStays(hold)
+
 			if err := s.Controller.Run(runCtx, runtime.SequenceMaintenanceUpgrade, in); err != nil {
 				if !runtime.IsRebootError(err) {
 					log.Println("upgrade failed:", err)
@@ -586,31 +595,15 @@ func (s *Server) Upgrade(ctx context.Context, in *machine.UpgradeRequest) (*mach
 			}
 		}()
 	case in.GetStage():
-		if ok, err := s.Controller.Runtime().State().Machine().Meta().SetTag(ctx, meta.StagedUpgradeImageRef, in.GetImage()); !ok || err != nil {
-			return nil, fmt.Errorf("error adding staged upgrade image ref tag: %w", err)
-		}
+		if err := s.stageUpgrade(ctx, in); err != nil {
+			hold.Release()
 
-		opts := install.Options{Pull: true} //nolint:staticcheck
-		if err := opts.Apply(install.OptionsFromUpgradeRequest(s.Controller.Runtime(), in)...); err != nil {
-			return nil, fmt.Errorf("error applying install options: %w", err)
-		}
-
-		serialized, err := json.Marshal(opts)
-		if err != nil {
-			return nil, fmt.Errorf("error serializing install options: %s", err)
-		}
-
-		var ok bool
-
-		if ok, err = s.Controller.Runtime().State().Machine().Meta().SetTag(ctx, meta.StagedUpgradeInstallOptions, string(serialized)); !ok || err != nil {
-			return nil, fmt.Errorf("error adding staged upgrade install options tag: %w", err)
-		}
-
-		if err = s.Controller.Runtime().State().Machine().Meta().Flush(); err != nil {
-			return nil, fmt.Errorf("error writing meta: %w", err)
+			return nil, err
 		}
 
 		go func() {
+			defer releaseIfNodeStays(hold)
+
 			if err := s.Controller.Run(runCtx, runtime.SequenceStageUpgrade, in); err != nil {
 				if !runtime.IsRebootError(err) {
 					log.Println("reboot for staged upgrade failed:", err)
@@ -619,6 +612,8 @@ func (s *Server) Upgrade(ctx context.Context, in *machine.UpgradeRequest) (*mach
 		}()
 	default:
 		go func() {
+			defer releaseIfNodeStays(hold)
+
 			if err := s.Controller.Run(runCtx, runtime.SequenceUpgrade, in); err != nil {
 				if !runtime.IsRebootError(err) {
 					log.Println("upgrade failed:", err)
@@ -635,6 +630,35 @@ func (s *Server) Upgrade(ctx context.Context, in *machine.UpgradeRequest) (*mach
 			},
 		},
 	}, nil
+}
+
+// stageUpgrade stores the upgrade in META, so that it runs on the next boot.
+func (s *Server) stageUpgrade(ctx context.Context, in *machine.UpgradeRequest) error {
+	if ok, err := s.Controller.Runtime().State().Machine().Meta().SetTag(ctx, meta.StagedUpgradeImageRef, in.GetImage()); !ok || err != nil {
+		return fmt.Errorf("error adding staged upgrade image ref tag: %w", err)
+	}
+
+	opts := install.Options{Pull: true} //nolint:staticcheck
+	if err := opts.Apply(install.OptionsFromUpgradeRequest(s.Controller.Runtime(), in)...); err != nil {
+		return fmt.Errorf("error applying install options: %w", err)
+	}
+
+	serialized, err := json.Marshal(opts)
+	if err != nil {
+		return fmt.Errorf("error serializing install options: %s", err)
+	}
+
+	var ok bool
+
+	if ok, err = s.Controller.Runtime().State().Machine().Meta().SetTag(ctx, meta.StagedUpgradeInstallOptions, string(serialized)); !ok || err != nil {
+		return fmt.Errorf("error adding staged upgrade install options tag: %w", err)
+	}
+
+	if err = s.Controller.Runtime().State().Machine().Meta().Flush(); err != nil {
+		return fmt.Errorf("error writing meta: %w", err)
+	}
+
+	return nil
 }
 
 // ResetOptions implements runtime.ResetOptions interface.
@@ -777,9 +801,16 @@ func (s *Server) Reset(ctx context.Context, in *machine.ResetRequest) (reply *ma
 		}
 	}
 
-	resetCtx := context.WithValue(context.Background(), runtime.ActorIDCtxKey{}, actorID)
+	hold, err := s.permitStop(ctx, resetStop(in))
+	if err != nil {
+		return nil, err
+	}
+
+	resetCtx := hold.Context(context.WithValue(context.Background(), runtime.ActorIDCtxKey{}, actorID))
 
 	go func() {
+		defer releaseIfNodeStays(hold)
+
 		if err := s.Controller.Run(resetCtx, runtime.SequenceReset, &opts); err != nil {
 			if !runtime.IsRebootError(err) {
 				log.Println("reset failed:", err)
@@ -2744,40 +2775,6 @@ func CapturePackets(ctx context.Context, w io.Writer, handle PacketCaptureHandle
 
 		time.Sleep(5 * time.Millisecond) // short sleep before retrying some errors
 	}
-}
-
-func tryLockUpgradeMutex(ctx context.Context, etcdClient *etcd.Client) (unlock func(), err error) {
-	sess, err := concurrency.NewSession(
-		etcdClient.Client,
-		concurrency.WithContext(ctx),
-		concurrency.WithTTL(MinimumEtcdUpgradeLeaseLockSeconds),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("error establishing etcd concurrency session: %w", err)
-	}
-
-	mu := concurrency.NewMutex(sess, constants.EtcdTalosEtcdUpgradeMutex)
-
-	if err = mu.TryLock(ctx); err != nil {
-		return nil, fmt.Errorf("error trying to lock etcd upgrade mutex: %w", err)
-	}
-
-	log.Printf("etcd upgrade mutex locked with session ID %08x", sess.Lease())
-
-	return func() {
-		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		if err := mu.Unlock(unlockCtx); err != nil {
-			log.Printf("error unlocking etcd upgrade mutex: %v", err)
-		}
-
-		if err := sess.Close(); err != nil {
-			log.Printf("error closing etcd upgrade mutex session: %v", err)
-		}
-
-		log.Printf("etcd upgrade mutex unlocked and session closed")
-	}, nil
 }
 
 // Netstat implements the machine.MachineServer interface.

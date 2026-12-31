@@ -10,6 +10,7 @@ import (
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/global"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/safeout"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/client"
 )
 
 var resetConfirmFlags struct {
@@ -36,8 +37,9 @@ is refused. Pass --force-quorum-loss to reset anyway.`
 
 // confirmReset shows what the reset will do and asks the operator to confirm it.
 //
-// It returns true when the reset should go ahead.
-func confirmReset(ctx context.Context, clientFactory *global.ClientFactory, req *machineapi.ResetRequest) (bool, error) {
+// It returns true when the reset should go ahead, and the context for the reset requests. The nodes
+// count the etcd members once more, and the context tells them when they do not have to.
+func confirmReset(ctx context.Context, clientFactory *global.ClientFactory, req *machineapi.ResetRequest) (context.Context, bool, error) {
 	nodes := make([]destructive.NodeFacts, 0, len(clientFactory.Nodes()))
 
 	for _, node := range clientFactory.Nodes() {
@@ -70,7 +72,13 @@ func confirmReset(ctx context.Context, clientFactory *global.ClientFactory, req 
 		UserDisksToWipe:    req.GetUserDisksToWipe(),
 	}, nodes)
 
-	return destructive.Ask(destructive.StdTerminal(), resetConfirmFlags.Flags, plan.Prompt(resetConfirmFlags.forceQuorumLoss))
+	proceed, err := destructive.Ask(destructive.StdTerminal(), resetConfirmFlags.Flags, plan.Prompt(resetConfirmFlags.forceQuorumLoss))
+
+	if resetConfirmFlags.forceQuorumLoss || plan.Etcd.WholeCluster {
+		ctx = client.WithQuorumLossAllowed(ctx)
+	}
+
+	return ctx, proceed, err
 }
 
 func init() {

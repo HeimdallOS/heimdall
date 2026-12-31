@@ -36,7 +36,9 @@ func Main(args []string) {
 
 	md := metadata.Pairs()
 	authz.SetMetadata(md, role.MakeSet(role.Operator))
-	adminCtx := metadata.NewOutgoingContext(ctx, md)
+	// a guest agent, a UPS or the kernel calls this program, and none of them can do anything about a
+	// refusal: the power goes away in any case
+	adminCtx := client.WithQuorumLossAllowed(metadata.NewOutgoingContext(ctx, md))
 
 	client, err := client.New(
 		adminCtx,
