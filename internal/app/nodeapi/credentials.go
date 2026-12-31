@@ -160,7 +160,9 @@ func (c *credentials) servingCertificate(ca *x509.PEMEncodedCertificateAndKey) (
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if c.serving != nil && bytes.Equal(c.servingCA, ca.Crt) && time.Until(c.serving.Leaf.NotAfter) > servingCertRenewal {
+	if c.serving != nil && bytes.Equal(c.servingCA, ca.Crt) &&
+		!time.Now().Before(c.serving.Leaf.NotBefore) &&
+		time.Until(c.serving.Leaf.NotAfter) > servingCertRenewal {
 		return c.serving, nil
 	}
 
