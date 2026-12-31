@@ -199,3 +199,12 @@ func TestLinkSpecMergeLogicalSpecs(t *testing.T) {
 	assert.EqualValues(t, 1400, base.MTU)
 	assert.Equal(t, network.ConfigMachineConfiguration, base.ConfigLayer)
 }
+
+func TestLinkSpecPartialOperatorKeepsPlatformUp(t *testing.T) {
+	t.Parallel()
+
+	link := network.LinkSpecSpec{Up: true, ConfigLayer: network.ConfigPlatform}
+	require.NoError(t, link.Merge(&network.LinkSpecSpec{MTU: 1450, ConfigLayer: network.ConfigOperator}))
+	assert.True(t, link.Up)
+	assert.EqualValues(t, 1450, link.MTU)
+}

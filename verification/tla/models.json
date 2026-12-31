@@ -39,6 +39,33 @@
       "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
       "expect": "violation",
       "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "link-override",
+      "spec": "link-override/LinkOverride.tla",
+      "config": "link-override/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "link-override",
+      "spec": "link-override/LinkOverride.tla",
+      "config": "link-override/MC_hunt_nonzero.cfg",
+      "expect": "violation",
+      "invariant": "Converged"
+    },
+    {
+      "target": "link-override",
+      "spec": "link-override/LinkOverride.tla",
+      "config": "link-override/MC_hunt_every.cfg",
+      "expect": "violation",
+      "invariant": "Converged"
+    },
+    {
+      "target": "link-override",
+      "spec": "link-override/LinkOverride.tla",
+      "config": "link-override/MC_hunt_sticky.cfg",
+      "expect": "violation",
+      "invariant": "Converged"
     }
   ]
 }

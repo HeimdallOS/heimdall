@@ -235,3 +235,25 @@ func TestLinkMergeSuite(t *testing.T) {
 		},
 	})
 }
+
+func (suite *LinkMergeSuite) TestMachineDownOverridesDHCP() {
+	dhcp := network.NewLinkSpec(network.ConfigNamespaceName, "dhcp/eth0")
+	*dhcp.TypedSpec() = network.LinkSpecSpec{Name: "eth0", Up: true, MTU: 1450, ConfigLayer: network.ConfigOperator}
+
+	override := network.NewLinkSpec(network.ConfigNamespaceName, "configuration/eth0")
+	*override.TypedSpec() = network.LinkSpecSpec{Name: "eth0", Up: false, ConfigLayer: network.ConfigMachineConfiguration}
+
+	check := func(up bool) {
+		suite.assertLinks([]string{"eth0"}, func(link *network.LinkSpec, asrt *assert.Assertions) {
+			asrt.Equal(up, link.TypedSpec().Up)
+			asrt.EqualValues(1450, link.TypedSpec().MTU)
+		})
+	}
+
+	suite.Create(dhcp)
+	check(true)
+	suite.Create(override)
+	check(false)
+	suite.Destroy(override)
+	check(true)
+}
