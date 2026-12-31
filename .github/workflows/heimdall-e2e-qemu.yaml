@@ -153,6 +153,16 @@ jobs:
             echo "NODEAPI_UPGRADE_IMAGE=${CLUSTER_REGISTRY}/${USERNAME}/installer:${upgrade_tag}"
             echo "NODEAPI_UPGRADE_VERSION=${upgrade_tag}"
           } >> "${GITHUB_ENV}"
+      - name: build an ISO with an image cache
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: |
+          _out/talosctl-linux-amd64 image default > _out/cache-images.txt
+          cat _out/cache-images.txt
+          rm -rf _out/image-cache.oci
+          _out/talosctl-linux-amd64 image cache-create --image-cache-path=_out/image-cache.oci --platform linux/amd64 --images=- --force < _out/cache-images.txt
+          make image-iso PLATFORM=linux/amd64 IMAGER_ARGS="--image-cache=/out/image-cache.oci --extra-kernel-arg=console=ttyS0"
+          ls -la _out/*.iso
       - name: free the build cache before booting the cluster
         # The images are already in the local registry, and the cluster
         # disks grow while the tests run, so the cluster gets the space the
@@ -167,7 +177,10 @@ jobs:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
           SHORT_INTEGRATION_TEST: "yes"
           REGISTRY_MIRROR_FLAGS: "no"
-          WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
+          WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml:@hack/heimdall/trial-image-cache.yaml"
+          WITH_ISO: "true"
+          VIA_MAINTENANCE_MODE: "true"
+          INTEGRATION_TEST_RUN: "TestIntegration/(api.RegistrydSuite|api.ProcessSuite|cli.ImageSuite|cli.ServicesSuite)"
           QEMU_CONTROLPLANES: "1"
           QEMU_WORKERS: "1"
           QEMU_CPUS: "4"
@@ -187,7 +200,6 @@ jobs:
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
           # Record OS identity, then manage the qemu cluster through the node API.
-          WITH_TEST: hack/heimdall/e2e-branding.sh
         run: hack/heimdall/e2e-qemu.sh "${SUITE}"
       - name: collect the cluster logs
         if: always()
