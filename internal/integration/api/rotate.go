@@ -16,7 +16,9 @@ import (
 
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/siderolabs/crypto/x509"
+	"github.com/siderolabs/gen/xslices"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -28,9 +30,11 @@ import (
 	clientconfig "github.com/siderolabs/talos/pkg/machinery/client/config"
 	"github.com/siderolabs/talos/pkg/machinery/config"
 	"github.com/siderolabs/talos/pkg/machinery/config/encoder"
+	"github.com/siderolabs/talos/pkg/machinery/config/generate/rotatepatcher"
 	"github.com/siderolabs/talos/pkg/machinery/config/generate/secrets"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	etcdcfg "github.com/siderolabs/talos/pkg/machinery/config/types/etcd"
+	"github.com/siderolabs/talos/pkg/machinery/config/types/v1alpha1"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/pemutils"
 	etcdres "github.com/siderolabs/talos/pkg/machinery/resources/etcd"
@@ -101,6 +105,11 @@ func (suite *RotateCASuite) TestTalos() {
 	rotationCtx := suite.newRotationContext()
 	nodes := suite.DiscoverNodeInternalIPs(rotationCtx)
 
+	leftoverCA, err := secrets.NewTalosCA(time.Now(), config.TalosVersionCurrent)
+	suite.Require().NoError(err)
+
+	suite.addLeftoverCA(rotationCtx, nodes, leftoverCA.CrtPEM, talosAddAcceptedCA)
+
 	var savedTalosconfig *clientconfig.Config
 
 	options := talos.Options{
@@ -150,6 +159,9 @@ func (suite *RotateCASuite) TestTalos() {
 	newClient, err := client.New(rotationCtx, client.WithConfig(newTalosconfig))
 	suite.Require().NoError(err)
 
+	// the rotation removes the CA it has replaced, but it does not touch the one it does not know
+	suite.assertAcceptedTalosCAs(rotationCtx, newClient, nodes, newCABytes, leftoverCA.CrtPEM)
+
 	if suite.RotateCA || !testing.Short() {
 		suite.restartAPIServices(rotationCtx, newClient)
 	}
@@ -165,6 +177,8 @@ func (suite *RotateCASuite) TestTalos() {
 
 		NewTalosCA: osRoot.TypedSpec().IssuingCA,
 
+		RemoveOtherCAs: true,
+
 		EncoderOption: encoder.WithComments(encoder.CommentsAll),
 
 		Printf: suite.T().Logf,
@@ -176,8 +190,53 @@ func (suite *RotateCASuite) TestTalos() {
 	suite.Require().NoError(err)
 
 	suite.AssertClusterHealthy(rotationCtx)
+	suite.assertAcceptedTalosCAs(rotationCtx, suite.Client, nodes, osRoot.TypedSpec().IssuingCA.Crt)
 
 	suite.ClearConnectionRefused(rotationCtx, suite.DiscoverNodeInternalIPsByType(rotationCtx, machine.TypeWorker)...)
+}
+
+// addLeftoverCA makes the nodes accept one more CA, as an interrupted rotation does.
+func (suite *RotateCASuite) addLeftoverCA(ctx context.Context, nodes []string, crt []byte, patch func(caCrt []byte) rotatepatcher.PatcherFunc) {
+	for _, node := range nodes {
+		suite.UpdateMachineConfig(client.WithNode(ctx, node), func(*machineapi.ApplyConfigurationRequest) {}, patch(crt))
+	}
+}
+
+func talosAddAcceptedCA(caCrt []byte) rotatepatcher.PatcherFunc {
+	return func(cfg config.Provider) (config.Provider, error) {
+		return cfg.PatchV1Alpha1(func(c *v1alpha1.Config) error {
+			c.MachineConfig.MachineAcceptedCAs = append(c.MachineConfig.MachineAcceptedCAs, &x509.PEMEncodedCertificate{Crt: caCrt})
+
+			return nil
+		})
+	}
+}
+
+func (suite *RotateCASuite) assertAcceptedTalosCAs(ctx context.Context, c *client.Client, nodes []string, expected ...[]byte) {
+	for _, node := range nodes {
+		suite.Assert().EventuallyWithT(func(collect *assert.CollectT) {
+			osRoot, err := safe.StateGetByID[*secretsres.OSRoot](client.WithNode(ctx, node), c.State(), secretsres.OSRootID)
+			require.NoError(collect, err)
+
+			assertCAs(collect, osRoot.TypedSpec().AcceptedCAs, expected)
+		}, 30*time.Second, time.Second, "node %s", node)
+	}
+}
+
+func (suite *RotateCASuite) assertAcceptedKubernetesCAs(ctx context.Context, nodes []string, expected ...[]byte) {
+	for _, node := range nodes {
+		cfg, err := suite.ReadConfigFromNode(client.WithNode(ctx, node))
+		suite.Require().NoError(err)
+
+		assertCAs(suite.T(), cfg.K8sAPIServerCAConfig().AcceptedCAs(), expected)
+	}
+}
+
+func assertCAs(t assert.TestingT, actual []*x509.PEMEncodedCertificate, expected [][]byte) {
+	assert.ElementsMatch(t,
+		xslices.Map(expected, func(crt []byte) string { return string(crt) }),
+		xslices.Map(actual, func(ca *x509.PEMEncodedCertificate) string { return string(ca.Crt) }),
+	)
 }
 
 // assertTalosAPIAccess opens a new connection, as an existing one survives a change of the CA.
@@ -232,10 +291,20 @@ func (suite *RotateCASuite) TestKubernetes() {
 	}
 
 	rotationCtx := suite.newRotationContext()
+	nodes := suite.DiscoverNodeInternalIPs(rotationCtx)
+
+	leftoverCA, err := secrets.NewKubernetesCA(time.Now(), config.TalosVersionCurrent)
+	suite.Require().NoError(err)
+
+	suite.addLeftoverCA(rotationCtx, nodes, leftoverCA.CrtPEM, rotatepatcher.K8sAddAcceptedCA)
+	suite.AssertClusterHealthy(rotationCtx)
 
 	suite.Require().NoError(kubernetes.Rotate(rotationCtx, options))
 
 	suite.AssertClusterHealthy(rotationCtx)
+
+	// the rotation removes the CA it has replaced, but it does not touch the one it does not know
+	suite.assertAcceptedKubernetesCAs(rotationCtx, nodes, newBundle.Certs.K8s.Crt, leftoverCA.CrtPEM)
 
 	suite.T().Logf("rotating back new CA -> old CA")
 
@@ -244,6 +313,8 @@ func (suite *RotateCASuite) TestKubernetes() {
 		ClusterInfo: access.NewAdapter(suite.Cluster),
 
 		NewKubernetesCA: k8sRoot.TypedSpec().IssuingCA,
+
+		RemoveOtherCAs: true,
 
 		EncoderOption: encoder.WithComments(encoder.CommentsAll),
 
@@ -255,6 +326,7 @@ func (suite *RotateCASuite) TestKubernetes() {
 	suite.Require().NoError(kubernetes.Rotate(rotationCtx, options))
 
 	suite.AssertClusterHealthy(rotationCtx)
+	suite.assertAcceptedKubernetesCAs(rotationCtx, nodes, k8sRoot.TypedSpec().IssuingCA.Crt)
 
 	suite.rollInClusterClients(suite.newRotationContext())
 }

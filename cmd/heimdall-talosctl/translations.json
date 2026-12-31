@@ -2044,6 +2044,7 @@
       "--kubernetes": "This option has no translation; use the full talosctl when this option is required.",
       "--nodes": "This option has no translation; use the full talosctl when this option is required.",
       "--output": "This option has no translation; use the full talosctl when this option is required.",
+      "--remove-other-cas": "This option has no translation; use the full talosctl when this option is required.",
       "--siderov1-keys-dir": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--talos": "This option has no translation; use the full talosctl when this option is required.",
       "--talosconfig": "Use KUBECONFIG and --context with credentials for the node API instead.",
