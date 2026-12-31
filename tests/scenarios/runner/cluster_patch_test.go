@@ -18,7 +18,7 @@ func TestSchedulingPatchWithMultipleDocuments(t *testing.T) {
 	args, err := appendSetupPatches(nil, opts)
 	require.NoError(t, err)
 	require.Len(t, args, 2)
-	require.Equal(t, "--config-patch", args[0])
+	require.Equal(t, "--config-patch-control-plane", args[0])
 
 	patches, err := configpatcher.LoadPatches(args[1:])
 	require.NoError(t, err)
