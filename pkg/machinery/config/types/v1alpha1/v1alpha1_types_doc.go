@@ -213,8 +213,8 @@ func (ClusterConfig) Doc() *encoder.Doc {
 				Name:        "orderedManifests",
 				Type:        "bool",
 				Note:        "",
-				Description: "Apply bootstrap manifests in configuration order.\nApply extraManifests first, then inlineManifests, then external and inline manifest documents in document order.\nWait up to one minute for each new CustomResourceDefinition to become established before applying the next object.\nStop at the first manifest that cannot be downloaded or applied, and try again until it succeeds.\nBy default, bootstrap sorts namespaces and custom resource definitions first and does not wait.",
-				Comments:    [3]string{"" /* encoder.HeadComment */, "Apply bootstrap manifests in configuration order." /* encoder.LineComment */, "" /* encoder.FootComment */},
+				Description: "Apply the manifests of the cluster configuration in the order in which they are listed.\nThe URLs of a custom CNI come first, then extraManifests, inlineManifests, and external and inline manifest documents in document order.\nThe built-in manifests and those of the external cloud provider come before all of them.\nPut namespaces and custom resource definitions before the objects that need them, also within one manifest.\nWait up to one minute for each new CustomResourceDefinition to become established before applying the next object.\nStop at the first manifest that cannot be downloaded or applied, and try again until it succeeds.\nBy default, bootstrap sorts namespaces and custom resource definitions first and does not wait.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Apply the manifests of the cluster configuration in the order in which they are listed." /* encoder.LineComment */, "" /* encoder.FootComment */},
 			},
 			{
 				Name:        "adminKubeconfig",

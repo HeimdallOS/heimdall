@@ -4,13 +4,19 @@
 package k8s
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/cosi-project/runtime/pkg/controller"
 	"github.com/cosi-project/runtime/pkg/resource"
+	"github.com/cosi-project/runtime/pkg/safe"
+	"github.com/cosi-project/runtime/pkg/state"
+	"github.com/hashicorp/go-multierror"
 	"github.com/siderolabs/go-kubernetes/kubernetes/ssa/object"
 	"github.com/siderolabs/go-pointer"
 	"go.uber.org/zap"
@@ -29,12 +35,14 @@ import (
 )
 
 const (
-	// Manifest IDs sort lexically. The dot keeps ordered IDs distinct from legacy "99-<name>" IDs.
-	orderedPriority = "99."
-	crdTimeout      = time.Minute
-	crdPollInterval = 500 * time.Millisecond
+	// extraManifestPrefix starts the ID of every manifest from the cluster configuration.
+	extraManifestPrefix = "99-"
+	crdTimeout          = time.Minute
+	crdPollInterval     = 500 * time.Millisecond
 )
 
+// orderedManifests returns the manifests of the cluster configuration in the order in which bootstrap
+// applies them. It returns false if the configuration does not ask for an order.
 func orderedManifests(docs []config.Document, names manifestNamer) ([]k8s.ExtraManifest, bool) {
 	// The container places the v1alpha1 configuration before the named documents.
 	if len(docs) == 0 {
@@ -48,12 +56,17 @@ func orderedManifests(docs []config.Document, names manifestNamer) ([]k8s.ExtraM
 
 	var manifests []k8s.ExtraManifest
 
-	for _, external := range cfg.K8sExternalManifestConfigs() {
-		manifests = append(manifests, externalManifest(external, names))
+	// The list ends with the URLs of a custom CNI. Here they come first: one extraManifests URL that
+	// cannot be downloaded must not leave the cluster without a network.
+	external := cfg.K8sExternalManifestConfigs()
+	cni := len(cfg.ClusterConfig.ExtraManifests)
+
+	for _, manifest := range slices.Concat(external[cni:], external[:cni]) {
+		manifests = append(manifests, externalManifest(manifest, names))
 	}
 
 	for _, inline := range cfg.K8sInlineManifestConfigs() {
-		manifests = append(manifests, k8s.ExtraManifest{Name: inline.Name(), InlineManifest: inline.Contents()})
+		manifests = append(manifests, inlineManifest(inline))
 	}
 
 	for _, doc := range docs[1:] {
@@ -61,15 +74,95 @@ func orderedManifests(docs []config.Document, names manifestNamer) ([]k8s.ExtraM
 		case config.K8sExternalManifestConfig:
 			manifests = append(manifests, externalManifest(m, names))
 		case config.K8sInlineManifestConfig:
-			manifests = append(manifests, k8s.ExtraManifest{Name: m.Name(), InlineManifest: m.Contents()})
+			manifests = append(manifests, inlineManifest(m))
 		}
 	}
 
-	for i := range manifests {
-		manifests[i].Priority = fmt.Sprintf("%s%08d", orderedPriority, i)
+	return manifests, true
+}
+
+func inlineManifest(manifest config.K8sInlineManifestConfig) k8s.ExtraManifest {
+	return k8s.ExtraManifest{
+		Name:           manifest.Name(),
+		Priority:       "99", // make sure extra manifests come last
+		InlineManifest: manifest.Contents(),
+	}
+}
+
+// bootstrapManifests are the manifests that can be applied now.
+type bootstrapManifests struct {
+	// sorted manifests get the standard order: namespaces, CRDs, everything else.
+	sorted []resource.Resource
+	// ordered manifests are applied after the sorted ones, exactly in this order.
+	ordered []resource.Resource
+	// missing is the ID of the manifest that the rest of the ordered ones wait for.
+	missing resource.ID
+}
+
+func (m bootstrapManifests) all() []resource.Resource {
+	return slices.Concat(m.sorted, m.ordered)
+}
+
+func readManifests(ctx context.Context, r controller.Reader) (bootstrapManifests, error) {
+	manifests, err := r.List(ctx, resource.NewMetadata(k8s.ControlPlaneNamespaceName, k8s.ManifestType, "", resource.VersionUndefined))
+	if err != nil {
+		return bootstrapManifests{}, fmt.Errorf("error listing manifests: %w", err)
 	}
 
-	return manifests, true
+	slices.SortFunc(manifests.Items, func(a, b resource.Resource) int {
+		return cmp.Compare(a.Metadata().ID(), b.Metadata().ID())
+	})
+
+	cfg, err := safe.ReaderGetByID[*k8s.ExtraManifestsConfig](ctx, r, k8s.ExtraManifestsConfigID)
+	if err != nil && !state.IsNotFoundError(err) {
+		return bootstrapManifests{}, fmt.Errorf("error reading the list of extra manifests: %w", err)
+	}
+
+	if cfg == nil || !cfg.TypedSpec().Ordered {
+		return bootstrapManifests{sorted: manifests.Items}, nil
+	}
+
+	return orderManifests(manifests.Items, cfg.TypedSpec().ExtraManifests), nil
+}
+
+// orderManifests puts the manifests of the cluster configuration in the order of the list.
+//
+// A failed download leaves a gap. The manifests after the gap are on the node all the same, because
+// talosctl upgrade-k8s deletes the objects of manifests that the node does not have. For the same
+// reason a node can still have a manifest that is no longer in the list. It is not applied.
+func orderManifests(manifests []resource.Resource, list []k8s.ExtraManifest) bootstrapManifests {
+	var result bootstrapManifests
+
+	extra := map[resource.ID]resource.Resource{}
+
+	for _, manifest := range manifests {
+		if id := manifest.Metadata().ID(); strings.HasPrefix(id, extraManifestPrefix) {
+			extra[id] = manifest
+		} else {
+			result.sorted = append(result.sorted, manifest)
+		}
+	}
+
+	for _, entry := range list {
+		id := extraManifestID(entry)
+		if !strings.HasPrefix(id, extraManifestPrefix) {
+			continue
+		}
+
+		manifest, ok := extra[id]
+		if !ok {
+			result.missing = id
+
+			break
+		}
+
+		// a URL can be in the list twice
+		if !slices.Contains(result.ordered, manifest) {
+			result.ordered = append(result.ordered, manifest)
+		}
+	}
+
+	return result
 }
 
 func (ctrl *ManifestApplyController) apply(
@@ -77,41 +170,41 @@ func (ctrl *ManifestApplyController) apply(
 	logger *zap.Logger,
 	mapper *restmapper.DeferredDiscoveryRESTMapper,
 	dyn dynamic.Interface,
-	manifests resource.List,
+	manifests bootstrapManifests,
 	inv object.ObjMetadataSet,
 ) (object.ObjMetadataSet, error) {
-	// Built-in manifests still use the standard namespace and CRD sort.
-	first := slices.IndexFunc(manifests.Items, func(m resource.Resource) bool {
-		return strings.HasPrefix(m.Metadata().ID(), orderedPriority)
-	})
-	if first < 0 {
-		first = len(manifests.Items)
+	sorted := defaultObjects(manifests.sorted)
+
+	if len(manifests.ordered) == 0 {
+		return ctrl.applyObjects(ctx, logger, mapper, dyn, sorted, inv)
 	}
 
-	defaults := defaultObjects(resource.List{Items: manifests.Items[:first]})
+	next, sortedErr := ctrl.applyObjects(ctx, logger, mapper, dyn, sorted, inv)
 
-	inv, err := ctrl.applyObjects(ctx, logger, mapper, dyn, defaults, inv)
-	if err != nil {
-		return inv, err
+	var objectErrs *multierror.Error
+	if sortedErr != nil && !errors.As(sortedErr, &objectErrs) {
+		return inv, sortedErr
 	}
 
-	for _, manifest := range manifests.Items[first:] {
+	inv, waitErr := waitForNewCRDs(ctx, mapper, dyn, sorted, inv, next)
+	// An object of the cloud provider can need a CRD from the ordered manifests, so go on with them.
+	sortedErr = errors.Join(sortedErr, waitErr)
+
+	for _, manifest := range manifests.ordered {
 		for _, obj := range k8sadapter.Manifest(manifest.(*k8s.Manifest)).Objects() {
+			var err error
+
 			inv, err = ctrl.applyInOrder(ctx, logger, mapper, dyn, obj, inv)
 			if err != nil {
-				return inv, fmt.Errorf("applying manifest %q: %w", manifest.Metadata().ID(), err)
+				return inv, errors.Join(sortedErr, fmt.Errorf("applying manifest %q: %w", manifest.Metadata().ID(), err))
 			}
 		}
 	}
 
-	return inv, nil
+	return inv, sortedErr
 }
 
 // applyInOrder applies one object and returns the inventory with it.
-//
-// A new CRD enters the inventory only after it is established. If the wait fails, the next attempt
-// finds the CRD outside the inventory and waits again. A CRD that is in the inventory already needs
-// no request, and one that the user deleted does not hold back the objects after it.
 func (ctrl *ManifestApplyController) applyInOrder(
 	ctx context.Context,
 	logger *zap.Logger,
@@ -120,67 +213,63 @@ func (ctrl *ManifestApplyController) applyInOrder(
 	obj *unstructured.Unstructured,
 	inv object.ObjMetadataSet,
 ) (object.ObjMetadataSet, error) {
-	next, err := ctrl.applyObjects(ctx, logger, mapper, dyn, []*unstructured.Unstructured{obj}, inv)
+	objects := []*unstructured.Unstructured{obj}
+
+	next, err := ctrl.applyObjects(ctx, logger, mapper, dyn, objects, inv)
 	if err != nil {
 		return inv, err
 	}
 
-	if !isCRD(obj.GroupVersionKind()) || len(next) <= len(inv) {
-		return next, nil
-	}
-
-	if err := waitForCRD(ctx, dyn, obj); err != nil {
-		return inv, err
-	}
-
-	// Discovery cached the available types before this CRD existed.
-	mapper.Reset()
-
-	return next, nil
+	return waitForNewCRDs(ctx, mapper, dyn, objects, inv, next)
 }
 
-// readyManifests returns the manifests that can be applied now, and the ID of the ordered manifest
-// that holds back the ones after it, if there is one.
+// waitForNewCRDs waits for the CRDs that are in the inventory now but were not before, and returns the
+// inventory without the CRDs that did not become established.
 //
-// A failed download leaves a gap in the ordered manifests. The later ones are on the node all the
-// same: talosctl upgrade-k8s deletes the objects of manifests that the node does not have.
-func readyManifests(manifests []resource.Resource, cfg *k8s.ExtraManifestsConfig) (ready []resource.Resource, missing resource.ID) {
-	ordered := map[resource.ID]resource.Resource{}
+// The next attempt then finds these CRDs outside the inventory and waits again. A CRD that was in the
+// inventory already needs no request, and one that the user deleted does not hold back other objects.
+func waitForNewCRDs(
+	ctx context.Context,
+	mapper *restmapper.DeferredDiscoveryRESTMapper,
+	dyn dynamic.Interface,
+	objects []*unstructured.Unstructured,
+	before, now object.ObjMetadataSet,
+) (object.ObjMetadataSet, error) {
+	var errs error
 
-	for _, manifest := range manifests {
-		if id := manifest.Metadata().ID(); strings.HasPrefix(id, orderedPriority) {
-			ordered[id] = manifest
-		} else {
-			ready = append(ready, manifest)
-		}
-	}
-
-	if cfg == nil {
-		return ready, ""
-	}
-
-	for _, extra := range cfg.TypedSpec().ExtraManifests {
-		if !strings.HasPrefix(extra.Priority, orderedPriority) {
+	for _, obj := range objects {
+		if !isCRD(obj.GroupVersionKind()) {
 			continue
 		}
 
-		id := extraManifestID(extra)
-
-		manifest, ok := ordered[id]
-		if !ok {
-			return ready, id
+		id, err := object.RuntimeToObjMeta(obj)
+		if err != nil {
+			return now, fmt.Errorf("reading the metadata of CRD %q: %w", obj.GetName(), err)
 		}
 
-		ready = append(ready, manifest)
+		if before.Contains(id) || !now.Contains(id) {
+			continue
+		}
+
+		if err := waitForCRD(ctx, dyn, obj); err != nil {
+			now = now.Remove(id)
+			errs = errors.Join(errs, err)
+
+			continue
+		}
+
+		// Discovery cached the available types before this CRD existed.
+		mapper.Reset()
 	}
 
-	return ready, ""
+	return now, errs
 }
 
 func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Unstructured) error {
 	crds := dyn.Resource(schema.GroupVersionResource{
 		Group: obj.GroupVersionKind().Group, Version: obj.GroupVersionKind().Version, Resource: "customresourcedefinitions",
 	})
+	reason := "the API server has not looked at it yet"
 
 	err := wait.PollUntilContextTimeout(ctx, crdPollInterval, crdTimeout, true, func(ctx context.Context) (bool, error) {
 		crd, err := crds.Get(ctx, obj.GetName(), metav1.GetOptions{})
@@ -192,30 +281,56 @@ func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Un
 			return false, fmt.Errorf("reading CRD: %w", err)
 		}
 
-		return isEstablished(crd), nil
+		conditions := crdConditions(crd)
+		if rejected := rejectedConditions(conditions); rejected != "" {
+			reason = rejected
+		}
+
+		return isEstablished(conditions), nil
 	})
 	if err != nil {
-		return fmt.Errorf("waiting up to %s for CRD %q to become established: %w", crdTimeout, obj.GetName(), err)
+		return fmt.Errorf("CRD %q was not established within %s, correct or remove it: %s: %w", obj.GetName(), crdTimeout, reason, err)
 	}
 
 	return nil
 }
 
-func isEstablished(crd *unstructured.Unstructured) bool {
+type crdCondition struct {
+	kind, status, message string
+}
+
+func crdConditions(crd *unstructured.Unstructured) []crdCondition {
 	// The API server returns "conditions: null" until its controller has looked at a new CRD.
-	conditions, found, err := unstructured.NestedFieldNoCopy(crd.Object, "status", "conditions")
-	if err != nil || !found {
-		return false
+	field, _, _ := unstructured.NestedFieldNoCopy(crd.Object, "status", "conditions") //nolint:errcheck // a CRD without conditions is not established
+	list, _ := field.([]any)
+
+	conditions := make([]crdCondition, 0, len(list))
+
+	for _, item := range list {
+		fields, _ := item.(map[string]any)
+		kind, _ := fields["type"].(string)
+		status, _ := fields["status"].(string)
+		message, _ := fields["message"].(string)
+
+		conditions = append(conditions, crdCondition{kind: kind, status: status, message: message})
 	}
 
-	list, ok := conditions.([]any)
-	if !ok {
-		return false
+	return conditions
+}
+
+func isEstablished(conditions []crdCondition) bool {
+	return slices.ContainsFunc(conditions, func(c crdCondition) bool { return c.kind == "Established" && c.status == "True" })
+}
+
+// rejectedConditions says why the API server does not serve a CRD, for example a name that another CRD has.
+func rejectedConditions(conditions []crdCondition) string {
+	var reasons []string
+
+	for _, c := range conditions {
+		if c.status == "False" {
+			reasons = append(reasons, c.kind+" is False: "+c.message)
+		}
 	}
 
-	return slices.ContainsFunc(list, func(condition any) bool {
-		fields, ok := condition.(map[string]any)
-
-		return ok && fields["type"] == "Established" && fields["status"] == "True"
-	})
+	return strings.Join(reasons, ", ")
 }

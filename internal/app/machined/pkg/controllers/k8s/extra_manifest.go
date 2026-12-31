@@ -150,8 +150,8 @@ func extraManifestID(manifest k8s.ExtraManifest) resource.ID {
 func (ctrl *ExtraManifestController) process(ctx context.Context, r controller.Runtime, logger *zap.Logger, manifest k8s.ExtraManifest) (id resource.ID, err error) {
 	id = extraManifestID(manifest)
 
-	// inline manifests don't require download
-	if manifest.InlineManifest != "" {
+	// inline manifests don't require download, and an empty one has no URL to download from
+	if manifest.URL == "" {
 		return id, ctrl.processInline(ctx, r, manifest, id)
 	}
 

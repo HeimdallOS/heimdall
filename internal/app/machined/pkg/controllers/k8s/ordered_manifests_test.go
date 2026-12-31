@@ -5,12 +5,18 @@ package k8s
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/cosi-project/runtime/pkg/controller"
 	"github.com/cosi-project/runtime/pkg/resource"
+	"github.com/cosi-project/runtime/pkg/state"
+	"github.com/cosi-project/runtime/pkg/state/impl/inmem"
+	"github.com/siderolabs/gen/xslices"
 	"github.com/siderolabs/go-kubernetes/kubernetes/ssa/object"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -36,6 +42,10 @@ cluster:
   extraManifests:
     - https://example.org/z
     - https://example.org/a
+  network:
+    cni:
+      name: custom
+      urls: [https://example.org/cni]
   inlineManifests:
     - name: z
       contents: first
@@ -67,15 +77,12 @@ url: https://example.org/external
 
 	names := make([]string, 0, len(manifests))
 
-	for i, m := range manifests {
+	for _, m := range manifests {
 		names = append(names, m.Name)
-
-		if i > 0 {
-			require.Less(t, manifests[i-1].Priority, m.Priority)
-		}
+		require.Equal(t, "99", m.Priority, "the setting must not change the IDs, or a node keeps two copies of a manifest")
 	}
 
-	require.Equal(t, []string{"https://example.org/z", "https://example.org/a", "z", "a", "last-inline", "last-external"}, names)
+	require.Equal(t, []string{"https://example.org/cni", "https://example.org/z", "https://example.org/a", "z", "a", "last-inline", "last-external"}, names)
 }
 
 func TestPatchCanTurnOffOrderedManifests(t *testing.T) {
@@ -110,8 +117,8 @@ metadata:
 
 func TestOrderedManifestsRefreshDiscoveryBeforeDependentObject(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		crd := testManifest(t, "99.00000000-z-definition", crdYAML)
-		widget := testManifest(t, "99.00000001-a-widget", widgetYAML)
+		crd := testManifest(t, "99-z-definition", crdYAML)
+		widget := testManifest(t, "99-a-widget", widgetYAML)
 		dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
 		discovery := &fakediscovery.FakeDiscovery{Fake: &clienttesting.Fake{}}
 		discovery.Resources = []*metav1.APIResourceList{{
@@ -147,13 +154,11 @@ func TestOrderedManifestsRefreshDiscoveryBeforeDependentObject(t *testing.T) {
 				APIResources: []metav1.APIResource{{Name: "widgets", Kind: "Widget"}},
 			})
 
-			return true, &unstructured.Unstructured{Object: map[string]any{
-				"status": map[string]any{"conditions": []any{map[string]any{"type": "Established", "status": "True"}}},
-			}}, nil
+			return true, crdWithCondition("Established", "True", ""), nil
 		})
 
 		ctrl := &ManifestApplyController{}
-		manifests := resource.List{Items: []resource.Resource{crd, widget}}
+		manifests := bootstrapManifests{ordered: []resource.Resource{crd, widget}}
 		inv, err := ctrl.apply(t.Context(), zap.NewNop(), mapper, dyn, manifests, nil)
 		require.NoError(t, err)
 		require.Len(t, inv, 2)
@@ -173,11 +178,21 @@ metadata:
   name: example
 ---`+"\n"+crdYAML)
 
-	objects := defaultObjects(resource.List{Items: []resource.Resource{m}})
+	objects := defaultObjects([]resource.Resource{m})
 	require.Len(t, objects, 3)
 	require.Equal(t, "Namespace", objects[0].GetKind())
 	require.Equal(t, "CustomResourceDefinition", objects[1].GetKind())
 	require.Equal(t, "ConfigMap", objects[2].GetKind())
+}
+
+const namespaceYAML = "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: later\n"
+
+var namespaceResource = &metav1.APIResourceList{GroupVersion: "v1", APIResources: []metav1.APIResource{{Name: "namespaces", Kind: "Namespace"}}}
+
+func crdWithCondition(kind, status, message string) *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]any{
+		"status": map[string]any{"conditions": []any{map[string]any{"type": kind, "status": status, "message": message}}},
+	}}
 }
 
 const widgetYAML = `apiVersion: example.org/v1
@@ -199,11 +214,11 @@ func newMapper(resources ...*metav1.APIResourceList) *restmapper.DeferredDiscove
 
 func TestOrderedManifestsWaitAgainAfterInterruptedApply(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		m := testManifest(t, "99.00000000-definitions", crdYAML)
+		m := testManifest(t, "99-definitions", crdYAML)
 		dyn := fake.NewSimpleDynamicClient(runtime.NewScheme(), k8sadapter.Manifest(m).Objects()[0])
 		mapper := newMapper()
 		ctrl := &ManifestApplyController{}
-		manifests := resource.List{Items: []resource.Resource{m, testManifest(t, "99.00000001-dependent", widgetYAML)}}
+		manifests := bootstrapManifests{ordered: []resource.Resource{m, testManifest(t, "99-dependent", widgetYAML)}}
 
 		var inv object.ObjMetadataSet
 
@@ -229,19 +244,19 @@ func TestOrderedManifestsWaitAgainAfterInterruptedApply(t *testing.T) {
 func TestOrderedManifestsSkipAppliedCRDs(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		// The CRD was applied earlier, and the user has deleted it since.
-		m := testManifest(t, "99.00000000-definitions", crdYAML)
+		m := testManifest(t, "99-definitions", crdYAML)
 		meta, err := object.RuntimeToObjMeta(k8sadapter.Manifest(m).Objects()[0])
 		require.NoError(t, err)
 
-		later := testManifest(t, "99.00000001-later", "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: later\n")
+		later := testManifest(t, "99-later", namespaceYAML)
 		dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
 		dyn.PrependReactor("patch", "*", func(clienttesting.Action) (bool, runtime.Object, error) {
 			return true, &unstructured.Unstructured{}, nil
 		})
 
-		mapper := newMapper(&metav1.APIResourceList{GroupVersion: "v1", APIResources: []metav1.APIResource{{Name: "namespaces", Kind: "Namespace"}}})
+		mapper := newMapper(namespaceResource)
 		ctrl := &ManifestApplyController{}
-		manifests := resource.List{Items: []resource.Resource{m, later}}
+		manifests := bootstrapManifests{ordered: []resource.Resource{m, later}}
 		start := time.Now()
 
 		inv, err := ctrl.apply(t.Context(), zap.NewNop(), mapper, dyn, manifests, object.ObjMetadataSet{meta})
@@ -261,39 +276,135 @@ func TestOrderedManifestsSkipAppliedCRDs(t *testing.T) {
 	})
 }
 
-func TestReadyManifestsStopAtMissingDownload(t *testing.T) {
-	cfg := k8s.NewExtraManifestsConfig()
-	cfg.TypedSpec().ExtraManifests = []k8s.ExtraManifest{
-		{Name: "cni", Priority: "05"},
-		{Name: "z", Priority: "99.00000000"},
-		{Name: "failed", Priority: "99.00000001"},
-		{Name: "a", Priority: "99.00000002"},
-	}
+// A definition from the cloud provider is awaited, and an object that lacks its definition does not
+// hold back the ordered manifests, which can contain that definition.
+func TestOrderedManifestsFollowIncompleteCloudProvider(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		provider := testManifest(t, "30-provider", crdYAML+"---\n"+strings.ReplaceAll(widgetYAML, "example.org", "missing.org"))
+		later := testManifest(t, "99-later", namespaceYAML)
+		dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
 
-	builtin := k8s.NewManifest(k8s.ControlPlaneNamespaceName, "00-kubelet-bootstrapping-token")
-	legacy := k8s.NewManifest(k8s.ControlPlaneNamespaceName, "99-legacy")
-	first := k8s.NewManifest(k8s.ControlPlaneNamespaceName, "99.00000000-z")
-	failed := k8s.NewManifest(k8s.ControlPlaneNamespaceName, "99.00000001-failed")
-	last := k8s.NewManifest(k8s.ControlPlaneNamespaceName, "99.00000002-a")
-	stale := k8s.NewManifest(k8s.ControlPlaneNamespaceName, "99.00000003-removed-from-the-configuration")
+		var applied []string
+
+		dyn.PrependReactor("patch", "*", func(action clienttesting.Action) (bool, runtime.Object, error) {
+			applied = append(applied, action.GetResource().Resource)
+
+			return true, &unstructured.Unstructured{}, nil
+		})
+		dyn.PrependReactor("get", "customresourcedefinitions", func(clienttesting.Action) (bool, runtime.Object, error) {
+			return len(applied) > 0, crdWithCondition("NamesAccepted", "False", `"WidgetList" is already in use`), nil
+		})
+
+		mapper := newMapper(namespaceResource)
+		ctrl := &ManifestApplyController{}
+		inv, err := ctrl.apply(t.Context(), zap.NewNop(), mapper, dyn, bootstrapManifests{
+			sorted: []resource.Resource{provider}, ordered: []resource.Resource{later},
+		}, nil)
+
+		require.ErrorContains(t, err, "missing.org")
+		require.ErrorContains(t, err, `NamesAccepted is False: "WidgetList" is already in use`)
+		require.Equal(t, []string{"customresourcedefinitions", "namespaces"}, applied)
+		require.Len(t, inv, 1, "the definition is not established, so the next attempt waits for it again")
+		require.Equal(t, "later", inv[0].Name)
+	})
+}
+
+func TestUnreachableAPIServerKeepsInventory(t *testing.T) {
+	dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
+	dyn.PrependReactor("get", "*", func(clienttesting.Action) (bool, runtime.Object, error) {
+		return true, nil, errors.New("connection refused")
+	})
+
+	applied := object.ObjMetadataSet{{Name: "applied-earlier"}}
+	ctrl := &ManifestApplyController{}
+	inv, err := ctrl.apply(t.Context(), zap.NewNop(), newMapper(namespaceResource), dyn, bootstrapManifests{
+		sorted:  []resource.Resource{testManifest(t, "30-provider", namespaceYAML)},
+		ordered: []resource.Resource{testManifest(t, "99-later", namespaceYAML)},
+	}, applied)
+
+	require.ErrorContains(t, err, "connection refused")
+	require.Equal(t, applied, inv)
+	require.Len(t, dyn.Actions(), 1, "there is no point in trying the other manifests")
+}
+
+func TestReadManifests(t *testing.T) {
+	const builtin = "00-kubelet-bootstrapping-token"
+
+	list := []k8s.ExtraManifest{
+		{Name: "provider", Priority: "30"},
+		{Name: "z", Priority: "99"},
+		{Name: "b", Priority: "99"},
+		{Name: "z", Priority: "99"},
+		{Name: "a", Priority: "99"},
+	}
 
 	for _, tc := range []struct {
 		name            string
-		manifests       []resource.Resource
-		cfg             *k8s.ExtraManifestsConfig
-		expected        []resource.Resource
-		expectedMissing string
+		manifests       []string
+		cfg             *k8s.ExtraManifestsConfigSpec
+		sorted, ordered []string
+		missing         string
 	}{
-		{"everything is there", []resource.Resource{builtin, first, failed, last}, cfg, []resource.Resource{builtin, first, failed, last}, ""},
-		{"a download failed", []resource.Resource{builtin, first, last}, cfg, []resource.Resource{builtin, first}, "99.00000001-failed"},
-		{"a manifest left the configuration", []resource.Resource{first, failed, last, stale}, cfg, []resource.Resource{first, failed, last}, ""},
-		{"the order is off", []resource.Resource{builtin, legacy}, k8s.NewExtraManifestsConfig(), []resource.Resource{builtin, legacy}, ""},
-		{"there is no configuration", []resource.Resource{builtin, legacy, first}, nil, []resource.Resource{builtin, legacy}, ""},
+		{
+			name:      "everything is there",
+			manifests: []string{"99-a", "99-b", "99-z", "30-provider", builtin},
+			cfg:       &k8s.ExtraManifestsConfigSpec{ExtraManifests: list, Ordered: true},
+			sorted:    []string{builtin, "30-provider"}, ordered: []string{"99-z", "99-b", "99-a"},
+		},
+		{
+			name:      "a download failed",
+			manifests: []string{"99-a", "99-z", builtin},
+			cfg:       &k8s.ExtraManifestsConfigSpec{ExtraManifests: list, Ordered: true},
+			sorted:    []string{builtin}, ordered: []string{"99-z"}, missing: "99-b",
+		},
+		{
+			name:      "a manifest left the configuration",
+			manifests: []string{"99-a", "99-b", "99-removed", "99-z"},
+			cfg:       &k8s.ExtraManifestsConfigSpec{ExtraManifests: list, Ordered: true},
+			ordered:   []string{"99-z", "99-b", "99-a"},
+		},
+		{
+			name:      "the order is off",
+			manifests: []string{"99-z", "99-a", "99-removed", builtin},
+			cfg:       &k8s.ExtraManifestsConfigSpec{ExtraManifests: list},
+			sorted:    []string{builtin, "99-a", "99-removed", "99-z"},
+		},
+		{
+			name:      "there is no configuration",
+			manifests: []string{"99-z", "99-a"},
+			sorted:    []string{"99-a", "99-z"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ready, missing := readyManifests(tc.manifests, tc.cfg)
-			require.Equal(t, tc.expected, ready)
-			require.Equal(t, tc.expectedMissing, missing)
+			resources := state.WrapCore(inmem.NewState())
+
+			for _, id := range tc.manifests {
+				require.NoError(t, resources.Create(t.Context(), k8s.NewManifest(k8s.ControlPlaneNamespaceName, id)))
+			}
+
+			if tc.cfg != nil {
+				cfg := k8s.NewExtraManifestsConfig()
+				*cfg.TypedSpec() = *tc.cfg
+
+				require.NoError(t, resources.Create(t.Context(), cfg))
+			}
+
+			manifests, err := readManifests(t.Context(), resources)
+			require.NoError(t, err)
+			require.Equal(t, tc.sorted, ids(manifests.sorted))
+			require.Equal(t, tc.ordered, ids(manifests.ordered))
+			require.Equal(t, tc.missing, manifests.missing)
 		})
 	}
+}
+
+func ids(manifests []resource.Resource) []string {
+	return xslices.Map(manifests, func(manifest resource.Resource) string { return manifest.Metadata().ID() })
+}
+
+// The order can change without a change in any manifest.
+func TestManifestApplyFollowsTheList(t *testing.T) {
+	require.True(t, slices.ContainsFunc((&ManifestApplyController{}).Inputs(), func(input controller.Input) bool {
+		return input.Type == k8s.ExtraManifestsConfigType
+	}))
 }

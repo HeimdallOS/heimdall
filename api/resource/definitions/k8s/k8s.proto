@@ -158,6 +158,8 @@ message ExtraManifest {
 // ExtraManifestsConfigSpec is configuration for extra bootstrap manifests.
 message ExtraManifestsConfigSpec {
   repeated ExtraManifest extra_manifests = 1;
+  // Ordered makes bootstrap apply the manifests of the cluster configuration in the order of this list.
+  bool ordered = 2;
 }
 
 // ExtraVolume is a configuration of extra volume.

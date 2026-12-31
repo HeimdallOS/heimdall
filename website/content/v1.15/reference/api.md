@@ -10272,6 +10272,7 @@ ExtraManifestsConfigSpec is configuration for extra bootstrap manifests.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | extra_manifests | [ExtraManifest](#talos.resource.definitions.k8s.ExtraManifest) | repeated |  |
+| ordered | [bool](#bool) |  | Ordered makes bootstrap apply the manifests of the cluster configuration in the order of this list. |
 
 
 

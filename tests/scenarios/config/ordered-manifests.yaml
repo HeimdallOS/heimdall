@@ -50,10 +50,18 @@ steps:
     args: [wait, --for=condition=Established, crd/widgets.example.org, --timeout=60s]
     timeout: 2m
 success:
-  - name: Bootstrap created the widget without a second apply
+  - name: Bootstrap created the widget
     do: kubectl
     args: [get, widgets.example.org, bootstrap, -o, name]
     output-contains: [widget.example.org/bootstrap]
+    timeout: 1m
+  - name: Bootstrap did not try the widget before its definition was there
+    do: talosctl
+    nodes: [cp-1]
+    args: [logs, controller-runtime]
+    hide-output: true
+    output-contains: [created example.org/v1/Widget/bootstrap]
+    output-not-contains: [no matches for kind]
     timeout: 1m
 duration: 20m
 schedule: [rc, stand]

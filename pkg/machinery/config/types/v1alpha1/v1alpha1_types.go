@@ -360,8 +360,10 @@ type ClusterConfig struct {
 	// Deprecated: Use `KubeInlineManifestConfig` instead.
 	ClusterInlineManifests ClusterInlineManifests `yaml:"inlineManifests,omitempty" talos:"omitonlyifnil"`
 	//   description: |
-	//     Apply bootstrap manifests in configuration order.
-	//     Apply extraManifests first, then inlineManifests, then external and inline manifest documents in document order.
+	//     Apply the manifests of the cluster configuration in the order in which they are listed.
+	//     The URLs of a custom CNI come first, then extraManifests, inlineManifests, and external and inline manifest documents in document order.
+	//     The built-in manifests and those of the external cloud provider come before all of them.
+	//     Put namespaces and custom resource definitions before the objects that need them, also within one manifest.
 	//     Wait up to one minute for each new CustomResourceDefinition to become established before applying the next object.
 	//     Stop at the first manifest that cannot be downloaded or applied, and try again until it succeeds.
 	//     By default, bootstrap sorts namespaces and custom resource definitions first and does not wait.

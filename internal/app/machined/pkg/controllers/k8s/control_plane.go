@@ -589,6 +589,7 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 
 				if ordered, enabled := orderedManifests(machineConfig.Container().Documents(), names); enabled {
 					spec.ExtraManifests = append(spec.ExtraManifests, ordered...)
+					spec.Ordered = true
 					*res.TypedSpec() = spec
 
 					return nil
@@ -599,11 +600,7 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 				}
 
 				for _, manifest := range cfgProvider.K8sInlineManifestConfigs() {
-					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
-						Name:           manifest.Name(),
-						Priority:       "99", // make sure extra manifests come last
-						InlineManifest: manifest.Contents(),
-					})
+					spec.ExtraManifests = append(spec.ExtraManifests, inlineManifest(manifest))
 				}
 
 				*res.TypedSpec() = spec
