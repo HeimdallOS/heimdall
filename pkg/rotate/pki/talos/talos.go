@@ -69,6 +69,12 @@ type Options struct {
 	// fails halfway. If it can't be saved, the nodes do not switch. It is not called in dry-run mode.
 	SaveTalosconfig func(*clientconfig.Config) error
 
+	// RemoveOtherCAs removes every other accepted CA from the nodes together with the old one.
+	//
+	// A rotation which was interrupted leaves such a CA, and the next rotation does not know about it. By default other
+	// CAs are only listed, as somebody might have added them on purpose.
+	RemoveOtherCAs bool
+
 	// EncoderOption is the option for encoding machine configuration (while patching).
 	EncoderOption encoder.Option
 
@@ -82,6 +88,8 @@ type rotator struct {
 	currentCA []byte
 	// requirePQCSupport is set when the new CA is post-quantum, so every node should support it.
 	requirePQCSupport bool
+	// otherCAs are the CAs which the nodes accept besides the current and the new one.
+	otherCAs helpers.OtherCAs
 
 	intermediateTalosconfig *clientconfig.Config
 	newTalosconfig          *clientconfig.Config
@@ -100,11 +108,13 @@ type rotator struct {
 //   - save the talosconfig which works with both CAs (if requested)
 //   - make new CA issuing, old CA is still accepted
 //   - verify connectivity with the new PKI
-//   - remove old Talos CA
-//   - verify connectivity with the new PKI.
+//   - remove old Talos CA, and the other CAs (if requested)
+//   - verify connectivity with the new PKI
+//   - list the other CAs which the nodes still accept.
 func Rotate(ctx context.Context, opts Options) (*clientconfig.Config, error) {
 	r := rotator{
-		opts: opts,
+		opts:     opts,
+		otherCAs: helpers.OtherCAs{API: "HeimdallOS API", ConfigField: "machine.acceptedCAs"},
 	}
 
 	defer func() {
@@ -180,7 +190,7 @@ func (r *rotator) rotate(ctx context.Context) error {
 		return err
 	}
 
-	return nil
+	return r.reportOtherCAs(ctx)
 }
 
 func (r *rotator) printIntro() {
@@ -356,7 +366,7 @@ func (r *rotator) addNewCAAccepted(ctx context.Context) error {
 	r.opts.Printf("> Adding new HeimdallOS API CA as accepted...\n")
 
 	if err := r.patchAllNodes(ctx, r.opts.CurrentClient,
-		func(_ machine.Type, config *v1alpha1.Config) error {
+		func(_ string, _ machine.Type, config *v1alpha1.Config) error {
 			config.MachineConfig.MachineAcceptedCAs = append(
 				config.MachineConfig.MachineAcceptedCAs,
 				&x509.PEMEncodedCertificate{
@@ -391,7 +401,7 @@ func (r *rotator) swapCAs(ctx context.Context) error {
 	r.opts.Printf("> Making new HeimdallOS API CA the issuing CA, old HeimdallOS API CA the accepted CA...\n")
 
 	if err := r.patchAllNodes(ctx, r.intermediateClient,
-		func(machineType machine.Type, config *v1alpha1.Config) error {
+		func(_ string, machineType machine.Type, config *v1alpha1.Config) error {
 			config.MachineConfig.MachineAcceptedCAs = append(
 				config.MachineConfig.MachineAcceptedCAs,
 				&x509.PEMEncodedCertificate{
@@ -422,9 +432,12 @@ func (r *rotator) dropOldCA(ctx context.Context) error {
 	r.opts.Printf("> Removing old HeimdallOS API CA from the accepted CAs...\n")
 
 	if err := r.patchAllNodes(ctx, r.newClient,
-		func(_ machine.Type, config *v1alpha1.Config) error {
+		func(nodeIP string, _ machine.Type, config *v1alpha1.Config) error {
+			r.otherCAs.Record(nodeIP, config.Machine().Security().AcceptedCAs(), r.currentCA, r.opts.NewTalosCA.Crt)
+
 			config.MachineConfig.MachineAcceptedCAs = slices.DeleteFunc(config.Machine().Security().AcceptedCAs(), func(ca *x509.PEMEncodedCertificate) bool {
-				return bytes.Equal(ca.Crt, r.currentCA)
+				// the new CA is the issuing CA of the node by now, so it is accepted without being on this list
+				return r.opts.RemoveOtherCAs || bytes.Equal(ca.Crt, r.currentCA)
 			})
 
 			return nil
@@ -435,7 +448,25 @@ func (r *rotator) dropOldCA(ctx context.Context) error {
 	return nil
 }
 
-func (r *rotator) patchAllNodes(ctx context.Context, c *client.Client, patchFunc func(machineType machine.Type, config *v1alpha1.Config) error) error {
+// reportOtherCAs lists the other CAs, which were recorded while the old CA was removed.
+func (r *rotator) reportOtherCAs(ctx context.Context) error {
+	if r.opts.DryRun {
+		if err := r.otherCAs.Fetch(ctx, r.opts.CurrentClient, r.opts.ClusterInfo.Nodes(),
+			func(provider config.Provider) []*x509.PEMEncodedCertificate {
+				return provider.Machine().Security().AcceptedCAs()
+			},
+			r.currentCA, r.opts.NewTalosCA.Crt,
+		); err != nil {
+			return err
+		}
+	}
+
+	r.otherCAs.Print(r.opts.Printf, r.opts.RemoveOtherCAs, r.opts.DryRun)
+
+	return nil
+}
+
+func (r *rotator) patchAllNodes(ctx context.Context, c *client.Client, patchFunc func(nodeIP string, machineType machine.Type, config *v1alpha1.Config) error) error {
 	for _, machineType := range []machine.Type{machine.TypeInit, machine.TypeControlPlane, machine.TypeWorker} {
 		for _, node := range r.opts.ClusterInfo.NodesByType(machineType) {
 			if r.opts.DryRun {
@@ -446,7 +477,7 @@ func (r *rotator) patchAllNodes(ctx context.Context, c *client.Client, patchFunc
 
 			if err := helpers.PatchNodeConfig(ctx, c, node.InternalIP.String(), r.opts.EncoderOption, func(provider config.Provider) (config.Provider, error) {
 				return provider.PatchV1Alpha1(func(c *v1alpha1.Config) error {
-					return patchFunc(machineType, c)
+					return patchFunc(node.InternalIP.String(), machineType, c)
 				})
 			}); err != nil {
 				return fmt.Errorf("error patching node %s: %w", node.InternalIP, err)

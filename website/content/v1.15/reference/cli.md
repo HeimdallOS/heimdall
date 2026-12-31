@@ -3485,6 +3485,10 @@ or --with-pqc=false to rotate a post-quantum HeimdallOS API CA back to an ECDSA 
 For Kubernetes, the command only rotates the API server issuing CA, and other Kubernetes
 PKI can be rotated by applying machine config changes to the controlplane nodes.
 
+If a rotation of the HeimdallOS API CA or the Kubernetes CA was interrupted, the nodes may still accept the CA it should
+have replaced, and running the command again does not remove that CA. The command lists such CAs at the end,
+also in dry-run mode. Use --remove-other-cas to remove all of them.
+
 The etcd CA rotation should be enabled explicitly with the '--etcd' flag, and it requires
 the etcd CA to be configured with the EtcdCAConfig machine configuration document.
 While the etcd CA is rotated, etcd and kube-apiserver are restarted twice on each
@@ -3497,25 +3501,26 @@ talosctl rotate-ca [flags]
 ### Options
 
 ```
-  -c, --cluster string                cluster to connect to if a proxy endpoint is used
-      --context string                context to be used in command
-      --control-plane-nodes strings   specify IPs of control plane nodes
-      --dry-run[=true|false]          dry-run mode (no changes to the cluster) (default true)
-  -e, --endpoints strings             override default endpoints in Talos configuration
-      --etcd[=true|false]             rotate etcd CA
-  -h, --help[=true|false]             help for rotate-ca
-      --init-node string              specify IPs of init node
-      --k8s-endpoint string           use endpoint instead of kubeconfig default
-      --kubernetes[=true|false]       rotate Kubernetes API CA (default true)
-  -n, --nodes strings                 target the specified nodes
-  -o, --output talosconfig            path to the output new talosconfig, written before the nodes switch to the new HeimdallOS API CA (default "talosconfig")
-      --siderov1-keys-dir string      the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
-      --talos[=true|false]            rotate HeimdallOS API CA (default true)
-      --talosconfig string            the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
-      --with-docs[=true|false]        patch all machine configs adding the documentation for each field (default true)
-      --with-examples[=true|false]    patch all machine configs with the commented examples (default true)
-      --with-pqc[=true|false]         rotate the HeimdallOS API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false rotate it back to ECDSA P-384 (by default the key type is kept, Ed25519 is replaced with P-384)
-      --worker-nodes strings          specify IPs of worker nodes
+  -c, --cluster string                  cluster to connect to if a proxy endpoint is used
+      --context string                  context to be used in command
+      --control-plane-nodes strings     specify IPs of control plane nodes
+      --dry-run[=true|false]            dry-run mode (no changes to the cluster) (default true)
+  -e, --endpoints strings               override default endpoints in Talos configuration
+      --etcd[=true|false]               rotate etcd CA
+  -h, --help[=true|false]               help for rotate-ca
+      --init-node string                specify IPs of init node
+      --k8s-endpoint string             use endpoint instead of kubeconfig default
+      --kubernetes[=true|false]         rotate Kubernetes API CA (default true)
+  -n, --nodes strings                   target the specified nodes
+  -o, --output talosconfig              path to the output new talosconfig, written before the nodes switch to the new HeimdallOS API CA (default "talosconfig")
+      --remove-other-cas[=true|false]   also remove all other accepted CAs of the rotated HeimdallOS and Kubernetes APIs from the nodes, such as one left by an interrupted rotation
+      --siderov1-keys-dir string        the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
+      --talos[=true|false]              rotate HeimdallOS API CA (default true)
+      --talosconfig string              the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order
+      --with-docs[=true|false]          patch all machine configs adding the documentation for each field (default true)
+      --with-examples[=true|false]      patch all machine configs with the commented examples (default true)
+      --with-pqc[=true|false]           rotate the HeimdallOS API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false rotate it back to ECDSA P-384 (by default the key type is kept, Ed25519 is replaced with P-384)
+      --worker-nodes strings            specify IPs of worker nodes
 ```
 
 ### SEE ALSO
