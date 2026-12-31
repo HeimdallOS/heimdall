@@ -251,3 +251,9 @@ type K8sTalosAPIAccessConfig interface {
 	AllowedRoles() []string
 	AllowedKubernetesNamespaces() []string
 }
+
+// K8sMachineCAConfig describes how the certificates of the machine CA are published to Kubernetes.
+type K8sMachineCAConfig interface {
+	// ConfigMapNamespaces returns the namespaces which get a ConfigMap, sorted and without duplicates.
+	ConfigMapNamespaces() []string
+}

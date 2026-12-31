@@ -68,6 +68,7 @@ type Config interface { //nolint:interfacebloat
 	K8sExternalManifestConfigs() []K8sExternalManifestConfig
 	K8sKubePrismConfig() K8sKubePrismConfig
 	K8sTalosAPIAccessConfig() K8sTalosAPIAccessConfig
+	K8sMachineCAConfig() K8sMachineCAConfig
 
 	// - etcd:
 	EtcdCAConfig() EtcdCAConfig
