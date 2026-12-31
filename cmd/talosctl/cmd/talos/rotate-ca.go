@@ -73,6 +73,8 @@ Do not wait if the key of the old CA has leaked.
 
 For Kubernetes, the command only rotates the API server issuing CA, and other Kubernetes
 PKI can be rotated by applying machine config changes to the controlplane nodes.
+The command restarts the kubelet on each node in turn, and stops with an error if a kubelet
+is not healthy again within 5 minutes.
 
 If a rotation of the HeimdallOS API CA or the Kubernetes CA was interrupted, the nodes may still accept the CA it should
 have replaced, and running the command again does not remove that CA. The command lists such CAs at the end,
