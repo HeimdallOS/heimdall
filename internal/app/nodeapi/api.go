@@ -150,6 +150,8 @@ type RebootSpec struct {
 	NodeName string `json:"nodeName"`
 	// Mode is default, powercycle or force; empty means default.
 	Mode string `json:"mode,omitempty"`
+	// AllowQuorumLoss lets a control plane node reboot when etcd would lose quorum in the meantime.
+	AllowQuorumLoss bool `json:"allowQuorumLoss,omitempty"`
 }
 
 // Reset asks a node to wipe its disks and leave the cluster.

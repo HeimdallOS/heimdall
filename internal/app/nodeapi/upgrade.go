@@ -16,6 +16,7 @@ import (
 
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/destructive"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/version"
 )
@@ -71,6 +72,10 @@ func (l *local) createUpgrade(ctx context.Context, k *kind, body []byte, dryRun 
 
 	actorID, pending, err := l.startUpgrade(req)
 	if err != nil {
+		if refusal, ok := client.QuorumLossReason(err); ok {
+			return nil, errQuorumLoss(k, upgrade.Name, spec.NodeName, "upgrade", refusal)
+		}
+
 		return nil, apierrors.NewBadRequest(fmt.Sprintf("node %s refused the upgrade to %s: %s", spec.NodeName, spec.Image, err))
 	}
 
@@ -186,10 +191,7 @@ func (l *local) checkUpgradeQuorum(ctx context.Context, k *kind, upgrade *Upgrad
 		return nil
 	}
 
-	return errInvalid(k, upgrade.Name, field.ErrorList{
-		field.Forbidden(field.NewPath("spec", "allowQuorumLoss"),
-			fmt.Sprintf("%s; set spec.allowQuorumLoss to true to upgrade node %s anyway", refusal, spec.NodeName)),
-	})
+	return errQuorumLoss(k, upgrade.Name, spec.NodeName, "upgrade", refusal)
 }
 
 // upgradeRefusal says why rebooting the node into the new version would leave etcd without
