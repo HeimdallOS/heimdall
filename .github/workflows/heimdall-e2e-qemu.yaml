@@ -25,6 +25,7 @@ name: e2e-qemu
         options:
           - qemu
           - discovery
+          - full
         default: qemu
   workflow_call:
     inputs:
