@@ -56,6 +56,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/debug"
 	"github.com/siderolabs/talos/internal/app/diagnostics"
+	diagnosticslauncher "github.com/siderolabs/talos/internal/app/diagnostics/launcher"
 	"github.com/siderolabs/talos/internal/app/images"
 	"github.com/siderolabs/talos/internal/app/internal/machinehelper"
 	"github.com/siderolabs/talos/internal/app/lifecycle"
@@ -173,7 +174,7 @@ func (s *Server) Register(obj *grpc.Server) {
 	machine.RegisterLVMServiceServer(obj, lvmd.NewService(s.Controller, s.Logger))
 	machine.RegisterMDServiceServer(obj, mdd.NewService(s.Controller, s.Logger))
 	timeapi.RegisterTimeServiceServer(obj, &TimeServer{ConfigProvider: s.Controller.Runtime()})
-	diagnosticsapi.RegisterDiagnosticsServer(obj, diagnostics.NewService(diagnostics.NodeNameservers(rawResourceState)))
+	diagnosticsapi.RegisterDiagnosticsServer(obj, diagnosticslauncher.New(s.Controller.Runtime().Logging(), s.Logger, diagnostics.NodeNameservers(rawResourceState)))
 }
 
 // modeWrapper overrides RequiresInstall() based on actual installed status.

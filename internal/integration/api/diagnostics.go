@@ -8,6 +8,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/netip"
 	"time"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/integration/base"
 	"github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
+	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	configmachine "github.com/siderolabs/talos/pkg/machinery/config/machine"
 	networkres "github.com/siderolabs/talos/pkg/machinery/resources/network"
@@ -133,6 +135,67 @@ func (suite *DiagnosticsSuite) TestPing() {
 		suite.Assert().EqualValues(3, summary.GetSent())
 		suite.Assert().EqualValues(3, summary.GetReceived())
 	}
+}
+
+// TestRunsOutsideInit checks that a request runs in a process of its own, without root and with the
+// one capability it needs, and that the process ends with the request.
+func (suite *DiagnosticsSuite) TestRunsOutsideInit() {
+	processes := func() []*machineapi.ProcessInfo {
+		resp, err := suite.Client.Processes(suite.nodeCtx)
+		suite.Require().NoError(err)
+		suite.Require().Len(resp.GetMessages(), 1)
+
+		var found []*machineapi.ProcessInfo
+
+		for _, p := range resp.GetMessages()[0].GetProcesses() {
+			if p.GetCommand() == "diagnostics" {
+				found = append(found, p)
+			}
+		}
+
+		return found
+	}
+
+	pingCtx, cancel := context.WithCancel(suite.nodeCtx)
+	defer cancel()
+
+	stream, err := suite.Client.DiagnosticsService().Ping(pingCtx, &diagnostics.PingRequest{Target: suite.peer, Count: 100})
+	suite.Require().NoError(err)
+
+	_, err = stream.Recv()
+	suite.Require().NoError(err)
+
+	found := processes()
+	suite.Require().NotEmpty(found, "no diagnostics process while a request runs")
+
+	for property, expected := range map[string]string{
+		"status": "Uid:\t54\t54\t54\t54\nGid:\t54\t54\t54\t54\n",
+		"cgroup": "0::/system/diagnostics/",
+	} {
+		suite.Assert().Contains(suite.readProcfs(found[0].GetPid(), property), expected)
+	}
+
+	suite.Assert().Contains(
+		suite.readProcfs(found[0].GetPid(), "status"),
+		"CapPrm:\t0000000000002000\nCapEff:\t0000000000002000\nCapBnd:\t0000000000002000",
+	)
+
+	cancel()
+
+	suite.Assert().Eventually(func() bool { return len(processes()) == 0 }, 15*time.Second, 500*time.Millisecond,
+		"the diagnostics process outlived its request")
+}
+
+func (suite *DiagnosticsSuite) readProcfs(pid int32, property string) string {
+	r, err := suite.Client.Read(suite.nodeCtx, fmt.Sprintf("/proc/%d/%s", pid, property))
+	suite.Require().NoError(err)
+
+	defer r.Close() //nolint:errcheck
+
+	value, err := io.ReadAll(r)
+	suite.Require().NoError(err)
+
+	return string(value)
 }
 
 // TestTraceroute traces the route to the peer node, which is one hop away, with both kinds of probes.
