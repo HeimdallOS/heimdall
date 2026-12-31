@@ -36,6 +36,7 @@ kind_kubectl() { kubectl --context kind-heimdallos "$@"; }
 outer() { kind_kubectl --namespace clusters "$@"; }
 inner() { kubectl --kubeconfig demo.conf --request-timeout=20s "$@"; }
 fetch() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$2" "$1"; }
+apply_from() { fetch "$1" manifest.yaml && kind_kubectl apply -f manifest.yaml; }
 
 wait_for() { # seconds, command...
   local deadline=$((SECONDS + $1))
@@ -75,6 +76,7 @@ host() {
   docker rmi heimdallos.test/node:build >/dev/null
 
   # The chart takes the way of a release: staged, packed, pushed to a registry.
+  wait_for 120 docker pull --quiet registry:2
   docker run --detach --name registry --publish 127.0.0.1:5000:5000 registry:2 >/dev/null
   UNPINNED=yes NODE_IMAGE=heimdallos.test/node:build PROVISIONER_IMAGE=heimdallos.test/provisioner:build \
     INSTALLER_IMAGE="$(cat "${images}/installer.txt")" "${marketplace}/tools/stage.sh" staged
@@ -83,12 +85,12 @@ host() {
 
   # Before KubeVirt, whose API restarts when CDI appears.
   if [ "${CDI:-no}" = yes ]; then
-    kind_kubectl apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
-    kind_kubectl apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
+    apply_from "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
+    apply_from "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
     kind_kubectl wait cdi/cdi --for=condition=Available --timeout=10m
   fi
-  kind_kubectl apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
-  kind_kubectl apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
+  apply_from "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
+  apply_from "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
   kind_kubectl --namespace kubevirt wait kubevirt/kubevirt --for=condition=Available --timeout=15m
   kind_kubectl create namespace clusters
   # The provisioner has to run where the restricted standard is enforced, and
