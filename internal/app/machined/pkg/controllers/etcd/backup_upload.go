@@ -38,7 +38,30 @@ func (ctrl *BackupController) upload(ctx context.Context, spec *BackupSpec, key,
 				"--keep=" + strconv.Itoa(spec.Keep),
 			},
 		},
-		runner.WithLoggingManager(ctrl.Logging),
+		append(uploadOptions(spec, snapshot), runner.WithLoggingManager(ctrl.Logging))...,
+	)
+
+	if err := uploader.Open(); err != nil {
+		return fmt.Errorf("preparing the upload: %w", err)
+	}
+
+	defer uploader.Close() //nolint:errcheck
+
+	if _, err := uploader.Run(ctx, func(events.ServiceState, string, ...any) {}, nil); err != nil {
+		return uploadError(err)
+	}
+
+	// The runner reports no error when it stops the process because the context has ended.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("uploading the snapshot: %w", err)
+	}
+
+	return nil
+}
+
+// uploadOptions leaves the process nothing but the snapshot and the access to the bucket.
+func uploadOptions(spec *BackupSpec, snapshot string) []runner.Option {
+	return []runner.Option{
 		runner.WithEnv(append([]string{
 			etcdbackup.AccessKeyIDEnv + "=" + spec.AccessKeyID,
 			etcdbackup.SecretAccessKeyEnv + "=" + spec.SecretAccessKey,
@@ -51,29 +74,15 @@ func (ctrl *BackupController) upload(ctx context.Context, spec *BackupSpec, key,
 		runner.WithGID(constants.EtcdBackupUserID),
 		runner.WithSelinuxLabel(selabel.EtcdBackup()),
 		runner.WithCgroupPath(constants.CgroupEtcdBackup),
-	)
-
-	if err := uploader.Open(); err != nil {
-		return fmt.Errorf("preparing the upload: %w", err)
 	}
+}
 
-	defer uploader.Close() //nolint:errcheck
-
-	_, err := uploader.Run(ctx, func(events.ServiceState, string, ...any) {}, nil)
+func uploadError(err error) error {
 	if exitStatus(err) == constants.EtcdBackupExitNotPruned {
 		return errNotPruned
 	}
 
-	if err != nil {
-		return fmt.Errorf("uploading the snapshot, see \"talosctl logs %s\": %w", constants.EtcdBackupProcessID, err)
-	}
-
-	// The runner reports no error when it stops the process because the context has ended.
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("uploading the snapshot: %w", err)
-	}
-
-	return nil
+	return fmt.Errorf("uploading the snapshot, see \"talosctl logs %s\": %w", constants.EtcdBackupProcessID, err)
 }
 
 // exitStatus returns 0 if the process has not ended by itself.

@@ -9028,7 +9028,7 @@ categories:
       goType: etcd.AdvertisedPeerController
     - id: controller.etcd.BackupController
       name: etcd.BackupController
-      source: internal/app/machined/pkg/controllers/etcd/backup.go:38
+      source: internal/app/machined/pkg/controllers/etcd/backup.go:41
       doc: BackupController takes an encrypted etcd snapshot at every interval of
         the EtcdBackupConfig document.
       area: etcd

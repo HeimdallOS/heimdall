@@ -5,6 +5,7 @@ package etcd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/siderolabs/gen/optional"
+	"go.etcd.io/etcd/client/v3/concurrency"
 	"go.uber.org/zap"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/automaton/blockautomaton"
@@ -28,6 +30,7 @@ const (
 	// A failed backup starts again after about a minute, then after longer and longer pauses.
 	backupFirstRetry = time.Minute
 	backupLastRetry  = time.Hour
+	backupLockRetry  = time.Minute
 )
 
 // BackupController takes an encrypted etcd snapshot at every interval of the EtcdBackupConfig document.
@@ -38,7 +41,8 @@ const (
 type BackupController struct {
 	Logging runtime.LoggingManager
 
-	// Backup replaces the backup in tests. It returns the time until the next one is due.
+	// Backup replaces the backup in tests. It returns the time until the next one is due, or
+	// concurrency.ErrLocked if another control plane node is taking the backup.
 	Backup func(ctx context.Context, logger *zap.Logger, spec *BackupSpec, varLib string) (time.Duration, error)
 
 	job   *backupJob
@@ -273,6 +277,12 @@ func (ctrl *BackupController) nextStart(logger *zap.Logger, result backupResult)
 		ctrl.retry.Reset()
 
 		return result.next
+	}
+
+	if errors.Is(result.err, concurrency.ErrLocked) {
+		// Look again soon in case the other node fails. The pauses after failures stay as long as they
+		// are: otherwise the nodes would upload a large snapshot in turn, without a pause.
+		return backupLockRetry
 	}
 
 	ctrl.retry.MaxInterval = min(backupLastRetry, ctrl.job.spec.Interval)

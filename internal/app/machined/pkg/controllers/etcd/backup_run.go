@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/dustin/go-humanize"
-	"go.etcd.io/etcd/client/v3/concurrency"
 	"go.uber.org/zap"
 	"golang.org/x/sys/unix"
 
@@ -23,12 +22,9 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 )
 
-const (
-	backupLockRetry = time.Minute
-	// backupReservedSpace is the space in bytes that a snapshot leaves free. etcd stops when it cannot
-	// write its log to the same file system.
-	backupReservedSpace = 1 << 30
-)
+// backupReservedSpace is the space in bytes that a snapshot leaves free. etcd stops when it cannot write
+// its log to the same file system.
+const backupReservedSpace = 1 << 30
 
 // backupEtcd is what a backup needs from etcd.
 type backupEtcd interface {
@@ -43,20 +39,14 @@ type snapshotSource interface {
 }
 
 // backup takes the backup of the current time slot, unless a control plane node has taken it already.
-// It returns the time until the next slot.
+// It returns the time until the next slot, or concurrency.ErrLocked if another node is taking it now.
 func (ctrl *BackupController) backup(ctx context.Context, logger *zap.Logger, spec *BackupSpec, varLib string) (time.Duration, error) {
 	ctx, cancel := context.WithTimeout(ctx, constants.EtcdBackupTimeout)
 	defer cancel()
 
 	run := &backupRun{logger: logger, spec: spec, varLib: varLib, upload: ctrl.upload}
 
-	delay, err := withBackupLock(ctx, run.takeIfDue)
-	if errors.Is(err, concurrency.ErrLocked) {
-		// another control plane node is taking the backup; look again later in case it fails
-		return backupLockRetry, nil
-	}
-
-	return delay, err
+	return withBackupLock(ctx, run.takeIfDue)
 }
 
 type backupRun struct {

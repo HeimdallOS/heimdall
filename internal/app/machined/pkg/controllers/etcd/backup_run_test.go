@@ -6,6 +6,7 @@ package etcd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -18,10 +19,13 @@ import (
 	"github.com/cenkalti/backoff/v7"
 	"github.com/siderolabs/go-cmd/pkg/cmd/proc/reaper"
 	"github.com/stretchr/testify/require"
+	"go.etcd.io/etcd/client/v3/concurrency"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner"
+	"github.com/siderolabs/talos/internal/pkg/capability"
+	"github.com/siderolabs/talos/internal/pkg/selinux/selabel"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 )
 
@@ -177,17 +181,40 @@ func TestRetriesSlowDown(t *testing.T) {
 	}
 
 	require.Equal(t, 10*time.Minute, ctrl.nextStart(zap.NewNop(), failed), "an outage does not cost more than one interval")
+
+	locked := backupResult{err: fmt.Errorf("taking the backup lock: %w", concurrency.ErrLocked)}
+	require.Equal(t, time.Minute, ctrl.nextStart(zap.NewNop(), locked))
+	require.Equal(t, 10*time.Minute, ctrl.nextStart(zap.NewNop(), failed), "an attempt of another node does not end the outage")
+
 	require.Equal(t, time.Hour, ctrl.nextStart(zap.NewNop(), backupResult{next: time.Hour}))
 	require.Equal(t, time.Minute, ctrl.nextStart(zap.NewNop(), failed), "a saved backup ends the outage")
 }
 
-func TestExitStatus(t *testing.T) {
+func TestUploadError(t *testing.T) {
 	ended := exec.CommandContext(t.Context(), "/bin/sh", "-c", "exit 3").Run()
 
-	require.Equal(t, 3, exitStatus(&runner.LastLogError{Err: ended}))
-	require.Equal(t, 3, exitStatus(&runner.LastLogError{Err: &reaper.ExitError{ExitCode: 3}}), "machined runs with a reaper")
-	require.Zero(t, exitStatus(errors.New("signal: killed")))
-	require.Zero(t, exitStatus(nil))
+	require.ErrorIs(t, uploadError(&runner.LastLogError{Err: ended}), errNotPruned)
+	require.ErrorIs(t, uploadError(&runner.LastLogError{Err: &reaper.ExitError{ExitCode: 3}}), errNotPruned, "machined runs with a reaper")
+
+	for _, err := range []error{&reaper.ExitError{ExitCode: 1}, errors.New("signal: killed")} {
+		require.ErrorIs(t, uploadError(err), err)
+		require.NotErrorIs(t, uploadError(err), errNotPruned)
+	}
+}
+
+func TestUploadProcessHasNoRights(t *testing.T) {
+	options := runner.DefaultOptions()
+
+	for _, set := range uploadOptions(&BackupSpec{AccessKeyID: "id", SecretAccessKey: "secret", Environment: []string{"https_proxy=http://proxy"}}, "/snapshot") {
+		set(options)
+	}
+
+	require.True(t, options.OnlyOwnEnv, "in a container, the environment of machined has the whole machine configuration")
+	require.Subset(t, options.Env, []string{"AWS_ACCESS_KEY_ID=id", "AWS_SECRET_ACCESS_KEY=secret", "https_proxy=http://proxy"})
+	require.EqualValues(t, constants.EtcdBackupUserID, options.UID)
+	require.EqualValues(t, constants.EtcdBackupUserID, options.GID)
+	require.Len(t, options.DroppedCapabilities, len(capability.AllCapabilitiesSetLowercase()))
+	require.Equal(t, selabel.EtcdBackup(), options.SelinuxLabel)
 }
 
 func TestStageSnapshot(t *testing.T) {
