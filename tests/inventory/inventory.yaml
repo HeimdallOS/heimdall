@@ -7,9 +7,9 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 105
-  config_field: 1271
-  controller: 272
+  config_document: 106
+  config_field: 1274
+  controller: 273
   kernel_arg: 34
   nodeapi_resource: 6
   resource: 229
@@ -758,7 +758,7 @@ categories:
       goType: k8s.KubeInlineManifestConfigV1Alpha1
     - id: config.KubeMachineCAConfig
       name: KubeMachineCAConfig
-      source: pkg/machinery/config/types/k8s/machine_ca.go:61
+      source: pkg/machinery/config/types/k8s/machine_ca.go:62
       doc: KubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.
       apiVersion: v1alpha1
       goType: k8s.KubeMachineCAConfigV1Alpha1
@@ -3380,6 +3380,11 @@ categories:
       source: pkg/machinery/config/types/k8s/inline_manifest.go:55
       doc: Name of manifest.
       type: string
+    - id: config.KubeMachineCAConfig.clusterTrustBundle
+      name: clusterTrustBundle
+      source: pkg/machinery/config/types/k8s/machine_ca.go:77
+      doc: Publish the certificates in a ClusterTrustBundle named `heimdall-machine-ca`.
+      type: bool
     - id: config.KubeMachineCAConfig.configMap
       name: configMap
       source: pkg/machinery/config/types/k8s/machine_ca.go:67
@@ -3387,7 +3392,7 @@ categories:
       type: object
     - id: config.KubeMachineCAConfig.configMap.namespaces
       name: configMap.namespaces
-      source: pkg/machinery/config/types/k8s/machine_ca.go:84
+      source: pkg/machinery/config/types/k8s/machine_ca.go:94
       doc: The list of Kubernetes namespaces which get a ConfigMap named `machine-ca.crt`.
       type: list
     - id: config.KubeNetworkConfig.dnsDomain
@@ -9199,14 +9204,14 @@ categories:
       goType: k8s.ControlPlaneAuthorizationController
     - id: controller.k8s.ControlPlaneBootstrapManifestsController
       name: k8s.ControlPlaneBootstrapManifestsController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:404
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:408
       doc: ControlPlaneBootstrapManifestsController manages k8s.BootstrapManifestsConfig
         based on configuration.
       area: k8s
       goType: k8s.ControlPlaneBootstrapManifestsController
     - id: controller.k8s.ControlPlaneControllerManagerController
       name: k8s.ControlPlaneControllerManagerController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:310
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:314
       doc: ControlPlaneControllerManagerController manages k8s.ControllerManagerConfig
         based on configuration.
       area: k8s
@@ -9219,14 +9224,14 @@ categories:
       goType: k8s.ControlPlaneControllerManagerFinalController
     - id: controller.k8s.ControlPlaneExtraManifestsController
       name: k8s.ControlPlaneExtraManifestsController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:568
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:572
       doc: ControlPlaneExtraManifestsController manages k8s.ExtraManifestsConfig based
         on configuration.
       area: k8s
       goType: k8s.ControlPlaneExtraManifestsController
     - id: controller.k8s.ControlPlaneSchedulerController
       name: k8s.ControlPlaneSchedulerController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:362
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:366
       doc: ControlPlaneSchedulerController manages k8s.SchedulerConfig based on configuration.
       area: k8s
       goType: k8s.ControlPlaneSchedulerController
