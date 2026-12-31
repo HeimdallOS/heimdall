@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# registry.k8s.io has a dead mirror and no fallback, so these images can only come from the cache.
+apiVersion: v1alpha1
+kind: ImageCacheConfig
+local:
+  enabled: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: registry.k8s.io
+skipFallback: true
+endpoints:
+  - url: http://172.20.1.1:65000
+---
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: IMAGECACHE
+provisioning:
+  diskSelector:
+    match: 'system_disk'
+  maxSize: 3GiB
+  grow: true
