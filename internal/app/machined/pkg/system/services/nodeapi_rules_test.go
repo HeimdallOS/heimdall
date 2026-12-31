@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright The HeimdallOS Authors.
+
+package services_test
+
+import (
+	"net"
+	"path/filepath"
+	"reflect"
+	"sync"
+	"testing"
+
+	"github.com/cosi-project/runtime/pkg/safe"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
+
+	"github.com/siderolabs/talos/internal/app/machined/pkg/system/services"
+	"github.com/siderolabs/talos/internal/app/nodeapi"
+	"github.com/siderolabs/talos/pkg/machinery/client"
+	"github.com/siderolabs/talos/pkg/machinery/resources/network"
+	"github.com/siderolabs/talos/pkg/machinery/role"
+)
+
+// TestNodeAPIMethods lists what nodeapi may ask of machined. nodeapi faces the network, so a new
+// method in this list needs a reason.
+func TestNodeAPIMethods(t *testing.T) {
+	t.Parallel()
+
+	var allowed []string
+
+	for method, roles := range services.AuthorizationRules {
+		if roles.Includes(role.NodeAPI) {
+			allowed = append(allowed, method)
+		}
+	}
+
+	assert.ElementsMatch(t, []string{
+		"/cosi.resource.State/Get",
+		"/cosi.resource.State/List",
+		"/machine.ImageService/Pull",
+		"/machine.MachineService/EtcdMemberList",
+		"/machine.MachineService/Logs",
+		"/machine.MachineService/Reboot",
+		"/machine.MachineService/Reset",
+		"/machine.MachineService/ServiceList",
+		"/machine.MachineService/Upgrade",
+	}, allowed)
+}
+
+func TestUsersCannotHaveTheNodeAPIRole(t *testing.T) {
+	t.Parallel()
+
+	assert.False(t, role.All.Includes(role.NodeAPI), "apid passes on every role in role.All")
+}
+
+// TestNodeAPICalls calls every method of nodeapi.Machine. The other tests of nodeapi use a
+// fake machined, which allows everything.
+func TestNodeAPICalls(t *testing.T) {
+	t.Parallel()
+
+	machined := &refusingMachined{}
+	machine := nodeapi.NewMachine(machined.serve(t))
+
+	_, err := safe.StateListAll[*network.LinkStatus](t.Context(), machine.Resources())
+	require.Error(t, err)
+
+	for name, method := range reflect.ValueOf(machine).Methods() {
+		if name.Name == "Resources" {
+			continue
+		}
+
+		method.Call(arguments(t, method.Type()))
+	}
+
+	for _, method := range machined.asked() {
+		assert.True(t, services.AuthorizationRules[method].Includes(role.NodeAPI), "nodeapi calls %s, so its rule needs role.NodeAPI", method)
+	}
+
+	assert.Contains(t, machined.asked(), "/machine.MachineService/Reboot")
+}
+
+// arguments returns the context of the test and empty values for the other parameters.
+func arguments(t *testing.T, method reflect.Type) []reflect.Value {
+	t.Helper()
+
+	values := []reflect.Value{reflect.ValueOf(t.Context())}
+
+	for i := 1; i < method.NumIn(); i++ {
+		if parameter := method.In(i); parameter.Kind() == reflect.Pointer {
+			values = append(values, reflect.New(parameter.Elem()))
+		} else {
+			values = append(values, reflect.Zero(parameter))
+		}
+	}
+
+	return values
+}
+
+// refusingMachined refuses every call and remembers its method.
+type refusingMachined struct {
+	mu      sync.Mutex
+	methods []string
+}
+
+func (m *refusingMachined) asked() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.methods
+}
+
+// serve returns a client of the server, which stops with the test.
+func (m *refusingMachined) serve(t *testing.T) *client.Client {
+	t.Helper()
+
+	socket := filepath.Join(t.TempDir(), "socket")
+
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
+	require.NoError(t, err)
+
+	server := grpc.NewServer(grpc.UnknownServiceHandler(m.refuse))
+	t.Cleanup(server.Stop)
+
+	go server.Serve(listener) //nolint:errcheck // the calls fail if it does
+
+	c, err := client.New(
+		t.Context(),
+		client.WithUnixSocket(socket),
+		client.WithGRPCDialOptions(grpc.WithTransportCredentials(insecure.NewCredentials())),
+	)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, c.Close()) })
+
+	return c
+}
+
+func (m *refusingMachined) refuse(_ any, stream grpc.ServerStream) error {
+	method, _ := grpc.MethodFromServerStream(stream)
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.methods = append(m.methods, method)
+
+	return status.Error(codes.PermissionDenied, "refused")
+}

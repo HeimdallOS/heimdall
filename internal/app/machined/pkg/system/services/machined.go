@@ -44,7 +44,7 @@ var rules = map[string]role.Set{
 
 	"/machine.ImageService/Import": role.MakeSet(role.Admin),
 	"/machine.ImageService/List":   role.MakeSet(role.Admin, role.Operator, role.Reader),
-	"/machine.ImageService/Pull":   role.MakeSet(role.Admin, role.Operator),
+	"/machine.ImageService/Pull":   role.MakeSet(role.Admin, role.Operator, role.NodeAPI),
 	"/machine.ImageService/Remove": role.MakeSet(role.Admin),
 	"/machine.ImageService/Verify": role.MakeSet(role.Admin, role.Operator, role.Reader, role.ImageVerifier),
 
@@ -73,7 +73,7 @@ var rules = map[string]role.Set{
 	"/machine.MachineService/EtcdDefragment":              role.MakeSet(role.Admin, role.Operator),
 	"/machine.MachineService/EtcdForfeitLeadership":       role.MakeSet(role.Admin),
 	"/machine.MachineService/EtcdLeaveCluster":            role.MakeSet(role.Admin),
-	"/machine.MachineService/EtcdMemberList":              role.MakeSet(role.Admin, role.Operator, role.Reader, role.EtcdBackup),
+	"/machine.MachineService/EtcdMemberList":              role.MakeSet(role.Admin, role.Operator, role.Reader, role.EtcdBackup, role.NodeAPI),
 	"/machine.MachineService/EtcdRecover":                 role.MakeSet(role.Admin),
 	"/machine.MachineService/EtcdRemoveMemberByID":        role.MakeSet(role.Admin),
 	"/machine.MachineService/EtcdSnapshot":                role.MakeSet(role.Admin, role.Operator, role.EtcdBackup),
@@ -89,7 +89,7 @@ var rules = map[string]role.Set{
 	"/machine.MachineService/Kubeconfig":                  role.MakeSet(role.Admin),
 	"/machine.MachineService/List":                        role.MakeSet(role.Admin, role.Operator, role.Reader),
 	"/machine.MachineService/LoadAvg":                     role.MakeSet(role.Admin, role.Operator, role.Reader),
-	"/machine.MachineService/Logs":                        role.MakeSet(role.Admin, role.Operator, role.Reader),
+	"/machine.MachineService/Logs":                        role.MakeSet(role.Admin, role.Operator, role.Reader, role.NodeAPI),
 	"/machine.MachineService/LogsContainers":              role.MakeSet(role.Admin, role.Operator, role.Reader),
 	"/machine.MachineService/Memory":                      role.MakeSet(role.Admin, role.Operator, role.Reader),
 	"/machine.MachineService/MetaWrite":                   role.MakeSet(role.Admin, role.MetaWriter),
@@ -100,18 +100,18 @@ var rules = map[string]role.Set{
 	"/machine.MachineService/PacketCapture":               role.MakeSet(role.Admin, role.Operator),
 	"/machine.MachineService/Processes":                   role.MakeSet(role.Admin, role.Operator, role.Reader),
 	"/machine.MachineService/Read":                        role.MakeSet(role.Admin),
-	"/machine.MachineService/Reboot":                      role.MakeSet(role.Admin, role.Operator),
-	"/machine.MachineService/Reset":                       role.MakeSet(role.Admin),
+	"/machine.MachineService/Reboot":                      role.MakeSet(role.Admin, role.Operator, role.NodeAPI),
+	"/machine.MachineService/Reset":                       role.MakeSet(role.Admin, role.NodeAPI),
 	"/machine.MachineService/Restart":                     role.MakeSet(role.Admin, role.Operator),
 	"/machine.MachineService/Rollback":                    role.MakeSet(role.Admin),
-	"/machine.MachineService/ServiceList":                 role.MakeSet(role.Admin, role.Operator, role.Reader),
+	"/machine.MachineService/ServiceList":                 role.MakeSet(role.Admin, role.Operator, role.Reader, role.NodeAPI),
 	"/machine.MachineService/ServiceRestart":              role.MakeSet(role.Admin, role.Operator),
 	"/machine.MachineService/ServiceStart":                role.MakeSet(role.Admin, role.Operator),
 	"/machine.MachineService/ServiceStop":                 role.MakeSet(role.Admin, role.Operator),
 	"/machine.MachineService/Shutdown":                    role.MakeSet(role.Admin, role.Operator),
 	"/machine.MachineService/Stats":                       role.MakeSet(role.Admin, role.Operator, role.Reader),
 	"/machine.MachineService/SystemStat":                  role.MakeSet(role.Admin, role.Operator, role.Reader),
-	"/machine.MachineService/Upgrade":                     role.MakeSet(role.Admin),
+	"/machine.MachineService/Upgrade":                     role.MakeSet(role.Admin, role.NodeAPI),
 	"/machine.MachineService/Version":                     role.MakeSet(role.Admin, role.Operator, role.Reader),
 
 	// per-type authorization is handled by the service itself
@@ -119,8 +119,8 @@ var rules = map[string]role.Set{
 	"/cosi.resource.State/Destroy":            role.MakeSet(role.Admin),
 	"/cosi.resource.State/Teardown":           role.MakeSet(role.Admin),
 	"/cosi.resource.State/TeardownAndDestroy": role.MakeSet(role.Admin),
-	"/cosi.resource.State/Get":                role.MakeSet(role.Admin, role.Operator, role.Reader),
-	"/cosi.resource.State/List":               role.MakeSet(role.Admin, role.Operator, role.Reader),
+	"/cosi.resource.State/Get":                role.MakeSet(role.Admin, role.Operator, role.Reader, role.NodeAPI),
+	"/cosi.resource.State/List":               role.MakeSet(role.Admin, role.Operator, role.Reader, role.NodeAPI),
 	"/cosi.resource.State/Update":             role.MakeSet(role.Admin),
 	"/cosi.resource.State/Watch":              role.MakeSet(role.Admin, role.Operator, role.Reader),
 
@@ -218,10 +218,9 @@ func (s *machinedService) Main(ctx context.Context, _ runtime.Runtime, logWriter
 				AllowedRoles: role.All,
 			},
 			{
-				// the node API: it authorizes every caller itself, then acts on the node
-				// as an administrator (HeimdallOS/heimdall#191)
+				// the node API: it authorizes every caller itself
 				Pattern:      NodeAPIServiceID,
-				AllowedRoles: role.MakeSet(role.Admin, role.Operator, role.Reader),
+				AllowedRoles: role.MakeSet(role.NodeAPI),
 			},
 			{
 				// lists the services, to report their states as metrics

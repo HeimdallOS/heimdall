@@ -36,6 +36,15 @@ type machinedSocket struct {
 	state   state.State
 }
 
+// NewMachine returns the node behind a client of machined's local socket.
+func NewMachine(c *client.Client) Machine {
+	return &machinedSocket{
+		machine: c.MachineService(),
+		images:  c.ImageService(),
+		state:   c.State(),
+	}
+}
+
 // Resources returns the COSI state of the node.
 func (m *machinedSocket) Resources() state.State {
 	return m.state
