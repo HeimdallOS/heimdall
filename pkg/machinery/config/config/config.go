@@ -121,4 +121,5 @@ type Config interface { //nolint:interfacebloat
 	UnattendedInstallConfig() UnattendedInstallConfig
 	SecurityProfileConfig() SecurityProfileConfig
 	ShutdownConfig() ShutdownConfig
+	NodeMetricsConfig() NodeMetricsConfig
 }

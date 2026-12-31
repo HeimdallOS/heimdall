@@ -901,6 +901,13 @@ categories:
       doc: RuleConfigV1Alpha1 is a network firewall rule config document.
       apiVersion: v1alpha1
       goType: network.RuleConfigV1Alpha1
+    - id: config.NodeMetricsConfig
+      name: NodeMetricsConfig
+      source: pkg/machinery/config/types/runtime/node_metrics_config.go:59
+      doc: NodeMetricsConfig makes the node serve its operating system metrics to
+        Prometheus.
+      apiVersion: v1alpha1
+      goType: runtime.NodeMetricsConfigV1Alpha1
     - id: config.OOMConfig
       name: OOMConfig
       source: pkg/machinery/config/types/runtime/oom.go:50
@@ -4015,6 +4022,16 @@ categories:
       source: pkg/machinery/config/types/network/rule_config.go:92
       doc: Protocol defines traffic protocol (e.g. TCP or UDP).
       type: integer
+    - id: config.NodeMetricsConfig.allowedSubnets
+      name: allowedSubnets
+      source: pkg/machinery/config/types/runtime/node_metrics_config.go:84
+      doc: The subnets that may connect, at least one.
+      type: list
+    - id: config.NodeMetricsConfig.listenAddresses
+      name: listenAddresses
+      source: pkg/machinery/config/types/runtime/node_metrics_config.go:73
+      doc: The addresses and ports to listen on, at least one.
+      type: list
     - id: config.OOMConfig.cgroupRankingExpression
       name: cgroupRankingExpression
       source: pkg/machinery/config/types/runtime/oom.go:80
@@ -10073,6 +10090,13 @@ categories:
         v1alpha1.MountStatus.
       area: runtime
       goType: runtime.MountStatusController
+    - id: controller.runtime.NodeMetricsController
+      name: runtime.NodeMetricsController
+      source: internal/app/machined/pkg/controllers/runtime/node_metrics.go:32
+      doc: NodeMetricsController runs metricsd while the machine configuration has
+        a NodeMetricsConfig document.
+      area: runtime
+      goType: runtime.NodeMetricsController
     - id: controller.runtime.OOMController
       name: runtime.OOMController
       source: internal/app/machined/pkg/controllers/runtime/oom.go:41
