@@ -112,6 +112,10 @@ func (suite *RotateCASuite) TestTalos() {
 
 	var savedTalosconfig *clientconfig.Config
 
+	const waitBeforeSwitch = 5 * time.Second
+
+	var savedCA []byte
+
 	options := talos.Options{
 		CurrentClient: suite.Client,
 		ClusterInfo:   access.NewAdapter(suite.Cluster),
@@ -128,6 +132,12 @@ func (suite *RotateCASuite) TestTalos() {
 
 			return nil
 		},
+		SaveNewCA: func(certificate []byte) error {
+			savedCA = certificate
+
+			return nil
+		},
+		WaitBeforeSwitch: waitBeforeSwitch,
 
 		EncoderOption: encoder.WithComments(encoder.CommentsAll),
 
@@ -147,6 +157,8 @@ func (suite *RotateCASuite) TestTalos() {
 
 	newCA, err := (&x509.PEMEncodedCertificate{Crt: newCABytes}).GetCert()
 	suite.Require().NoError(err)
+
+	suite.Assert().Equal(string(newCABytes), string(savedCA), "the certificate of the new CA should be saved")
 
 	suite.Assert().Equal(newPQC, secrets.IsPQC(newCA), "rotation should change the Talos CA key type")
 
