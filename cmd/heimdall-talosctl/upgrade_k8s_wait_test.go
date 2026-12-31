@@ -81,8 +81,12 @@ func fastWait(t *testing.T) {
 
 func runAlias(t *testing.T, kubectl *fakeKubectl, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
+	// a wait that does not end by itself fails the test rather than hang it
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
 	var out, errOut bytes.Buffer
-	err = runWith(context.Background(), args, nil, &out, &errOut, kubectl.run)
+	err = runWith(ctx, args, nil, &out, &errOut, kubectl.run)
 	return out.String(), errOut.String(), err
 }
 

@@ -271,6 +271,15 @@ func TestKubernetesUpgradeStopsWhenTheLockIsLost(t *testing.T) {
 
 				return r.upgrade.Status.Phase == PhaseFailed && strings.Contains(r.upgrade.Status.Message, tc.want)
 			}, 10*time.Second, 10*time.Millisecond, "the run did not stop with: %s", tc.want)
+
+			// the run stops at the first renewal that finds the lock lost, not when the fence for
+			// failed renewals ends it later
+			cm, err := ut.cluster.CoreV1().ConfigMaps(ServiceNamespace).Get(t.Context(), recordName("lost"), metav1.GetOptions{})
+			require.NoError(t, err)
+
+			r, err := recordOf(cm)
+			require.NoError(t, err)
+			assert.NotContains(t, r.upgrade.Status.Message, "could not be renewed")
 		})
 	}
 }
