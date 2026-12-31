@@ -18,12 +18,10 @@ import (
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/pcapgo"
 	"github.com/spf13/cobra"
-	"google.golang.org/grpc/codes"
 
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/helpers"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/safeout"
 	"github.com/siderolabs/talos/pkg/machinery/api/machine"
-	"github.com/siderolabs/talos/pkg/machinery/client"
 )
 
 var pcapCmdFlags struct {
@@ -80,12 +78,8 @@ e.g. by excluding packets with the port 50000.
 			return err
 		}
 
-		if pcapCmdFlags.duration > 0 {
-			var cancel context.CancelFunc
-
-			ctx, cancel = context.WithTimeout(ctx, pcapCmdFlags.duration)
-			defer cancel()
-		}
+		ctx, stop := context.WithCancel(ctx)
+		defer stop()
 
 		req := machine.PacketCaptureRequest{
 			Interface:   pcapCmdFlags.iface,
@@ -97,9 +91,15 @@ e.g. by excluding packets with the port 50000.
 			return err
 		}
 
-		r, err := c.PacketCapture(ctx, &req)
+		capture, err := c.PacketCapture(ctx, &req)
 		if err != nil {
 			return fmt.Errorf("error copying: %w", err)
+		}
+
+		var r io.Reader = capture
+
+		if pcapCmdFlags.duration > 0 {
+			r = newTimedCapture(capture, pcapCmdFlags.duration, stop)
 		}
 
 		if pcapCmdFlags.output == "" {
@@ -118,10 +118,6 @@ e.g. by excluding packets with the port 50000.
 		}
 
 		_, err = io.Copy(out, r)
-
-		if errors.Is(err, io.EOF) || client.StatusCode(err) == codes.DeadlineExceeded {
-			err = nil
-		}
 
 		return err
 	},
