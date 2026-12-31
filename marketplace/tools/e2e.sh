@@ -443,7 +443,9 @@ lost_quorum() {
   shown "kubectl -n clusters get endpointslices -o custom-columns='SERVICE:.metadata.labels.kubernetes\.io/service-name,READY:.endpoints[*].conditions.ready'"
   ! inner get --raw /readyz || fail "the Kubernetes API answers without a quorum"
   # Without --nodes talosctl also asks the addresses of the two that are gone.
-  left="$(outer get vmi demo-2 -o jsonpath='{.status.interfaces[0].ipAddress}')"
+  # The machine has the address of its pod. The status of the instance can lose it.
+  left="$(outer get pod "$(machine_pod demo-2)" -o jsonpath='{.status.podIP}')"
+  [ -n "${left}" ] || fail "the pod of demo-2 has no address"
   wait_for 120 node_api_answers "${left}"
   shown "talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 --nodes ${left} service etcd"
   ! logged "request to bootstrap etcd" || fail "the provisioner started a second etcd"
