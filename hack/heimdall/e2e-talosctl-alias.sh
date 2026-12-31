@@ -73,8 +73,8 @@ run get disks -n "${WORKER}"
 run services -n "${WORKER}"
 [[ "${LAST}" == *"${WORKER}.kubelet"* ]] || fail "the services of ${WORKER} do not include kubelet"
 
-run get links eth0 -n "${WORKER}" -o jsonpath='{.metadata.name}'
-[[ "${LAST}" == *"${WORKER}.eth0"* ]] || fail "the link eth0 of ${WORKER} is not returned"
+run get links lo -n "${WORKER}" -o jsonpath='{.metadata.name}'
+[[ "${LAST}" == *"${WORKER}.lo"* ]] || fail "the link lo of ${WORKER} is not returned"
 
 run etcd members
 [[ "${LAST}" == *"${CONTROLPLANE}"* ]] || fail "the etcd members do not include ${CONTROLPLANE}"
