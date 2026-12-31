@@ -582,13 +582,17 @@ func (suite *InlineDataVolumeSuite) TestLeftoverTearingDownStatus() {
 
 	suite.hold("one.app")
 
-	// request gone while status held: status left over in teardown
-	suite.Require().NoError(suite.State().RemoveFinalizer(suite.Ctx(), one.Metadata(), inlineDataVolumeControllerName))
-	suite.Destroy(one)
+	// the controller gives a running request its finalizer back, so the request is torn down first
+	_, err := suite.State().Teardown(suite.Ctx(), one.Metadata())
+	suite.Require().NoError(err)
 
 	ctest.AssertResource(suite, "one.app", func(r *files.InlineDataVolumeMountStatus, asrt *assert.Assertions) {
 		asrt.Equal(resource.PhaseTearingDown, r.Metadata().Phase())
 	})
+
+	// request gone while status held: status left over in teardown
+	suite.Require().NoError(suite.State().RemoveFinalizer(suite.Ctx(), one.Metadata(), inlineDataVolumeControllerName))
+	suite.Destroy(one)
 
 	// a request with the same ID comes back
 	suite.request("one.app")
