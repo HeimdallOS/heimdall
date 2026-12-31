@@ -75,6 +75,16 @@ type Options struct {
 	// CAs are only listed, as somebody might have added them on purpose.
 	RemoveOtherCAs bool
 
+	// SaveNewCA is called with the PEM-encoded certificate of the new CA before anything is changed in the cluster.
+	//
+	// It lets clients outside of the cluster learn the new CA before the nodes switch to it. If it fails, the rotation
+	// does not start. It is not called in dry-run mode, as the CA generated there is thrown away.
+	SaveNewCA func(certificate []byte) error
+	// WaitBeforeSwitch is the time to wait after every node accepts the new CA and before the nodes switch to it.
+	//
+	// Clients which verify the certificates of the nodes use this time to pick up the new CA.
+	WaitBeforeSwitch time.Duration
+
 	// EncoderOption is the option for encoding machine configuration (while patching).
 	EncoderOption encoder.Option
 
@@ -102,10 +112,12 @@ type rotator struct {
 //
 // The process overview:
 //   - fetch current information
+//   - save the certificate of the new CA (if requested)
 //   - verify connectivity with the existing PKI
 //   - add new Talos CA as accepted
 //   - verify connectivity with the intermediate PKI
 //   - save the talosconfig which works with both CAs (if requested)
+//   - wait for the clients to pick up the new CA (if requested)
 //   - make new CA issuing, old CA is still accepted
 //   - verify connectivity with the new PKI
 //   - remove old Talos CA, and the other CAs (if requested)
@@ -140,17 +152,7 @@ func (r *rotator) rotate(ctx context.Context) error {
 		return err
 	}
 
-	if r.opts.NewTalosCA == nil {
-		if err := r.generateNewCA(); err != nil {
-			return err
-		}
-	}
-
-	if err := r.inspectNewCA(); err != nil {
-		return err
-	}
-
-	if err := r.printNewCA(); err != nil {
+	if err := r.prepareNewCA(); err != nil {
 		return err
 	}
 
@@ -171,6 +173,10 @@ func (r *rotator) rotate(ctx context.Context) error {
 	}
 
 	if err := r.saveTalosconfig(); err != nil {
+		return err
+	}
+
+	if err := r.waitBeforeSwitch(ctx); err != nil {
 		return err
 	}
 
@@ -231,6 +237,24 @@ func (r *rotator) fetchCurrentCA(ctx context.Context) error {
 	return helpers.PrintCASummary(r.opts.Printf, r.currentCA)
 }
 
+func (r *rotator) prepareNewCA() error {
+	if r.opts.NewTalosCA == nil {
+		if err := r.generateNewCA(); err != nil {
+			return err
+		}
+	}
+
+	if err := r.inspectNewCA(); err != nil {
+		return err
+	}
+
+	if err := r.printNewCA(); err != nil {
+		return err
+	}
+
+	return r.saveNewCA()
+}
+
 func (r *rotator) generateNewCA() error {
 	currentCA, err := (&x509.PEMEncodedCertificate{Crt: r.currentCA}).GetCert()
 	if err != nil {
@@ -267,6 +291,18 @@ func (r *rotator) printNewCA() error {
 	r.opts.Printf("> New HeimdallOS API CA:\n")
 
 	return helpers.PrintCASummary(r.opts.Printf, r.opts.NewTalosCA.Crt)
+}
+
+func (r *rotator) saveNewCA() error {
+	if r.opts.SaveNewCA == nil || r.opts.DryRun {
+		return nil
+	}
+
+	if err := r.opts.SaveNewCA(r.opts.NewTalosCA.Crt); err != nil {
+		return fmt.Errorf("error saving the certificate of the new HeimdallOS API CA: %w", err)
+	}
+
+	return nil
 }
 
 func (r *rotator) generateClients(ctx context.Context) error {
@@ -395,6 +431,27 @@ func (r *rotator) saveTalosconfig() error {
 	}
 
 	return nil
+}
+
+func (r *rotator) waitBeforeSwitch(ctx context.Context) error {
+	if r.opts.WaitBeforeSwitch <= 0 {
+		return nil
+	}
+
+	if r.opts.DryRun {
+		r.opts.Printf("> Waiting %s before switching to the new HeimdallOS API CA: skipped (dry-run)\n", r.opts.WaitBeforeSwitch)
+
+		return nil
+	}
+
+	r.opts.Printf("> Waiting %s before switching to the new HeimdallOS API CA...\n", r.opts.WaitBeforeSwitch)
+
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf("interrupted before switching to the new HeimdallOS API CA, the nodes still use the old one: %w", ctx.Err())
+	case <-time.After(r.opts.WaitBeforeSwitch):
+		return nil
+	}
 }
 
 func (r *rotator) swapCAs(ctx context.Context) error {

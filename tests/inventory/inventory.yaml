@@ -14,7 +14,7 @@ counts:
   nodeapi_resource: 6
   resource: 229
   talosctl_command: 134
-  talosctl_flag: 959
+  talosctl_flag: 961
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -13571,7 +13571,7 @@ categories:
         - --wait
     - id: talosctl.rotate-ca
       name: talosctl rotate-ca
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: Rotate cluster CAs (HeimdallOS API, Kubernetes API and etcd).
       flags:
         - --cluster
@@ -13583,12 +13583,14 @@ categories:
         - --init-node
         - --k8s-endpoint
         - --kubernetes
+        - --new-ca-output
         - --nodes
         - --output
         - --remove-other-cas
         - --siderov1-keys-dir
         - --talos
         - --talosconfig
+        - --wait-before-switch
         - --with-docs
         - --with-examples
         - --with-pqc
@@ -18158,105 +18160,117 @@ categories:
       type: bool
     - id: talosctl.rotate-ca.--cluster
       name: talosctl rotate-ca --cluster
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.rotate-ca.--context
       name: talosctl rotate-ca --context
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: context to be used in command
       type: string
     - id: talosctl.rotate-ca.--control-plane-nodes
       name: talosctl rotate-ca --control-plane-nodes
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: specify IPs of control plane nodes
       type: stringSlice
     - id: talosctl.rotate-ca.--dry-run
       name: talosctl rotate-ca --dry-run
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: dry-run mode (no changes to the cluster)
       type: bool
     - id: talosctl.rotate-ca.--endpoints
       name: talosctl rotate-ca --endpoints
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.rotate-ca.--etcd
       name: talosctl rotate-ca --etcd
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: rotate etcd CA
       type: bool
     - id: talosctl.rotate-ca.--init-node
       name: talosctl rotate-ca --init-node
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: specify IPs of init node
       type: string
     - id: talosctl.rotate-ca.--k8s-endpoint
       name: talosctl rotate-ca --k8s-endpoint
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: use endpoint instead of kubeconfig default
       type: string
     - id: talosctl.rotate-ca.--kubernetes
       name: talosctl rotate-ca --kubernetes
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: rotate Kubernetes API CA
       type: bool
+    - id: talosctl.rotate-ca.--new-ca-output
+      name: talosctl rotate-ca --new-ca-output
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
+      doc: path to the output certificate of the new HeimdallOS API CA (default "talos-ca.crt"
+        next to the new talosconfig)
+      type: string
     - id: talosctl.rotate-ca.--nodes
       name: talosctl rotate-ca --nodes
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.rotate-ca.--output
       name: talosctl rotate-ca --output
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: path to the output new `talosconfig`, written before the nodes switch to
         the new HeimdallOS API CA
       type: string
     - id: talosctl.rotate-ca.--remove-other-cas
       name: talosctl rotate-ca --remove-other-cas
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: also remove all other accepted CAs of the rotated HeimdallOS and Kubernetes
         APIs from the nodes, such as one left by an interrupted rotation
       type: bool
     - id: talosctl.rotate-ca.--siderov1-keys-dir
       name: talosctl rotate-ca --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.rotate-ca.--talos
       name: talosctl rotate-ca --talos
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: rotate HeimdallOS API CA
       type: bool
     - id: talosctl.rotate-ca.--talosconfig
       name: talosctl rotate-ca --talosconfig
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
+    - id: talosctl.rotate-ca.--wait-before-switch
+      name: talosctl rotate-ca --wait-before-switch
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
+      doc: time to wait between adding the new HeimdallOS API CA to the nodes and
+        switching to it, so that clients can pick it up
+      type: duration
     - id: talosctl.rotate-ca.--with-docs
       name: talosctl rotate-ca --with-docs
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: patch all machine configs adding the documentation for each field
       type: bool
     - id: talosctl.rotate-ca.--with-examples
       name: talosctl rotate-ca --with-examples
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: patch all machine configs with the commented examples
       type: bool
     - id: talosctl.rotate-ca.--with-pqc
       name: talosctl rotate-ca --with-pqc
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: rotate the HeimdallOS API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false
         rotate it back to ECDSA P-384 (by default the key type is kept, Ed25519 is
         replaced with P-384)
       type: bool
     - id: talosctl.rotate-ca.--worker-nodes
       name: talosctl rotate-ca --worker-nodes
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:70
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:86
       doc: specify IPs of worker nodes
       type: stringSlice
     - id: talosctl.routes.--cluster
