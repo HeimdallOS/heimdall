@@ -39,6 +39,229 @@
       "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
       "expect": "violation",
       "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "rolling-quorum",
+      "spec": "rolling-quorum/RollingQuorum.tla",
+      "config": "rolling-quorum/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "rolling-quorum",
+      "spec": "rolling-quorum/RollingQuorum.tla",
+      "config": "rolling-quorum/MC_hunt_stale.cfg",
+      "expect": "violation",
+      "invariant": "Quorum"
+    },
+    {
+      "target": "rolling-quorum",
+      "spec": "rolling-quorum/RollingQuorum.tla",
+      "config": "rolling-quorum/MC_hunt_ready.cfg",
+      "expect": "violation",
+      "invariant": "Quorum"
+    },
+    {
+      "target": "rolling-quorum",
+      "spec": "rolling-quorum/RollingQuorum.tla",
+      "config": "rolling-quorum/MC_hunt_restart.cfg",
+      "expect": "violation",
+      "invariant": "Quorum"
+    },
+    {
+      "target": "boot-fallback",
+      "spec": "boot-fallback/BootFallback.tla",
+      "config": "boot-fallback/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "boot-fallback",
+      "spec": "boot-fallback/BootFallback.tla",
+      "config": "boot-fallback/MC_hunt_late.cfg",
+      "expect": "violation",
+      "invariant": "SafeBoot"
+    },
+    {
+      "target": "boot-fallback",
+      "spec": "boot-fallback/BootFallback.tla",
+      "config": "boot-fallback/MC_hunt_volatile.cfg",
+      "expect": "violation",
+      "invariant": "SafeBoot"
+    },
+    {
+      "target": "boot-fallback",
+      "spec": "boot-fallback/BootFallback.tla",
+      "config": "boot-fallback/MC_hunt_partial.cfg",
+      "expect": "violation",
+      "invariant": "SafeBoot"
+    },
+    {
+      "target": "snapshot-recovery",
+      "spec": "snapshot-recovery/SnapshotRecovery.tla",
+      "config": "snapshot-recovery/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "snapshot-recovery",
+      "spec": "snapshot-recovery/SnapshotRecovery.tla",
+      "config": "snapshot-recovery/MC_hunt_concurrent.cfg",
+      "expect": "violation",
+      "invariant": "SafeRecovery"
+    },
+    {
+      "target": "snapshot-recovery",
+      "spec": "snapshot-recovery/SnapshotRecovery.tla",
+      "config": "snapshot-recovery/MC_hunt_restart.cfg",
+      "expect": "violation",
+      "invariant": "SafeRecovery"
+    },
+    {
+      "target": "snapshot-recovery",
+      "spec": "snapshot-recovery/SnapshotRecovery.tla",
+      "config": "snapshot-recovery/MC_hunt_stale.cfg",
+      "expect": "violation",
+      "invariant": "SafeRecovery"
+    },
+    {
+      "target": "snapshot-recovery",
+      "spec": "snapshot-recovery/SnapshotRecovery.tla",
+      "config": "snapshot-recovery/MC_hunt_partial.cfg",
+      "expect": "violation",
+      "invariant": "SafeRecovery"
+    },
+    {
+      "target": "discovery-partition",
+      "spec": "discovery-partition/DiscoveryPartition.tla",
+      "config": "discovery-partition/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "discovery-partition",
+      "spec": "discovery-partition/DiscoveryPartition.tla",
+      "config": "discovery-partition/MC_hunt_arrival.cfg",
+      "expect": "violation",
+      "invariant": "NoRegression"
+    },
+    {
+      "target": "discovery-partition",
+      "spec": "discovery-partition/DiscoveryPartition.tla",
+      "config": "discovery-partition/MC_hunt_forget.cfg",
+      "expect": "violation",
+      "invariant": "NoRegression"
+    },
+    {
+      "target": "discovery-partition",
+      "spec": "discovery-partition/DiscoveryPartition.tla",
+      "config": "discovery-partition/MC_hunt_expire.cfg",
+      "expect": "violation",
+      "invariant": "NoRegression"
+    },
+    {
+      "target": "rotation-rollback",
+      "spec": "rotation-rollback/RotationRollback.tla",
+      "config": "rotation-rollback/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "rotation-rollback",
+      "spec": "rotation-rollback/RotationRollback.tla",
+      "config": "rotation-rollback/MC_hunt_lag.cfg",
+      "expect": "violation",
+      "invariant": "MutualTrust"
+    },
+    {
+      "target": "rotation-rollback",
+      "spec": "rotation-rollback/RotationRollback.tla",
+      "config": "rotation-rollback/MC_hunt_restore.cfg",
+      "expect": "violation",
+      "invariant": "MutualTrust"
+    },
+    {
+      "target": "rotation-rollback",
+      "spec": "rotation-rollback/RotationRollback.tla",
+      "config": "rotation-rollback/MC_hunt_early.cfg",
+      "expect": "violation",
+      "invariant": "MutualTrust"
+    },
+    {
+      "target": "clock-skew-cluster",
+      "spec": "clock-skew-cluster/ClockSkewCluster.tla",
+      "config": "clock-skew-cluster/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "clock-skew-cluster",
+      "spec": "clock-skew-cluster/ClockSkewCluster.tla",
+      "config": "clock-skew-cluster/MC_hunt_minutes.cfg",
+      "expect": "violation",
+      "invariant": "MutualValidity"
+    },
+    {
+      "target": "clock-skew-cluster",
+      "spec": "clock-skew-cluster/ClockSkewCluster.tla",
+      "config": "clock-skew-cluster/MC_hunt_hour.cfg",
+      "expect": "violation",
+      "invariant": "MutualValidity"
+    },
+    {
+      "target": "clock-skew-cluster",
+      "spec": "clock-skew-cluster/ClockSkewCluster.tla",
+      "config": "clock-skew-cluster/MC_hunt_day.cfg",
+      "expect": "violation",
+      "invariant": "MutualValidity"
+    },
+    {
+      "target": "upgrade-during-rotation",
+      "spec": "upgrade-during-rotation/UpgradeDuringRotation.tla",
+      "config": "upgrade-during-rotation/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "upgrade-during-rotation",
+      "spec": "upgrade-during-rotation/UpgradeDuringRotation.tla",
+      "config": "upgrade-during-rotation/MC_hunt_separate.cfg",
+      "expect": "violation",
+      "invariant": "SafeAvailability"
+    },
+    {
+      "target": "upgrade-during-rotation",
+      "spec": "upgrade-during-rotation/UpgradeDuringRotation.tla",
+      "config": "upgrade-during-rotation/MC_hunt_early.cfg",
+      "expect": "violation",
+      "invariant": "SafeAvailability"
+    },
+    {
+      "target": "upgrade-during-rotation",
+      "spec": "upgrade-during-rotation/UpgradeDuringRotation.tla",
+      "config": "upgrade-during-rotation/MC_hunt_staged.cfg",
+      "expect": "violation",
+      "invariant": "SafeAvailability"
+    },
+    {
+      "target": "expired-snapshot-pki",
+      "spec": "expired-snapshot-pki/ExpiredSnapshotPKI.tla",
+      "config": "expired-snapshot-pki/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "expired-snapshot-pki",
+      "spec": "expired-snapshot-pki/ExpiredSnapshotPKI.tla",
+      "config": "expired-snapshot-pki/MC_hunt_expired.cfg",
+      "expect": "violation",
+      "invariant": "RestoredServiceValid"
+    },
+    {
+      "target": "expired-snapshot-pki",
+      "spec": "expired-snapshot-pki/ExpiredSnapshotPKI.tla",
+      "config": "expired-snapshot-pki/MC_hunt_rotated.cfg",
+      "expect": "violation",
+      "invariant": "RestoredServiceValid"
+    },
+    {
+      "target": "expired-snapshot-pki",
+      "spec": "expired-snapshot-pki/ExpiredSnapshotPKI.tla",
+      "config": "expired-snapshot-pki/MC_hunt_slow.cfg",
+      "expect": "violation",
+      "invariant": "RestoredServiceValid"
     }
   ]
 }
