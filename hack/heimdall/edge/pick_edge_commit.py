@@ -7,7 +7,8 @@ A commit qualifies when two things hold for the commit itself or for the
 head commit of the pull request that brought it to main:
 
   * every check has finished and none of them failed, informational checks
-    aside (the pull request title and the QA verdicts);
+    aside (the pull request title, the QA verdicts and the weekly full
+    run of the integration tests);
   * the e2e-qemu job, which boots a QEMU cluster and runs the integration
     tests, succeeded.
 
@@ -25,7 +26,7 @@ import sys
 
 E2E_CHECK = "e2e-qemu"
 # Checks that never decide whether a commit is releasable.
-INFORMATIONAL = {"conventional-commit", "QA verdicts", "collect", "edge-release", "triage"}
+INFORMATIONAL = {"conventional-commit", "QA verdicts", "collect", "edge-release", "triage", "e2e-full / e2e-qemu"}
 BAD = {"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"}
 
 

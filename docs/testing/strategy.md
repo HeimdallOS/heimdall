@@ -125,8 +125,32 @@ Release verdicts are published on the release page.
 |---|---|
 | Every pull request | L0, and the short L1 scenarios for the areas that the changed paths touch |
 | Every night | The full L1 and L2 set, with a sample of faults |
+| Every Saturday | The integration tests that a pull request skips, on three control plane nodes |
 | Every week, for the edge build | Everything from the nightly run, plus L3, migration from Talos, and a short pass of the agent roles |
 | Every release candidate | Everything, plus the seven-day run, L4, the security checks and a full pass of the agent roles; a release ships only without a `FAIL` |
+
+### What the integration tests do not cover
+
+The integration tests inherited from Talos skip themselves when the cluster lacks what they need, and a skipped test does not make a run red.
+The `e2e-qemu` workflow runs them in short mode on one control plane node and one worker.
+The `e2e-full` workflow runs all of them every Saturday, on three control plane nodes and a worker with spare disks.
+It does not block a pull request or the edge release, so a maintainer has to look at the result.
+
+Neither run covers the following:
+
+| Not tested | What is missing |
+|---|---|
+| SELinux in enforcing mode | A cluster in enforcing mode and the flag `-talos.enforcing` |
+| Pods with SELinux categories or user namespaces | A machine configuration that switches them on |
+| System extensions, among them btrfs and the NVIDIA drivers | Images with extensions; we do not build any ([#34](https://github.com/HeimdallOS/heimdall/issues/34)) |
+| BGP, LLDP and KubeSpan | The options of `talosctl cluster create` that switch them on |
+| Rotation of the etcd and Kubernetes CA | The flag `-talos.rotate-ca` |
+| Secure Boot, TPM and booting from a UKI | UEFI, which does not start reliably on our runners |
+| The image cache | An ISO or a disk image with a cache |
+| Storage drivers: Longhorn, OpenEBS, Rook and NetApp | A cluster for each of them |
+| AppArmor, IOMMU, IPMI and SideroLink | A cluster for each of them |
+| Installation and upgrade from older versions (`provision` tests) | A job that runs them |
+| Unit tests of the kernel (`make kernel-unit-tests`) and unit tests in FIPS mode | A job that runs them |
 
 ## Order of work
 

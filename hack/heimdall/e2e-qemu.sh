@@ -13,21 +13,33 @@
 # Usage: hack/heimdall/e2e-qemu.sh [suite], from the repository root, after the build.
 # The suite names the script under hack/test: qemu (the default) runs e2e-qemu.sh, which
 # boots a cluster and runs the integration tests; discovery runs e2e-discovery.sh, the
-# end-to-end test of the in-cluster discovery service.
+# end-to-end test of the in-cluster discovery service. full is qemu with three control plane
+# nodes and with the tests that reboot, reset and reconfigure nodes.
 
 set -euo pipefail
 
 SUITE="${1:-qemu}"
 
+# The cluster has the name of the make target that boots it.
 case "${SUITE}" in
   qemu)
     CLUSTER_NAME=e2e-qemu
+    ;;
+  full)
+    CLUSTER_NAME=e2e-qemu
+    # Four nodes have to fit into the memory of the runner. The storage tests need up to four
+    # disks and skip themselves when a node has fewer.
+    export SHORT_INTEGRATION_TEST=no
+    export QEMU_CONTROLPLANES=3 QEMU_CPUS=2 QEMU_MEMORY_CONTROLPLANES=4096
+    export QEMU_EXTRA_DISKS=4 QEMU_EXTRA_DISKS_DRIVERS=ide,nvme QEMU_EXTRA_DISKS_SIZE=10240
+    # These tests need the images and the small cluster of the qemu suite, which runs them.
+    unset WITH_TEST
     ;;
   discovery)
     CLUSTER_NAME=e2e-discovery
     ;;
   *)
-    echo "e2e-qemu: unknown suite ${SUITE}; use qemu or discovery" >&2
+    echo "e2e-qemu: unknown suite ${SUITE}; use qemu, full or discovery" >&2
     exit 1
     ;;
 esac
@@ -61,4 +73,4 @@ if [[ "${CI:-false}" == "true" ]]; then
   sudo rm -f /root/.talos/config /root/.kube/config
 fi
 
-exec sudo env "${settings[@]}" make "e2e-${SUITE}"
+exec sudo env "${settings[@]}" make "${CLUSTER_NAME}"
