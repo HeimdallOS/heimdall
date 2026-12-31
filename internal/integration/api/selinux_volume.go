@@ -8,15 +8,19 @@ package api
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/siderolabs/go-retry/retry"
 	corev1 "k8s.io/api/core/v1"
 	apiresource "k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/siderolabs/talos/internal/integration/base"
 	"github.com/siderolabs/talos/pkg/machinery/api/common"
+	"github.com/siderolabs/talos/pkg/machinery/api/storage"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
@@ -24,13 +28,17 @@ import (
 
 const volumeTestNamespace = "kube-system"
 
-// TestSharedVolume checks that two pods on one node can both write to one ReadWriteOnce volume, which the
-// kubelet has just formatted and which has no SELinux labels.
+// TestSharedVolume checks that two pods on one node can both write to one ReadWriteOnce volume, which has
+// just been formatted and has no SELinux labels.
 func (suite *SELinuxSuite) TestSharedVolume() {
 	nodeIP := suite.RandomDiscoveredNodeInternalIP(machine.TypeWorker)
 
 	node, err := suite.GetK8sNodeByInternalIP(suite.ctx, nodeIP)
 	suite.Require().NoError(err)
+
+	if suite.Cluster == nil || suite.Cluster.Provisioner() != base.ProvisionerQEMU {
+		suite.T().Skip("skipping, the test formats a disk")
+	}
 
 	disks := suite.UserDisks(suite.ctx, nodeIP)
 
@@ -47,6 +55,8 @@ func (suite *SELinuxSuite) TestSharedVolume() {
 			}
 
 			defer suite.logDenials(nodeIP)
+
+			suite.formatDisk(nodeIP, disks[i])
 
 			claim := suite.claimDisk("selinux-shared-"+test.name, node.Name, disks[i])
 
@@ -65,8 +75,9 @@ func (suite *SELinuxSuite) TestSharedVolume() {
 			}
 
 			write := func(pod podRunner, who string) {
-				_, stderr, err := pod.Exec(suite.ctx, "ls -laZ /data; echo ok >> /data/log")
+				stdout, stderr, err := pod.Exec(suite.ctx, "tr -d '\\0' < /proc/self/attr/current; echo; ls -la /data; echo ok >> /data/log")
 				suite.Assert().NoError(err, "%s cannot write: %s", who, stderr)
+				suite.T().Logf("%s:\n%s%s", who, stdout, stderr)
 			}
 
 			first := newPod("selinux-first")
@@ -83,7 +94,27 @@ func (suite *SELinuxSuite) TestSharedVolume() {
 	}
 }
 
-// claimDisk returns a bound claim for a whole disk, which the kubelet formats on the first use.
+// formatDisk creates a filesystem on a disk, as a CSI driver does, and wipes the disk after the test. The
+// kubelet cannot do it, because its image has no mkfs.
+func (suite *SELinuxSuite) formatDisk(nodeIP, disk string) {
+	suite.T().Cleanup(func() {
+		// the context of the test may have expired
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+
+		// the disk is busy until the kubelet has unmounted it
+		suite.Assert().NoError(retry.Constant(2*time.Minute, retry.WithUnits(time.Second)).RetryWithContext(ctx, func(ctx context.Context) error {
+			return retry.ExpectedError(suite.Client.BlockDeviceWipe(client.WithNode(ctx, nodeIP), &storage.BlockDeviceWipeRequest{
+				Devices: []*storage.BlockDeviceWipeDescriptor{{Device: filepath.Base(disk)}},
+			}))
+		}), "wiping %s", disk)
+	})
+
+	stdout, exitCode := suite.RunDebugContainer(suite.ctx, nodeIP, "mkfs.xfs", disk)
+	suite.Require().Zero(exitCode, "mkfs.xfs %s: %s", disk, stdout)
+}
+
+// claimDisk returns a bound claim for the filesystem on a whole disk.
 func (suite *SELinuxSuite) claimDisk(prefix, nodeName, disk string) string {
 	name := fmt.Sprintf("%s-%d", prefix, time.Now().Unix())
 	size := corev1.ResourceList{corev1.ResourceStorage: apiresource.MustParse("1Gi")}
@@ -96,7 +127,7 @@ func (suite *SELinuxSuite) claimDisk(prefix, nodeName, disk string) string {
 			AccessModes:                   modes,
 			StorageClassName:              name,
 			PersistentVolumeReclaimPolicy: corev1.PersistentVolumeReclaimRetain,
-			PersistentVolumeSource:        corev1.PersistentVolumeSource{Local: &corev1.LocalVolumeSource{Path: disk, FSType: new("ext4")}},
+			PersistentVolumeSource:        corev1.PersistentVolumeSource{Local: &corev1.LocalVolumeSource{Path: disk, FSType: new("xfs")}},
 			NodeAffinity: &corev1.VolumeNodeAffinity{Required: &corev1.NodeSelector{NodeSelectorTerms: []corev1.NodeSelectorTerm{{
 				MatchExpressions: []corev1.NodeSelectorRequirement{
 					{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpIn, Values: []string{nodeName}},
