@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/pem"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -582,5 +583,9 @@ func TestKubernetesClientTimeout(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, closeClient()) })
 
 	_, err = client.CoreV1().ConfigMaps("monitoring").Get(t.Context(), "test", metav1.GetOptions{})
-	require.ErrorContains(t, err, "Client.Timeout exceeded")
+
+	var timeout net.Error
+
+	require.ErrorAs(t, err, &timeout)
+	assert.True(t, timeout.Timeout(), "%v", err)
 }
