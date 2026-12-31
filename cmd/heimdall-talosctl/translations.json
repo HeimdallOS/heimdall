@@ -2207,7 +2207,7 @@
       "--context": "",
       "--controller-manager-image": "",
       "--dry-run": "",
-      "--endpoint": "The node API runs the upgrade on a control plane node, which reaches the cluster through the endpoint in its machine configuration; use the full talosctl to choose another endpoint.",
+      "--endpoint": "",
       "--endpoints": "Use KUBECONFIG and --context with credentials for the node API instead.",
       "--from": "",
       "--kubelet-image": "",

@@ -28,6 +28,8 @@ type invocation struct {
 	InputCommand string
 	// Note is printed after the kubectl command, when an old flag has no effect on it.
 	Note string
+	// Wait follows a KubernetesUpgrade after the command created it, for upgrade-k8s.
+	Wait *kubernetesUpgradeWait
 }
 
 type options struct {
@@ -52,13 +54,21 @@ type options struct {
 	changed map[string]bool
 }
 
+// kubectlFunc runs kubectl with args, reading stdin and writing stdout and stderr; tests
+// replace it with a fake kubectl.
+type kubectlFunc func(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error
+
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	return runWith(ctx, args, stdin, stdout, stderr, runKubectl)
+}
+
+func runWith(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, kubectl kubectlFunc) error {
 	root, err := commandTree(func(cmd *cobra.Command, path string, opts *options, operands []string) error {
 		call, err := translate(path, opts, operands)
 		if err != nil {
 			return err
 		}
-		return printAndExecute(cmd.Context(), call, stdin, stdout, stderr)
+		return perform(cmd.Context(), call, kubectl, stdin, stdout, stderr)
 	})
 	if err != nil {
 		return err
@@ -72,11 +82,16 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	return nil
 }
 
-func printAndExecute(ctx context.Context, call invocation, stdin io.Reader, stdout, stderr io.Writer) error {
+// perform prints the kubectl command and runs it, and then follows what it started when the old
+// command waited for the result.
+func perform(ctx context.Context, call invocation, kubectl kubectlFunc, stdin io.Reader, stdout, stderr io.Writer) error {
 	if err := announce(stderr, call); err != nil {
 		return err
 	}
-	return execute(ctx, call, stdin, stdout, stderr)
+	if call.Wait != nil {
+		return call.Wait.run(ctx, call, kubectl, stdout, stderr)
+	}
+	return execute(ctx, call, kubectl, stdin, stdout, stderr)
 }
 
 // announce prints the kubectl command first, then the note about it, if there is one.
@@ -96,18 +111,22 @@ func program(invocation) string {
 	return "kubectl"
 }
 
-func execute(ctx context.Context, call invocation, stdin io.Reader, stdout, stderr io.Writer) error {
+func execute(ctx context.Context, call invocation, kubectl kubectlFunc, stdin io.Reader, stdout, stderr io.Writer) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, program(call), call.Args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	if call.Body != "" {
-		cmd.Stdin = strings.NewReader(call.Body)
+		stdin = strings.NewReader(call.Body)
 	}
-	if err := cmd.Run(); err != nil {
+	if err := kubectl(ctx, call.Args, stdin, stdout, stderr); err != nil {
 		return fmt.Errorf("running %s: %w", program(call), err)
 	}
 	return nil
+}
+
+func runKubectl(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	cmd := exec.CommandContext(ctx, "kubectl", args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
+	return cmd.Run()
 }
 
 func display(call invocation) string {

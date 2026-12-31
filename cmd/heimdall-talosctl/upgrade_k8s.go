@@ -13,6 +13,7 @@ import (
 
 // kubernetesUpgradeOptions are the flags of talosctl upgrade-k8s.
 type kubernetesUpgradeOptions struct {
+	endpoint         string
 	from, to         string
 	prePullImages    bool
 	upgradeKubelet   bool
@@ -30,6 +31,8 @@ type kubernetesUpgradeOptions struct {
 func bindKubernetesUpgradeFlag(flags *pflag.FlagSet, name string, opts *options) error {
 	k := &opts.k8s
 	switch name {
+	case "endpoint":
+		flags.StringVar(&k.endpoint, name, "", "Kubernetes API endpoint the upgrade reaches the cluster through; the cluster endpoint when not set")
 	case "from":
 		flags.StringVar(&k.from, name, "", "Kubernetes version to upgrade from; detected when not set")
 	case "to":
@@ -81,6 +84,7 @@ func kubernetesUpgradeRequest(opts *options, operands []string) (invocation, err
 			spec[field] = value
 		}
 	}
+	set("endpoint", "endpoint", k.endpoint)
 	set("from", "fromVersion", k.from)
 	set("pre-pull-images", "prePullImages", k.prePullImages)
 	set("upgrade-kubelet", "upgradeKubelet", k.upgradeKubelet)
@@ -118,7 +122,11 @@ func kubernetesUpgradeRequest(opts *options, operands []string) (invocation, err
 	if opts.dryRun {
 		endpoint += "?dryRun=All"
 	}
-	call := invocation{Args: []string{"create", "--raw", endpoint, "-f", "-"}, Body: string(body)}
+	call := invocation{
+		Args: []string{"create", "--raw", endpoint, "-f", "-"},
+		Body: string(body),
+		Wait: &kubernetesUpgradeWait{dryRun: opts.dryRun},
+	}
 	if len(opts.nodes) == 1 {
 		call.Note = "--nodes is not needed: the control plane node whose kube-apiserver receives the request runs the upgrade"
 	}

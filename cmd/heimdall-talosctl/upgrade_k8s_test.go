@@ -50,7 +50,7 @@ func TestKubernetesUpgradeTranslation(t *testing.T) {
 
 func TestKubernetesUpgradeTranslatesEveryOption(t *testing.T) {
 	call, err := parse(t, []string{
-		"upgrade-k8s", "--context", "lab", "--from", "1.37.4", "--to", "1.38.1", "--dry-run",
+		"upgrade-k8s", "--context", "lab", "--endpoint", "https://10.5.0.2:6443", "--from", "1.37.4", "--to", "1.38.1", "--dry-run",
 		"--pre-pull-images=false", "--upgrade-kubelet=false",
 		"--kubelet-image", "mirror.example.com/kubelet",
 		"--apiserver-image", "mirror.example.com/kube-apiserver",
@@ -68,6 +68,7 @@ func TestKubernetesUpgradeTranslatesEveryOption(t *testing.T) {
 		t.Fatalf("got %q, want %q", call.Args, want)
 	}
 	want := map[string]any{
+		"endpoint":               "https://10.5.0.2:6443",
 		"fromVersion":            "1.37.4",
 		"toVersion":              "1.38.1",
 		"prePullImages":          false,
@@ -122,7 +123,6 @@ func TestKubernetesUpgradeRejections(t *testing.T) {
 		{"no target version", []string{"upgrade-k8s"}, "needs --to"},
 		{"several nodes", []string{"upgrade-k8s", "-n", "cp-1,cp-2", "--to", "1.38.1"}, "at most one --nodes"},
 		{"positional argument", []string{"upgrade-k8s", "--to", "1.38.1", "now"}, "no positional arguments"},
-		{"control plane endpoint", []string{"upgrade-k8s", "--to", "1.38.1", "--endpoint", "https://10.5.0.2:6443"}, "endpoint in its machine configuration"},
 		{"documentation comments", []string{"upgrade-k8s", "--to", "1.38.1", "--with-docs=false"}, "without adding documentation"},
 		{"example comments", []string{"upgrade-k8s", "--to", "1.38.1", "--with-examples"}, "without adding examples"},
 		{"legacy credentials", []string{"upgrade-k8s", "--to", "1.38.1", "--talosconfig", "secret"}, "KUBECONFIG"},
