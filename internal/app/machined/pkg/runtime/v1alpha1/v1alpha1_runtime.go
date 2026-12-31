@@ -89,17 +89,26 @@ func (r *Runtime) ConfigContainer() config.Container {
 	return cfg
 }
 
-// RollbackToConfigAfter implements the Runtime interface.
-func (r *Runtime) RollbackToConfigAfter(timeout time.Duration) error {
+// TryConfig starts the timeout only after the trial becomes active.
+func (r *Runtime) TryConfig(cfg config.Provider, timeout time.Duration) error {
 	r.rollbackTimerMu.Lock()
 	defer r.rollbackTimerMu.Unlock()
 
-	// a try applied while another one is pending rolls back to the config active before the first try
+	// Stacked trials share the configuration from before the first trial.
+	base := r.rollbackConfig
 	if r.rollbackTimer == nil {
-		r.rollbackConfig = r.configProvider()
-	} else {
+		base = r.configProvider()
+	}
+
+	if err := r.SetConfig(cfg); err != nil {
+		return err
+	}
+
+	if r.rollbackTimer != nil {
 		r.rollbackTimer.Stop()
 	}
+
+	r.rollbackConfig = base
 
 	var timer *time.Timer
 
@@ -129,16 +138,26 @@ func (r *Runtime) RollbackToConfigAfter(timeout time.Duration) error {
 	return nil
 }
 
-// CancelConfigRollbackTimeout implements the Runtime interface.
-func (r *Runtime) CancelConfigRollbackTimeout() {
+// CommitConfig cancels a trial only after both writes succeed.
+func (r *Runtime) CommitConfig(cfg config.Provider) error {
+	if err := r.SetPersistedConfig(cfg); err != nil {
+		return err
+	}
+
 	r.rollbackTimerMu.Lock()
 	defer r.rollbackTimerMu.Unlock()
+
+	if err := r.SetConfig(cfg); err != nil {
+		return err
+	}
 
 	if r.rollbackTimer != nil {
 		r.rollbackTimer.Stop()
 		r.rollbackTimer = nil
 		r.rollbackConfig = nil
 	}
+
+	return nil
 }
 
 // SetConfig implements the Runtime interface.

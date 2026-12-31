@@ -54,8 +54,8 @@ type Runtime interface { //nolint:interfacebloat
 	Config() config.Config
 	ConfigContainer() config.Container
 	ConfigCompleteForBoot() bool
-	RollbackToConfigAfter(time.Duration) error
-	CancelConfigRollbackTimeout()
+	TryConfig(config.Provider, time.Duration) error
+	CommitConfig(config.Provider) error
 	SetConfig(config.Provider) error
 	SetPersistedConfig(config.Provider) error
 	State() State
