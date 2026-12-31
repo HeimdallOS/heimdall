@@ -44,7 +44,7 @@ The hunting configurations describe the code before a fix or a known limit, and 
 ## What the model found
 
 - The check counted every registered member as working. After a reset without `--graceful` the member of the wiped node stays registered, so a second such reset of another control plane node of three was allowed and left etcd with one working member of three (HeimdallOS/heimdall#76, fixed: the check now asks every other member's node for its etcd status and counts members whose node does not answer as lost).
-- A check in the client cannot see a second `talosctl reset` running at the same time or a node failing between the check and the wipe. With `--graceful` etcd refuses the unsafe member removal, so quorum survives (`MC_concurrent_graceful.cfg`); without `--graceful` it does not (HeimdallOS/heimdall#77, open: it needs a check on the node under an etcd lock).
+- A check in the client cannot see a second `talosctl reset` running at the same time or a node failing between the check and the wipe. With `--graceful` etcd refuses the unsafe member removal, so quorum survives (`MC_concurrent_graceful.cfg`); without `--graceful` it does not (HeimdallOS/heimdall#77, fixed on the node and not in the client: `internal/app/machined/pkg/quorum` counts the members again, and a node which is about to stop says so in etcd).
 
 ## What the model leaves out
 

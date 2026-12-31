@@ -372,7 +372,8 @@ func (suite *RebootSuite) TestRebootAllNodes() {
 		suite.Require().NoError(<-errCh)
 	}
 
-	respCh := multiplex.Unary(suite.ctx, nodes, func(ctx context.Context) (struct{}, error) {
+	// a control plane node refuses to reboot together with the others, unless it is told not to care about etcd
+	respCh := multiplex.Unary(client.WithQuorumLossAllowed(suite.ctx), nodes, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, base.IgnoreGRPCUnavailable(suite.Client.Reboot(ctx))
 	})
 

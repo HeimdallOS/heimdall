@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	"github.com/siderolabs/talos/pkg/grpc/middleware/authz"
+	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/redactable"
 )
 
@@ -33,6 +34,10 @@ var forwardedMetadataKeys = xslices.ToSet([]string{
 	// handing the caller control over it grants no access it doesn't already have -- what the caller
 	// is allowed to read is still decided by the roles this proxy resolves below.
 	redactable.Header,
+
+	// set by a client which stops a node although etcd loses its quorum; the check behind it protects
+	// from a mistake and not from the caller, who can stop the node with the same role anyway
+	client.QuorumLossHeader,
 })
 
 // OutgoingMetadata builds the metadata for a request proxied to a backend.
