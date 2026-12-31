@@ -139,7 +139,7 @@ func isReplaceMarker(item *yaml.Node) bool {
 func (s *selector) clearNestedList(base reflect.Value, remaining []string) error {
 	item := s.parents[len(s.parents)-len(remaining)-1]
 
-	// Only keyed lists merge an item into the existing one.
+	// These lists merge an item into the existing one with the same key, and their items have lists of their own.
 	switch list := base.Interface().(type) {
 	case v1alpha1.AdmissionPluginConfigList:
 		name := findValue(item, "name", false)
@@ -164,7 +164,7 @@ func (s *selector) clearNestedList(base reflect.Value, remaining []string) error
 	default:
 		outer := strings.Join(s.path[:len(s.path)-len(remaining)-1], ".")
 
-		return fmt.Errorf("the items of %q are added to the list and never merged, so a list inside of an item cannot be replaced: put {$patch: replace} at the start of %q", outer, outer)
+		return fmt.Errorf("a list inside an item of %q cannot be replaced: put {$patch: replace} at the start of %q", outer, outer)
 	}
 
 	return nil
@@ -199,5 +199,5 @@ func matchesDevice(current, patch *v1alpha1.Device) bool {
 		return current.DeviceInterface == patch.DeviceInterface
 	}
 
-	return patch.DeviceSelector != nil && current.DeviceSelector != nil && *patch.DeviceSelector == *current.DeviceSelector
+	return patch.DeviceSelector != nil && current.DeviceSelector != nil && patch.DeviceSelector.Equal(current.DeviceSelector)
 }

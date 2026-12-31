@@ -43,7 +43,7 @@ func (selector IfaceSelector) matches(dev *Device) bool {
 		return true
 	}
 
-	if selector.Selector != nil && dev.DeviceSelector != nil && *selector.Selector == *dev.DeviceSelector {
+	if selector.Selector != nil && dev.DeviceSelector != nil && selector.Selector.Equal(dev.DeviceSelector) {
 		return true
 	}
 

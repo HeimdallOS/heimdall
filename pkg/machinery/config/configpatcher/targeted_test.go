@@ -5,6 +5,7 @@ package configpatcher_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,6 +77,7 @@ apiVersion: v1alpha1
 kind: ExtensionServiceConfig
 name: bar
 `
+
 	for _, tc := range []struct{ name, target, reason string }{
 		{"rejects ambiguous kinds", "kind: ExtensionServiceConfig", "multiple documents"},
 		{"rejects missing names", "kind: ExtensionServiceConfig, name: missing", "no document"},
@@ -146,10 +148,10 @@ func listConfig(path, item string, replace bool) string {
 	body := "[" + marker + item + "]"
 	keys := strings.Split(path, "/")
 
-	for i := len(keys) - 1; i >= 0; i-- {
+	for i, key := range slices.Backward(keys) {
 		switch {
-		case keys[i] != "0":
-			body = "{" + keys[i] + ": " + body + "}"
+		case key != "0":
+			body = "{" + key + ": " + body + "}"
 		case keys[i-1] == "interfaces":
 			body = "[{interface: eth0, " + body[1:] + "]"
 		default:
@@ -205,6 +207,18 @@ func TestStrategicLists(t *testing.T) {
 			"machine: {network: {interfaces: [{deviceSelector: {driver: a}, addresses: [a]}, {deviceSelector: {driver: b}, addresses: [b]}]}}",
 			"machine: {network: {interfaces: [{deviceSelector: {driver: b}, addresses: [{$patch: replace}, new]}]}}",
 			"machine: {network: {interfaces: [{deviceSelector: {driver: a}, addresses: [a]}, {deviceSelector: {driver: b}, addresses: [new]}]}}",
+		},
+		{
+			"replaces nested addresses by a selector for physical devices",
+			"machine: {network: {interfaces: [{deviceSelector: {physical: true}, addresses: [a]}, {deviceSelector: {physical: false}, addresses: [b]}]}}",
+			"machine: {network: {interfaces: [{deviceSelector: {physical: true}, addresses: [{$patch: replace}, new]}]}}",
+			"machine: {network: {interfaces: [{deviceSelector: {physical: true}, addresses: [new]}, {deviceSelector: {physical: false}, addresses: [b]}]}}",
+		},
+		{
+			"adds to the device with the same selector without a marker",
+			"machine: {network: {interfaces: [{deviceSelector: {physical: true, driver: a}, addresses: [a]}, {deviceSelector: {physical: true}, addresses: [b]}]}}",
+			"machine: {network: {interfaces: [{deviceSelector: {physical: true}, addresses: [new]}]}}",
+			"machine: {network: {interfaces: [{deviceSelector: {physical: true, driver: a}, addresses: [a]}, {deviceSelector: {physical: true}, addresses: [b, new]}]}}",
 		},
 		{
 			"ignores a second marker in a replaced list",
@@ -293,7 +307,7 @@ peers: [{publicKey: X, allowedIPs: [{$patch: replace}, 10.2.0.0/16]}]
 	require.NoError(t, err)
 
 	_, err = configpatcher.Apply(configpatcher.WithBytes(base), patches)
-	require.ErrorContains(t, err, `patch replace: document v1alpha1/WireguardConfig: the items of "peers" are added to the list`)
+	require.ErrorContains(t, err, `patch replace: document v1alpha1/WireguardConfig: a list inside an item of "peers" cannot be replaced: put {$patch: replace} at the start of "peers"`)
 }
 
 func TestTargetedPatchKeepsPlainValues(t *testing.T) {
