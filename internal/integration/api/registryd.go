@@ -53,7 +53,7 @@ func (suite *RegistrydSuite) SetupTest() {
 	suite.Require().NoError(err)
 
 	if cache.TypedSpec().Status != cri.ImageCacheStatusReady {
-		suite.T().Skipf("the node has no image cache, its status is %s", cache.TypedSpec().Status)
+		suite.T().Fatalf("the node has no image cache, its status is %s", cache.TypedSpec().Status)
 	}
 }
 
