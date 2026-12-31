@@ -39,6 +39,26 @@
       "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
       "expect": "violation",
       "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "certificate-clock",
+      "spec": "certificate-clock/CertificateClock.tla",
+      "config": "certificate-clock/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "certificate-clock",
+      "spec": "certificate-clock/CertificateClock.tla",
+      "config": "certificate-clock/MC_hunt_expiry.cfg",
+      "expect": "violation",
+      "invariant": "Usable"
+    },
+    {
+      "target": "certificate-clock",
+      "spec": "certificate-clock/CertificateClock.tla",
+      "config": "certificate-clock/MC_hunt_issuer.cfg",
+      "expect": "violation",
+      "invariant": "Usable"
     }
   ]
 }
