@@ -442,23 +442,43 @@ func (suite *ImageCacheConfigSuite) TestReconcileWithEncryptionConfig() {
 }
 
 func TestImageCacheConfigSuite(t *testing.T) {
-	s := &ImageCacheConfigSuite{
-		Timeout: 5 * time.Second,
-	}
-
-	s.AfterSetup = func(suite *ctest.DefaultSuite) {
-		s.serviceRunner = &mockServiceRunner{}
-
-		suite.Require().NoError(suite.Runtime().RegisterController(&crictrl.ImageCacheConfigController{
-			V1Alpha1ServiceManager: s.serviceRunner,
-			DisableCacheCopy:       true,
-		}))
-	}
+	s := &ImageCacheConfigSuite{}
+	s.setup(time.Hour)
 
 	suite.Run(t, s)
 }
 
+func TestImpatientImageCacheConfigSuite(t *testing.T) {
+	s := &ImpatientImageCacheConfigSuite{}
+	s.setup(time.Millisecond)
+
+	suite.Run(t, s)
+}
+
+// setup makes the controller give up on a closed disk cache after the timeout.
+func (suite *imageCacheFixture) setup(diskCacheTimeout time.Duration) {
+	suite.Timeout = 5 * time.Second
+	suite.AfterSetup = func(s *ctest.DefaultSuite) {
+		suite.serviceRunner = &mockServiceRunner{}
+
+		s.Require().NoError(s.Runtime().RegisterController(&crictrl.ImageCacheConfigController{
+			V1Alpha1ServiceManager: suite.serviceRunner,
+			DisableCacheCopy:       true,
+			DiskCacheTimeout:       diskCacheTimeout,
+		}))
+	}
+}
+
 type ImageCacheConfigSuite struct {
+	imageCacheFixture
+}
+
+// ImpatientImageCacheConfigSuite does not wait for a closed disk cache.
+type ImpatientImageCacheConfigSuite struct {
+	imageCacheFixture
+}
+
+type imageCacheFixture struct {
 	ctest.DefaultSuite
 
 	serviceRunner *mockServiceRunner

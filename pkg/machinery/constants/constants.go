@@ -925,6 +925,27 @@ const (
 	// CgroupMetricsdMillicores is the CPU weight for the metricsd process.
 	CgroupMetricsdMillicores = 100
 
+	// RegistrydServiceID is the ID of the registryd service and the name of its process.
+	RegistrydServiceID = "registryd"
+
+	// RegistrydUserID is the user ID and the group ID of the registryd process.
+	RegistrydUserID = 59
+
+	// RegistrydMaxProcs is the maximum number of GOMAXPROCS for registryd.
+	RegistrydMaxProcs = 2
+
+	// CgroupRegistryd is the cgroup name for the registryd process.
+	CgroupRegistryd = CgroupSystem + "/" + RegistrydServiceID
+
+	// CgroupRegistrydReservedMemory is the hard memory protection for the registryd process.
+	CgroupRegistrydReservedMemory = 16 * 1024 * 1024
+
+	// CgroupRegistrydMaxMemory is the hard memory limit for the registryd process.
+	CgroupRegistrydMaxMemory = 128 * 1024 * 1024
+
+	// CgroupRegistrydMillicores is the CPU weight for the registryd process.
+	CgroupRegistrydMillicores = 500
+
 	// CgroupSystemSandbox is the cgroup name for the sandbox processe for the CRI workloads.
 	CgroupSystemSandbox = CgroupSystem + "/sandbox"
 
@@ -1520,6 +1541,9 @@ const (
 
 	// ImageCacheISOMountPoint is the mount point for the image cache ISO.
 	ImageCacheISOMountPoint = "/system/imagecache/iso"
+
+	// ImageCacheISODirectory is the directory of the image cache in the image cache ISO.
+	ImageCacheISODirectory = "imagecache"
 
 	// ImageCacheDiskMountPoint is the mount point for the image cache partition.
 	ImageCacheDiskMountPoint = "/system/imagecache/disk"

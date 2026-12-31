@@ -11,6 +11,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"time"
 
 	"github.com/cosi-project/runtime/pkg/controller"
 	"github.com/cosi-project/runtime/pkg/resource"
@@ -47,7 +49,11 @@ type ImageCacheConfigController struct {
 
 	DisableCacheCopy bool // used for testing
 
+	// DiskCacheTimeout is how long to wait for a disk cache which registryd cannot read.
+	DiskCacheTimeout time.Duration
+
 	cacheCopyDone bool
+	diskCacheWait diskCacheWait
 }
 
 // Name implements controller.StatsController interface.
@@ -114,7 +120,7 @@ const (
 	MinImageCacheSize = 500 * 1024 * 1024      // 500MB
 	MaxImageCacheSize = 1 * 1024 * 1024 * 1024 // 1GB
 
-	RegistrydServiceID = services.RegistryID
+	RegistrydServiceID = constants.RegistrydServiceID
 )
 
 // Run implements controller.StatsController interface.
@@ -126,6 +132,7 @@ func (ctrl *ImageCacheConfigController) Run(ctx context.Context, r controller.Ru
 		case <-ctx.Done():
 			return nil
 		case <-r.EventCh():
+		case <-ctrl.diskCacheWait.retry:
 		}
 
 		cfg, err := safe.ReaderGetByID[*config.MachineConfig](ctx, r, config.ActiveID)
@@ -302,9 +309,9 @@ func (ctrl *ImageCacheConfigController) createVolumeConfigDisk(ctx context.Conte
 
 		volumeCfg.TypedSpec().Mount = block.MountSpec{
 			TargetPath: constants.ImageCacheDiskMountPoint,
-			FileMode:   0o700,
+			FileMode:   imageCacheDiskMode,
 			UID:        0,
-			GID:        0,
+			GID:        constants.RegistrydUserID,
 		}
 
 		return nil
@@ -352,6 +359,11 @@ func (ctrl *ImageCacheConfigController) analyzeImageCacheVolumes(ctx context.Con
 	isoPresent := isoStatus == block.VolumePhaseReady
 	diskMissing := diskStatus == block.VolumePhaseMissing
 
+	diskOpen, err := ctrl.openDiskCache(ctx, r, logger)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, volumeStatus := range volumeStatuses {
 		volumeID := volumeStatus.Metadata().ID()
 
@@ -364,7 +376,7 @@ func (ctrl *ImageCacheConfigController) analyzeImageCacheVolumes(ctx context.Con
 			func(mountRequest *block.VolumeMountRequest) error {
 				mountRequest.TypedSpec().Requester = ctrl.Name()
 				mountRequest.TypedSpec().VolumeID = volumeID
-				mountRequest.TypedSpec().ReadOnly = !(volumeStatus.Metadata().ID() == VolumeImageCacheDISK && isoPresent)
+				mountRequest.TypedSpec().ReadOnly = !(volumeStatus.Metadata().ID() == VolumeImageCacheDISK && (isoPresent || !diskOpen))
 				// Image cache stores OCI image data only.
 				mountRequest.TypedSpec().Secure = true
 				mountRequest.TypedSpec().NoExec = true
@@ -374,6 +386,18 @@ func (ctrl *ImageCacheConfigController) analyzeImageCacheVolumes(ctx context.Con
 		); err != nil {
 			return nil, fmt.Errorf("error creating volume mount request: %w", err)
 		}
+	}
+
+	switch {
+	case diskOpen:
+		ctrl.diskCacheWait = diskCacheWait{}
+	case ctrl.waitForDiskCache(logger):
+		return &imageCacheVolumeStatus{copyStatus: cri.ImageCacheCopyStatusPending}, nil
+	default:
+		diskMissing = true
+		volumeStatuses = slices.DeleteFunc(volumeStatuses, func(volumeStatus *block.VolumeStatus) bool {
+			return volumeStatus.Metadata().ID() == VolumeImageCacheDISK
+		})
 	}
 
 	roots := make([]string, 0, len(volumeIDs))
@@ -493,7 +517,7 @@ func (ctrl *ImageCacheConfigController) getImageCacheRoot(
 
 	if volumeID == VolumeImageCacheISO {
 		// the ISO volume has a subdirectory with the actual image cache
-		targetPath = filepath.Join(targetPath, "imagecache")
+		targetPath = filepath.Join(targetPath, constants.ImageCacheISODirectory)
 	}
 
 	return optional.Some(targetPath), true, nil

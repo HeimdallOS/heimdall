@@ -44,6 +44,7 @@ import (
 	"github.com/siderolabs/talos/internal/app/modprobe"
 	"github.com/siderolabs/talos/internal/app/nodeapi"
 	"github.com/siderolabs/talos/internal/app/poweroff"
+	"github.com/siderolabs/talos/internal/app/registryd"
 	"github.com/siderolabs/talos/internal/app/trustd"
 	"github.com/siderolabs/talos/internal/pkg/containermode"
 	"github.com/siderolabs/talos/internal/pkg/ctrltrace"
@@ -468,6 +469,10 @@ func main() {
 		return
 	case constants.MetricsdServiceID:
 		metricsd.Main()
+
+		return
+	case constants.RegistrydServiceID:
+		registryd.Main()
 
 		return
 	case "modprobe":

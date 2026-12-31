@@ -31,6 +31,9 @@ func NodeAPI() string { return labels.NodeAPI.String() }
 // Metricsd returns the label of metricsd, the server of the operating system metrics.
 func Metricsd() string { return labels.Metricsd.String() }
 
+// Registryd returns the label of registryd, the server of the image cache.
+func Registryd() string { return labels.Registryd.String() }
+
 // SysContainerd returns the label of the system containerd.
 func SysContainerd() string { return labels.SysContainerd.String() }
 

@@ -61,6 +61,11 @@ func EnvMetricsdGomemlimit() string {
 	return "GOMEMLIMIT=" + strconv.Itoa(CgroupMetricsdMaxMemory/5*4)
 }
 
+// EnvRegistrydGomemlimit is the environment variable to set GOMEMLIMIT for registryd process.
+func EnvRegistrydGomemlimit() string {
+	return "GOMEMLIMIT=" + strconv.Itoa(CgroupRegistrydMaxMemory/5*4)
+}
+
 // EnvTrustdGomemlimit is the environment variable to set GOMEMLIMIT for trustd process.
 func EnvTrustdGomemlimit() string {
 	return "GOMEMLIMIT=" + strconv.Itoa(CgroupTrustdMaxMemory/5*4)

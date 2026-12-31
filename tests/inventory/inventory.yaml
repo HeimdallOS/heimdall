@@ -8928,7 +8928,7 @@ categories:
       goType: cri.CustomizationConfigController
     - id: controller.cri.ImageCacheConfigController
       name: cri.ImageCacheConfigController
-      source: internal/app/machined/pkg/controllers/cri/image_cache_config.go:45
+      source: internal/app/machined/pkg/controllers/cri/image_cache_config.go:47
       doc: ImageCacheConfigController manages configures Image Cache.
       area: cri
       goType: cri.ImageCacheConfigController
