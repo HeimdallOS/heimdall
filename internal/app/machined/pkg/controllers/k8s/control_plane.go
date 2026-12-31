@@ -587,21 +587,9 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 					})
 				}
 
-				if ordered, enabled := orderedManifests(machineConfig.Container().Documents(), names); enabled {
-					spec.ExtraManifests = append(spec.ExtraManifests, ordered...)
-					spec.Ordered = true
-					*res.TypedSpec() = spec
-
-					return nil
-				}
-
-				for _, manifest := range cfgProvider.K8sExternalManifestConfigs() {
-					spec.ExtraManifests = append(spec.ExtraManifests, externalManifest(manifest, names))
-				}
-
-				for _, manifest := range cfgProvider.K8sInlineManifestConfigs() {
-					spec.ExtraManifests = append(spec.ExtraManifests, inlineManifest(manifest))
-				}
+				manifests, ordered := clusterManifests(cfgProvider, machineConfig.Container().Documents(), names)
+				spec.ExtraManifests = append(spec.ExtraManifests, manifests...)
+				spec.Ordered = ordered
 
 				*res.TypedSpec() = spec
 

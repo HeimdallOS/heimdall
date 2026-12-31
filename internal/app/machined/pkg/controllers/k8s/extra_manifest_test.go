@@ -54,6 +54,10 @@ metadata:
 				Name:     "empty",
 				Priority: "99",
 			},
+			{
+				// an empty item in the list of URLs stays an error
+				Priority: "99",
+			},
 		},
 	}
 

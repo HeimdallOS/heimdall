@@ -20,9 +20,11 @@ import (
 	"github.com/siderolabs/go-kubernetes/kubernetes/ssa/object"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/discovery/cached/memory"
 	fakediscovery "k8s.io/client-go/discovery/fake"
 	"k8s.io/client-go/dynamic/fake"
@@ -66,13 +68,13 @@ url: https://example.org/external
 	legacy, err := configloader.NewFromBytes([]byte(strings.Replace(source, "  orderedManifests: true\n", "", 1)))
 	require.NoError(t, err)
 
-	_, enabled := orderedManifests(legacy.Documents(), manifestNamer{})
+	_, enabled := clusterManifests(legacy, legacy.Documents(), manifestNamer{})
 	require.False(t, enabled)
 
 	cfg, err := configloader.NewFromBytes([]byte(source))
 	require.NoError(t, err)
 
-	manifests, enabled := orderedManifests(cfg.Documents(), manifestNamer{})
+	manifests, enabled := clusterManifests(cfg, cfg.Documents(), manifestNamer{})
 	require.True(t, enabled)
 
 	names := make([]string, 0, len(manifests))
@@ -83,6 +85,60 @@ url: https://example.org/external
 	}
 
 	require.Equal(t, []string{"https://example.org/cni", "https://example.org/z", "https://example.org/a", "z", "a", "last-inline", "last-external"}, names)
+}
+
+// talosctl upgrade-k8s deletes objects that are in no manifest of the node. If the setting gave an ID
+// other contents, a failed download could delete the CNI.
+func TestOrderSettingKeepsContentsOfEveryManifest(t *testing.T) {
+	const source = `version: v1alpha1
+cluster:
+  extraManifests:
+    - http://host/render?file=extra
+    - http://host/render?file=other
+    - http://host/render?file=extra
+  network:
+    cni:
+      name: custom
+      urls: [http://host/render?file=cni]
+  inlineManifests:
+    - name: twice
+      contents: from the main document
+---
+apiVersion: v1alpha1
+kind: KubeInlineManifestConfig
+name: twice
+manifest: from a document of its own
+---
+apiVersion: v1alpha1
+kind: KubeExternalManifestConfig
+name: twice
+url: https://example.org/external
+`
+
+	contents := func(source string) (map[string]string, []string) {
+		cfg, err := configloader.NewFromBytes([]byte(source))
+		require.NoError(t, err)
+
+		manifests, _ := clusterManifests(cfg, cfg.Documents(), manifestNamer{})
+		result := map[string]string{}
+		order := make([]string, 0, len(manifests))
+
+		// The controller writes one manifest after another, so the last one with the same ID wins.
+		for _, m := range manifests {
+			result[extraManifestID(m)] = m.URL + m.InlineManifest
+			order = append(order, m.URL+m.InlineManifest)
+		}
+
+		return result, order
+	}
+
+	off, _ := contents(source)
+	on, order := contents(strings.Replace(source, "cluster:\n", "cluster:\n  orderedManifests: true\n", 1))
+
+	require.Equal(t, off, on)
+	require.Equal(t, []string{
+		"http://host/render?file=cni", "http://host/render?file=extra", "http://host/render?file=other", "from the main document",
+	}, order)
 }
 
 func TestPatchCanTurnOffOrderedManifests(t *testing.T) {
@@ -96,7 +152,7 @@ func TestPatchCanTurnOffOrderedManifests(t *testing.T) {
 	cfg, err := result.Config()
 	require.NoError(t, err)
 
-	_, enabled := orderedManifests(cfg.Documents(), manifestNamer{})
+	_, enabled := clusterManifests(cfg, cfg.Documents(), manifestNamer{})
 	require.False(t, enabled)
 }
 
@@ -309,6 +365,91 @@ func TestOrderedManifestsFollowIncompleteCloudProvider(t *testing.T) {
 	})
 }
 
+// The namespace of a cloud provider object can come from the ordered manifests.
+func TestOrderedManifestsCanCreateNamespaceOfCloudProvider(t *testing.T) {
+	provider := testManifest(t, "30-provider", "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: settings, namespace: later}\n")
+	dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
+	created := false
+
+	dyn.PrependReactor("patch", "configmaps", func(clienttesting.Action) (bool, runtime.Object, error) {
+		if !created {
+			return true, nil, apierrors.NewNotFound(schema.GroupResource{Resource: "namespaces"}, "later")
+		}
+
+		return true, &unstructured.Unstructured{}, nil
+	})
+	dyn.PrependReactor("patch", "namespaces", func(clienttesting.Action) (bool, runtime.Object, error) {
+		created = true
+
+		return true, &unstructured.Unstructured{}, nil
+	})
+
+	manifests := bootstrapManifests{
+		sorted: []resource.Resource{provider}, ordered: []resource.Resource{testManifest(t, "99-later", namespaceYAML)},
+	}
+	mapper := newMapper(&metav1.APIResourceList{GroupVersion: "v1", APIResources: []metav1.APIResource{
+		{Name: "namespaces", Kind: "Namespace"},
+		{Name: "configmaps", Kind: "ConfigMap", Namespaced: true},
+	}})
+	ctrl := &ManifestApplyController{}
+
+	inv, err := ctrl.apply(t.Context(), zap.NewNop(), mapper, dyn, manifests, nil)
+	require.ErrorContains(t, err, `"later" not found`)
+	require.Len(t, inv, 1)
+
+	inv, err = ctrl.apply(t.Context(), zap.NewNop(), mapper, dyn, manifests, inv)
+	require.NoError(t, err)
+	require.Len(t, inv, 2)
+}
+
+// The advice to correct the CRD must not follow an error that has nothing to do with it.
+func TestInterruptedWaitDoesNotBlameCRD(t *testing.T) {
+	dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
+	dyn.PrependReactor("get", "customresourcedefinitions", func(clienttesting.Action) (bool, runtime.Object, error) {
+		return true, nil, errors.New("connection refused")
+	})
+
+	err := waitForCRD(t.Context(), dyn, k8sadapter.Manifest(testManifest(t, "99-definition", crdYAML)).Objects()[0])
+
+	require.ErrorContains(t, err, "connection refused")
+	require.NotContains(t, err.Error(), "correct or remove it")
+}
+
+// The first ordered manifest can still be missing when the cloud provider is applied.
+func TestCloudProviderCRDsAreAwaitedBeforeTheFirstOrderedManifest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dyn := fake.NewSimpleDynamicClient(runtime.NewScheme(), k8sadapter.Manifest(testManifest(t, "30-provider", crdYAML)).Objects()[0])
+
+		inv, err := (&ManifestApplyController{}).apply(t.Context(), zap.NewNop(), newMapper(), dyn, bootstrapManifests{
+			sorted: []resource.Resource{testManifest(t, "30-provider", crdYAML)}, missing: "99-first",
+		}, nil)
+
+		require.ErrorContains(t, err, "was not established")
+		require.Empty(t, inv)
+	})
+}
+
+// Shortly before the timeout the client refuses to send another request, and that error is not a timeout.
+func TestRejectedCRDKeepsItsReason(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
+		requests := 0
+
+		dyn.PrependReactor("get", "customresourcedefinitions", func(clienttesting.Action) (bool, runtime.Object, error) {
+			requests++
+			if requests > 1 {
+				return true, nil, errors.New("client rate limiter: would exceed context deadline")
+			}
+
+			return true, crdWithCondition("NamesAccepted", "False", `"WidgetList" is already in use`), nil
+		})
+
+		err := waitForCRD(t.Context(), dyn, k8sadapter.Manifest(testManifest(t, "99-definition", crdYAML)).Objects()[0])
+
+		require.ErrorContains(t, err, `NamesAccepted is False: "WidgetList" is already in use`)
+	})
+}
+
 func TestUnreachableAPIServerKeepsInventory(t *testing.T) {
 	dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
 	dyn.PrependReactor("get", "*", func(clienttesting.Action) (bool, runtime.Object, error) {
@@ -334,7 +475,6 @@ func TestReadManifests(t *testing.T) {
 		{Name: "provider", Priority: "30"},
 		{Name: "z", Priority: "99"},
 		{Name: "b", Priority: "99"},
-		{Name: "z", Priority: "99"},
 		{Name: "a", Priority: "99"},
 	}
 

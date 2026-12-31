@@ -41,9 +41,30 @@ const (
 	crdPollInterval     = 500 * time.Millisecond
 )
 
-// orderedManifests returns the manifests of the cluster configuration in the order in which bootstrap
-// applies them. It returns false if the configuration does not ask for an order.
-func orderedManifests(docs []config.Document, names manifestNamer) ([]k8s.ExtraManifest, bool) {
+// clusterManifests returns the manifests of the cluster configuration, and whether bootstrap has to apply
+// them in this order.
+func clusterManifests(cfg config.Config, docs []config.Document, names manifestNamer) ([]k8s.ExtraManifest, bool) {
+	var manifests []k8s.ExtraManifest
+
+	for _, manifest := range cfg.K8sExternalManifestConfigs() {
+		manifests = append(manifests, externalManifest(manifest, names))
+	}
+
+	for _, manifest := range cfg.K8sInlineManifestConfigs() {
+		manifests = append(manifests, inlineManifest(manifest))
+	}
+
+	order, enabled := manifestOrder(docs, names)
+	if !enabled {
+		return manifests, false
+	}
+
+	return reorder(manifests, order), true
+}
+
+// manifestOrder returns the IDs of the manifests of the cluster configuration in the order in which
+// bootstrap applies them. It returns false if the configuration does not ask for an order.
+func manifestOrder(docs []config.Document, names manifestNamer) ([]resource.ID, bool) {
 	// The container places the v1alpha1 configuration before the named documents.
 	if len(docs) == 0 {
 		return nil, false
@@ -54,7 +75,7 @@ func orderedManifests(docs []config.Document, names manifestNamer) ([]k8s.ExtraM
 		return nil, false
 	}
 
-	var manifests []k8s.ExtraManifest
+	var order []resource.ID
 
 	// The list ends with the URLs of a custom CNI. Here they come first: one extraManifests URL that
 	// cannot be downloaded must not leave the cluster without a network.
@@ -62,23 +83,44 @@ func orderedManifests(docs []config.Document, names manifestNamer) ([]k8s.ExtraM
 	cni := len(cfg.ClusterConfig.ExtraManifests)
 
 	for _, manifest := range slices.Concat(external[cni:], external[:cni]) {
-		manifests = append(manifests, externalManifest(manifest, names))
+		order = append(order, extraManifestID(externalManifest(manifest, names)))
 	}
 
 	for _, inline := range cfg.K8sInlineManifestConfigs() {
-		manifests = append(manifests, inlineManifest(inline))
+		order = append(order, extraManifestID(inlineManifest(inline)))
 	}
 
 	for _, doc := range docs[1:] {
 		switch m := doc.(type) {
 		case config.K8sExternalManifestConfig:
-			manifests = append(manifests, externalManifest(m, names))
+			order = append(order, extraManifestID(externalManifest(m, names)))
 		case config.K8sInlineManifestConfig:
-			manifests = append(manifests, inlineManifest(m))
+			order = append(order, extraManifestID(inlineManifest(m)))
 		}
 	}
 
-	return manifests, true
+	return order, true
+}
+
+// reorder changes nothing but the order. An ID must have the same contents with and without the order,
+// because talosctl upgrade-k8s deletes the objects that are no longer in any manifest.
+func reorder(manifests []k8s.ExtraManifest, order []resource.ID) []k8s.ExtraManifest {
+	byID := map[resource.ID]k8s.ExtraManifest{}
+
+	for _, manifest := range manifests {
+		byID[extraManifestID(manifest)] = manifest // of several manifests with one ID, the last one is applied
+	}
+
+	ordered := make([]k8s.ExtraManifest, 0, len(order))
+
+	for _, id := range order {
+		if manifest, ok := byID[id]; ok {
+			ordered = append(ordered, manifest)
+			delete(byID, id)
+		}
+	}
+
+	return ordered
 }
 
 func inlineManifest(manifest config.K8sInlineManifestConfig) k8s.ExtraManifest {
@@ -156,10 +198,7 @@ func orderManifests(manifests []resource.Resource, list []k8s.ExtraManifest) boo
 			break
 		}
 
-		// a URL can be in the list twice
-		if !slices.Contains(result.ordered, manifest) {
-			result.ordered = append(result.ordered, manifest)
-		}
+		result.ordered = append(result.ordered, manifest)
 	}
 
 	return result
@@ -175,19 +214,17 @@ func (ctrl *ManifestApplyController) apply(
 ) (object.ObjMetadataSet, error) {
 	sorted := defaultObjects(manifests.sorted)
 
-	if len(manifests.ordered) == 0 {
+	if len(manifests.ordered) == 0 && manifests.missing == "" {
 		return ctrl.applyObjects(ctx, logger, mapper, dyn, sorted, inv)
 	}
 
 	next, sortedErr := ctrl.applyObjects(ctx, logger, mapper, dyn, sorted, inv)
 
-	var objectErrs *multierror.Error
-	if sortedErr != nil && !errors.As(sortedErr, &objectErrs) {
+	if sortedErr != nil && !canContinue(sortedErr) {
 		return inv, sortedErr
 	}
 
 	inv, waitErr := waitForNewCRDs(ctx, mapper, dyn, sorted, inv, next)
-	// An object of the cloud provider can need a CRD from the ordered manifests, so go on with them.
 	sortedErr = errors.Join(sortedErr, waitErr)
 
 	for _, manifest := range manifests.ordered {
@@ -202,6 +239,14 @@ func (ctrl *ManifestApplyController) apply(
 	}
 
 	return inv, sortedErr
+}
+
+// canContinue reports whether the ordered manifests can be applied after this error of the sorted ones.
+// An object of the cloud provider can need a CRD or a namespace from the ordered manifests.
+func canContinue(err error) bool {
+	var objectErrs *multierror.Error
+
+	return errors.As(err, &objectErrs) || apierrors.IsNotFound(err)
 }
 
 // applyInOrder applies one object and returns the inventory with it.
@@ -269,7 +314,7 @@ func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Un
 	crds := dyn.Resource(schema.GroupVersionResource{
 		Group: obj.GroupVersionKind().Group, Version: obj.GroupVersionKind().Version, Resource: "customresourcedefinitions",
 	})
-	reason := "the API server has not looked at it yet"
+	rejected := ""
 
 	err := wait.PollUntilContextTimeout(ctx, crdPollInterval, crdTimeout, true, func(ctx context.Context) (bool, error) {
 		crd, err := crds.Get(ctx, obj.GetName(), metav1.GetOptions{})
@@ -278,21 +323,24 @@ func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Un
 		}
 
 		if err != nil {
-			return false, fmt.Errorf("reading CRD: %w", err)
+			return false, err //nolint:wrapcheck // wrapped below
 		}
 
 		conditions := crdConditions(crd)
-		if rejected := rejectedConditions(conditions); rejected != "" {
-			reason = rejected
-		}
+		rejected = rejectedConditions(conditions)
 
 		return isEstablished(conditions), nil
 	})
-	if err != nil {
-		return fmt.Errorf("CRD %q was not established within %s, correct or remove it: %s: %w", obj.GetName(), crdTimeout, reason, err)
+	switch {
+	case err == nil:
+		return nil
+	case rejected != "":
+		return fmt.Errorf("CRD %q was not established, correct or remove it: %s: %w", obj.GetName(), rejected, err)
+	case ctx.Err() == nil && wait.Interrupted(err):
+		return fmt.Errorf("CRD %q was not established within %s: %w", obj.GetName(), crdTimeout, err)
+	default:
+		return fmt.Errorf("waiting for CRD %q: %w", obj.GetName(), err)
 	}
-
-	return nil
 }
 
 type crdCondition struct {
