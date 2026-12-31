@@ -83,6 +83,7 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 
 	go s.registerLoop(ctx)
+	go s.publishMachineCALoop(ctx)
 
 	errCh := make(chan error, 1)
 
