@@ -203,7 +203,17 @@ func (s *Server) readKubernetesUpgrades(ctx context.Context, books *bookkeeper, 
 	)
 
 	err := books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error {
+		// The Lease is read before the records. A run writes its result into its record and only
+		// then releases the Lease, so a reader that found the Lease no longer held by a run reads
+		// the result in the record afterwards. Read in the other order, a record could say
+		// Running, the run could finish in between, and the free Lease would make it look
+		// interrupted.
 		var err error
+
+		lease, err = readLease(ctx, kube, s.leases, s.now())
+		if err != nil {
+			return err
+		}
 
 		if name == "" {
 			records, err = listRecords(ctx, kube, s.logger)
@@ -213,12 +223,6 @@ func (s *Server) readKubernetesUpgrades(ctx context.Context, books *bookkeeper, 
 			rec, err = getRecord(ctx, kube, k, name)
 			records = []*record{rec}
 		}
-
-		if err != nil {
-			return err
-		}
-
-		lease, err = readLease(ctx, kube, s.leases, s.now())
 
 		return err
 	})
@@ -723,20 +727,14 @@ func (s *Server) startKubernetesUpgrade(ctx context.Context, k *kind, books *boo
 
 	now := s.now()
 
-	var previous leaseState
-
 	err := books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error {
-		var err error
-
-		previous, err = acquireLease(ctx, kube, s.leases, k, ku.Name, now, s.leaseTiming)
-
-		return err
+		return acquireLease(ctx, kube, s.leases, k, ku.Name, now, s.leaseTiming, func(ctx context.Context, kube kubernetes.Interface, previous leaseState) error {
+			return recordEndedUpgrades(ctx, kube, ku.Name, previous, now)
+		})
 	})
 	if err != nil {
 		return err
 	}
-
-	s.recordEndedUpgrades(ctx, books, ku.Name, previous, now)
 
 	node := ku.Labels[NodeLabel]
 	started := metav1.NewTime(now.UTC().Truncate(time.Second))
@@ -782,8 +780,9 @@ func (s *Server) startKubernetesUpgrade(ctx context.Context, k *kind, books *boo
 }
 
 // recordEndedUpgrades writes the result of the upgrades whose runs ended without writing it: the
-// one whose Lease expired, and the one whose result the Lease kept.
-func (s *Server) recordEndedUpgrades(ctx context.Context, books *bookkeeper, name string, previous leaseState, now time.Time) {
+// one whose Lease expired, and the one whose result the Lease kept. It runs before the Lease is
+// taken, which clears both, so a failure refuses the new upgrade rather than lose the result.
+func recordEndedUpgrades(ctx context.Context, kube kubernetes.Interface, name string, previous leaseState, now time.Time) error {
 	var ended []string
 
 	if previous.holder != "" && previous.holder != name {
@@ -797,13 +796,13 @@ func (s *Server) recordEndedUpgrades(ctx context.Context, books *bookkeeper, nam
 	}
 
 	for _, upgrade := range ended {
-		err := books.do(ctx, func(ctx context.Context, kube kubernetes.Interface) error {
-			return markInterrupted(ctx, kube, upgrade, previous, now)
-		})
-		if err != nil {
-			s.logger.Warn("recording the result of an ended Kubernetes upgrade", zap.String("name", upgrade), zap.Error(err))
+		if err := markInterrupted(ctx, kube, upgrade, previous, now); err != nil {
+			return errUnavailable("writing the result of the ended Kubernetes upgrade %s into ConfigMap %s/%s failed, "+
+				"so the new upgrade did not start; send the request again: %s", upgrade, ServiceNamespace, recordName(upgrade), err)
 		}
 	}
+
+	return nil
 }
 
 func (s *Server) newKubernetesUpgradeRun(ku *KubernetesUpgrade, acquired time.Time) *kubernetesUpgradeRun {

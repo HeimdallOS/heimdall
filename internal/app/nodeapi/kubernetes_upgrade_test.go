@@ -23,9 +23,11 @@ import (
 	"go.uber.org/zap/zaptest"
 	"go.uber.org/zap/zaptest/observer"
 	authorizationv1 "k8s.io/api/authorization/v1"
+	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
@@ -633,6 +635,65 @@ func TestKubernetesUpgradeInterruptedRunIsReportedAndTakenOver(t *testing.T) {
 	waitForPhase(t, s, "fresh", PhaseSucceeded)
 }
 
+func TestKubernetesUpgradeReaderSeesTheResultOfARunThatEndsWhileItReads(t *testing.T) {
+	t.Parallel()
+
+	s, cluster := newUpgradeServer(t, &fakeUpgrader{lowest: "1.38.0"})
+	ctx := t.Context()
+	k := findKind(handwrittenKinds(), resourceKubernetesUpgrades)
+
+	running := record{upgrade: KubernetesUpgrade{
+		ObjectMeta: metav1.ObjectMeta{Name: "ending", Labels: map[string]string{NodeLabel: "cp-1"}},
+		Spec:       KubernetesUpgradeSpec{ToVersion: "1.38.1"},
+		Status:     KubernetesUpgradeStatus{Phase: PhaseRunning, FromVersion: "1.38.0", ToVersion: "1.38.1"},
+	}}
+	require.NoError(t, createRecord(ctx, cluster, k, &running))
+	require.NoError(t, acquireLease(ctx, cluster, s.leases, k, "ending", time.Now(), defaultLeaseTiming, nil))
+
+	// the run ends between the two reads of the reader, in the order a run ends: it writes its
+	// result into the record, then releases the Lease
+	ended := running
+	ended.upgrade.Status.Phase = PhaseFailed
+	ended.upgrade.Status.Message = "the upgrade failed: image not found"
+	endedCM, err := ended.configMap()
+	require.NoError(t, err)
+
+	endedCM.ResourceVersion = ""
+
+	var once sync.Once
+
+	end := func() {
+		once.Do(func() {
+			// the tracker is written directly: the clientset is locked while a reactor runs
+			require.NoError(t, cluster.Tracker().Update(corev1.SchemeGroupVersion.WithResource("configmaps"), endedCM, ServiceNamespace))
+
+			obj, err := cluster.Tracker().Get(coordinationv1.SchemeGroupVersion.WithResource("leases"), ServiceNamespace, kubernetesUpgradeLease)
+			require.NoError(t, err)
+
+			lease := obj.(*coordinationv1.Lease).DeepCopy()
+			lease.Spec.HolderIdentity = nil
+			require.NoError(t, cluster.Tracker().Update(coordinationv1.SchemeGroupVersion.WithResource("leases"), lease, ServiceNamespace))
+		})
+	}
+
+	// the run ends right after the reader read whichever of the two objects it reads first
+	for _, gvr := range []schema.GroupVersionResource{
+		corev1.SchemeGroupVersion.WithResource("configmaps"),
+		coordinationv1.SchemeGroupVersion.WithResource("leases"),
+	} {
+		cluster.PrependReactor("get", gvr.Resource, func(action k8stesting.Action) (bool, runtime.Object, error) {
+			obj, err := cluster.Tracker().Get(gvr, action.GetNamespace(), action.(k8stesting.GetAction).GetName())
+			end()
+
+			return true, obj, err
+		})
+	}
+
+	status := statusOfObject(t, getKubernetesUpgrade(t, s, "ending"))
+	assert.Equal(t, PhaseFailed, status["phase"])
+	assert.Equal(t, "the upgrade failed: image not found", status["message"], "the reader reports the result the run wrote, not an interruption")
+}
+
 func TestKubernetesUpgradeRecordRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -700,11 +761,24 @@ func TestKubernetesUpgradeLease(t *testing.T) {
 	now := time.Now()
 	thisNode, otherNode := &leaseObserver{}, &leaseObserver{}
 
-	previous, err := acquireLease(ctx, cluster, thisNode, k, "one", now, timing)
+	// acquire takes the Lease and returns it as it was before, as the settler saw it
+	acquire := func(observer *leaseObserver, name string, at time.Time) (leaseState, error) {
+		var previous leaseState
+
+		err := acquireLease(ctx, cluster, observer, k, name, at, timing, func(_ context.Context, _ kubernetes.Interface, state leaseState) error {
+			previous = state
+
+			return nil
+		})
+
+		return previous, err
+	}
+
+	previous, err := acquire(thisNode, "one", now)
 	require.NoError(t, err)
 	assert.Empty(t, previous.holder)
 
-	_, err = acquireLease(ctx, cluster, thisNode, k, "two", now, timing)
+	_, err = acquire(thisNode, "two", now)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "Kubernetes upgrade one is running")
 
@@ -720,13 +794,13 @@ func TestKubernetesUpgradeLease(t *testing.T) {
 	// unchanged for the whole duration by its own clock
 	seen := now.Add(10 * time.Minute)
 
-	_, err = acquireLease(ctx, cluster, otherNode, k, "two", seen, timing)
+	_, err = acquire(otherNode, "two", seen)
 	require.Error(t, err)
 
-	_, err = acquireLease(ctx, cluster, otherNode, k, "two", seen.Add(timing.duration-time.Second), timing)
+	_, err = acquire(otherNode, "two", seen.Add(timing.duration-time.Second))
 	require.Error(t, err)
 
-	previous, err = acquireLease(ctx, cluster, otherNode, k, "two", seen.Add(timing.duration+time.Second), timing)
+	previous, err = acquire(otherNode, "two", seen.Add(timing.duration+time.Second))
 	require.NoError(t, err)
 	assert.Equal(t, "one", previous.holder)
 
@@ -762,8 +836,19 @@ func TestKubernetesUpgradeLease(t *testing.T) {
 		annotationResultMessage: "canceled by admin",
 	}, lease.Annotations)
 
+	// the kept result stays on the Lease while it cannot be written into the record of its upgrade
+	err = acquireLease(ctx, cluster, thisNode, k, "three", now, timing, func(context.Context, kubernetes.Interface, leaseState) error {
+		return errors.New("ConfigMap not writable")
+	})
+	require.ErrorContains(t, err, "ConfigMap not writable")
+
+	lease, err = cluster.CoordinationV1().Leases(ServiceNamespace).Get(ctx, kubernetesUpgradeLease, metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Nil(t, lease.Spec.HolderIdentity)
+	assert.Equal(t, "two", lease.Annotations[annotationResultOf])
+
 	// the next upgrade gets the kept result with the Lease and clears it
-	previous, err = acquireLease(ctx, cluster, thisNode, k, "three", now, timing)
+	previous, err = acquire(thisNode, "three", now)
 	require.NoError(t, err)
 	assert.Equal(t, "two", previous.lease.Annotations[annotationResultOf])
 

@@ -168,17 +168,31 @@ func errUpgradeRunning(k *kind, name, holder string) error {
 		"Kubernetes upgrade %s is running; only one runs at a time, so wait until kubectl get kubernetesupgrade %s shows Succeeded or Failed", holder, holder))
 }
 
+// leaseSettler writes what the Lease as it was before tells about upgrades that ended, before
+// the Lease is taken and that is lost.
+type leaseSettler func(ctx context.Context, kube kubernetes.Interface, previous leaseState) error
+
 // acquireLease takes the Lease for the upgrade name, or refuses with a Conflict that names the
-// upgrade which holds it. It returns the Lease as it was before, so that the caller can record
-// the result of an upgrade whose run ended without writing it.
-func acquireLease(ctx context.Context, kube kubernetes.Interface, observer *leaseObserver, k *kind, name string, now time.Time, timing leaseTiming) (leaseState, error) {
+// upgrade which holds it. Before it takes a free Lease it calls settle, when it is not nil, with
+// the Lease as it was: taking the Lease clears the result a run kept there and the name of the
+// run whose Lease expired, and a reader that then finds the record of that run still Running
+// could only report it as interrupted.
+func acquireLease(ctx context.Context, kube kubernetes.Interface, observer *leaseObserver, k *kind, name string, now time.Time,
+	timing leaseTiming, settle leaseSettler,
+) error {
 	state, err := readLease(ctx, kube, observer, now)
 	if err != nil {
-		return leaseState{}, err
+		return err
 	}
 
 	if state.active {
-		return leaseState{}, errUpgradeRunning(k, name, state.holder)
+		return errUpgradeRunning(k, name, state.holder)
+	}
+
+	if settle != nil {
+		if err = settle(ctx, kube, state); err != nil {
+			return err
+		}
 	}
 
 	leases := kube.CoordinationV1().Leases(ServiceNamespace)
@@ -196,13 +210,13 @@ func acquireLease(ctx context.Context, kube kubernetes.Interface, observer *leas
 
 	switch {
 	case apierrors.IsAlreadyExists(err), apierrors.IsConflict(err):
-		return leaseState{}, apierrors.NewConflict(groupResource(k), name, errors.New(
+		return apierrors.NewConflict(groupResource(k), name, errors.New(
 			"another Kubernetes upgrade was created at the same moment and holds the lock; see kubectl get kubernetesupgrades"))
 	case err != nil:
-		return leaseState{}, errUnavailable("taking the Lease %s/%s for Kubernetes upgrade %s: %s", ServiceNamespace, kubernetesUpgradeLease, name, err)
+		return errUnavailable("taking the Lease %s/%s for Kubernetes upgrade %s: %s", ServiceNamespace, kubernetesUpgradeLease, name, err)
 	}
 
-	return state, nil
+	return nil
 }
 
 func newLease(name string, now time.Time, timing leaseTiming) *coordinationv1.Lease {
