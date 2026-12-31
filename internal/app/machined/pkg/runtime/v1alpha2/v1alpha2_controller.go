@@ -407,6 +407,7 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		kubeaccess.NewConfigController(),
 		&kubeaccess.CRDController{},
 		&kubeaccess.EndpointController{},
+		&kubeaccess.MachineCAController{},
 		kubespan.NewConfigController(),
 		&kubespan.EndpointController{},
 		&kubespan.IdentityController{},

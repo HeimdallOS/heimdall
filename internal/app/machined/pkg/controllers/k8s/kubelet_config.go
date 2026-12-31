@@ -87,6 +87,11 @@ func NewKubeletConfigController() *KubeletConfigController {
 				kubeletConfig.ExtraArgs = extraArgs
 				kubeletConfig.ExtraMounts = cfgProvider.K8sKubeletConfig().ExtraMounts()
 				kubeletConfig.ExtraConfig = cfgProvider.K8sKubeletConfig().ExtraConfig()
+
+				if switchOnClusterTrustBundle(cfgProvider.K8sMachineCAConfig(), kubeletConfig.Image) {
+					kubeletConfig.ExtraConfig = withClusterTrustBundleGates(kubeletConfig.ExtraConfig)
+				}
+
 				kubeletConfig.CloudProviderExternal = cfgProvider.Cluster().ExternalCloudProvider().Enabled()
 				kubeletConfig.DefaultRuntimeSeccompEnabled = cfgProvider.K8sKubeletConfig().DefaultRuntimeSeccompProfileEnabled()
 				kubeletConfig.SkipNodeRegistration = cfgProvider.K8sNodeConfig().SkipNodeRegistration()

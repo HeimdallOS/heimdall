@@ -1080,6 +1080,16 @@ func (container *Container) K8sTalosAPIAccessConfig() config.K8sTalosAPIAccessCo
 	return nil
 }
 
+// K8sMachineCAConfig implements config.Config interface.
+func (container *Container) K8sMachineCAConfig() config.K8sMachineCAConfig {
+	matching := findMatchingDocs[config.K8sMachineCAConfig](container.documents)
+	if len(matching) > 0 {
+		return matching[0]
+	}
+
+	return nil
+}
+
 // EtcdCAConfig implements config.Config interface.
 func (container *Container) EtcdCAConfig() config.EtcdCAConfig {
 	matching := findMatchingDocs[config.EtcdCAConfig](container.documents)
