@@ -107,6 +107,7 @@ func (o *OtherCAs) Print(printf func(format string, args ...any), removed, dryRu
 	}
 
 	if !removed {
-		printf("> An interrupted rotation leaves such a CA. Remove it from %s of these nodes if nobody needs it.\n", o.ConfigField)
+		printf("> An interrupted rotation leaves such a CA. If nobody needs it, add `--remove-other-cas` to the next rotation, "+
+			"or remove it from %s of these nodes.\n", o.ConfigField)
 	}
 }

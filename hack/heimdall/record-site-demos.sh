@@ -193,7 +193,10 @@ spec:
       image: docker.io/alpine/openssl:3.5.10
       command: [sh, -c]
       args:
-        - openssl s_client -connect 172.20.1.5:50000 -verify_ip 172.20.1.5 -CAfile /etc/machine-ca/ca.crt -verify_return_error -brief </dev/null
+        - |
+          openssl s_client -connect 172.20.1.5:50000 -verify_ip 172.20.1.5 \
+            -CAfile /etc/machine-ca/ca.crt -verify_return_error -brief </dev/null 2>&1 |
+            awk '{print} /^Verification: OK/ {ok = 1} END {exit !ok}'
       securityContext:
         allowPrivilegeEscalation: false
         capabilities: {drop: [ALL]}
@@ -236,7 +239,7 @@ spec:
       args:
         - |
           while true; do
-            if openssl s_client -connect 172.20.1.5:50000 -verify_ip 172.20.1.5 -CAfile /etc/machine-ca/ca.crt -verify_return_error -brief </dev/null >/tmp/out 2>&1; then r=ok; else r=failed; fi
+            if openssl s_client -connect 172.20.1.5:50000 -verify_ip 172.20.1.5 -CAfile /etc/machine-ca/ca.crt -verify_return_error -brief </dev/null 2>&1 | grep -q "^Verification: OK"; then r=ok; else r=failed; fi
             echo "$(date -u +%H:%M:%S) CAs=$(grep -c BEGIN /etc/machine-ca/ca.crt) $r"
             sleep 2
           done
@@ -245,13 +248,10 @@ spec:
         capabilities: {drop: [ALL]}
       volumeMounts:
         - {name: machine-ca, mountPath: /etc/machine-ca}
-        - {name: tmp, mountPath: /tmp}
   volumes:
     - name: machine-ca
       configMap:
         name: machine-ca.crt
-    - name: tmp
-      emptyDir: {}
 YAML
 
 # A web service that has to answer while the CAs are rotated.
@@ -470,5 +470,5 @@ cd "${REPO}" || exit 1
 
 timeout 5400 "${INTEGRATION_TEST}" -test.v -test.timeout 85m -talos.failfast=false -talos.verifyukibooted=false \
   -talos.talosctlpath "${TALOSCTL}" -talos.kubectlpath "${KUBECTL}" -talos.helmpath "${HELM:-helm}" -talos.kubestrpath "${KUBESTR:-kubestr}" \
-  -talos.provisioner qemu -talos.name e2e-qemu \
+  -talos.provisioner qemu -talos.name e2e-qemu -talos.rotate-ca \
   -test.run 'TestIntegration/api.(MachineCASuite|NodeMetricsSuite|RotateCASuite)$'
