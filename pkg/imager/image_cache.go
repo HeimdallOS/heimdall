@@ -5,11 +5,11 @@ package imager
 
 import (
 	"context"
+	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/siderolabs/gen/xerrors"
-
-	"github.com/siderolabs/talos/internal/pkg/imagecache"
 )
 
 // extractImageCache puts the image cache of the profile into dir. The image and the ISO keep the modes
@@ -23,7 +23,19 @@ func (i *Imager) extractImageCache(ctx context.Context, dir string, printf func(
 		return xerrors.NewTaggedf[DependencyTag]("extracting the image cache: %w", err)
 	}
 
-	if err := imagecache.MakeReadable(dir); err != nil {
+	// TRIAL: write the image which an older imager makes from a cache built with the umask 077
+	if err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+
+		return os.Chmod(path, info.Mode().Perm()&0o700)
+	}); err != nil {
 		return xerrors.NewTaggedf[IOTag]("%w", err)
 	}
 
