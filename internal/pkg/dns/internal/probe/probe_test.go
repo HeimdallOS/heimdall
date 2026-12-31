@@ -58,3 +58,28 @@ func TestStopInterruptsInterval(t *testing.T) {
 		assert.EqualValues(t, 1, checks.Load())
 	})
 }
+
+func TestPanicIsAFailedCheck(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var (
+			p      probe.Probe
+			checks atomic.Int32
+		)
+
+		p.Start(time.Second)
+		defer p.Stop()
+
+		p.Do(func() error {
+			if checks.Add(1) < 3 {
+				panic("bad answer")
+			}
+
+			return nil
+		})
+
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+
+		assert.EqualValues(t, 3, checks.Load(), "the probe must retry after a panic, and stop once the check succeeds")
+	})
+}

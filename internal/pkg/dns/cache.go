@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+	"github.com/siderolabs/gen/panicsafe"
 	"go.uber.org/zap"
 )
 
@@ -56,18 +57,18 @@ func NewCache(next ChainHandler, l *zap.Logger) *Cache {
 }
 
 // ServeDNS implements [dns.Handler].
-func (c *Cache) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
-	w = &scrubWriter{ResponseWriter: w, req: req}
+func (c *Cache) ServeDNS(rw dns.ResponseWriter, req *dns.Msg) {
+	w := &scrubWriter{ResponseWriter: rw, req: req}
 
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 
-	code, err := c.serveDNS(ctx, w, req)
+	code, err := c.serveDNSRecovered(ctx, w, req)
 	if err != nil {
 		c.logger.Warn("error serving dns request", zap.Error(err))
 	}
 
-	if clientWrite(code) {
+	if clientWrite(code) || w.written {
 		return
 	}
 
@@ -84,6 +85,22 @@ func (c *Cache) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 func (c *Cache) Clear() {
 	c.positive.clear()
 	c.negative.clear()
+}
+
+// serveDNSRecovered turns a panic into an error and a server failure.
+//
+// The DNS server runs every request in a goroutine of its own without a recover, and this package
+// runs in machined, so a panic on one request or on the answer to it would take PID 1 down.
+func (c *Cache) serveDNSRecovered(ctx context.Context, w dns.ResponseWriter, req *dns.Msg) (int, error) {
+	code := dns.RcodeServerFailure
+
+	err := panicsafe.RunErr(func() (err error) {
+		code, err = c.serveDNS(ctx, w, req)
+
+		return err
+	})
+
+	return code, err
 }
 
 func (c *Cache) serveDNS(ctx context.Context, w dns.ResponseWriter, req *dns.Msg) (int, error) {
