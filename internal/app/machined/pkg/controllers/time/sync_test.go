@@ -276,6 +276,14 @@ func (suite *SyncSuite) TestReconcileSyncBootTimeout() {
 		Epoch:        0,
 		SyncDisabled: false,
 	})
+
+	// The first correction after fallback can predate an already issued
+	// certificate even when the offset is below the NTP epoch threshold.
+	syncer := suite.getMockSyncer()
+	suite.Require().NotNil(syncer)
+	close(syncer.syncedCh)
+
+	suite.assertTimeStatus(timeresource.StatusSpec{Synced: true, Epoch: 1})
 }
 
 func (suite *SyncSuite) TestReconcileSyncBootTimeoutKeptAcrossSyncerRestart() {

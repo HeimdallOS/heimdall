@@ -35,7 +35,7 @@ type StatusSpec struct {
 	// Synced indicates whether time is in sync.
 	Synced bool `yaml:"synced" protobuf:"1"`
 
-	// Epoch is incremented every time clock jumps more than 15min.
+	// Epoch changes on large clock jumps and on the first sync after a boot timeout.
 	Epoch int `yaml:"epoch" protobuf:"2"`
 
 	// SyncDisabled indicates if time sync is disabled.

@@ -211,6 +211,19 @@ func (ctrl *SyncController) Run(ctx context.Context, r controller.Runtime, logge
 		case <-r.EventCh():
 		case <-syncCh:
 			syncCh = nil
+
+			// Timeout can unblock certificate issuance before the first sync.
+			// Refresh those certificates even for corrections below EpochLimit.
+			// A larger initial step already signals its own epoch change.
+			if bootTimeoutElapsed && !ntpSynced && epoch == 0 {
+				select {
+				case <-epochCh:
+				default:
+				}
+
+				epoch++
+			}
+
 			ntpSynced = true
 		case <-epochCh:
 			epoch++
