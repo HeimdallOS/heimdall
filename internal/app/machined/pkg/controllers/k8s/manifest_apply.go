@@ -223,6 +223,8 @@ func (ctrl *ManifestApplyController) applyManifests(
 	return nil
 }
 
+// apply returns the new contents of the inventory, also with an error: the caller stores them in any case.
+//
 //nolint:gocyclo,cyclop
 func (ctrl *ManifestApplyController) apply(
 	ctx context.Context,
@@ -292,7 +294,7 @@ func (ctrl *ManifestApplyController) apply(
 				continue
 			default:
 				// connection errors, etc.; it makes no sense to continue with other manifests
-				return nil, fmt.Errorf("error creating mapping for object %s: %w", objName, err)
+				return inv, fmt.Errorf("error creating mapping for object %s: %w", objName, err)
 			}
 		}
 
@@ -312,7 +314,7 @@ func (ctrl *ManifestApplyController) apply(
 
 			objMeta, err := object.RuntimeToObjMeta(obj)
 			if err != nil {
-				return nil, fmt.Errorf("failed to retrieve object metadata of %q: %w", objName, err)
+				return inv, fmt.Errorf("failed to retrieve object metadata of %q: %w", objName, err)
 			}
 
 			// Talos v1.13 inserted the cluster-wide resources to the inventory with a namespace if they had one set, remove them from the inventory
@@ -329,7 +331,7 @@ func (ctrl *ManifestApplyController) apply(
 
 		objMeta, err := object.RuntimeToObjMeta(obj)
 		if err != nil {
-			return nil, fmt.Errorf("failed to retrieve object metadata of %q: %w", objName, err)
+			return inv, fmt.Errorf("failed to retrieve object metadata of %q: %w", objName, err)
 		}
 
 		// check if the resource is already in the inventory, if so, skip applying it
@@ -347,7 +349,7 @@ func (ctrl *ManifestApplyController) apply(
 		}
 
 		if !apierrors.IsNotFound(err) {
-			return nil, fmt.Errorf("error checking resource existence: %w", err)
+			return inv, fmt.Errorf("error checking resource existence: %w", err)
 		}
 
 		// Set inventory annotation.
@@ -381,7 +383,7 @@ func (ctrl *ManifestApplyController) apply(
 				multiErr = multierror.Append(multiErr, fmt.Errorf("error creating %s: %w", objName, err))
 			default:
 				// connection errors, etc.; it makes no sense to continue with other manifests
-				return nil, fmt.Errorf("error creating %s: %w", objName, err)
+				return inv, fmt.Errorf("error creating %s: %w", objName, err)
 			}
 		} else {
 			logger.Sugar().Infof("created %s", objName)
