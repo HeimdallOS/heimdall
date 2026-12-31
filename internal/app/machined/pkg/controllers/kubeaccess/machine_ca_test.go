@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/zap/zaptest"
+	certificatesv1 "k8s.io/api/certificates/v1"
 	certificatesv1beta1 "k8s.io/api/certificates/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -494,6 +495,63 @@ func TestMachineCACleanUp(t *testing.T) {
 
 	_, err := client.CoreV1().ConfigMaps("monitoring").Get(t.Context(), constants.KubernetesMachineCAConfigMapName, metav1.GetOptions{})
 	assert.True(t, apierrors.IsNotFound(err), "%v", err)
+}
+
+// TestMachineCAHiddenTrustBundle checks that a node deletes an old bundle which kube-apiserver serves only after an upgrade.
+func TestMachineCAHiddenTrustBundle(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name       string
+		namespaces []string
+	}{
+		{name: "without the document"},
+		{name: "with ConfigMaps only", namespaces: []string{"monitoring"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			client := fake.NewClientset(&certificatesv1.ClusterTrustBundle{
+				Name:   constants.KubernetesMachineCATrustBundleName,
+				Labels: map[string]string{"app.kubernetes.io/managed-by": "heimdall", "app.kubernetes.io/component": "machine-ca"},
+			})
+			ctrl := &kubeaccessctrl.MachineCAController{}
+
+			resync := func() []clienttesting.Action {
+				client.ClearActions()
+				require.NoError(t, ctrl.Resync(t.Context(), zaptest.NewLogger(t), client, test.namespaces, oldCA))
+
+				return client.Actions()
+			}
+
+			getBundle := func() error {
+				_, err := client.CertificatesV1().ClusterTrustBundles().Get(t.Context(), constants.KubernetesMachineCATrustBundleName, metav1.GetOptions{})
+
+				return err
+			}
+
+			resync()
+
+			for _, action := range resync() {
+				assert.NotEqual(t, "list", action.GetVerb(), "the ConfigMaps in all namespaces are listed once")
+			}
+
+			require.NoError(t, getBundle(), "nothing can delete the bundle yet")
+
+			client.Resources = []*metav1.APIResourceList{
+				{GroupVersion: "certificates.k8s.io/v1", APIResources: []metav1.APIResource{{Name: "clustertrustbundles"}}},
+			}
+
+			resync()
+
+			err := getBundle()
+			assert.True(t, apierrors.IsNotFound(err), "%v", err)
+
+			for _, action := range resync() {
+				assert.Equal(t, "configmaps", action.GetResource().Resource, "one look at the served bundle is enough")
+			}
+		})
+	}
 }
 
 func TestKubernetesClientTimeout(t *testing.T) {

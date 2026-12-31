@@ -60,10 +60,12 @@ type MachineCAController struct {
 	// NewKubernetesClient is replaced in the tests.
 	NewKubernetesClient func(kubeconfig string) (client clientgo.Interface, closeClient func() error, err error)
 
-	// clean is set when nothing is configured and there is nothing left to delete.
+	// noConfigMaps is set when no namespace is configured and there is no ConfigMap left to delete.
 	//
 	// It is not set at the start: the configuration may have gone away together with the last run of this controller.
-	clean bool
+	noConfigMaps bool
+	// noTrustBundle is the same for the ClusterTrustBundle.
+	noTrustBundle bool
 	// skipped holds the reasons already logged, by target.
 	skipped map[string]string
 }
@@ -164,7 +166,7 @@ func (ctrl *MachineCAController) reconcile(ctx context.Context, r controller.Rea
 		return err
 	}
 
-	if targets.empty() && ctrl.clean {
+	if targets.empty() && ctrl.noConfigMaps && ctrl.noTrustBundle {
 		return nil
 	}
 
@@ -188,42 +190,84 @@ func (ctrl *MachineCAController) reconcile(ctx context.Context, r controller.Rea
 }
 
 func (ctrl *MachineCAController) sync(ctx context.Context, logger *zap.Logger, client clientgo.Interface, targets machineCATargets, bundle string, changed bool) error {
-	ctrl.clean = false
-
-	err := ctrl.publish(ctx, logger, client, targets, bundle)
-
-	// listing covers all namespaces, so it is not done on every resync
-	if changed || targets.empty() {
-		err = errors.Join(err, ctrl.cleanUp(ctx, logger, client, targets))
+	if !targets.empty() {
+		ctrl.noConfigMaps = false
 	}
 
-	return err
+	if targets.trustBundle {
+		ctrl.noTrustBundle = false
+	}
+
+	return errors.Join(
+		ctrl.publish(ctx, logger, client, targets, bundle),
+		ctrl.cleanUp(ctx, logger, client, targets, changed),
+	)
 }
 
-func (ctrl *MachineCAController) cleanUp(ctx context.Context, logger *zap.Logger, client clientgo.Interface, targets machineCATargets) error {
+func (ctrl *MachineCAController) cleanUp(ctx context.Context, logger *zap.Logger, client clientgo.Interface, targets machineCATargets, changed bool) error {
+	var errs error
+
+	// listing covers all namespaces, so it is not done on every resync
+	if (changed || targets.empty()) && !ctrl.noConfigMaps {
+		errs = ctrl.cleanUpConfigMaps(ctx, logger, client, targets)
+	}
+
+	if !targets.trustBundle && (changed || !ctrl.noTrustBundle) {
+		errs = errors.Join(errs, ctrl.cleanUpTrustBundle(ctx, logger, client, targets))
+	}
+
+	return errs
+}
+
+func (ctrl *MachineCAController) cleanUpConfigMaps(ctx context.Context, logger *zap.Logger, client clientgo.Interface, targets machineCATargets) error {
 	stale, err := staleMachineCAs(ctx, client, targets.namespaces)
 	if err != nil {
-		if targets.empty() {
-			// kube-apiserver starts later than this controller, and most clusters do not use it at all
-			logger.Debug("can't look for old ConfigMaps with the machine CA yet", zap.Error(err))
+		return ignoreWithoutTargets(logger, targets, err)
+	}
 
-			return nil
-		}
-
+	if err := deleteMachineCAs(ctx, logger, client, stale); err != nil {
 		return err
 	}
 
-	var errs error
+	ctrl.noConfigMaps = targets.empty()
 
-	if !targets.trustBundle {
-		errs = deleteTrustBundle(ctx, logger, client)
+	return nil
+}
+
+// cleanUpTrustBundle deletes the bundle as soon as kube-apiserver serves it.
+//
+// Kubernetes 1.33 to 1.36 do not serve bundles without the feature gates, and the gates go away together with
+// the configuration. A bundle which is still in etcd then shows up again after an upgrade to 1.37.
+func (ctrl *MachineCAController) cleanUpTrustBundle(ctx context.Context, logger *zap.Logger, client clientgo.Interface, targets machineCATargets) error {
+	target, err := newTrustBundle(client)
+	if err != nil {
+		return ignoreWithoutTargets(logger, targets, err)
 	}
 
-	errs = errors.Join(errs, deleteMachineCAs(ctx, logger, client, stale))
+	if target == nil {
+		return nil
+	}
 
-	ctrl.clean = targets.empty() && errs == nil
+	if err := target.remove(ctx, logger); err != nil {
+		return err
+	}
 
-	return errs
+	ctrl.noTrustBundle = true
+
+	return nil
+}
+
+// ignoreWithoutTargets hides an error from a node which publishes nothing.
+//
+// kube-apiserver starts later than this controller, and most clusters do not use it at all.
+func ignoreWithoutTargets(logger *zap.Logger, targets machineCATargets, err error) error {
+	if !targets.empty() {
+		return err
+	}
+
+	logger.Debug("can't look for an old machine CA in Kubernetes yet", zap.Error(err))
+
+	return nil
 }
 
 // machineCASecrets returns a not found error until the node has all secrets.

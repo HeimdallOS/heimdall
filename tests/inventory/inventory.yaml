@@ -7,9 +7,9 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 105
-  config_field: 1272
-  controller: 272
+  config_document: 106
+  config_field: 1274
+  controller: 273
   kernel_arg: 34
   nodeapi_resource: 6
   resource: 229

@@ -195,12 +195,3 @@ func publishTrustBundle(ctx context.Context, logger *zap.Logger, client clientgo
 
 	return reason, nil
 }
-
-func deleteTrustBundle(ctx context.Context, logger *zap.Logger, client clientgo.Interface) error {
-	target, err := newTrustBundle(client)
-	if err != nil || target == nil {
-		return err
-	}
-
-	return target.remove(ctx, logger)
-}
