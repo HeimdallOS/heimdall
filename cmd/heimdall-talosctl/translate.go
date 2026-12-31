@@ -26,25 +26,30 @@ type invocation struct {
 	Args         []string
 	Body         string
 	InputCommand string
+	// Note is printed after the kubectl command, when an old flag has no effect on it.
+	Note string
 }
 
 type options struct {
-	context    string
-	nodes      []string
-	output     string
-	follow     bool
-	tail       int
-	mode       string
-	dryRun     bool
-	confirm    string
-	graceful   bool
-	reboot     bool
-	quorum     bool
-	labels     []string
-	disks      []string
-	image      string
-	stage      bool
-	force      bool
+	context  string
+	nodes    []string
+	output   string
+	follow   bool
+	tail     int
+	mode     string
+	dryRun   bool
+	confirm  string
+	graceful bool
+	reboot   bool
+	quorum   bool
+	labels   []string
+	disks    []string
+	image    string
+	stage    bool
+	force    bool
+	k8s      kubernetesUpgradeOptions
+	// changed holds the names of the flags given on the command line.
+	changed map[string]bool
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
@@ -68,10 +73,23 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 }
 
 func printAndExecute(ctx context.Context, call invocation, stdin io.Reader, stdout, stderr io.Writer) error {
+	if err := announce(stderr, call); err != nil {
+		return err
+	}
+	return execute(ctx, call, stdin, stdout, stderr)
+}
+
+// announce prints the kubectl command first, then the note about it, if there is one.
+func announce(stderr io.Writer, call invocation) error {
 	if _, err := fmt.Fprintln(stderr, display(call)); err != nil {
 		return fmt.Errorf("printing equivalent command: %w", err)
 	}
-	return execute(ctx, call, stdin, stdout, stderr)
+	if call.Note != "" {
+		if _, err := fmt.Fprintln(stderr, "note: "+call.Note); err != nil {
+			return fmt.Errorf("printing a note: %w", err)
+		}
+	}
+	return nil
 }
 
 func program(invocation) string {
@@ -152,6 +170,8 @@ func translateRequest(path string, opts *options, operands []string) (invocation
 		return actionRequest(path, opts, operands)
 	case "upgrade":
 		return upgradeRequest(opts, operands)
+	case "upgrade-k8s":
+		return kubernetesUpgradeRequest(opts, operands)
 	default:
 		return invocation{}, fmt.Errorf("%s has no node API equivalent yet; use the full talosctl for this operation", path)
 	}

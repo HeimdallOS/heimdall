@@ -17,11 +17,11 @@ import (
 var translations []byte
 
 type entry struct {
-	Path     string            `json:"path"`
-	Aliases  []string          `json:"aliases,omitempty"`
-	Reject   string            `json:"reject,omitempty"`
-	Hidden   bool              `json:"hidden,omitempty"`
-	Flags    map[string]string `json:"flags"`
+	Path    string            `json:"path"`
+	Aliases []string          `json:"aliases,omitempty"`
+	Reject  string            `json:"reject,omitempty"`
+	Hidden  bool              `json:"hidden,omitempty"`
+	Flags   map[string]string `json:"flags"`
 }
 
 type handler func(*cobra.Command, string, *options, []string) error
@@ -71,7 +71,9 @@ func makeCommand(item entry, name string, handle handler) (*cobra.Command, error
 			return fmt.Errorf("%s: %s", item.Path, item.Reject)
 		}
 		var rejection error
+		opts.changed = map[string]bool{}
 		cmd.Flags().Visit(func(flag *pflag.Flag) {
+			opts.changed[flag.Name] = true
 			if reason := item.Flags["--"+flag.Name]; reason != "" {
 				rejection = fmt.Errorf("%s --%s: %s", item.Path, flag.Name, reason)
 			}

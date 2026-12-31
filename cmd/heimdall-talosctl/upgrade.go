@@ -21,7 +21,7 @@ func bindLifecycleFlag(flags *pflag.FlagSet, name string, opts *options) error {
 	case "reboot-mode":
 		flags.StringVarP(&opts.mode, name, "m", "", "Upgrade reboot mode")
 	default:
-		return fmt.Errorf("translation table has no handler for --%s", name)
+		return bindKubernetesUpgradeFlag(flags, name, opts)
 	}
 	return nil
 }

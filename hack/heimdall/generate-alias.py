@@ -12,6 +12,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SUPPORTED = {
     "upgrade": {"context", "nodes", "image", "stage", "force", "reboot-mode"},
+    "upgrade-k8s": {
+        "context", "nodes", "from", "to", "pre-pull-images", "upgrade-kubelet", "dry-run",
+        "kubelet-image", "apiserver-image", "controller-manager-image", "scheduler-image",
+        "proxy-image", "manifests-force", "manifests-no-prune", "manifests-inventory-policy",
+        "manifests-reconcile-timeout",
+    },
     "config contexts": set(),
     "config context": set(),
     "get": {"context", "nodes", "output"},
@@ -27,6 +33,21 @@ SUPPORTED = {
 REJECT = "No node API equivalent is implemented; use the full talosctl for this operation."
 FLAG_REJECT = "This option has no translation; use the full talosctl when this option is required."
 CONNECTION_REJECT = "Use KUBECONFIG and --context with credentials for the node API instead."
+# Flags of supported commands that the node API has no field for, with the reason.
+FLAG_REASONS = {
+    ("upgrade-k8s", "endpoint"): (
+        "The node API runs the upgrade on a control plane node, which reaches the cluster "
+        "through the endpoint in its machine configuration; use the full talosctl to choose another endpoint."
+    ),
+    ("upgrade-k8s", "with-docs"): (
+        "The node API patches machine configurations without adding documentation to them; "
+        "use the full talosctl to keep the documentation comments."
+    ),
+    ("upgrade-k8s", "with-examples"): (
+        "The node API patches machine configurations without adding examples to them; "
+        "use the full talosctl to keep the example comments."
+    ),
+}
 
 
 def generate():
@@ -43,7 +64,7 @@ def generate():
             inherited.update(commands[parent].get("flags", []))
         for flag in sorted(inherited):
             name = flag.removeprefix("--")
-            reason = "" if name in SUPPORTED.get(path, set()) else FLAG_REJECT
+            reason = "" if name in SUPPORTED.get(path, set()) else FLAG_REASONS.get((path, name), FLAG_REJECT)
             if name in {"talosconfig", "endpoints", "insecure", "cert-fingerprint", "cluster", "siderov1-keys-dir"}:
                 reason = CONNECTION_REJECT
             flags[flag] = reason
