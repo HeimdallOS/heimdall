@@ -69,11 +69,11 @@ type fakeMachine struct {
 
 	mu      sync.Mutex
 	reboots []*machineapi.RebootRequest
-	// rebootErr is what the node answers to a reboot
+	// rebootErr is the answer to a reboot which does not allow etcd to lose its quorum
 	rebootErr error
 	resets    []*machineapi.ResetRequest
 	upgrades  []*machineapi.UpgradeRequest
-	// quorumLossAllowed is what the last reset said about the quorum of etcd
+	// quorumLossAllowed is what the last reset or reboot said about the quorum of etcd
 	quorumLossAllowed bool
 	imageListCalls    []*commonapi.ContainerdInstance
 	// pullDelay and pullErr are how long an image pull takes and how it ends
@@ -114,13 +114,21 @@ func (m *fakeMachine) EtcdMemberStatus(_ context.Context, clientURL string) erro
 	return nil
 }
 
-func (m *fakeMachine) Reboot(_ context.Context, req *machineapi.RebootRequest) (string, error) {
+func (m *fakeMachine) Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	md, _ := metadata.FromOutgoingContext(ctx)
+	m.quorumLossAllowed = client.QuorumLossAllowed(metadata.NewIncomingContext(ctx, md))
+
+	if m.rebootErr != nil && !m.quorumLossAllowed {
+		// the real client wraps what machined answers
+		return "", fmt.Errorf("rebooting: %w", m.rebootErr)
+	}
+
 	m.reboots = append(m.reboots, req)
 
-	return "reboot-actor", m.rebootErr
+	return "reboot-actor", nil
 }
 
 func (m *fakeMachine) Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error) {
@@ -460,21 +468,21 @@ func TestRebootErrors(t *testing.T) {
 		answer error
 		code   int
 	}{
-		{name: "the node refuses", answer: status.Error(codes.FailedPrecondition, "etcd would lose its quorum"), code: http.StatusBadRequest},
+		{name: "the platform cannot reboot", answer: status.Error(codes.FailedPrecondition, "method is not supported in container mode"), code: http.StatusBadRequest},
 		{name: "machined does not answer", answer: status.Error(codes.Unavailable, "connection refused"), code: http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			node := newNode(t, "worker-1", machine.TypeWorker)
-			// the real client wraps what machined answers
-			node.rebootErr = fmt.Errorf("rebooting: %w", tc.answer)
+			node.rebootErr = tc.answer
 
 			body := `{"apiVersion":"node.heimdallos.dev/v1alpha1","kind":"Reboot","metadata":{"name":"reboot"},"spec":{"nodeName":"worker-1"}}`
 			w := serve(t, NewServer(node, zaptest.NewLogger(t)), nodeRequest(http.MethodPost, "/apis/"+GroupVersion+"/reboots", "os:operator", body))
 
 			assert.Equal(t, tc.code, w.Code, w.Body.String())
 			assert.Contains(t, w.Body.String(), status.Convert(tc.answer).Message())
+			assert.NotContains(t, w.Body.String(), "allowQuorumLoss", "it would not help")
 		})
 	}
 }
@@ -499,6 +507,27 @@ func TestReboot(t *testing.T) {
 
 	require.Len(t, node.reboots, 1)
 	assert.Equal(t, machineapi.RebootRequest_POWERCYCLE, node.reboots[0].GetMode())
+}
+
+func TestRebootQuorum(t *testing.T) {
+	t.Parallel()
+
+	node := newNode(t, "cp-1", machine.TypeControlPlane)
+	node.rebootErr = client.NewQuorumLossError("refusing to reboot: etcd would keep 1 of 3 members", "talosctl has a flag for it")
+
+	s := NewServer(node, zaptest.NewLogger(t))
+	path := "/apis/" + GroupVersion + "/reboots"
+	body := `{"apiVersion":"node.heimdallos.dev/v1alpha1","kind":"Reboot","metadata":{},"spec":{"nodeName":"cp-1"%s}}`
+
+	w := serve(t, s, nodeRequest(http.MethodPost, path, "os:operator", fmt.Sprintf(body, "")))
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code, w.Body.String())
+	assert.Contains(t, decode(t, w)["message"],
+		"spec.allowQuorumLoss: Forbidden: refusing to reboot: etcd would keep 1 of 3 members; set spec.allowQuorumLoss to true to reboot node cp-1 anyway")
+	assert.Empty(t, node.reboots)
+
+	w = serve(t, s, nodeRequest(http.MethodPost, path, "os:operator", fmt.Sprintf(body, `,"allowQuorumLoss":true`)))
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Len(t, node.reboots, 1)
 }
 
 func TestImpersonatorRole(t *testing.T) {

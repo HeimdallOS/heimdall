@@ -138,13 +138,21 @@ func (l *local) createReboot(ctx context.Context, k *kind, body []byte, dryRun b
 	reboot.Labels = map[string]string{NodeLabel: reboot.Spec.NodeName}
 
 	if dryRun {
-		reboot.Status = ActionStatus{Phase: PhaseDryRun, Message: fmt.Sprintf("node %s would reboot", reboot.Spec.NodeName)}
+		reboot.Status = ActionStatus{Phase: PhaseDryRun, Message: fmt.Sprintf("node %s would reboot; the etcd quorum has not been checked", reboot.Spec.NodeName)}
 
 		return toObject(reboot)
 	}
 
+	if reboot.Spec.AllowQuorumLoss {
+		ctx = client.WithQuorumLossAllowed(ctx)
+	}
+
 	actorID, err := l.machine.Reboot(ctx, &machineapi.RebootRequest{Mode: mode})
 	if err != nil {
+		if refusal, ok := client.QuorumLossReason(err); ok {
+			return nil, errQuorumLoss(k, reboot.Name, reboot.Spec.NodeName, "reboot", refusal)
+		}
+
 		return nil, rebootError(reboot.Spec.NodeName, err)
 	}
 
@@ -160,6 +168,15 @@ func rebootError(nodeName string, err error) error {
 	}
 
 	return fmt.Errorf("asking node %s to reboot: %w", nodeName, err)
+}
+
+// errQuorumLoss refuses an action, such as "reboot", because of its effect on etcd, and names the
+// field that allows it.
+func errQuorumLoss(k *kind, name, nodeName, action, refusal string) error {
+	return errInvalid(k, name, field.ErrorList{
+		field.Forbidden(field.NewPath("spec", "allowQuorumLoss"),
+			fmt.Sprintf("%s; set spec.allowQuorumLoss to true to %s node %s anyway", refusal, action, nodeName)),
+	})
 }
 
 // createReset checks a Reset against the rules talosctl applies and, unless it is a dry run, asks
@@ -189,10 +206,7 @@ func (l *local) createReset(ctx context.Context, k *kind, body []byte, dryRun bo
 	plan := destructive.NewResetPlan(options, []destructive.NodeFacts{facts})
 
 	if refusal := plan.Refusal(); refusal != nil && !spec.AllowQuorumLoss {
-		return nil, errInvalid(k, reset.Name, field.ErrorList{
-			field.Forbidden(field.NewPath("spec", "allowQuorumLoss"),
-				fmt.Sprintf("%s; set spec.allowQuorumLoss to true to reset node %s anyway", refusal, spec.NodeName)),
-		})
+		return nil, errQuorumLoss(k, reset.Name, spec.NodeName, "reset", refusal.Error())
 	}
 
 	reset.Labels = map[string]string{NodeLabel: spec.NodeName}
@@ -212,6 +226,11 @@ func (l *local) createReset(ctx context.Context, k *kind, body []byte, dryRun bo
 
 	actorID, err := l.machine.Reset(ctx, resetRequest(options))
 	if err != nil {
+		// machined counts right before the node stops, so it can refuse what was fine a moment ago
+		if refusal, ok := client.QuorumLossReason(err); ok {
+			return nil, errQuorumLoss(k, reset.Name, spec.NodeName, "reset", refusal)
+		}
+
 		return nil, apierrors.NewBadRequest(fmt.Sprintf("node %s refused the reset: %s", spec.NodeName, err))
 	}
 
