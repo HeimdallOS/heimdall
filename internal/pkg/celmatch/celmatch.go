@@ -15,6 +15,7 @@ package celmatch
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 
 	celgo "cel.dev/cel-go/cel"
@@ -25,6 +26,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/cel"
 	"github.com/siderolabs/talos/pkg/machinery/cel/celenv"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/version"
 )
 
 // metaPartitionSize is the size of the META partition.
@@ -142,11 +144,17 @@ var Meta = once(celenv.VolumeLocator, func(b *builder) ast.Expr {
 
 // ImageCacheISO returns an expression which matches the image cache ISO:
 //
-//	volume.name in ["iso9660", "vfat"] && volume.label.startsWith("TALOS_")
+//	volume.name in ["iso9660", "vfat"] && (volume.label.startsWith("TALOS_") || volume.label.startsWith("HEIMDALLOS_"))
+//
+// The imager puts version.Name into the label. An ISO of Talos can hold a cache as well.
 var ImageCacheISO = once(celenv.VolumeLocator, func(b *builder) ast.Expr {
+	label := func(name string) ast.Expr {
+		return b.NewMemberCall(b.NextID(), "startsWith", b.field("volume", "label"), b.str(name+"_"))
+	}
+
 	return b.call(operators.LogicalAnd,
 		b.call(operators.In, b.field("volume", "name"), b.list(b.str("iso9660"), b.str("vfat"))),
-		b.NewMemberCall(b.NextID(), "startsWith", b.field("volume", "label"), b.str("TALOS_")),
+		b.call(operators.LogicalOr, label("TALOS"), label(strings.ToUpper(version.Name))),
 	)
 })
 
