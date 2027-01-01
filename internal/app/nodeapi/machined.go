@@ -325,3 +325,30 @@ func (m *machinedSocket) EtcdSnapshot(ctx context.Context, w io.Writer) error {
 		}
 	}
 }
+
+// Dmesg opens a stream of kernel messages.
+func (m *machinedSocket) Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error) {
+	stream, err := m.machine.Dmesg(attachRoles(ctx, role.MakeSet(role.Reader)), &machineapi.DmesgRequest{
+		Follow: follow,
+		Tail:   tail,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("opening dmesg: %w", err)
+	}
+
+	return client.ReadStream(stream)
+}
+
+// PacketCapture starts a pcap capture and returns the binary stream.
+func (m *machinedSocket) PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error) {
+	stream, err := m.machine.PacketCapture(attachRoles(ctx, role.MakeSet(role.Operator)), &machineapi.PacketCaptureRequest{
+		Interface:   iface,
+		Promiscuous: promiscuous,
+		SnapLen:     snapLen,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("starting packet capture: %w", err)
+	}
+
+	return client.ReadStream(stream)
+}

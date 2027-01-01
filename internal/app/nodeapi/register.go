@@ -88,6 +88,8 @@ func clusterRoleRules() (reader, operator, admin []any) {
 				resourceDiagnostics + "/" + subresourceTraceroute,
 				resourceDiagnostics + "/" + subresourceResolve,
 				resourceEtcdSnapshots + "/" + subresourceSnapshot,
+				resourceKernelLogs + "/" + subresourceStream,
+				resourcePacketCaptures + "/" + subresourceCapture,
 			},
 			"verbs": []any{"create"},
 		},

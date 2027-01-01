@@ -179,6 +179,10 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 		s.serveDiagnostics(w, r, c, req)
 	case req.subresource == subresourceSnapshot:
 		s.serveEtcdSnapshot(w, r, c, req)
+	case req.subresource == subresourceStream:
+		s.serveKernelLog(w, r, c, req)
+	case req.subresource == subresourceCapture:
+		s.servePacketCapture(w, r, c, req)
 	case req.verb == verbList:
 		s.serveList(w, r, c, req)
 	case req.verb == verbGet:

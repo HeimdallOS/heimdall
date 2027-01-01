@@ -74,6 +74,10 @@ type Machine interface {
 	Diagnostics() diagnosticsapi.DiagnosticsClient
 	// EtcdSnapshot streams a raw etcd snapshot to w.
 	EtcdSnapshot(ctx context.Context, w io.Writer) error
+	// Dmesg opens a stream of kernel messages.
+	Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error)
+	// PacketCapture starts a packet capture on the named interface.
+	PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error)
 }
 
 // object is an API object as JSON-compatible values.

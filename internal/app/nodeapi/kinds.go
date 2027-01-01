@@ -39,12 +39,16 @@ const (
 	resourceEtcdForfeits     = "etcdforfeits"
 	resourceDiagnostics      = "diagnostics"
 	resourceEtcdSnapshots    = "etcdsnapshots"
+	resourceKernelLogs       = "kernellogs"
+	resourcePacketCaptures   = "packetcaptures"
 
 	subresourceLog        = "log"
 	subresourcePing       = "ping"
 	subresourceTraceroute = "traceroute"
 	subresourceResolve    = "resolve"
 	subresourceSnapshot   = "snapshot"
+	subresourceStream     = "stream"  // kernellogs
+	subresourceCapture    = "capture" // packetcaptures
 )
 
 // column is one column of the table kubectl prints.
@@ -70,6 +74,8 @@ type kind struct {
 	HasTraceroute bool
 	HasResolve    bool
 	HasSnapshot   bool
+	HasStream     bool // kernellogs
+	HasCapture    bool // packetcaptures
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -102,6 +108,8 @@ var operatorSubresources = []string{
 	subresourceTraceroute,
 	subresourceResolve,
 	subresourceSnapshot,
+	subresourceStream,
+	subresourceCapture,
 }
 
 // nodeRole is the node API role a request needs on the node, and the role a control plane
@@ -221,6 +229,20 @@ func subresourceKinds() []*kind {
 			// lists metadata only.
 			Verbs:       []string{},
 			HasSnapshot: true,
+		},
+		{
+			Plural:    resourceKernelLogs,
+			Singular:  "kernellog",
+			Kind:      "KernelLog",
+			Verbs:     []string{},
+			HasStream: true,
+		},
+		{
+			Plural:     resourcePacketCaptures,
+			Singular:   "packetcapture",
+			Kind:       "PacketCapture",
+			Verbs:      []string{},
+			HasCapture: true,
 		},
 	}
 }
@@ -430,6 +452,8 @@ func (k *kind) subresources() []string {
 		{subresourceTraceroute, k.HasTraceroute},
 		{subresourceResolve, k.HasResolve},
 		{subresourceSnapshot, k.HasSnapshot},
+		{subresourceStream, k.HasStream},
+		{subresourceCapture, k.HasCapture},
 	} {
 		if sub.served {
 			names = append(names, sub.name)

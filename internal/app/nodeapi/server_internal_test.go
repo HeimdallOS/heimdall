@@ -4,6 +4,7 @@
 package nodeapi
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -694,4 +695,12 @@ func (m *fakeMachine) EtcdSnapshot(_ context.Context, w io.Writer) error {
 	}
 
 	return m.snapshotErr
+}
+
+func (m *fakeMachine) Dmesg(_ context.Context, _, _ bool) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("[    0.000000] Booting the kernel\n")), nil
+}
+
+func (m *fakeMachine) PacketCapture(_ context.Context, _ string, _ bool, _ uint32) (io.ReadCloser, error) {
+	return io.NopCloser(bytes.NewReader([]byte{0xd4, 0xc3, 0xb2, 0xa1})), nil
 }
