@@ -3964,6 +3964,46 @@
       ],
       "description": "KubeMachineCAConfig is a machine CA config document.\\nKubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.\\n\\nClients in the cluster use them to verify the certificates of the nodes.\\nOnly certificates are published, never keys.\\n\\nThe control plane nodes publish them, and without this document they do not.\\nWorker nodes need the document only for `clusterTrustBundle` with Kubernetes 1.33 to 1.36.\\n"
     },
+    "k8s.KubeManifestOrderConfigV1Alpha1": {
+      "properties": {
+        "apiVersion": {
+          "enum": [
+            "v1alpha1"
+          ],
+          "title": "apiVersion",
+          "description": "apiVersion is the API version of the resource.\n",
+          "markdownDescription": "apiVersion is the API version of the resource.",
+          "x-intellij-html-description": "\u003cp\u003eapiVersion is the API version of the resource.\u003c/p\u003e\n"
+        },
+        "kind": {
+          "enum": [
+            "KubeManifestOrderConfig"
+          ],
+          "title": "kind",
+          "description": "kind is the kind of the resource.\n",
+          "markdownDescription": "kind is the kind of the resource.",
+          "x-intellij-html-description": "\u003cp\u003ekind is the kind of the resource.\u003c/p\u003e\n"
+        },
+        "manifests": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "manifests",
+          "description": "The names of the manifests, in the order in which they are applied.\n\nA name belongs to a KubeExternalManifestConfig, a KubeInlineManifestConfig or an entry of cluster.inlineManifests.\nThe URLs in cluster.extraManifests have no name. Use a KubeExternalManifestConfig for a URL in this list.\n\nA patch replaces the whole list.\n",
+          "markdownDescription": "The names of the manifests, in the order in which they are applied.\n\nA name belongs to a KubeExternalManifestConfig, a KubeInlineManifestConfig or an entry of `cluster.inlineManifests`.\nThe URLs in `cluster.extraManifests` have no name. Use a KubeExternalManifestConfig for a URL in this list.\n\nA patch replaces the whole list.",
+          "x-intellij-html-description": "\u003cp\u003eThe names of the manifests, in the order in which they are applied.\u003c/p\u003e\n\n\u003cp\u003eA name belongs to a KubeExternalManifestConfig, a KubeInlineManifestConfig or an entry of \u003ccode\u003ecluster.inlineManifests\u003c/code\u003e.\nThe URLs in \u003ccode\u003ecluster.extraManifests\u003c/code\u003e have no name. Use a KubeExternalManifestConfig for a URL in this list.\u003c/p\u003e\n\n\u003cp\u003eA patch replaces the whole list.\u003c/p\u003e\n"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind",
+        "manifests"
+      ],
+      "description": "KubeManifestOrderConfig is a manifest order config document.\\nKubeManifestOrderConfig applies manifests in the order of a list.\\n\\nThe default manifests and the ones that are not in the list are applied first.\\nThe listed ones follow one after another, and the objects of a manifest in the order of the file.\\nAfter each new CustomResourceDefinition the node waits up to one minute until the API server has established it.\\nAt the first manifest that cannot be downloaded or applied the node stops, and it tries again until it succeeds.\\n\\nWithout this document the node creates all namespaces first, then all CustomResourceDefinitions, and does not wait.\\n\\nUse the same document on all control plane nodes.\\n`talosctl upgrade-k8s` does not follow the order yet.\\n"
+    },
     "k8s.KubeNetworkConfigV1Alpha1": {
       "properties": {
         "apiVersion": {
@@ -9628,6 +9668,9 @@
     },
     {
       "$ref": "#/$defs/k8s.KubeMachineCAConfigV1Alpha1"
+    },
+    {
+      "$ref": "#/$defs/k8s.KubeManifestOrderConfigV1Alpha1"
     },
     {
       "$ref": "#/$defs/k8s.KubeNetworkConfigV1Alpha1"

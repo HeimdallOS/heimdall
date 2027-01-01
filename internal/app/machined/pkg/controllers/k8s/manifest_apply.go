@@ -5,11 +5,9 @@
 package k8s
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 
 	"github.com/cosi-project/runtime/pkg/controller"
@@ -42,6 +40,7 @@ import (
 	"github.com/siderolabs/talos/internal/pkg/etcd"
 	"github.com/siderolabs/talos/pkg/logging"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 	"github.com/siderolabs/talos/pkg/machinery/resources/v1alpha1"
@@ -67,6 +66,12 @@ func (ctrl *ManifestApplyController) Inputs() []controller.Input {
 		{
 			Namespace: k8s.ControlPlaneNamespaceName,
 			Type:      k8s.ManifestType,
+			Kind:      controller.InputWeak,
+		},
+		{
+			Namespace: config.NamespaceName,
+			Type:      config.MachineConfigType,
+			ID:        optional.Some(config.ActiveID),
 			Kind:      controller.InputWeak,
 		},
 		{
@@ -124,16 +129,16 @@ func (ctrl *ManifestApplyController) Run(ctx context.Context, r controller.Runti
 			continue
 		}
 
-		manifests, err := r.List(ctx, resource.NewMetadata(k8s.ControlPlaneNamespaceName, k8s.ManifestType, "", resource.VersionUndefined))
+		manifests, err := readManifests(ctx, r)
 		if err != nil {
-			return fmt.Errorf("error listing manifests: %w", err)
+			return err
 		}
 
-		slices.SortFunc(manifests.Items, func(a, b resource.Resource) int {
-			return cmp.Compare(a.Metadata().ID(), b.Metadata().ID())
-		})
+		if manifests.missing != "" {
+			logger.Info("the manifests after this one wait until it is available", zap.String("manifest", manifests.missing))
+		}
 
-		if len(manifests.Items) > 0 {
+		if len(manifests.all()) > 0 {
 			if err = ctrl.applyManifests(ctx, logger, manifests, secrets); err != nil {
 				return err
 			}
@@ -142,7 +147,7 @@ func (ctrl *ManifestApplyController) Run(ctx context.Context, r controller.Runti
 		if err = safe.WriterModify(ctx, r, k8s.NewManifestStatus(k8s.ControlPlaneNamespaceName), func(r *k8s.ManifestStatus) error {
 			status := r.TypedSpec()
 
-			status.ManifestsApplied = xslices.Map(manifests.Items, func(m resource.Resource) string {
+			status.ManifestsApplied = xslices.Map(manifests.all(), func(m resource.Resource) string {
 				return m.Metadata().ID()
 			})
 
@@ -158,7 +163,7 @@ func (ctrl *ManifestApplyController) Run(ctx context.Context, r controller.Runti
 func (ctrl *ManifestApplyController) applyManifests(
 	ctx context.Context,
 	logger *zap.Logger,
-	manifests resource.List,
+	manifests bootstrapManifests,
 	secrets *secrets.KubernetesCertsSpec,
 ) error {
 	kubeconfig, err := clientcmd.BuildConfigFromKubeconfigGetter("", func() (*clientcmdapi.Config, error) {
@@ -217,7 +222,7 @@ func (ctrl *ManifestApplyController) applyAndStore(
 	logger *zap.Logger,
 	mapper *restmapper.DeferredDiscoveryRESTMapper,
 	dyn dynamic.Interface,
-	manifests resource.List,
+	manifests bootstrapManifests,
 	inv inventory.Inventory,
 ) error {
 	contents, applyErr := ctrl.apply(ctx, logger, mapper, dyn, manifests, inv.Get())
@@ -231,19 +236,9 @@ func (ctrl *ManifestApplyController) applyAndStore(
 	return applyErr
 }
 
-// apply returns the new contents of the inventory, also with an error: the caller stores them in any case.
-//
-//nolint:gocyclo,cyclop
-func (ctrl *ManifestApplyController) apply(
-	ctx context.Context,
-	logger *zap.Logger,
-	mapper *restmapper.DeferredDiscoveryRESTMapper,
-	dyn dynamic.Interface,
-	manifests resource.List,
-	inv object.ObjMetadataSet,
-) (object.ObjMetadataSet, error) {
+func sortedObjects(manifests []resource.Resource) []*unstructured.Unstructured {
 	// flatten list of objects to be applied
-	objects := xslices.FlatMap(manifests.Items, func(m resource.Resource) []*unstructured.Unstructured {
+	objects := xslices.FlatMap(manifests, func(m resource.Resource) []*unstructured.Unstructured {
 		return k8sadapter.Manifest(m.(*k8s.Manifest)).Objects()
 	})
 
@@ -282,6 +277,20 @@ func (ctrl *ManifestApplyController) apply(
 		return false
 	})
 
+	return objects
+}
+
+// applyObjects returns the new contents of the inventory, also with an error.
+//
+//nolint:gocyclo,cyclop
+func (ctrl *ManifestApplyController) applyObjects(
+	ctx context.Context,
+	logger *zap.Logger,
+	mapper *restmapper.DeferredDiscoveryRESTMapper,
+	dyn dynamic.Interface,
+	objects []*unstructured.Unstructured,
+	inv object.ObjMetadataSet,
+) (object.ObjMetadataSet, error) {
 	var multiErr *multierror.Error
 
 	for _, obj := range objects {

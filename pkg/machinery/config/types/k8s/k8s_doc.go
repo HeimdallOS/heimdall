@@ -899,6 +899,31 @@ func (MachineCAConfigMap) Doc() *encoder.Doc {
 	return doc
 }
 
+func (KubeManifestOrderConfigV1Alpha1) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "KubeManifestOrderConfig",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "KubeManifestOrderConfig is a manifest order config document." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "KubeManifestOrderConfig is a manifest order config document.\nKubeManifestOrderConfig applies manifests in the order of a list.\n\nThe default manifests and the ones that are not in the list are applied first.\nThe listed ones follow one after another, and the objects of a manifest in the order of the file.\nAfter each new CustomResourceDefinition the node waits up to one minute until the API server has established it.\nAt the first manifest that cannot be downloaded or applied the node stops, and it tries again until it succeeds.\n\nWithout this document the node creates all namespaces first, then all CustomResourceDefinitions, and does not wait.\n\nUse the same document on all control plane nodes.\n`talosctl upgrade-k8s` does not follow the order yet.\n",
+		Fields: []encoder.Doc{
+			{
+				Type:   "Meta",
+				Inline: true,
+			},
+			{
+				Name:        "manifests",
+				Type:        "[]string",
+				Note:        "",
+				Description: "The names of the manifests, in the order in which they are applied.\n\nA name belongs to a KubeExternalManifestConfig, a KubeInlineManifestConfig or an entry of `cluster.inlineManifests`.\nThe URLs in `cluster.extraManifests` have no name. Use a KubeExternalManifestConfig for a URL in this list.\n\nA patch replaces the whole list.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "The names of the manifests, in the order in which they are applied." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
+
+	doc.AddExample("", exampleKubeManifestOrderConfigV1Alpha1())
+
+	return doc
+}
+
 func (KubeNetworkConfigV1Alpha1) Doc() *encoder.Doc {
 	doc := &encoder.Doc{
 		Type:        "KubeNetworkConfig",
@@ -1368,6 +1393,7 @@ func GetFileDoc() *encoder.FileDoc {
 			KubePrismConfigV1Alpha1{}.Doc(),
 			KubeMachineCAConfigV1Alpha1{}.Doc(),
 			MachineCAConfigMap{}.Doc(),
+			KubeManifestOrderConfigV1Alpha1{}.Doc(),
 			KubeNetworkConfigV1Alpha1{}.Doc(),
 			KubeNodeConfigV1Alpha1{}.Doc(),
 			NodeIPConfig{}.Doc(),

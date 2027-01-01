@@ -7,8 +7,8 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 106
-  config_field: 1274
+  config_document: 107
+  config_field: 1275
   controller: 273
   kernel_arg: 34
   nodeapi_resource: 6
@@ -762,6 +762,12 @@ categories:
       doc: KubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.
       apiVersion: v1alpha1
       goType: k8s.KubeMachineCAConfigV1Alpha1
+    - id: config.KubeManifestOrderConfig
+      name: KubeManifestOrderConfig
+      source: pkg/machinery/config/types/k8s/manifest_order.go:59
+      doc: KubeManifestOrderConfig applies manifests in the order of a list.
+      apiVersion: v1alpha1
+      goType: k8s.KubeManifestOrderConfigV1Alpha1
     - id: config.KubeNetworkConfig
       name: KubeNetworkConfig
       source: pkg/machinery/config/types/k8s/network.go:61
@@ -3394,6 +3400,11 @@ categories:
       name: configMap.namespaces
       source: pkg/machinery/config/types/k8s/machine_ca.go:94
       doc: The list of Kubernetes namespaces which get a ConfigMap named `machine-ca.crt`.
+      type: list
+    - id: config.KubeManifestOrderConfig.manifests
+      name: manifests
+      source: pkg/machinery/config/types/k8s/manifest_order.go:70
+      doc: The names of the manifests, in the order in which they are applied.
       type: list
     - id: config.KubeNetworkConfig.dnsDomain
       name: dnsDomain
@@ -9224,7 +9235,7 @@ categories:
       goType: k8s.ControlPlaneControllerManagerFinalController
     - id: controller.k8s.ControlPlaneExtraManifestsController
       name: k8s.ControlPlaneExtraManifestsController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:580
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:583
       doc: ControlPlaneExtraManifestsController manages k8s.ExtraManifestsConfig based
         on configuration.
       area: k8s
@@ -9330,7 +9341,7 @@ categories:
       goType: k8s.KubeletStatusController
     - id: controller.k8s.ManifestApplyController
       name: k8s.ManifestApplyController
-      source: internal/app/machined/pkg/controllers/k8s/manifest_apply.go:51
+      source: internal/app/machined/pkg/controllers/k8s/manifest_apply.go:50
       doc: ManifestApplyController applies manifests via control plane endpoint.
       area: k8s
       goType: k8s.ManifestApplyController

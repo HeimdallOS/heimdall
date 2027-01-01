@@ -259,3 +259,9 @@ type K8sMachineCAConfig interface {
 	// ClusterTrustBundle returns true if the certificates are published in a ClusterTrustBundle.
 	ClusterTrustBundle() bool
 }
+
+// K8sManifestOrderConfig describes the order in which the control plane nodes apply manifests.
+type K8sManifestOrderConfig interface {
+	// ManifestOrder returns the names of the inline and external manifests that are applied in this order.
+	ManifestOrder() []string
+}

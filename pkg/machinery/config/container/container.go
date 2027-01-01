@@ -1100,6 +1100,16 @@ func (container *Container) K8sMachineCAConfig() config.K8sMachineCAConfig {
 	return nil
 }
 
+// K8sManifestOrderConfig implements config.Config interface.
+func (container *Container) K8sManifestOrderConfig() config.K8sManifestOrderConfig {
+	matching := findMatchingDocs[config.K8sManifestOrderConfig](container.documents)
+	if len(matching) > 0 {
+		return matching[0]
+	}
+
+	return nil
+}
+
 // EtcdCAConfig implements config.Config interface.
 func (container *Container) EtcdCAConfig() config.EtcdCAConfig {
 	matching := findMatchingDocs[config.EtcdCAConfig](container.documents)

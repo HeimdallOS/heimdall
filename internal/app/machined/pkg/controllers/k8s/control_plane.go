@@ -539,6 +539,9 @@ func NewControlPlaneBootstrapManifestsController() *ControlPlaneBootstrapManifes
 	)
 }
 
+// extraManifestPriority makes sure that extra manifests come last.
+const extraManifestPriority = "99"
+
 // manifestNamer gives every extra manifest a name of its own.
 //
 // The name of a manifest ends up in the IDs of the manifest resources and in the manifest status, none
@@ -612,7 +615,7 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
 						Name:         name,
 						URL:          manifest.URL(),
-						Priority:     "99", // make sure extra manifests come last
+						Priority:     extraManifestPriority,
 						ExtraHeaders: manifest.Headers(),
 					})
 				}
@@ -620,7 +623,7 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 				for _, manifest := range cfgProvider.K8sInlineManifestConfigs() {
 					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
 						Name:           names.unique(manifest.Name(), manifest.Contents()),
-						Priority:       "99", // make sure extra manifests come last
+						Priority:       extraManifestPriority,
 						InlineManifest: manifest.Contents(),
 					})
 				}
