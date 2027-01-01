@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: config.manifest-order
+title: Bootstrap a custom resource right after its definition
+covers:
+  - config.KubeManifestOrderConfig
+  - config.KubeManifestOrderConfig.manifests
+  - config.KubeInlineManifestConfig.manifest
+  - controller.k8s.ExtraManifestController
+  - controller.k8s.ManifestApplyController
+level: L1
+topology: single
+attachable: false
+setup:
+  version: latest
+  controlplane-patches:
+    - |
+      apiVersion: v1alpha1
+      kind: KubeInlineManifestConfig
+      name: widget
+      manifest: |
+        apiVersion: example.org/v1
+        kind: Widget
+        metadata:
+          name: bootstrap
+    - |
+      apiVersion: v1alpha1
+      kind: KubeInlineManifestConfig
+      name: widget-definition
+      manifest: |
+        apiVersion: apiextensions.k8s.io/v1
+        kind: CustomResourceDefinition
+        metadata:
+          name: widgets.example.org
+        spec:
+          group: example.org
+          scope: Cluster
+          names:
+            kind: Widget
+            singular: widget
+            plural: widgets
+          versions:
+            - name: v1
+              served: true
+              storage: true
+              schema:
+                openAPIV3Schema:
+                  type: object
+    - |
+      apiVersion: v1alpha1
+      kind: KubeManifestOrderConfig
+      manifests: [widget-definition, widget]
+steps:
+  - name: The API server has established the definition
+    do: kubectl
+    args: [wait, --for=condition=Established, crd/widgets.example.org, --timeout=60s]
+    timeout: 2m
+success:
+  - name: Bootstrap created the widget
+    do: kubectl
+    args: [get, widgets.example.org, bootstrap, -o, name]
+    output-contains: [widget.example.org/bootstrap]
+    timeout: 1m
+  - name: Bootstrap did not try the widget before its definition was there
+    do: talosctl
+    nodes: [cp-1]
+    args: [logs, controller-runtime]
+    hide-output: true
+    output-contains: [created example.org/v1/Widget/bootstrap]
+    output-not-contains: [no matches for kind]
+    timeout: 1m
+duration: 20m
+schedule: [rc, stand]
