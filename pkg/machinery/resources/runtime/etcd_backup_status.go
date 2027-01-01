@@ -61,7 +61,8 @@ func NewEtcdBackupStatus(id resource.ID) *EtcdBackupStatus {
 
 // DeepCopy generates a deep copy of EtcdBackupStatusSpec.
 func (o EtcdBackupStatusSpec) DeepCopy() EtcdBackupStatusSpec {
-	var cp EtcdBackupStatusSpec = o
+	cp := o
+
 	return cp
 }
 

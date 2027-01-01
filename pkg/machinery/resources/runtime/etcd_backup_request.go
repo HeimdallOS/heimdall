@@ -35,7 +35,8 @@ func NewEtcdBackupRequest() *EtcdBackupRequest {
 
 // DeepCopy generates a deep copy of EtcdBackupRequestSpec.
 func (o EtcdBackupRequestSpec) DeepCopy() EtcdBackupRequestSpec {
-	var cp EtcdBackupRequestSpec = o
+	cp := o
+
 	return cp
 }
 

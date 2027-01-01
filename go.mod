@@ -36,9 +36,13 @@ require (
 	github.com/alexflint/go-filemutex v1.3.0
 	github.com/anatol/smart.go v0.0.0-20261201170436-8da543c15c33
 	github.com/aws/aws-sdk-go-v2/config v1.34.6
+	github.com/aws/aws-sdk-go-v2/credentials v1.22.6
 	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.20
+	github.com/aws/aws-sdk-go-v2/feature/s3/manager v1.23.45
 	github.com/aws/aws-sdk-go-v2/service/acm v1.53.2
 	github.com/aws/aws-sdk-go-v2/service/kms v1.63.4
+	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.6
+	github.com/aws/aws-sdk-go-v2/service/sts v1.57.6
 	github.com/aws/smithy-go v1.33.1
 	github.com/beevik/ntp v1.6.0
 	github.com/beevik/nts v0.3.3
@@ -127,6 +131,7 @@ require (
 	github.com/prometheus/common v0.74.0
 	github.com/prometheus/procfs v0.23.0
 	github.com/rivo/tview v0.42.0
+	github.com/robfig/cron/v3 v3.0.1
 	github.com/rs/xid v1.6.0
 	github.com/ryanuber/go-glob v1.0.0
 	github.com/safchain/ethtool v0.7.0
@@ -235,8 +240,7 @@ require (
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.51.5 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.4 // indirect
-	github.com/aws/aws-sdk-go-v2/credentials v1.22.6
-	github.com/aws/aws-sdk-go-v2/feature/s3/manager v1.23.45
+	github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager v0.6.13 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.23 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.23 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.23 // indirect
@@ -244,11 +248,9 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.11.24 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.23 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.21.5 // indirect
-	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.6
 	github.com/aws/aws-sdk-go-v2/service/signin v1.16.6 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sso v1.41.6 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.6 // indirect
-	github.com/aws/aws-sdk-go-v2/service/sts v1.57.6
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
@@ -405,7 +407,6 @@ require (
 	github.com/rasky/go-xdr v0.0.0-20170124162913-1a41d1a06c93 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
-	github.com/robfig/cron/v3 v3.0.1
 	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/russross/blackfriday/v2 v2.1.0 // indirect

@@ -21,7 +21,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
-	"github.com/aws/aws-sdk-go-v2/feature/s3/manager"
+	"github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
@@ -112,7 +112,7 @@ func (ctrl *EtcdBackupController) Run(ctx context.Context, r controller.Runtime,
 }
 
 // reconcile is called on every COSI event. It reads the current config, handles
-// a manual trigger if one is pending, and synchronises the cron schedule.
+// a manual trigger if one is pending, and synchronizes the cron schedule.
 func (ctrl *EtcdBackupController) reconcile(ctx context.Context, r controller.Runtime, logger *zap.Logger) error {
 	machineConfig, err := safe.ReaderGetByID[*configresource.MachineConfig](ctx, r, configresource.ActiveID)
 	if err != nil {
@@ -311,9 +311,9 @@ func (ctrl *EtcdBackupController) prepareBackup(ctx context.Context, r controlle
 
 // uploadSnapshot streams an etcd snapshot directly to S3 and returns the number of bytes uploaded.
 func (ctrl *EtcdBackupController) uploadSnapshot(ctx context.Context, cfg machineconfig.EtcdBackupConfig, dest machineconfig.EtcdBackupDestination, s3Key string) (int64, error) {
-	s3Client, err := buildS3Client(ctx, cfg)
+	awsCfg, err := buildAWSConfig(ctx, cfg)
 	if err != nil {
-		return 0, fmt.Errorf("cannot build S3 client: %w", err)
+		return 0, fmt.Errorf("cannot build AWS config: %w", err)
 	}
 
 	etcdClient, err := pkgetcd.NewLocalClient(ctx)
@@ -330,9 +330,10 @@ func (ctrl *EtcdBackupController) uploadSnapshot(ctx context.Context, cfg machin
 
 	countingRd := &countingReader{r: snapshotReader}
 
-	uploader := manager.NewUploader(s3Client)
+	s3Client := buildS3ClientFromConfig(awsCfg, dest)
+	tm := transfermanager.New(s3Client)
 
-	if _, err = uploader.Upload(ctx, &s3.PutObjectInput{
+	if _, err = tm.UploadObject(ctx, &transfermanager.UploadObjectInput{
 		Bucket: aws.String(dest.Bucket()),
 		Key:    aws.String(s3Key),
 		Body:   countingRd,
@@ -344,11 +345,15 @@ func (ctrl *EtcdBackupController) uploadSnapshot(ctx context.Context, cfg machin
 }
 
 func (ctrl *EtcdBackupController) writeStatus(ctx context.Context, r controller.Runtime, statusID string, fn func(*runtimeresource.EtcdBackupStatus)) error {
-	return safe.WriterModify(ctx, r, runtimeresource.NewEtcdBackupStatus(statusID), func(res *runtimeresource.EtcdBackupStatus) error {
+	if err := safe.WriterModify(ctx, r, runtimeresource.NewEtcdBackupStatus(statusID), func(res *runtimeresource.EtcdBackupStatus) error {
 		fn(res)
 
 		return nil
-	})
+	}); err != nil {
+		return fmt.Errorf("writeStatus: %w", err)
+	}
+
+	return nil
 }
 
 func (ctrl *EtcdBackupController) recordFailure(ctx context.Context, r controller.Runtime, logger *zap.Logger, statusID, msg string) {
@@ -362,7 +367,14 @@ func (ctrl *EtcdBackupController) recordFailure(ctx context.Context, r controlle
 	}
 }
 
-func (ctrl *EtcdBackupController) pruneOldBackups(ctx context.Context, s3Client *s3.Client, logger *zap.Logger, cfg machineconfig.EtcdBackupConfig, dest machineconfig.EtcdBackupDestination, nodePart string) {
+func (ctrl *EtcdBackupController) pruneOldBackups(
+	ctx context.Context,
+	s3Client *s3.Client,
+	logger *zap.Logger,
+	cfg machineconfig.EtcdBackupConfig,
+	dest machineconfig.EtcdBackupDestination,
+	nodePart string,
+) {
 	nodePrefix := dest.Prefix() + nodePart + "/"
 	retentionCount := cfg.Retention().Count()
 
@@ -415,31 +427,40 @@ func (ctrl *EtcdBackupController) deleteOldObjects(ctx context.Context, s3Client
 	)
 }
 
-// buildS3Client constructs an S3 client from the backup destination config.
-func buildS3Client(ctx context.Context, cfg machineconfig.EtcdBackupConfig) (*s3.Client, error) {
-	dest := cfg.Destination()
-
-	awsOpts, err := buildAWSOptions(ctx, dest)
+// buildAWSConfig constructs an aws.Config from the backup configuration.
+func buildAWSConfig(ctx context.Context, cfg machineconfig.EtcdBackupConfig) (aws.Config, error) {
+	awsOpts, err := buildAWSOptions(ctx, cfg.Destination())
 	if err != nil {
-		return nil, err
+		return aws.Config{}, err
 	}
 
 	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, awsOpts...)
 	if err != nil {
-		return nil, fmt.Errorf("etcd backup: cannot load AWS config: %w", err)
+		return aws.Config{}, fmt.Errorf("etcd backup: cannot load AWS config: %w", err)
 	}
 
-	s3Opts := []func(*s3.Options){
-		func(o *s3.Options) {
-			o.UsePathStyle = dest.PathStyle()
+	return awsCfg, nil
+}
 
-			if dest.Endpoint() != "" {
-				o.BaseEndpoint = aws.String(dest.Endpoint())
-			}
-		},
+// buildS3Client constructs an S3 client including AWS config setup.
+func buildS3Client(ctx context.Context, cfg machineconfig.EtcdBackupConfig) (*s3.Client, error) {
+	awsCfg, err := buildAWSConfig(ctx, cfg)
+	if err != nil {
+		return nil, err
 	}
 
-	return s3.NewFromConfig(awsCfg, s3Opts...), nil
+	return buildS3ClientFromConfig(awsCfg, cfg.Destination()), nil
+}
+
+// buildS3ClientFromConfig constructs an s3.Client from a pre-built aws.Config and destination settings.
+func buildS3ClientFromConfig(awsCfg aws.Config, dest machineconfig.EtcdBackupDestination) *s3.Client {
+	return s3.NewFromConfig(awsCfg, func(o *s3.Options) {
+		o.UsePathStyle = dest.PathStyle()
+
+		if dest.Endpoint() != "" {
+			o.BaseEndpoint = aws.String(dest.Endpoint())
+		}
+	})
 }
 
 // buildAWSOptions constructs the aws.LoadOptions slice from the destination config.
@@ -474,7 +495,7 @@ func buildAWSOptions(ctx context.Context, dest machineconfig.EtcdBackupDestinati
 
 		awsOpts = append(awsOpts, awsconfig.WithCredentialsProvider(provider))
 	}
-	// Option C: no credentials set → SDK default chain reaches IMDS / instance profile.
+	// Option C: no credentials set -> SDK default chain reaches IMDS / instance profile.
 
 	return awsOpts, nil
 }
