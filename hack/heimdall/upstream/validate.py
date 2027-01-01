@@ -6,12 +6,13 @@ import json
 import subprocess
 import time
 
+from series import run
+
 REPOSITORY = 'HeimdallOS/heimdall'
 
 
 def gh(*args):
-    return subprocess.run(['gh', *args], check=True, text=True,
-                          capture_output=True).stdout.strip()
+    return run('gh', *args).stdout.strip()
 
 
 def runs(**filters):

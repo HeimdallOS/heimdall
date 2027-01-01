@@ -6,12 +6,22 @@
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 
+def run(*args, cwd=None, check=True):
+    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+    if check and result.returncode:
+        # CalledProcessError names the command and its exit code only, so print
+        # what the command said before the traceback ends the run.
+        print(f"{' '.join(args[:2])} failed: {result.stderr.strip()}", file=sys.stderr)
+        result.check_returncode()
+    return result
+
+
 def git(*args):
-    return subprocess.run(['git', *args], check=True, capture_output=True,
-                          text=True).stdout.strip()
+    return run('git', *args).stdout.strip()
 
 
 def inventory(fork, source):

@@ -69,3 +69,4 @@ jobs:
           path: |
             upstream-*.json
             upstream-*.md
+            upstream-*.bundle

@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright The HeimdallOS Authors.
 """Real Git fixtures for patch replay, equivalence and conflict handling."""
+from contextlib import redirect_stderr
+import io
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -158,10 +161,47 @@ class ReplayTest(unittest.TestCase):
             self.assertIn('SPDX-License-Identifier: Apache-2.0', '\n'.join(ledger.splitlines()[:15]))
             self.assertIn('refs/heads/heimdall/v1.15.0', series.git('ls-remote', 'origin'))
 
+    def test_refused_push_keeps_the_replay_in_a_bundle(self):
+        self.commit('local', 'fix', 'Our fix')
+        report = series.inventory(self.fork, 'HEAD')
+        self.target()
+        target = self.commit('upstream-file', 'new', 'Stable base')
+        report.update(target_tag='v1.15.0', target_commit=target, trial=False)
+        sync.replay('.', report, target, {})
+        with tempfile.TemporaryDirectory() as outside:
+            remote, clone = Path(outside) / 'remote', Path(outside) / 'clone'
+            bundle = Path(outside) / 'upstream-series.bundle'
+            series.git('clone', '--bare', '.', str(remote))
+            hook = remote / 'hooks/pre-receive'
+            hook.parent.mkdir(exist_ok=True)
+            hook.write_text('#!/bin/sh\necho "refusing to update workflow" >&2\nexit 1\n')
+            hook.chmod(0o755)
+            series.git('remote', 'add', 'origin', str(remote))
+            with patch.object(sync, 'ensure_proposal') as proposal, \
+                 self.assertRaises(SystemExit) as refused:
+                sync.publish('.', report, 'heimdall/v1.15.0', bundle)
+            proposal.assert_not_called()
+            self.assertIn('refusing to update workflow', str(refused.exception))
+            self.assertNotIn('heimdall/v1.15.0', series.git('ls-remote', 'origin'))
+            candidate = series.git('rev-parse', 'HEAD')
+
+            # the commands from README.md, run by somebody who may push
+            hook.unlink()
+            series.git('clone', str(remote), str(clone))
+            os.chdir(clone)
+            series.git('fetch', str(bundle), 'HEAD')
+            series.git('push', 'origin', 'FETCH_HEAD:refs/heads/heimdall/v1.15.0')
+            self.assertIn(candidate + '\trefs/heads/heimdall/v1.15.0', series.git('ls-remote', 'origin'))
+
+    def test_failed_command_prints_its_error(self):
+        printed = io.StringIO()
+        with redirect_stderr(printed), self.assertRaises(subprocess.CalledProcessError):
+            sync.run('git', 'rev-parse', '--verify', 'no-such-branch')
+        self.assertIn('git rev-parse failed: fatal:', printed.getvalue())
+
 
 class ValidationTest(unittest.TestCase):
     def test_failed_candidate_license_check_prevents_build_dispatch(self):
-        import subprocess
         report = {'complete': True, 'target_tag': 'v1.15.0', 'target_commit': 'base',
                   'patch_count': 0, 'files_touched_count': 0, 'patches': []}
         with patch.object(sync, 'ensure_proposal', return_value={'state': 'OPEN', 'number': 1}), \
