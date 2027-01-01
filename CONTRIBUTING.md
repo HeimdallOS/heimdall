@@ -26,7 +26,7 @@ Run `hack/heimdall/check-licenses.sh` before you push to check the sign-off and 
 ## Tools you use
 
 You can write code with any tools you like, including AI assistants.
-If you use AI, name the exact model in the pull request. [AI_POLICY.md](AI_POLICY.md) says which models we ask for and how to check a change before you open it.
+If you use AI, [AI_POLICY.md](AI_POLICY.md) says what to write in the pull request.
 You are responsible for what you submit: you must understand every line, have tested it, and answer review comments yourself.
 The DCO sign-off is your statement that you have the right to submit the contribution.
 [docs/development-process.md](docs/development-process.md) describes the agent skills, the tracker bot, QA verdicts, the weekly edge release and votes.

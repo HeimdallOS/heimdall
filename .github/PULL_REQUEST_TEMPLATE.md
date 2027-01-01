@@ -8,11 +8,7 @@ Fixes HeimdallOS/heimdall#  <!-- or: Part of HeimdallOS/heimdall# -->
 
 ## AI use
 
-<!-- See AI_POLICY.md. If you did not use AI, write "None" and delete the list. -->
-
-- Written with: <!-- the tool and the exact model, for example Kiro with Claude Opus 5.5 -->
-- Read by a person before opening: <!-- yes or no -->
-- Reviewed with: <!-- another model, what it found and what you did about it, or "not reviewed" -->
+<!-- Which tool, if any, and whether a person read the code before this pull request was opened. See AI_POLICY.md. -->
 
 ## Test results
 
