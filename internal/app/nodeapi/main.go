@@ -53,7 +53,7 @@ func run() error {
 		client.WithGRPCDialOptions(
 			append(
 				[]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())},
-				withRoles(role.MakeSet(role.Admin))...,
+				withRoles(role.MakeSet(role.Reader))...,
 			)...,
 		),
 	)

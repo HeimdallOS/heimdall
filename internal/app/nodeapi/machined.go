@@ -163,7 +163,7 @@ func (m *machinedSocket) EtcdMemberStatus(ctx context.Context, clientURL string)
 
 // Reboot starts a reboot and returns the actor ID of the request.
 func (m *machinedSocket) Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error) {
-	resp, err := m.machine.Reboot(ctx, req)
+	resp, err := m.machine.Reboot(roleCtx(ctx, role.Operator), req)
 	if err != nil {
 		return "", fmt.Errorf("rebooting: %w", err)
 	}
@@ -173,7 +173,7 @@ func (m *machinedSocket) Reboot(ctx context.Context, req *machineapi.RebootReque
 
 // Reset starts a reset and returns the actor ID of the request.
 func (m *machinedSocket) Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error) {
-	resp, err := m.machine.Reset(ctx, req)
+	resp, err := m.machine.Reset(roleCtx(ctx, role.Admin), req)
 	if err != nil {
 		return "", fmt.Errorf("resetting: %w", err)
 	}
@@ -241,4 +241,11 @@ func attachRoles(ctx context.Context, roles role.Set) context.Context {
 	authz.SetMetadata(md, roles)
 
 	return metadata.NewOutgoingContext(ctx, md)
+}
+
+// roleCtx returns ctx with the given role set as the outgoing role, overriding
+// the default reader role that nodeapi uses. Use this whenever a machined method
+// requires more than os:reader.
+func roleCtx(ctx context.Context, r role.Role) context.Context {
+	return attachRoles(ctx, role.MakeSet(r))
 }

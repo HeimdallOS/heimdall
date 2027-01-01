@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/talos/pkg/machinery/api/common"
+	"github.com/siderolabs/talos/pkg/machinery/role"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 )
 
@@ -28,7 +29,7 @@ func (m *machinedSocket) Upgrade(ctx context.Context, req *machineapi.UpgradeReq
 		return "", err
 	}
 
-	resp, err := m.machine.Upgrade(ctx, req)
+	resp, err := m.machine.Upgrade(roleCtx(ctx, role.Admin), req)
 	if err != nil {
 		return "", fmt.Errorf("requesting an OS upgrade: %w", err)
 	}
@@ -39,7 +40,7 @@ func (m *machinedSocket) Upgrade(ctx context.Context, req *machineapi.UpgradeReq
 // pullInstaller has machined pull the image into the system containerd, where the upgrade handler
 // looks for it, and waits until the pull ends.
 func (m *machinedSocket) pullInstaller(ctx context.Context, ref string) error {
-	stream, err := m.images.Pull(ctx, &machineapi.ImageServicePullRequest{
+	stream, err := m.images.Pull(roleCtx(ctx, role.Operator), &machineapi.ImageServicePullRequest{
 		Containerd: &common.ContainerdInstance{
 			Driver:    common.ContainerDriver_CONTAINERD,
 			Namespace: common.ContainerdNamespace_NS_SYSTEM,
