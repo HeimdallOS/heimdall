@@ -292,6 +292,30 @@ func (suite *AcquireSuite) injectViaMaintenance(cfg []byte) {
 	suite.Require().NoError(err)
 }
 
+// assertMaintenanceEvents waits for the events, because the controller publishes the last one after it has
+// removed the request for the maintenance service.
+func (suite *AcquireSuite) assertMaintenanceEvents() {
+	suite.Assert().EventuallyWithT(
+		func(collect *assert.CollectT) {
+			assert.New(collect).Equal(
+				[]proto.Message{
+					&machineapi.TaskEvent{
+						Action: machineapi.TaskEvent_START,
+						Task:   "runningMaintenance",
+					},
+					&machineapi.TaskEvent{
+						Action: machineapi.TaskEvent_STOP,
+						Task:   "runningMaintenance",
+					},
+				},
+				suite.eventPublisher.getEvents(),
+			)
+		},
+		2*time.Second,
+		10*time.Millisecond,
+	)
+}
+
 func (suite *AcquireSuite) noStateVolume() {
 	volumeStatus := block.NewVolumeStatus(block.NamespaceName, constants.StatePartitionLabel)
 	volumeStatus.TypedSpec().Phase = block.VolumePhaseMissing
@@ -410,19 +434,7 @@ func (suite *AcquireSuite) TestFromDiskToMaintenance() {
 	// no asserts here, as maintenance injects the config bypassing the controller
 	suite.injectViaMaintenance(suite.completeMachineConfig)
 
-	suite.Assert().Equal(
-		[]proto.Message{
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_START,
-				Task:   "runningMaintenance",
-			},
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_STOP,
-				Task:   "runningMaintenance",
-			},
-		},
-		suite.eventPublisher.getEvents(),
-	)
+	suite.assertMaintenanceEvents()
 
 	suite.Assert().EventuallyWithT(
 		func(collect *assert.CollectT) {
@@ -588,19 +600,7 @@ func (suite *AcquireSuite) TestFromPlatformToMaintenance() {
 	// no asserts here, as maintenance injects the config bypassing the controller
 	suite.injectViaMaintenance(suite.completeMachineConfig)
 
-	suite.Assert().Equal(
-		[]proto.Message{
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_START,
-				Task:   "runningMaintenance",
-			},
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_STOP,
-				Task:   "runningMaintenance",
-			},
-		},
-		suite.eventPublisher.getEvents(),
-	)
+	suite.assertMaintenanceEvents()
 
 	suite.Assert().EventuallyWithT(
 		func(collect *assert.CollectT) {
@@ -660,19 +660,7 @@ func (suite *AcquireSuite) TestFromCmdlineLateToMaintenance() {
 	// no asserts here, as maintenance injects the config bypassing the controller
 	suite.injectViaMaintenance(suite.completeMachineConfig)
 
-	suite.Assert().Equal(
-		[]proto.Message{
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_START,
-				Task:   "runningMaintenance",
-			},
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_STOP,
-				Task:   "runningMaintenance",
-			},
-		},
-		suite.eventPublisher.getEvents(),
-	)
+	suite.assertMaintenanceEvents()
 
 	suite.Assert().EventuallyWithT(
 		func(collect *assert.CollectT) {
@@ -753,19 +741,7 @@ func (suite *AcquireSuite) TestFromMaintenance() {
 	// no asserts here, as maintenance injects the config bypassing the controller
 	suite.injectViaMaintenance(suite.completeMachineConfig)
 
-	suite.Assert().Equal(
-		[]proto.Message{
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_START,
-				Task:   "runningMaintenance",
-			},
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_STOP,
-				Task:   "runningMaintenance",
-			},
-		},
-		suite.eventPublisher.getEvents(),
-	)
+	suite.assertMaintenanceEvents()
 
 	suite.Assert().EventuallyWithT(
 		func(collect *assert.CollectT) {
@@ -812,19 +788,7 @@ func (suite *AcquireSuite) TestFromEmbeddedToMaintenance() {
 	// no asserts here, as maintenance injects the config bypassing the controller
 	suite.injectViaMaintenance(suite.completeMachineConfig)
 
-	suite.Assert().Equal(
-		[]proto.Message{
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_START,
-				Task:   "runningMaintenance",
-			},
-			&machineapi.TaskEvent{
-				Action: machineapi.TaskEvent_STOP,
-				Task:   "runningMaintenance",
-			},
-		},
-		suite.eventPublisher.getEvents(),
-	)
+	suite.assertMaintenanceEvents()
 
 	suite.Assert().EventuallyWithT(
 		func(collect *assert.CollectT) {
