@@ -43,6 +43,8 @@ func TestNodeAPIMethods(t *testing.T) {
 		"/cosi.resource.State/List",
 		"/machine.ImageService/List",
 		"/machine.ImageService/Pull",
+		"/machine.MachineService/EtcdAlarmDisarm",
+		"/machine.MachineService/EtcdForfeitLeadership",
 		"/machine.MachineService/EtcdMemberList",
 		"/machine.MachineService/Logs",
 		"/machine.MachineService/Reboot",

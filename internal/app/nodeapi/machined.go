@@ -276,3 +276,31 @@ func (m *machinedSocket) ImageList(ctx context.Context, inst *commonapi.Containe
 		result = append(result, msg)
 	}
 }
+
+// EtcdAlarmDisarm disarms all etcd alarms on the node.
+func (m *machinedSocket) EtcdAlarmDisarm(ctx context.Context) ([]*machineapi.EtcdMemberAlarm, error) {
+	resp, err := m.machine.EtcdAlarmDisarm(ctx, &emptypb.Empty{})
+	if err != nil {
+		return nil, fmt.Errorf("disarming etcd alarms: %w", err)
+	}
+
+	if len(resp.GetMessages()) == 0 {
+		return nil, nil
+	}
+
+	return resp.GetMessages()[0].GetMemberAlarms(), nil
+}
+
+// EtcdForfeitLeadership asks the local etcd member to give up leadership.
+func (m *machinedSocket) EtcdForfeitLeadership(ctx context.Context) (string, error) {
+	resp, err := m.machine.EtcdForfeitLeadership(ctx, &machineapi.EtcdForfeitLeadershipRequest{})
+	if err != nil {
+		return "", fmt.Errorf("forfeiting etcd leadership: %w", err)
+	}
+
+	if len(resp.GetMessages()) == 0 {
+		return "", nil
+	}
+
+	return resp.GetMessages()[0].GetMember(), nil
+}

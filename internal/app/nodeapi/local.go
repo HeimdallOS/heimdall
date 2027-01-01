@@ -64,6 +64,11 @@ type Machine interface {
 	ImageList(ctx context.Context, inst *commonapi.ContainerdInstance) ([]*machineapi.ImageServiceListResponse, error)
 	// PullImage pulls an OCI image into the given containerd namespace.
 	PullImage(ctx context.Context, inst *commonapi.ContainerdInstance, ref string) error
+	// EtcdAlarmDisarm disarms all etcd alarms and returns the list of disarmed alarms.
+	EtcdAlarmDisarm(ctx context.Context) ([]*machineapi.EtcdMemberAlarm, error)
+	// EtcdForfeitLeadership asks the local etcd member to give up leadership and returns
+	// the hostname of the new leader.
+	EtcdForfeitLeadership(ctx context.Context) (string, error)
 }
 
 // object is an API object as JSON-compatible values.
