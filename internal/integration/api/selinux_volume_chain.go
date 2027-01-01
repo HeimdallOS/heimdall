@@ -84,7 +84,7 @@ func (suite *SELinuxSuite) TestVolumeChain() {
 			}
 
 			check := func(when string, pod podRunner, path string, want bool) {
-				stdout, stderr, err := pod.Exec(suite.ctx, "tr -d '\\0' </proc/self/attr/current; echo; ls -ldZ "+path+"; echo ok >> "+path+"/log")
+				stdout, stderr, err := pod.Exec(suite.ctx, "tr -d '\\0' </proc/self/attr/current; echo; echo ok >> "+path+"/log")
 				suite.T().Logf("%s: %s writes to %s: %v\n%s%s", when, pod.Name(), path, err == nil, stdout, stderr)
 				suite.Assert().Equal(want, err == nil, "%s: %s on %s", when, pod.Name(), path)
 			}
@@ -122,13 +122,20 @@ func (suite *SELinuxSuite) TestVolumeChain() {
 			check("the pod in the middle was replaced", fourth, "/one", true)
 			check("the pod in the middle was replaced", second, "/two", true)
 
-			privileged := start("privileged", "", true, 0, 1)
+			// containerd gives the volumes of a privileged pod a label as well, although the pod itself has none
+			privileged := start("privileged", test.both, true, 0, 1)
 
-			check("a privileged pod without a level has joined", privileged, "/one", true)
-			check("a privileged pod without a level has joined", privileged, "/two", true)
-			check("a privileged pod without a level has joined", fourth, "/one", true)
-			check("a privileged pod without a level has joined", second, "/two", true)
-			check("a privileged pod without a level has joined", fifth, "/two", true)
+			check("a privileged pod with the level has joined", privileged, "/one", true)
+			check("a privileged pod with the level has joined", privileged, "/two", true)
+			check("a privileged pod with the level has joined", fourth, "/one", true)
+			check("a privileged pod with the level has joined", second, "/two", true)
+			check("a privileged pod with the level has joined", fifth, "/two", true)
+
+			random := start("privileged-random", "", true, 0, 1)
+
+			check("a privileged pod without a level has joined", random, "/one", true)
+			check("a privileged pod without a level has joined", fourth, "/one", false)
+			check("a privileged pod without a level has joined", second, "/two", false)
 		})
 	}
 }
