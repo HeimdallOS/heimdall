@@ -90,6 +90,18 @@ func (l *local) createEtcdBackup(ctx context.Context, k *kind, body []byte, dryR
 		return nil, err
 	}
 
+	// EtcdBackupConfig is a controlplane-only document; only control-plane nodes run the backup controller.
+	controlPlane, err := l.isControlPlane(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if !controlPlane {
+		return nil, errInvalid(k, backup.Name, field.ErrorList{
+			field.Forbidden(field.NewPath("spec", "nodeName"), "etcd backups can only be triggered on control-plane nodes"),
+		})
+	}
+
 	backup.Labels = map[string]string{NodeLabel: backup.Spec.NodeName}
 
 	keyTimestamp := formatBackupTimestamp(time.Now().UTC())
@@ -120,7 +132,6 @@ func (l *local) createEtcdBackup(ctx context.Context, k *kind, body []byte, dryR
 	return toObject(backup)
 }
 
-// setBackupRequest creates or updates the singleton EtcdBackupRequest COSI resource.
 // setBackupRequest creates or updates the singleton EtcdBackupRequest COSI resource.
 func (l *local) setBackupRequest(ctx context.Context, manual bool) error {
 	st := l.machine.Resources()
