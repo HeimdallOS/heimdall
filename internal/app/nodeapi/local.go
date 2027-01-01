@@ -88,6 +88,8 @@ type Machine interface {
 	// SupportBundle writes a zip archive that describes the state of the node to w, in a folder
 	// called node. The archive itself lists what could not be collected.
 	SupportBundle(ctx context.Context, node string, w io.Writer) error
+	// ApplyConfiguration applies a machine configuration to the node.
+	ApplyConfiguration(ctx context.Context, req *machineapi.ApplyConfigurationRequest) (*machineapi.ApplyConfiguration, error)
 }
 
 // object is an API object as JSON-compatible values.

@@ -45,6 +45,7 @@ const (
 	resourceEtcdRemovals     = "etcdremovals"
 	resourceEtcdDefragments  = "etcddefragments"
 	resourceEtcdDowngrades   = "etcddowngrades"
+	resourceMachineConfigs   = "machineconfigs"
 
 	subresourceLog        = "log"
 	subresourcePing       = "ping"
@@ -109,6 +110,7 @@ var adminActions = []string{
 	resourceEtcdForfeits,
 	resourceEtcdRemovals,
 	resourceEtcdDowngrades,
+	resourceMachineConfigs,
 }
 
 // operatorSubresources are not for readers: they send traffic from the node, or show data such as the
@@ -272,6 +274,12 @@ func nodeActionKinds() []*kind {
 			Plural:   resourceImagePulls,
 			Singular: "imagepull",
 			Kind:     "ImagePull",
+			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:   resourceMachineConfigs,
+			Singular: "machineconfig",
+			Kind:     "MachineConfig",
 			Verbs:    []string{verbCreate},
 		},
 		{

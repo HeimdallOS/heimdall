@@ -410,3 +410,37 @@ type EtcdDowngradeStatus struct {
 	// ClusterVersion is the version of the etcd cluster.
 	ClusterVersion string `json:"clusterVersion,omitempty"`
 }
+
+// MachineConfig applies a machine configuration to a node.
+// kubectl create -f machineconfig.yaml  (equivalent of talosctl apply-config).
+type MachineConfig struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec              MachineConfigSpec   `json:"spec"`
+	Status            MachineConfigStatus `json:"status,omitzero"`
+}
+
+// MachineConfigSpec describes the configuration to apply and how to apply it.
+type MachineConfigSpec struct {
+	// NodeName is the name of the node to apply the configuration to.
+	NodeName string `json:"nodeName"`
+	// Data is the full machine configuration in YAML or JSON format.
+	Data string `json:"data,omitempty"`
+	// Mode controls when the configuration takes effect.
+	// auto (default) and no-reboot: save it and apply it at once, without a reboot.
+	// staged: save it and apply it at the next reboot.
+	// try: apply it at once without saving it, and go back after TryModeTimeout.
+	Mode string `json:"mode,omitempty"`
+	// TryModeTimeout is how long the configuration stays in the mode try, one minute by default.
+	// It is refused in the other modes.
+	TryModeTimeout string `json:"tryModeTimeout,omitempty"`
+}
+
+// MachineConfigStatus reports the result of an apply.
+type MachineConfigStatus struct {
+	ActionStatus `json:",inline"`
+	// Warnings lists the validation warnings the node reported.
+	Warnings []string `json:"warnings,omitempty"`
+	// ModeDetails is the human-readable explanation of which mode was used.
+	ModeDetails string `json:"modeDetails,omitempty"`
+}

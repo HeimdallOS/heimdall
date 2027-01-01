@@ -406,3 +406,17 @@ func (m *machinedSocket) PacketCapture(ctx context.Context, iface string, promis
 
 	return client.ReadStream(stream)
 }
+
+// ApplyConfiguration applies a machine configuration to the node.
+func (m *machinedSocket) ApplyConfiguration(ctx context.Context, req *machineapi.ApplyConfigurationRequest) (*machineapi.ApplyConfiguration, error) {
+	resp, err := m.machine.ApplyConfiguration(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("applying configuration: %w", err)
+	}
+
+	if len(resp.GetMessages()) == 0 {
+		return &machineapi.ApplyConfiguration{}, nil
+	}
+
+	return resp.GetMessages()[0], nil
+}

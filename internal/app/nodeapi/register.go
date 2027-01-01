@@ -118,6 +118,7 @@ func clusterRoleRules() (reader, operator, admin []any) {
 				resourceEtcdRemovals,
 				resourceEtcdDefragments,
 				resourceEtcdDowngrades,
+				resourceMachineConfigs,
 				resourceResets,
 				resourceUpgrades,
 			},
