@@ -68,6 +68,7 @@ func run() error {
 		images:      c.ImageService(),
 		diagnostics: c.DiagnosticsService(),
 		state:       c.COSI,
+		storage:     c.StorageService(),
 	}
 
 	return NewServer(machine, logger).Run(ctx)

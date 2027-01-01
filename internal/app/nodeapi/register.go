@@ -121,6 +121,7 @@ func clusterRoleRules() (reader, operator, admin []any) {
 				resourceMachineConfigs,
 				resourceResets,
 				resourceUpgrades,
+				resourceWipes,
 			},
 			"verbs": []any{"create"},
 		},

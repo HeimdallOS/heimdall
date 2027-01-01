@@ -24,6 +24,7 @@ import (
 	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
 	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	storageapi "github.com/siderolabs/talos/pkg/machinery/api/storage"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	etcdres "github.com/siderolabs/talos/pkg/machinery/resources/etcd"
@@ -37,6 +38,7 @@ type machinedSocket struct {
 	images      machineapi.ImageServiceClient
 	diagnostics diagnosticsapi.DiagnosticsClient
 	state       state.State
+	storage     storageapi.StorageServiceClient
 }
 
 // Resources returns the COSI state of the node.
@@ -499,4 +501,13 @@ func (m *machinedSocket) ApplyConfiguration(ctx context.Context, req *machineapi
 	}
 
 	return resp.GetMessages()[0], nil
+}
+
+// WipeBlockDevices wipes the named block devices on the node and returns when they are wiped.
+func (m *machinedSocket) WipeBlockDevices(ctx context.Context, req *storageapi.BlockDeviceWipeRequest) error {
+	if _, err := m.storage.BlockDeviceWipe(ctx, req); err != nil {
+		return fmt.Errorf("wiping block devices: %w", err)
+	}
+
+	return nil
 }

@@ -465,3 +465,33 @@ type MachineConfigStatus struct {
 	// ModeDetails is the human-readable explanation of which mode was used.
 	ModeDetails string `json:"modeDetails,omitempty"`
 }
+
+// Wipe erases one or more block devices on a node.
+// kubectl create -f wipe.yaml  (equivalent of talosctl wipe disk).
+type Wipe struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec              WipeSpec   `json:"spec"`
+	Status            WipeStatus `json:"status,omitzero"`
+}
+
+// WipeSpec names the block devices to wipe and the wipe method to use.
+type WipeSpec struct {
+	// NodeName is the name of the node whose devices are wiped.
+	NodeName string `json:"nodeName"`
+	// ConfirmNodeName must equal the hostname of the node, or the wipe is refused.
+	// It is required to avoid accidentally wiping the wrong node.
+	ConfirmNodeName string `json:"confirmNodeName"`
+	// Devices is the list of block device names to wipe (e.g. "vda", "sda5").
+	// The /dev/ prefix must be omitted.
+	Devices []string `json:"devices"`
+	// Method is the wipe method: fast (default) or zeroes.
+	Method string `json:"method,omitempty"`
+}
+
+// WipeStatus reports which devices were wiped.
+type WipeStatus struct {
+	ActionStatus `json:",inline"`
+	// Wiped lists the device names that were wiped.
+	Wiped []string `json:"wiped,omitempty"`
+}
