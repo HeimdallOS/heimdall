@@ -29,6 +29,7 @@ import (
 	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
@@ -51,7 +52,8 @@ import (
 type fakeMachine struct {
 	st state.State
 
-	etcdMembers []*machineapi.EtcdMember
+	etcdMembers    []*machineapi.EtcdMember
+	etcdMembersErr error
 	// downURLs are the etcd client URLs of members that do not answer
 	downURLs []string
 	// upgradeDelay is how long an upgrade request takes, as machined pulls the image first
@@ -63,9 +65,11 @@ type fakeMachine struct {
 	upgrades       []*machineapi.UpgradeRequest
 	imageListCalls []*commonapi.ContainerdInstance
 	// pullDelay and pullErr are how long an image pull takes and how it ends
-	pullDelay time.Duration
-	pullErr   error
-	pulls     []imagePullCall
+	pullDelay     time.Duration
+	pullErr       error
+	pulls         []imagePullCall
+	etcdAlarms    []*machineapi.EtcdMemberAlarm
+	etcdNewLeader string
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
@@ -82,7 +86,7 @@ func (m *fakeMachine) ServiceLog(_ context.Context, id string, _ bool, _ int) (i
 }
 
 func (m *fakeMachine) EtcdMembers(context.Context) ([]*machineapi.EtcdMember, error) {
-	return m.etcdMembers, nil
+	return m.etcdMembers, m.etcdMembersErr
 }
 
 func (m *fakeMachine) EtcdMemberStatus(_ context.Context, clientURL string) error {
@@ -614,4 +618,56 @@ func (m *fakeMachine) ImageList(_ context.Context, inst *commonapi.ContainerdIns
 	return []*machineapi.ImageServiceListResponse{
 		{Name: "docker.io/library/nginx:latest", Digest: "sha256:abc123"},
 	}, nil
+}
+
+func TestRegistrationEtcdActionRoles(t *testing.T) {
+	t.Parallel()
+
+	for role, want := range map[string][]string{
+		ClusterRoleReader:   nil,
+		ClusterRoleOperator: {resourceEtcdAlarmDisarms},
+		ClusterRoleAdmin:    {resourceEtcdAlarmDisarms, resourceEtcdForfeits},
+	} {
+		t.Run(role, func(t *testing.T) {
+			t.Parallel()
+
+			var got []string
+
+			for _, resource := range []string{resourceEtcdAlarmDisarms, resourceEtcdForfeits} {
+				if slices.Contains(createdBy(t, role), resource) {
+					got = append(got, resource)
+				}
+			}
+
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
+// createdBy returns the resources on which a registered ClusterRole grants create.
+func createdBy(t *testing.T, role string) []string {
+	t.Helper()
+
+	var resources []string
+
+	for _, o := range registrationObjects([]byte("ca")) {
+		if o.GetKind() != "ClusterRole" || o.GetName() != role {
+			continue
+		}
+
+		rules, found, err := unstructured.NestedSlice(o.Object, "rules")
+		require.NoError(t, err)
+		require.True(t, found)
+
+		for _, r := range rules {
+			rule := r.(map[string]any) //nolint:forcetypeassert // a wrong type fails the test
+			if slices.Contains(rule["verbs"].([]any), any("create")) {
+				for _, resource := range rule["resources"].([]any) {
+					resources = append(resources, resource.(string))
+				}
+			}
+		}
+	}
+
+	return resources
 }

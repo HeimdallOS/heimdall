@@ -41,6 +41,8 @@ type fakeMachineService struct {
 	err      error
 
 	upgradeCalls int
+	alarmDisarms []*machineapi.EtcdAlarmDisarm
+	forfeit      *machineapi.EtcdForfeitLeadership
 	logsRequest  *machineapi.LogsRequest
 	logsCtx      context.Context //nolint:containedctx
 }
@@ -72,6 +74,19 @@ func (f *fakeMachineService) Logs(ctx context.Context, req *machineapi.LogsReque
 	f.logsCtx = ctx
 
 	return &fakeLogStream{ctx: ctx, lines: f.logLines, err: f.err}, nil
+}
+
+func (f *fakeMachineService) EtcdAlarmDisarm(_ context.Context, _ *emptypb.Empty, _ ...grpc.CallOption) (*machineapi.EtcdAlarmDisarmResponse, error) {
+	return &machineapi.EtcdAlarmDisarmResponse{Messages: f.alarmDisarms}, f.err
+}
+
+func (f *fakeMachineService) EtcdForfeitLeadership(_ context.Context, _ *machineapi.EtcdForfeitLeadershipRequest, _ ...grpc.CallOption) (*machineapi.EtcdForfeitLeadershipResponse, error) {
+	var msgs []*machineapi.EtcdForfeitLeadership
+	if f.forfeit != nil {
+		msgs = []*machineapi.EtcdForfeitLeadership{f.forfeit}
+	}
+
+	return &machineapi.EtcdForfeitLeadershipResponse{Messages: msgs}, f.err
 }
 
 // fakeLogStream sends its lines and then ends, or ends early when its context is cancelled. Like a

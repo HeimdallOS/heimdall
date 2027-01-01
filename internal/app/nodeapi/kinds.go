@@ -27,14 +27,16 @@ const (
 
 // Names of the resources written by hand.
 const (
-	resourceNodeInfos    = "nodeinfos"
-	resourceNodeServices = "nodeservices"
-	resourceEtcdMembers  = "etcdmembers"
-	resourceImagePulls   = "imagepulls"
-	resourceReboots      = "reboots"
-	resourceResets       = "resets"
-	resourceUpgrades     = "upgrades"
-	resourceImages       = "images"
+	resourceNodeInfos        = "nodeinfos"
+	resourceNodeServices     = "nodeservices"
+	resourceEtcdMembers      = "etcdmembers"
+	resourceImagePulls       = "imagepulls"
+	resourceReboots          = "reboots"
+	resourceResets           = "resets"
+	resourceUpgrades         = "upgrades"
+	resourceImages           = "images"
+	resourceEtcdAlarmDisarms = "etcdalarmsdisarm"
+	resourceEtcdForfeits     = "etcdforfeits"
 
 	subresourceLog = "log"
 )
@@ -71,13 +73,20 @@ func (k *kind) allows(verb string) bool {
 	return slices.Contains(k.Verbs, verb)
 }
 
+// adminActions need the admin role; every other action needs the operator role.
+var adminActions = []string{
+	resourceResets,
+	resourceUpgrades,
+	resourceEtcdForfeits,
+}
+
 // nodeRole is the node API role a request needs on the node, and the role a control plane
 // forwards a request with: never more than the request needs.
 func (k *kind) nodeRole(verb string) role.Role {
 	switch {
 	case verb != verbCreate:
 		return role.Reader
-	case k.Plural == resourceResets || k.Plural == resourceUpgrades:
+	case slices.Contains(adminActions, k.Plural):
 		return role.Admin
 	default:
 		return role.Operator
@@ -100,6 +109,11 @@ var readVerbs = []string{verbGet, verbList}
 
 // handwrittenKinds are served by code in this package; generated kinds never take their names.
 func handwrittenKinds() []*kind {
+	return slices.Concat(readKinds(), nodeActionKinds(), etcdActionKinds())
+}
+
+// readKinds are read with kubectl get.
+func readKinds() []*kind {
 	return []*kind{
 		{
 			Plural:   resourceNodeInfos,
@@ -152,6 +166,12 @@ func handwrittenKinds() []*kind {
 				{Name: "Digest", JSONPath: "{.status.digest}", Priority: 1},
 			},
 		},
+	}
+}
+
+// nodeActionKinds are actions on a node.
+func nodeActionKinds() []*kind {
+	return []*kind{
 		{
 			Plural:   resourceImagePulls,
 			Singular: "imagepull",
@@ -175,6 +195,26 @@ func handwrittenKinds() []*kind {
 			Singular: "upgrade",
 			Kind:     "Upgrade",
 			Verbs:    []string{verbCreate},
+		},
+	}
+}
+
+// etcdActionKinds are actions on etcd.
+func etcdActionKinds() []*kind {
+	return []*kind{
+		{
+			Plural:      resourceEtcdAlarmDisarms,
+			Singular:    "etcdalarm",
+			Kind:        "EtcdAlarmDisarm",
+			Verbs:       []string{verbCreate},
+			ClusterWide: true,
+		},
+		{
+			Plural:      resourceEtcdForfeits,
+			Singular:    "etcdforfeit",
+			Kind:        "EtcdForfeitLeadership",
+			Verbs:       []string{verbCreate},
+			ClusterWide: true,
 		},
 	}
 }
