@@ -422,6 +422,9 @@ talosctl-linux-armv7:
 talosctl-linux-riscv64:
 	@$(MAKE) local-talosctl-linux-riscv64 DEST=$(ARTIFACTS) PUSH=false
 
+talosctl-alias-%: ## Builds the thin talosctl of HeimdallOS for a platform, such as talosctl-alias-linux-amd64.
+	@$(MAKE) local-talosctl-alias-$* DEST=$(ARTIFACTS) PUSH=false
+
 talosctl-darwin-amd64:
 	@$(MAKE) local-talosctl-darwin-amd64 DEST=$(ARTIFACTS) PUSH=false
 

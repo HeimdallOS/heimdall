@@ -399,6 +399,16 @@ func (container *Container) UnattendedInstallConfig() config.UnattendedInstallCo
 	return matching[0]
 }
 
+// NodeMetricsConfig implements config.Config interface.
+func (container *Container) NodeMetricsConfig() config.NodeMetricsConfig {
+	matching := findMatchingDocs[config.NodeMetricsConfig](container.documents)
+	if len(matching) == 0 {
+		return nil
+	}
+
+	return matching[0]
+}
+
 // ShutdownConfig implements config.Config interface.
 func (container *Container) ShutdownConfig() config.ShutdownConfig {
 	matching := findMatchingDocs[config.ShutdownConfig](container.documents)
@@ -1075,6 +1085,16 @@ func (container *Container) K8sTalosAPIAccessConfig() config.K8sTalosAPIAccessCo
 
 	if container.v1alpha1Config != nil {
 		return container.v1alpha1Config.K8sTalosAPIAccessConfig()
+	}
+
+	return nil
+}
+
+// K8sMachineCAConfig implements config.Config interface.
+func (container *Container) K8sMachineCAConfig() config.K8sMachineCAConfig {
+	matching := findMatchingDocs[config.K8sMachineCAConfig](container.documents)
+	if len(matching) > 0 {
+		return matching[0]
 	}
 
 	return nil

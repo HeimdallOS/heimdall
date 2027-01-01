@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright The HeimdallOS Authors.
 #
-# Adds the client files to a published HeimdallOS release: talosctl for
-# Linux and macOS on amd64 and arm64, and the release as a patch series for
-# Talos Linux. Every file is signed with Sigstore keyless signing, like the
-# boot images of the release.
+# Adds the client files to a published HeimdallOS release: talosctl and the
+# thin talosctl-alias (cmd/heimdall-talosctl) for Linux and macOS on amd64 and
+# arm64, and the release as a patch series for Talos Linux. Every file is
+# signed with Sigstore keyless signing, like the boot images of the release.
 #
 # The job starts after the release workflow succeeds for a tag. A manual run
 # takes the tag as input and replaces the files of an existing release.
@@ -103,7 +103,7 @@ jobs:
         working-directory: src
         run: |
           for platform in ${PLATFORMS}; do
-            ../runner-tools/hack/heimdall/retry.sh make "talosctl-${platform}"
+            ../runner-tools/hack/heimdall/retry.sh make "talosctl-${platform}" "talosctl-alias-${platform}"
           done
           ls -la _out
       - name: export the patch series
@@ -121,7 +121,7 @@ jobs:
           rm -rf "${out}"
           mkdir -p "${out}"
           for platform in ${PLATFORMS}; do
-            cp "src/_out/talosctl-${platform}" "${out}/"
+            cp "src/_out/talosctl-${platform}" "src/_out/talosctl-alias-${platform}" "${out}/"
           done
           cp "${RUNNER_TEMP}/patches/heimdall-patches-${VERSION}.tar.gz" "${out}/"
           cd "${out}"

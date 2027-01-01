@@ -88,19 +88,28 @@ type commandWrapper struct {
 	afterStart   func()
 }
 
-func dropCaps(droppedCapabilities []string, launcher *cap.Launcher) error {
-	dropCaps := xslices.Map(droppedCapabilities, func(c string) cap.Value {
+func setCaps(droppedCapabilities, ambientCapabilities []string, launcher *cap.Launcher) error {
+	parse := func(c string) cap.Value {
 		capability, capErr := cap.FromName(c)
 		if capErr != nil {
 			panic(fmt.Errorf("failed to parse capability: %s", capErr))
 		}
 
 		return capability
-	})
+	}
 
 	iab := cap.IABGetProc()
-	if err := iab.SetVector(cap.Bound, true, dropCaps...); err != nil {
+	if err := iab.SetVector(cap.Bound, true, xslices.Map(droppedCapabilities, parse)...); err != nil {
 		return fmt.Errorf("failed to set capabilities: %w", err)
+	}
+
+	// a capability that this process has as an inheritable or ambient one would survive the drop above
+	if err := iab.SetVector(cap.Inh, false, xslices.Map(droppedCapabilities, parse)...); err != nil {
+		return fmt.Errorf("failed to clear inheritable capabilities: %w", err)
+	}
+
+	if err := iab.SetVector(cap.Amb, true, xslices.Map(ambientCapabilities, parse)...); err != nil {
+		return fmt.Errorf("failed to set ambient capabilities: %w", err)
 	}
 
 	launcher.SetIAB(iab)
@@ -177,7 +186,7 @@ func (p *processRunner) build(extraLogWriter io.Writer) (commandWrapper, error) 
 	}
 
 	// reduce capabilities and assign them to launcher
-	if err := dropCaps(p.opts.DroppedCapabilities, launcher); err != nil {
+	if err := setCaps(p.opts.DroppedCapabilities, p.opts.AmbientCapabilities, launcher); err != nil {
 		return commandWrapper{}, err
 	}
 
@@ -226,7 +235,11 @@ func (p *processRunner) build(extraLogWriter io.Writer) (commandWrapper, error) 
 		}
 	}()
 
-	if p.opts.StdinFile != "" {
+	if p.opts.StdinSocket != nil {
+		wrapper.stdin = p.opts.StdinSocket
+
+		afterStartClosers = append(afterStartClosers, p.opts.StdinSocket)
+	} else if p.opts.StdinFile != "" {
 		stdin, err := os.Open(p.opts.StdinFile)
 		if err != nil {
 			return commandWrapper{}, err

@@ -224,6 +224,11 @@ func (s *machinedService) Main(ctx context.Context, _ runtime.Runtime, logWriter
 				AllowedRoles: role.MakeSet(role.Admin, role.Operator, role.Reader),
 			},
 			{
+				// lists the services, to report their states as metrics
+				Pattern:      constants.MetricsdServiceID,
+				AllowedRoles: role.MakeSet(role.Reader),
+			},
+			{
 				// health checks
 				Pattern:      "machined",
 				AllowedRoles: role.Zero,

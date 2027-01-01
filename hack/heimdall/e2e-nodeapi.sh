@@ -215,6 +215,15 @@ if [[ -n "${TALOSCTL:-}" ]]; then
   done
 fi
 
+# The thin talosctl translates the old commands into the same requests.
+# asciinema does not return the exit code of the command it records, so the script writes its
+# result to a file.
+export KUBECTL ALIAS_RESULT=/tmp/e2e/talosctl-alias.result
+rm -f "${ALIAS_RESULT}"
+asciinema rec --quiet --overwrite --cols 120 --rows 36 \
+  --command "hack/heimdall/e2e-talosctl-alias.sh ${CONTROLPLANE} ${WORKER}" /tmp/e2e/talosctl-alias.cast
+[[ "$(cat "${ALIAS_RESULT}" 2>/dev/null || true)" == PASS ]] || fail "the thin talosctl check failed; see the recording talosctl-alias.cast"
+
 # A reboot through the API: the worker comes back with a new boot ID.
 BOOT_ID="$(kubectl get node "${WORKER}" -o jsonpath='{.status.nodeInfo.bootID}')"
 cat > "${WORK}/reboot.yaml" <<EOF

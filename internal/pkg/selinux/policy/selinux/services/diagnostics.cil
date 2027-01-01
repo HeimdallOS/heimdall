@@ -1,0 +1,13 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright The HeimdallOS Authors.
+
+; A diagnostics process runs one network check for the heimdall.diagnostics API. It parses what
+; other hosts answer, so it gets no access to the sockets of machined and containerd.
+(type diagnostics_t)
+(call service_p (diagnostics_t init_exec_t))
+
+; The request and the results go over one end of a socket pair that machined creates. This does not
+; include connectto: the process cannot open a connection to machined. The socket is the standard
+; input of the process, and the etcd package in this binary asks at start-up whether that supports
+; locks.
+(allow diagnostics_t init_t (unix_stream_socket (read write getattr getopt setopt shutdown lock)))

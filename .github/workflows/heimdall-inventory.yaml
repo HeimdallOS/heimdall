@@ -40,3 +40,7 @@ jobs:
             echo "::error file=tests/inventory/inventory.yaml::The inventory is out of date. Run \"make inventory\" and commit the result."
             exit 1
           fi
+      - name: check that the thin talosctl translates or refuses every inventoried command
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 hack/heimdall/generate-alias.py --check

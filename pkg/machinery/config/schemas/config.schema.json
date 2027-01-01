@@ -3921,6 +3921,49 @@
       ],
       "description": "KubeInlineManifestConfig configures a Kubernetes manifest to be applied to the cluster."
     },
+    "k8s.KubeMachineCAConfigV1Alpha1": {
+      "properties": {
+        "apiVersion": {
+          "enum": [
+            "v1alpha1"
+          ],
+          "title": "apiVersion",
+          "description": "apiVersion is the API version of the resource.\n",
+          "markdownDescription": "apiVersion is the API version of the resource.",
+          "x-intellij-html-description": "\u003cp\u003eapiVersion is the API version of the resource.\u003c/p\u003e\n"
+        },
+        "kind": {
+          "enum": [
+            "KubeMachineCAConfig"
+          ],
+          "title": "kind",
+          "description": "kind is the kind of the resource.\n",
+          "markdownDescription": "kind is the kind of the resource.",
+          "x-intellij-html-description": "\u003cp\u003ekind is the kind of the resource.\u003c/p\u003e\n"
+        },
+        "configMap": {
+          "$ref": "#/$defs/k8s.MachineCAConfigMap",
+          "title": "configMap",
+          "description": "Publish the certificates in ConfigMaps.\n",
+          "markdownDescription": "Publish the certificates in ConfigMaps.",
+          "x-intellij-html-description": "\u003cp\u003ePublish the certificates in ConfigMaps.\u003c/p\u003e\n"
+        },
+        "clusterTrustBundle": {
+          "type": "boolean",
+          "title": "clusterTrustBundle",
+          "description": "Publish the certificates in a ClusterTrustBundle named heimdall-machine-ca.\n\nOne object serves pods in all namespaces.\n\nIn Kubernetes 1.33 to 1.36 ClusterTrustBundle is a beta feature and switched off by default.\nThe node switches it on for kube-apiserver and kubelet, which restarts both once.\nPods can mount the bundle only on nodes which have this document, so add it to the workers too.\nSince Kubernetes 1.37 nothing has to be switched on.\n",
+          "markdownDescription": "Publish the certificates in a ClusterTrustBundle named `heimdall-machine-ca`.\n\nOne object serves pods in all namespaces.\n\nIn Kubernetes 1.33 to 1.36 ClusterTrustBundle is a beta feature and switched off by default.\nThe node switches it on for kube-apiserver and kubelet, which restarts both once.\nPods can mount the bundle only on nodes which have this document, so add it to the workers too.\nSince Kubernetes 1.37 nothing has to be switched on.",
+          "x-intellij-html-description": "\u003cp\u003ePublish the certificates in a ClusterTrustBundle named \u003ccode\u003eheimdall-machine-ca\u003c/code\u003e.\u003c/p\u003e\n\n\u003cp\u003eOne object serves pods in all namespaces.\u003c/p\u003e\n\n\u003cp\u003eIn Kubernetes 1.33 to 1.36 ClusterTrustBundle is a beta feature and switched off by default.\nThe node switches it on for kube-apiserver and kubelet, which restarts both once.\nPods can mount the bundle only on nodes which have this document, so add it to the workers too.\nSince Kubernetes 1.37 nothing has to be switched on.\u003c/p\u003e\n"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind"
+      ],
+      "description": "KubeMachineCAConfig is a machine CA config document.\\nKubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.\\n\\nClients in the cluster use them to verify the certificates of the nodes.\\nOnly certificates are published, never keys.\\n\\nThe control plane nodes publish them, and without this document they do not.\\nWorker nodes need the document only for `clusterTrustBundle` with Kubernetes 1.33 to 1.36.\\n"
+    },
     "k8s.KubeNetworkConfigV1Alpha1": {
       "properties": {
         "apiVersion": {
@@ -4529,6 +4572,26 @@
         "kind"
       ],
       "description": "KubeletConfig configures kubelet component on the node."
+    },
+    "k8s.MachineCAConfigMap": {
+      "properties": {
+        "namespaces": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "namespaces",
+          "description": "The list of Kubernetes namespaces which get a ConfigMap named machine-ca.crt.\n\nThe key ca.crt holds the certificates of all machine CAs the control plane nodes accept.\nWhile the machine CA is rotated, these are both the old and the new one.\n\nA namespace does not have to exist yet: the ConfigMap is created once it does.\nThe ConfigMap is deleted when the namespace is removed from the list.\nThe name is reserved in these namespaces: another ConfigMap with this name is overwritten.\n\nUse the same list on all control plane nodes.\n",
+          "markdownDescription": "The list of Kubernetes namespaces which get a ConfigMap named `machine-ca.crt`.\n\nThe key `ca.crt` holds the certificates of all machine CAs the control plane nodes accept.\nWhile the machine CA is rotated, these are both the old and the new one.\n\nA namespace does not have to exist yet: the ConfigMap is created once it does.\nThe ConfigMap is deleted when the namespace is removed from the list.\nThe name is reserved in these namespaces: another ConfigMap with this name is overwritten.\n\nUse the same list on all control plane nodes.",
+          "x-intellij-html-description": "\u003cp\u003eThe list of Kubernetes namespaces which get a ConfigMap named \u003ccode\u003emachine-ca.crt\u003c/code\u003e.\u003c/p\u003e\n\n\u003cp\u003eThe key \u003ccode\u003eca.crt\u003c/code\u003e holds the certificates of all machine CAs the control plane nodes accept.\nWhile the machine CA is rotated, these are both the old and the new one.\u003c/p\u003e\n\n\u003cp\u003eA namespace does not have to exist yet: the ConfigMap is created once it does.\nThe ConfigMap is deleted when the namespace is removed from the list.\nThe name is reserved in these namespaces: another ConfigMap with this name is overwritten.\u003c/p\u003e\n\n\u003cp\u003eUse the same list on all control plane nodes.\u003c/p\u003e\n"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "namespaces"
+      ],
+      "description": "MachineCAConfigMap describes the ConfigMaps with the certificates of the machine CA."
     },
     "k8s.NodeIPConfig": {
       "properties": {
@@ -8280,6 +8343,58 @@
       ],
       "description": "KmsgLogConfig is a event sink config document."
     },
+    "runtime.NodeMetricsConfigV1Alpha1": {
+      "properties": {
+        "apiVersion": {
+          "enum": [
+            "v1alpha1"
+          ],
+          "title": "apiVersion",
+          "description": "apiVersion is the API version of the resource.\n",
+          "markdownDescription": "apiVersion is the API version of the resource.",
+          "x-intellij-html-description": "\u003cp\u003eapiVersion is the API version of the resource.\u003c/p\u003e\n"
+        },
+        "kind": {
+          "enum": [
+            "NodeMetricsConfig"
+          ],
+          "title": "kind",
+          "description": "kind is the kind of the resource.\n",
+          "markdownDescription": "kind is the kind of the resource.",
+          "x-intellij-html-description": "\u003cp\u003ekind is the kind of the resource.\u003c/p\u003e\n"
+        },
+        "listenAddresses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1,
+          "title": "listenAddresses",
+          "description": "The addresses and ports to listen on, at least one.\n\nUse [::]:9100 to listen on all addresses of the node. It serves both IPv6 and IPv4, and so does 0.0.0.0:9100,\nso neither can be combined with another address on the same port.\nThe port must be 1024 or higher, because the server runs without privileges.\n",
+          "markdownDescription": "The addresses and ports to listen on, at least one.\n\nUse `[::]:9100` to listen on all addresses of the node. It serves both IPv6 and IPv4, and so does `0.0.0.0:9100`,\nso neither can be combined with another address on the same port.\nThe port must be 1024 or higher, because the server runs without privileges.",
+          "x-intellij-html-description": "\u003cp\u003eThe addresses and ports to listen on, at least one.\u003c/p\u003e\n\n\u003cp\u003eUse \u003ccode\u003e[::]:9100\u003c/code\u003e to listen on all addresses of the node. It serves both IPv6 and IPv4, and so does \u003ccode\u003e0.0.0.0:9100\u003c/code\u003e,\nso neither can be combined with another address on the same port.\nThe port must be 1024 or higher, because the server runs without privileges.\u003c/p\u003e\n"
+        },
+        "allowedSubnets": {
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F.:]+/\\d{1,3}$"
+          },
+          "type": "array",
+          "minItems": 1,
+          "title": "allowedSubnets",
+          "description": "The subnets that may connect, at least one.\n\nThe node closes connections from other addresses without an answer.\n",
+          "markdownDescription": "The subnets that may connect, at least one.\n\nThe node closes connections from other addresses without an answer.",
+          "x-intellij-html-description": "\u003cp\u003eThe subnets that may connect, at least one.\u003c/p\u003e\n\n\u003cp\u003eThe node closes connections from other addresses without an answer.\u003c/p\u003e\n"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind"
+      ],
+      "description": "NodeMetricsConfig is a node metrics config document.\\nNodeMetricsConfig makes the node serve its operating system metrics to Prometheus.\\n\\nThe metrics are available at `/metrics` under the names that node-exporter uses, so that existing\\ndashboards and alerts keep working. They cover CPU, memory, pressure, disks, filesystems, network,\\nclock and the state of the services.\\n\\nWithout this document the node does not serve them.\\n"
+    },
     "runtime.OOMV1Alpha1": {
       "properties": {
         "apiVersion": {
@@ -9512,6 +9627,9 @@
       "$ref": "#/$defs/k8s.KubePrismConfigV1Alpha1"
     },
     {
+      "$ref": "#/$defs/k8s.KubeMachineCAConfigV1Alpha1"
+    },
+    {
       "$ref": "#/$defs/k8s.KubeNetworkConfigV1Alpha1"
     },
     {
@@ -9639,6 +9757,9 @@
     },
     {
       "$ref": "#/$defs/runtime.KmsgLogV1Alpha1"
+    },
+    {
+      "$ref": "#/$defs/runtime.NodeMetricsConfigV1Alpha1"
     },
     {
       "$ref": "#/$defs/runtime.OOMV1Alpha1"

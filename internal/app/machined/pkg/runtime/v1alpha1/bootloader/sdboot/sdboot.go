@@ -20,7 +20,6 @@ import (
 	"github.com/siderolabs/gen/xerrors"
 	"github.com/siderolabs/gen/xslices"
 	"github.com/siderolabs/go-blockdevice/v2/blkid"
-	"golang.org/x/sys/unix"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	bootloaderutils "github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/bootloader/efiutils"
@@ -236,8 +235,6 @@ func (c *Config) KexecLoad(r runtime.Runtime, disk string) error {
 	}
 
 	_, err = ProbeWithCallback(disk, options.ProbeOptions{}, func(conf *Config) error {
-		var kernelFd int
-
 		// kexec replaces the next firmware boot, so load the entry sd-boot would have booted,
 		// and not the one which is running right now.
 		assetInfo, err := uki.Extract(filepath.Join(constants.EFIMountPoint, "EFI", "Linux", conf.NextBootEntry))
@@ -251,39 +248,19 @@ func (c *Config) KexecLoad(r runtime.Runtime, disk string) error {
 			}
 		}()
 
-		kernelFd, err = unix.MemfdCreate("vmlinux", unix.MFD_CLOEXEC)
+		kernel, err := kexec.CopyToMemfd("vmlinux", assetInfo.Kernel)
 		if err != nil {
-			return fmt.Errorf("memfdCreate: %v", err)
+			return err
 		}
 
-		kernelMemfd := os.NewFile(uintptr(kernelFd), "vmlinux")
+		defer kernel.Close() //nolint:errcheck
 
-		defer kernelMemfd.Close() //nolint:errcheck
-
-		if _, err := io.Copy(kernelMemfd, assetInfo.Kernel); err != nil {
-			return fmt.Errorf("failed to read kernel from uki: %w", err)
-		}
-
-		if _, err = kernelMemfd.Seek(0, io.SeekStart); err != nil {
-			return fmt.Errorf("failed to seek kernel: %w", err)
-		}
-
-		initrdFd, err := unix.MemfdCreate("initrd", unix.MFD_CLOEXEC)
+		initrd, err := kexec.CopyToMemfd("initrd", assetInfo.Initrd)
 		if err != nil {
-			return fmt.Errorf("memfdCreate: %v", err)
+			return err
 		}
 
-		initrdMemfd := os.NewFile(uintptr(initrdFd), "initrd")
-
-		defer initrdMemfd.Close() //nolint:errcheck
-
-		if _, err := io.Copy(initrdMemfd, assetInfo.Initrd); err != nil {
-			return fmt.Errorf("failed to read initrd from uki: %w", err)
-		}
-
-		if _, err = initrdMemfd.Seek(0, io.SeekStart); err != nil {
-			return fmt.Errorf("failed to seek initrd: %w", err)
-		}
+		defer initrd.Close() //nolint:errcheck
 
 		var cmdline strings.Builder
 
@@ -301,7 +278,7 @@ func (c *Config) KexecLoad(r runtime.Runtime, disk string) error {
 
 		kexecCmdline := kexec.AppendBootPartitionUUID(strings.TrimSpace(cmdline.String()), bootPartitionUUID)
 
-		if err := kexec.Load(r, kernelMemfd, initrdFd, kexecCmdline); err != nil {
+		if err := kexec.Load(r, kernel, int(initrd.Fd()), kexecCmdline); err != nil {
 			return fmt.Errorf("failed to load kernel for kexec: %w", err)
 		}
 

@@ -1,0 +1,12 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright The HeimdallOS Authors.
+
+; metricsd, the server of the operating system metrics. It faces the network. What it reads in /proc
+; and /sys is open to every host service; on top of that it gets the socket of machined, which lets
+; it use the reader role only.
+(type metricsd_t)
+(call service_p (metricsd_t init_exec_t))
+
+; Talk to machined: the list of services
+(allow metricsd_t machine_socket_t (sock_file (write)))
+(allow metricsd_t init_t (unix_stream_socket (connectto)))

@@ -1,0 +1,590 @@
+# What node-exporter v1.13.1 reports for the files in this directory, without the help texts:
+#
+#   docker run --rm -p 9100:9100 -v "$PWD:/f:ro" quay.io/prometheus/node-exporter:v1.13.1 \
+#     --path.procfs=/f/proc --path.sysfs=/f/sys --path.udev.data=/none --no-collector.netdev.netlink \
+#     --web.disable-exporter-metrics --collector.disable-defaults --collector.conntrack --collector.cpu \
+#     --collector.diskstats --collector.filefd --collector.loadavg --collector.meminfo --collector.netclass \
+#     --collector.netdev --collector.netstat --collector.pressure --collector.sockstat --collector.stat \
+#     --collector.time --collector.timex --collector.uname --collector.vmstat
+#
+# The counters under proc were changed so that a mixed up field shows up as a wrong value.
+# TYPE node_boot_time_seconds gauge
+node_boot_time_seconds 1.798646824e+09
+# TYPE node_context_switches_total counter
+node_context_switches_total 4.3040246e+07
+# TYPE node_cpu_guest_seconds_total counter
+node_cpu_guest_seconds_total{cpu="0",mode="nice"} 0.04
+node_cpu_guest_seconds_total{cpu="0",mode="user"} 0.1
+node_cpu_guest_seconds_total{cpu="1",mode="nice"} 0.08
+node_cpu_guest_seconds_total{cpu="1",mode="user"} 0.2
+# TYPE node_cpu_online gauge
+node_cpu_online{cpu="0"} 1
+node_cpu_online{cpu="1"} 0
+# TYPE node_cpu_seconds_total counter
+node_cpu_seconds_total{cpu="0",mode="idle"} 5551.55
+node_cpu_seconds_total{cpu="0",mode="iowait"} 16.38
+node_cpu_seconds_total{cpu="0",mode="irq"} 0.05
+node_cpu_seconds_total{cpu="0",mode="nice"} 0.46
+node_cpu_seconds_total{cpu="0",mode="softirq"} 1.54
+node_cpu_seconds_total{cpu="0",mode="steal"} 41.79
+node_cpu_seconds_total{cpu="0",mode="system"} 56.07
+node_cpu_seconds_total{cpu="0",mode="user"} 171.35
+node_cpu_seconds_total{cpu="1",mode="idle"} 5627.14
+node_cpu_seconds_total{cpu="1",mode="iowait"} 15.8
+node_cpu_seconds_total{cpu="1",mode="irq"} 0.06
+node_cpu_seconds_total{cpu="1",mode="nice"} 1.23
+node_cpu_seconds_total{cpu="1",mode="softirq"} 1.03
+node_cpu_seconds_total{cpu="1",mode="steal"} 34.72
+node_cpu_seconds_total{cpu="1",mode="system"} 40.27
+node_cpu_seconds_total{cpu="1",mode="user"} 170.77
+# TYPE node_disk_discard_time_seconds_total counter
+node_disk_discard_time_seconds_total{device="dm-0"} 3.521
+node_disk_discard_time_seconds_total{device="nvme0n1"} 6.521
+node_disk_discard_time_seconds_total{device="vda"} 4.521
+# TYPE node_disk_discarded_sectors_total counter
+node_disk_discarded_sectors_total{device="dm-0"} 3484
+node_disk_discarded_sectors_total{device="nvme0n1"} 6484
+node_disk_discarded_sectors_total{device="vda"} 4484
+# TYPE node_disk_discards_completed_total counter
+node_disk_discards_completed_total{device="dm-0"} 3410
+node_disk_discards_completed_total{device="nvme0n1"} 6410
+node_disk_discards_completed_total{device="vda"} 4410
+# TYPE node_disk_discards_merged_total counter
+node_disk_discards_merged_total{device="dm-0"} 3447
+node_disk_discards_merged_total{device="nvme0n1"} 6447
+node_disk_discards_merged_total{device="vda"} 4447
+# TYPE node_disk_flush_requests_time_seconds_total counter
+node_disk_flush_requests_time_seconds_total{device="dm-0"} 3.595
+node_disk_flush_requests_time_seconds_total{device="nvme0n1"} 6.595
+node_disk_flush_requests_time_seconds_total{device="vda"} 4.595
+# TYPE node_disk_flush_requests_total counter
+node_disk_flush_requests_total{device="dm-0"} 3558
+node_disk_flush_requests_total{device="nvme0n1"} 6558
+node_disk_flush_requests_total{device="vda"} 4558
+# TYPE node_disk_info gauge
+node_disk_info{device="dm-0",major="253",minor="0",model="",path="",revision="",rotational="0",serial="",wwn=""} 1
+node_disk_info{device="nvme0n1",major="259",minor="0",model="",path="",revision="",rotational="0",serial="",wwn=""} 1
+node_disk_info{device="vda",major="254",minor="0",model="",path="",revision="",rotational="0",serial="",wwn=""} 1
+# TYPE node_disk_io_now gauge
+node_disk_io_now{device="dm-0"} 3299
+node_disk_io_now{device="nvme0n1"} 6299
+node_disk_io_now{device="vda"} 4299
+# TYPE node_disk_io_time_seconds_total counter
+node_disk_io_time_seconds_total{device="dm-0"} 3.336
+node_disk_io_time_seconds_total{device="nvme0n1"} 6.336
+node_disk_io_time_seconds_total{device="vda"} 4.336
+# TYPE node_disk_io_time_weighted_seconds_total counter
+node_disk_io_time_weighted_seconds_total{device="dm-0"} 3.373
+node_disk_io_time_weighted_seconds_total{device="nvme0n1"} 6.373
+node_disk_io_time_weighted_seconds_total{device="vda"} 4.373
+# TYPE node_disk_read_bytes_total counter
+node_disk_read_bytes_total{device="dm-0"} 1.575424e+06
+node_disk_read_bytes_total{device="nvme0n1"} 3.111424e+06
+node_disk_read_bytes_total{device="vda"} 2.087424e+06
+# TYPE node_disk_read_time_seconds_total counter
+node_disk_read_time_seconds_total{device="dm-0"} 3.114
+node_disk_read_time_seconds_total{device="nvme0n1"} 6.114
+node_disk_read_time_seconds_total{device="vda"} 4.114
+# TYPE node_disk_reads_completed_total counter
+node_disk_reads_completed_total{device="dm-0"} 3003
+node_disk_reads_completed_total{device="nvme0n1"} 6003
+node_disk_reads_completed_total{device="vda"} 4003
+# TYPE node_disk_reads_merged_total counter
+node_disk_reads_merged_total{device="dm-0"} 3040
+node_disk_reads_merged_total{device="nvme0n1"} 6040
+node_disk_reads_merged_total{device="vda"} 4040
+# TYPE node_disk_write_time_seconds_total counter
+node_disk_write_time_seconds_total{device="dm-0"} 3.262
+node_disk_write_time_seconds_total{device="nvme0n1"} 6.2620000000000005
+node_disk_write_time_seconds_total{device="vda"} 4.2620000000000005
+# TYPE node_disk_writes_completed_total counter
+node_disk_writes_completed_total{device="dm-0"} 3151
+node_disk_writes_completed_total{device="nvme0n1"} 6151
+node_disk_writes_completed_total{device="vda"} 4151
+# TYPE node_disk_writes_merged_total counter
+node_disk_writes_merged_total{device="dm-0"} 3188
+node_disk_writes_merged_total{device="nvme0n1"} 6188
+node_disk_writes_merged_total{device="vda"} 4188
+# TYPE node_disk_written_bytes_total counter
+node_disk_written_bytes_total{device="dm-0"} 1.6512e+06
+node_disk_written_bytes_total{device="nvme0n1"} 3.1872e+06
+node_disk_written_bytes_total{device="vda"} 2.1632e+06
+# TYPE node_exporter_build_info gauge
+node_exporter_build_info{branch="HEAD",goarch="arm64",goos="linux",goversion="go1.27.4",revision="0192dd896337e6eeb5935024cd5d8aec431caf3a",tags="unknown",version="1.13.1"} 1
+# TYPE node_filefd_allocated gauge
+node_filefd_allocated 743
+# TYPE node_filefd_maximum gauge
+node_filefd_maximum 9.223372036854776e+18
+# TYPE node_forks_total counter
+node_forks_total 195689
+# TYPE node_intr_total counter
+node_intr_total 2.2296451e+07
+# TYPE node_load1 gauge
+node_load1 0.52
+# TYPE node_load15 gauge
+node_load15 0.98
+# TYPE node_load5 gauge
+node_load5 1.07
+# TYPE node_memory_Active_anon_bytes gauge
+node_memory_Active_anon_bytes 7.95648e+07
+# TYPE node_memory_Active_bytes gauge
+node_memory_Active_bytes 1.26615552e+08
+# TYPE node_memory_Active_file_bytes gauge
+node_memory_Active_file_bytes 4.7050752e+07
+# TYPE node_memory_AnonHugePages_bytes gauge
+node_memory_AnonHugePages_bytes 0
+# TYPE node_memory_AnonPages_bytes gauge
+node_memory_AnonPages_bytes 3.13151488e+08
+# TYPE node_memory_Bounce_bytes gauge
+node_memory_Bounce_bytes 0
+# TYPE node_memory_Buffers_bytes gauge
+node_memory_Buffers_bytes 12288
+# TYPE node_memory_Cached_bytes gauge
+node_memory_Cached_bytes 7.18721024e+08
+# TYPE node_memory_CommitLimit_bytes gauge
+node_memory_CommitLimit_bytes 2.0050939904e+10
+# TYPE node_memory_Committed_AS_bytes gauge
+node_memory_Committed_AS_bytes 1.0497024e+09
+# TYPE node_memory_Dirty_bytes gauge
+node_memory_Dirty_bytes 454656
+# TYPE node_memory_Inactive_anon_bytes gauge
+node_memory_Inactive_anon_bytes 2.38338048e+08
+# TYPE node_memory_Inactive_bytes gauge
+node_memory_Inactive_bytes 9.05842688e+08
+# TYPE node_memory_Inactive_file_bytes gauge
+node_memory_Inactive_file_bytes 6.6750464e+08
+# TYPE node_memory_KernelStack_bytes gauge
+node_memory_KernelStack_bytes 7.389184e+06
+# TYPE node_memory_Mapped_bytes gauge
+node_memory_Mapped_bytes 1.00012032e+08
+# TYPE node_memory_MemAvailable_bytes gauge
+node_memory_MemAvailable_bytes 1.2029210624e+10
+# TYPE node_memory_MemFree_bytes gauge
+node_memory_MemFree_bytes 1.1201335296e+10
+# TYPE node_memory_MemTotal_bytes gauge
+node_memory_MemTotal_bytes 1.2651470848e+10
+# TYPE node_memory_Mlocked_bytes gauge
+node_memory_Mlocked_bytes 0
+# TYPE node_memory_NFS_Unstable_bytes gauge
+node_memory_NFS_Unstable_bytes 0
+# TYPE node_memory_PageTables_bytes gauge
+node_memory_PageTables_bytes 4.25984e+06
+# TYPE node_memory_Percpu_bytes gauge
+node_memory_Percpu_bytes 8.142848e+06
+# TYPE node_memory_SReclaimable_bytes gauge
+node_memory_SReclaimable_bytes 1.57073408e+08
+# TYPE node_memory_SUnreclaim_bytes gauge
+node_memory_SUnreclaim_bytes 1.05365504e+08
+# TYPE node_memory_ShmemHugePages_bytes gauge
+node_memory_ShmemHugePages_bytes 0
+# TYPE node_memory_ShmemPmdMapped_bytes gauge
+node_memory_ShmemPmdMapped_bytes 0
+# TYPE node_memory_Shmem_bytes gauge
+node_memory_Shmem_bytes 4.186112e+06
+# TYPE node_memory_Slab_bytes gauge
+node_memory_Slab_bytes 2.62438912e+08
+# TYPE node_memory_SwapCached_bytes gauge
+node_memory_SwapCached_bytes 12288
+# TYPE node_memory_SwapFree_bytes gauge
+node_memory_SwapFree_bytes 1.3722329088e+10
+# TYPE node_memory_SwapTotal_bytes gauge
+node_memory_SwapTotal_bytes 1.372520448e+10
+# TYPE node_memory_Unevictable_bytes gauge
+node_memory_Unevictable_bytes 49152
+# TYPE node_memory_VmallocChunk_bytes gauge
+node_memory_VmallocChunk_bytes 0
+# TYPE node_memory_VmallocTotal_bytes gauge
+node_memory_VmallocTotal_bytes 1.38535235485696e+14
+# TYPE node_memory_VmallocUsed_bytes gauge
+node_memory_VmallocUsed_bytes 5.5349248e+07
+# TYPE node_memory_WritebackTmp_bytes gauge
+node_memory_WritebackTmp_bytes 0
+# TYPE node_memory_Writeback_bytes gauge
+node_memory_Writeback_bytes 0
+# TYPE node_memory_Zswap_bytes gauge
+node_memory_Zswap_bytes 0
+# TYPE node_memory_Zswapped_bytes gauge
+node_memory_Zswapped_bytes 0
+# TYPE node_netstat_Icmp6_InErrors untyped
+node_netstat_Icmp6_InErrors 5102
+# TYPE node_netstat_Icmp6_InMsgs untyped
+node_netstat_Icmp6_InMsgs 5099
+# TYPE node_netstat_Icmp6_OutMsgs untyped
+node_netstat_Icmp6_OutMsgs 5105
+# TYPE node_netstat_Icmp_InErrors untyped
+node_netstat_Icmp_InErrors 164
+# TYPE node_netstat_Icmp_InMsgs untyped
+node_netstat_Icmp_InMsgs 157
+# TYPE node_netstat_Icmp_OutMsgs untyped
+node_netstat_Icmp_OutMsgs 255
+# TYPE node_netstat_Ip6_InOctets untyped
+node_netstat_Ip6_InOctets 5066
+# TYPE node_netstat_Ip6_OutOctets untyped
+node_netstat_Ip6_OutOctets 5069
+# TYPE node_netstat_IpExt_InOctets untyped
+node_netstat_IpExt_InOctets 1004
+# TYPE node_netstat_IpExt_OutOctets untyped
+node_netstat_IpExt_OutOctets 1011
+# TYPE node_netstat_Ip_Forwarding untyped
+node_netstat_Ip_Forwarding 1
+# TYPE node_netstat_TcpExt_ListenDrops untyped
+node_netstat_TcpExt_ListenDrops 178
+# TYPE node_netstat_TcpExt_ListenOverflows untyped
+node_netstat_TcpExt_ListenOverflows 171
+# TYPE node_netstat_TcpExt_SyncookiesFailed untyped
+node_netstat_TcpExt_SyncookiesFailed 31
+# TYPE node_netstat_TcpExt_SyncookiesRecv untyped
+node_netstat_TcpExt_SyncookiesRecv 24
+# TYPE node_netstat_TcpExt_SyncookiesSent untyped
+node_netstat_TcpExt_SyncookiesSent 17
+# TYPE node_netstat_TcpExt_TCPOFOQueue untyped
+node_netstat_TcpExt_TCPOFOQueue 591
+# TYPE node_netstat_TcpExt_TCPRcvQDrop untyped
+node_netstat_TcpExt_TCPRcvQDrop 857
+# TYPE node_netstat_TcpExt_TCPSynRetrans untyped
+node_netstat_TcpExt_TCPSynRetrans 717
+# TYPE node_netstat_TcpExt_TCPTimeouts untyped
+node_netstat_TcpExt_TCPTimeouts 318
+# TYPE node_netstat_Tcp_ActiveOpens untyped
+node_netstat_Tcp_ActiveOpens 395
+# TYPE node_netstat_Tcp_CurrEstab untyped
+node_netstat_Tcp_CurrEstab 423
+# TYPE node_netstat_Tcp_InErrs untyped
+node_netstat_Tcp_InErrs 451
+# TYPE node_netstat_Tcp_InSegs untyped
+node_netstat_Tcp_InSegs 430
+# TYPE node_netstat_Tcp_OutRsts untyped
+node_netstat_Tcp_OutRsts 458
+# TYPE node_netstat_Tcp_OutSegs untyped
+node_netstat_Tcp_OutSegs 437
+# TYPE node_netstat_Tcp_PassiveOpens untyped
+node_netstat_Tcp_PassiveOpens 402
+# TYPE node_netstat_Tcp_RetransSegs untyped
+node_netstat_Tcp_RetransSegs 444
+# TYPE node_netstat_Udp6_InDatagrams untyped
+node_netstat_Udp6_InDatagrams 5222
+# TYPE node_netstat_Udp6_InErrors untyped
+node_netstat_Udp6_InErrors 5228
+# TYPE node_netstat_Udp6_NoPorts untyped
+node_netstat_Udp6_NoPorts 5225
+# TYPE node_netstat_Udp6_OutDatagrams untyped
+node_netstat_Udp6_OutDatagrams 5231
+# TYPE node_netstat_Udp6_RcvbufErrors untyped
+node_netstat_Udp6_RcvbufErrors 5234
+# TYPE node_netstat_Udp6_SndbufErrors untyped
+node_netstat_Udp6_SndbufErrors 5237
+# TYPE node_netstat_Udp_InDatagrams untyped
+node_netstat_Udp_InDatagrams 472
+# TYPE node_netstat_Udp_InErrors untyped
+node_netstat_Udp_InErrors 486
+# TYPE node_netstat_Udp_NoPorts untyped
+node_netstat_Udp_NoPorts 479
+# TYPE node_netstat_Udp_OutDatagrams untyped
+node_netstat_Udp_OutDatagrams 493
+# TYPE node_netstat_Udp_RcvbufErrors untyped
+node_netstat_Udp_RcvbufErrors 500
+# TYPE node_netstat_Udp_SndbufErrors untyped
+node_netstat_Udp_SndbufErrors 507
+# TYPE node_network_address_assign_type gauge
+node_network_address_assign_type{device="cni0"} 3
+node_network_address_assign_type{device="eth0"} 3
+node_network_address_assign_type{device="lo"} 0
+# TYPE node_network_carrier gauge
+node_network_carrier{device="cni0"} 1
+node_network_carrier{device="eth0"} 1
+node_network_carrier{device="lo"} 1
+# TYPE node_network_carrier_changes_total counter
+node_network_carrier_changes_total{device="cni0"} 2
+node_network_carrier_changes_total{device="eth0"} 2
+node_network_carrier_changes_total{device="lo"} 0
+# TYPE node_network_carrier_down_changes_total counter
+node_network_carrier_down_changes_total{device="cni0"} 1
+node_network_carrier_down_changes_total{device="eth0"} 1
+node_network_carrier_down_changes_total{device="lo"} 0
+# TYPE node_network_carrier_up_changes_total counter
+node_network_carrier_up_changes_total{device="cni0"} 1
+node_network_carrier_up_changes_total{device="eth0"} 1
+node_network_carrier_up_changes_total{device="lo"} 0
+# TYPE node_network_device_id gauge
+node_network_device_id{device="cni0"} 0
+node_network_device_id{device="eth0"} 0
+node_network_device_id{device="lo"} 0
+# TYPE node_network_dormant gauge
+node_network_dormant{device="cni0"} 0
+node_network_dormant{device="eth0"} 0
+node_network_dormant{device="lo"} 0
+# TYPE node_network_flags gauge
+node_network_flags{device="cni0"} 4099
+node_network_flags{device="eth0"} 4099
+node_network_flags{device="lo"} 9
+# TYPE node_network_iface_id gauge
+node_network_iface_id{device="cni0"} 12
+node_network_iface_id{device="eth0"} 2
+node_network_iface_id{device="lo"} 1
+# TYPE node_network_iface_link gauge
+node_network_iface_link{device="cni0"} 12
+node_network_iface_link{device="eth0"} 7
+node_network_iface_link{device="lo"} 1
+# TYPE node_network_iface_link_mode gauge
+node_network_iface_link_mode{device="cni0"} 0
+node_network_iface_link_mode{device="eth0"} 0
+node_network_iface_link_mode{device="lo"} 0
+# TYPE node_network_info gauge
+node_network_info{address="00:00:00:00:00:00",adminstate="up",broadcast="00:00:00:00:00:00",device="lo",duplex="",ifalias="",operstate="unknown"} 1
+node_network_info{address="02:00:00:00:00:01",adminstate="up",broadcast="ff:ff:ff:ff:ff:ff",device="eth0",duplex="full",ifalias="uplink",operstate="up"} 1
+node_network_info{address="02:00:00:00:00:02",adminstate="up",broadcast="ff:ff:ff:ff:ff:ff",device="cni0",duplex="unknown",ifalias="",operstate="up"} 1
+# TYPE node_network_mtu_bytes gauge
+node_network_mtu_bytes{device="cni0"} 1500
+node_network_mtu_bytes{device="eth0"} 1500
+node_network_mtu_bytes{device="lo"} 65536
+# TYPE node_network_name_assign_type gauge
+node_network_name_assign_type{device="cni0"} 3
+node_network_name_assign_type{device="eth0"} 3
+node_network_name_assign_type{device="lo"} 2
+# TYPE node_network_net_dev_group gauge
+node_network_net_dev_group{device="cni0"} 0
+node_network_net_dev_group{device="eth0"} 0
+node_network_net_dev_group{device="lo"} 0
+# TYPE node_network_protocol_type gauge
+node_network_protocol_type{device="cni0"} 1
+node_network_protocol_type{device="eth0"} 1
+node_network_protocol_type{device="lo"} 772
+# TYPE node_network_receive_bytes_total counter
+node_network_receive_bytes_total{device="cni0"} 300007
+node_network_receive_bytes_total{device="eth0"} 200007
+node_network_receive_bytes_total{device="lo"} 100007
+# TYPE node_network_receive_compressed_total counter
+node_network_receive_compressed_total{device="cni0"} 300085
+node_network_receive_compressed_total{device="eth0"} 200085
+node_network_receive_compressed_total{device="lo"} 100085
+# TYPE node_network_receive_drop_total counter
+node_network_receive_drop_total{device="cni0"} 300046
+node_network_receive_drop_total{device="eth0"} 200046
+node_network_receive_drop_total{device="lo"} 100046
+# TYPE node_network_receive_errs_total counter
+node_network_receive_errs_total{device="cni0"} 300033
+node_network_receive_errs_total{device="eth0"} 200033
+node_network_receive_errs_total{device="lo"} 100033
+# TYPE node_network_receive_fifo_total counter
+node_network_receive_fifo_total{device="cni0"} 300059
+node_network_receive_fifo_total{device="eth0"} 200059
+node_network_receive_fifo_total{device="lo"} 100059
+# TYPE node_network_receive_frame_total counter
+node_network_receive_frame_total{device="cni0"} 300072
+node_network_receive_frame_total{device="eth0"} 200072
+node_network_receive_frame_total{device="lo"} 100072
+# TYPE node_network_receive_multicast_total counter
+node_network_receive_multicast_total{device="cni0"} 300098
+node_network_receive_multicast_total{device="eth0"} 200098
+node_network_receive_multicast_total{device="lo"} 100098
+# TYPE node_network_receive_packets_total counter
+node_network_receive_packets_total{device="cni0"} 300020
+node_network_receive_packets_total{device="eth0"} 200020
+node_network_receive_packets_total{device="lo"} 100020
+# TYPE node_network_speed_bytes gauge
+node_network_speed_bytes{device="cni0"} 1.25e+09
+node_network_speed_bytes{device="eth0"} 1.25e+09
+# TYPE node_network_transmit_bytes_total counter
+node_network_transmit_bytes_total{device="cni0"} 300111
+node_network_transmit_bytes_total{device="eth0"} 200111
+node_network_transmit_bytes_total{device="lo"} 100111
+# TYPE node_network_transmit_carrier_total counter
+node_network_transmit_carrier_total{device="cni0"} 300189
+node_network_transmit_carrier_total{device="eth0"} 200189
+node_network_transmit_carrier_total{device="lo"} 100189
+# TYPE node_network_transmit_colls_total counter
+node_network_transmit_colls_total{device="cni0"} 300176
+node_network_transmit_colls_total{device="eth0"} 200176
+node_network_transmit_colls_total{device="lo"} 100176
+# TYPE node_network_transmit_compressed_total counter
+node_network_transmit_compressed_total{device="cni0"} 300202
+node_network_transmit_compressed_total{device="eth0"} 200202
+node_network_transmit_compressed_total{device="lo"} 100202
+# TYPE node_network_transmit_drop_total counter
+node_network_transmit_drop_total{device="cni0"} 300150
+node_network_transmit_drop_total{device="eth0"} 200150
+node_network_transmit_drop_total{device="lo"} 100150
+# TYPE node_network_transmit_errs_total counter
+node_network_transmit_errs_total{device="cni0"} 300137
+node_network_transmit_errs_total{device="eth0"} 200137
+node_network_transmit_errs_total{device="lo"} 100137
+# TYPE node_network_transmit_fifo_total counter
+node_network_transmit_fifo_total{device="cni0"} 300163
+node_network_transmit_fifo_total{device="eth0"} 200163
+node_network_transmit_fifo_total{device="lo"} 100163
+# TYPE node_network_transmit_packets_total counter
+node_network_transmit_packets_total{device="cni0"} 300124
+node_network_transmit_packets_total{device="eth0"} 200124
+node_network_transmit_packets_total{device="lo"} 100124
+# TYPE node_network_transmit_queue_length gauge
+node_network_transmit_queue_length{device="cni0"} 1000
+node_network_transmit_queue_length{device="eth0"} 1000
+node_network_transmit_queue_length{device="lo"} 1000
+# TYPE node_network_up gauge
+node_network_up{device="cni0"} 1
+node_network_up{device="eth0"} 1
+node_network_up{device="lo"} 0
+# TYPE node_nf_conntrack_entries gauge
+node_nf_conntrack_entries 507
+# TYPE node_nf_conntrack_entries_limit gauge
+node_nf_conntrack_entries_limit 327680
+# TYPE node_nf_conntrack_stat_drop gauge
+node_nf_conntrack_stat_drop 788
+# TYPE node_nf_conntrack_stat_early_drop gauge
+node_nf_conntrack_stat_early_drop 790
+# TYPE node_nf_conntrack_stat_found gauge
+node_nf_conntrack_stat_found 772
+# TYPE node_nf_conntrack_stat_ignore gauge
+node_nf_conntrack_stat_ignore 778
+# TYPE node_nf_conntrack_stat_insert gauge
+node_nf_conntrack_stat_insert 784
+# TYPE node_nf_conntrack_stat_insert_failed gauge
+node_nf_conntrack_stat_insert_failed 786
+# TYPE node_nf_conntrack_stat_invalid gauge
+node_nf_conntrack_stat_invalid 776
+# TYPE node_nf_conntrack_stat_search_restart gauge
+node_nf_conntrack_stat_search_restart 800
+# TYPE node_pressure_cpu_waiting_seconds_total counter
+node_pressure_cpu_waiting_seconds_total 90.123456
+# TYPE node_pressure_io_stalled_seconds_total counter
+node_pressure_io_stalled_seconds_total 44.332211
+# TYPE node_pressure_io_waiting_seconds_total counter
+node_pressure_io_waiting_seconds_total 55.667788
+# TYPE node_pressure_irq_stalled_seconds_total counter
+node_pressure_irq_stalled_seconds_total 0.9988769999999999
+# TYPE node_pressure_memory_stalled_seconds_total counter
+node_pressure_memory_stalled_seconds_total 0.765432
+# TYPE node_pressure_memory_waiting_seconds_total counter
+node_pressure_memory_waiting_seconds_total 1.234567
+# TYPE node_procs_blocked gauge
+node_procs_blocked 1
+# TYPE node_procs_running gauge
+node_procs_running 3
+# TYPE node_scrape_collector_duration_seconds gauge
+node_scrape_collector_duration_seconds{collector="conntrack"} 0.000585539
+node_scrape_collector_duration_seconds{collector="cpu"} 0.000487915
+node_scrape_collector_duration_seconds{collector="diskstats"} 0.000289916
+node_scrape_collector_duration_seconds{collector="filefd"} 0.018735633
+node_scrape_collector_duration_seconds{collector="loadavg"} 0.000194499
+node_scrape_collector_duration_seconds{collector="meminfo"} 0.000271165
+node_scrape_collector_duration_seconds{collector="netclass"} 0.019022465
+node_scrape_collector_duration_seconds{collector="netdev"} 0.000234416
+node_scrape_collector_duration_seconds{collector="netstat"} 0.000900413
+node_scrape_collector_duration_seconds{collector="pressure"} 0.001755201
+node_scrape_collector_duration_seconds{collector="sockstat"} 0.000473832
+node_scrape_collector_duration_seconds{collector="stat"} 0.000259624
+node_scrape_collector_duration_seconds{collector="time"} 6.9625e-05
+node_scrape_collector_duration_seconds{collector="timex"} 7.75e-06
+node_scrape_collector_duration_seconds{collector="uname"} 5.708e-06
+node_scrape_collector_duration_seconds{collector="vmstat"} 0.000800163
+# TYPE node_scrape_collector_success gauge
+node_scrape_collector_success{collector="conntrack"} 1
+node_scrape_collector_success{collector="cpu"} 1
+node_scrape_collector_success{collector="diskstats"} 1
+node_scrape_collector_success{collector="filefd"} 1
+node_scrape_collector_success{collector="loadavg"} 1
+node_scrape_collector_success{collector="meminfo"} 1
+node_scrape_collector_success{collector="netclass"} 1
+node_scrape_collector_success{collector="netdev"} 1
+node_scrape_collector_success{collector="netstat"} 1
+node_scrape_collector_success{collector="pressure"} 1
+node_scrape_collector_success{collector="sockstat"} 1
+node_scrape_collector_success{collector="stat"} 1
+node_scrape_collector_success{collector="time"} 1
+node_scrape_collector_success{collector="timex"} 1
+node_scrape_collector_success{collector="uname"} 1
+node_scrape_collector_success{collector="vmstat"} 1
+# TYPE node_sockstat_FRAG6_inuse gauge
+node_sockstat_FRAG6_inuse 1
+# TYPE node_sockstat_FRAG6_memory gauge
+node_sockstat_FRAG6_memory 2048
+# TYPE node_sockstat_FRAG_inuse gauge
+node_sockstat_FRAG_inuse 3
+# TYPE node_sockstat_FRAG_memory gauge
+node_sockstat_FRAG_memory 4096
+# TYPE node_sockstat_RAW6_inuse gauge
+node_sockstat_RAW6_inuse 2
+# TYPE node_sockstat_RAW_inuse gauge
+node_sockstat_RAW_inuse 1
+# TYPE node_sockstat_TCP6_inuse gauge
+node_sockstat_TCP6_inuse 11
+# TYPE node_sockstat_TCP_alloc gauge
+node_sockstat_TCP_alloc 81
+# TYPE node_sockstat_TCP_inuse gauge
+node_sockstat_TCP_inuse 34
+# TYPE node_sockstat_TCP_mem gauge
+node_sockstat_TCP_mem 458
+# TYPE node_sockstat_TCP_mem_bytes gauge
+node_sockstat_TCP_mem_bytes 1.875968e+06
+# TYPE node_sockstat_TCP_orphan gauge
+node_sockstat_TCP_orphan 2
+# TYPE node_sockstat_TCP_tw gauge
+node_sockstat_TCP_tw 158
+# TYPE node_sockstat_UDP6_inuse gauge
+node_sockstat_UDP6_inuse 5
+# TYPE node_sockstat_UDPLITE6_inuse gauge
+node_sockstat_UDPLITE6_inuse 0
+# TYPE node_sockstat_UDPLITE_inuse gauge
+node_sockstat_UDPLITE_inuse 0
+# TYPE node_sockstat_UDP_inuse gauge
+node_sockstat_UDP_inuse 6
+# TYPE node_sockstat_UDP_mem gauge
+node_sockstat_UDP_mem 4
+# TYPE node_sockstat_UDP_mem_bytes gauge
+node_sockstat_UDP_mem_bytes 16384
+# TYPE node_sockstat_sockets_used gauge
+node_sockstat_sockets_used 97
+# TYPE node_time_seconds gauge
+node_time_seconds 1.7986528967617905e+09
+# TYPE node_time_zone_offset_seconds gauge
+node_time_zone_offset_seconds{time_zone="UTC"} 0
+# TYPE node_timex_estimated_error_seconds gauge
+node_timex_estimated_error_seconds 0
+# TYPE node_timex_frequency_adjustment_ratio gauge
+node_timex_frequency_adjustment_ratio 0.9999960070037842
+# TYPE node_timex_loop_time_constant gauge
+node_timex_loop_time_constant 0
+# TYPE node_timex_maxerror_seconds gauge
+node_timex_maxerror_seconds 0.006
+# TYPE node_timex_offset_seconds gauge
+node_timex_offset_seconds -3.4e-08
+# TYPE node_timex_pps_calibration_total counter
+node_timex_pps_calibration_total 0
+# TYPE node_timex_pps_error_total counter
+node_timex_pps_error_total 0
+# TYPE node_timex_pps_frequency_hertz gauge
+node_timex_pps_frequency_hertz 0
+# TYPE node_timex_pps_jitter_seconds gauge
+node_timex_pps_jitter_seconds 0
+# TYPE node_timex_pps_jitter_total counter
+node_timex_pps_jitter_total 0
+# TYPE node_timex_pps_shift_seconds gauge
+node_timex_pps_shift_seconds 0
+# TYPE node_timex_pps_stability_exceeded_total counter
+node_timex_pps_stability_exceeded_total 0
+# TYPE node_timex_pps_stability_hertz gauge
+node_timex_pps_stability_hertz 0
+# TYPE node_timex_status gauge
+node_timex_status 8321
+# TYPE node_timex_sync_status gauge
+node_timex_sync_status 1
+# TYPE node_timex_tai_offset_seconds gauge
+node_timex_tai_offset_seconds 0
+# TYPE node_timex_tick_seconds gauge
+node_timex_tick_seconds 0.01
+# TYPE node_uname_info gauge
+node_uname_info{domainname="(none)",machine="aarch64",nodename="5d0457117853",release="7.3.7-orbstack",sysname="Linux",version="#1 SMP PREEMPT Sat Dec 26 14:59:22 UTC 2026"} 1
+# TYPE node_vmstat_oom_kill untyped
+node_vmstat_oom_kill 18
+# TYPE node_vmstat_pgfault untyped
+node_vmstat_pgfault 5.6598706e+07
+# TYPE node_vmstat_pgmajfault untyped
+node_vmstat_pgmajfault 178823
+# TYPE node_vmstat_pgpgin untyped
+node_vmstat_pgpgin 4.00211e+07
+# TYPE node_vmstat_pgpgout untyped
+node_vmstat_pgpgout 3.4011116e+07
+# TYPE node_vmstat_pswpin untyped
+node_vmstat_pswpin 9758
+# TYPE node_vmstat_pswpout untyped
+node_vmstat_pswpout 10238

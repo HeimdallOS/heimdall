@@ -130,7 +130,7 @@ jobs:
           "${RUNNER_TEMP}/setup-builder.sh"
       - name: build the kernel, initramfs and test tools
         run: |
-          make kernel initramfs talosctl-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
+          make kernel initramfs talosctl-linux-amd64 talosctl-alias-linux-amd64 integration-test-linux-amd64 talosctl-cni-bundle external-artifacts
       - name: build the installer
         env:
           IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
@@ -197,6 +197,7 @@ jobs:
           sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/branding.cast logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/talosctl-alias.cast /tmp/e2e/talosctl-alias-transcript.txt logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-upgrade.cast logs/ 2>/dev/null || true
           sudo chown -R "$(id -u)" logs
       - name: save the cluster logs
