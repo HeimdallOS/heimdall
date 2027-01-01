@@ -248,3 +248,44 @@ const (
 	PhaseAccepted = "Accepted"
 	PhaseDryRun   = "DryRun"
 )
+
+// Shutdown powers off a node.
+// kubectl create -f shutdown.yaml  (equivalent of talosctl shutdown)
+type Shutdown struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec   ShutdownSpec   `json:"spec"`
+	Status ShutdownStatus `json:"status,omitzero"`
+}
+
+// ShutdownSpec describes the shutdown request.
+type ShutdownSpec struct {
+	// NodeName is the name of the node to shut down.
+	NodeName string `json:"nodeName"`
+	// Force skips the graceful drain. Default false.
+	Force bool `json:"force,omitempty"`
+}
+
+// ShutdownStatus reports the result of the shutdown request.
+type ShutdownStatus struct {
+	ActionStatus `json:",inline"`
+}
+
+// Image is one image in the containerd cache of a node.
+type Image struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Status ImageStatus `json:"status,omitzero"`
+}
+
+// ImageStatus describes a cached image.
+type ImageStatus struct {
+	// Name is the fully-qualified image reference.
+	Name string `json:"name"`
+	// Digest is the content-addressable digest of the image.
+	Digest string `json:"digest"`
+	// Size is the compressed size of the image in bytes.
+	Size int64 `json:"size"`
+	// Namespace is the containerd namespace the image lives in: cri or system.
+	Namespace string `json:"namespace"`
+}

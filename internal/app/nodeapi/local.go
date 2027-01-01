@@ -20,6 +20,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	sigsyaml "sigs.k8s.io/yaml"
 
+	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
@@ -59,6 +60,10 @@ type Machine interface {
 	Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error)
 	// Upgrade starts an OS upgrade and returns the actor ID of the request.
 	Upgrade(ctx context.Context, req *machineapi.UpgradeRequest) (string, error)
+	// Shutdown powers off the node and returns the actor ID.
+	Shutdown(ctx context.Context, req *machineapi.ShutdownRequest) (string, error)
+	// ImageList returns the images in the containerd cache for the given namespace.
+	ImageList(ctx context.Context, namespace commonapi.ContainerdNamespace) ([]*machineapi.ImageServiceListResponse, error)
 }
 
 // object is an API object as JSON-compatible values.
@@ -168,6 +173,8 @@ func (l *local) list(ctx context.Context, k *kind) ([]object, error) {
 		items, err = l.services(ctx, node)
 	case k.Plural == resourceEtcdMembers:
 		items, err = l.etcdMembers(ctx, node)
+	case k.Plural == resourceImages:
+		items, err = l.listImages(ctx, node)
 	default:
 		return nil, errMethodNotSupported(k, verbList)
 	}

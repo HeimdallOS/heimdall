@@ -4,6 +4,7 @@
 package nodeapi
 
 import (
+	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -598,4 +599,14 @@ func TestRegistrationObjects(t *testing.T) {
 
 	assert.Equal(t, map[string]int{"Service": 1, "APIService": 1, "ClusterRole": 3}, kinds)
 	assert.Equal(t, "localhost", objects[0].Object["spec"].(map[string]any)["externalName"])
+}
+
+func (m *fakeMachine) Shutdown(_ context.Context, _ *machineapi.ShutdownRequest) (string, error) {
+	return "shutdown-actor", nil
+}
+
+func (m *fakeMachine) ImageList(_ context.Context, _ commonapi.ContainerdNamespace) ([]*machineapi.ImageServiceListResponse, error) {
+	return []*machineapi.ImageServiceListResponse{
+		{Name: "docker.io/library/nginx:latest", Digest: "sha256:abc123"},
+	}, nil
 }

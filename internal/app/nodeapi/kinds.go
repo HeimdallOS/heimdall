@@ -33,6 +33,8 @@ const (
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
 	resourceUpgrades     = "upgrades"
+	resourceShutdowns    = "shutdowns"
+	resourceImages       = "images"
 
 	subresourceLog = "log"
 )
@@ -75,7 +77,7 @@ func (k *kind) nodeRole(verb string) role.Role {
 	switch {
 	case verb != verbCreate:
 		return role.Reader
-	case k.Plural == resourceResets || k.Plural == resourceUpgrades:
+	case k.Plural == resourceResets || k.Plural == resourceUpgrades || k.Plural == resourceShutdowns:
 		return role.Admin
 	default:
 		return role.Operator
@@ -137,6 +139,18 @@ func handwrittenKinds() []*kind {
 				{Name: "Learner", JSONPath: "{.status.learner}"},
 				{Name: "Peer URLs", JSONPath: "{.status.peerURLs}", Priority: 1},
 			},
+		},
+		{
+			Plural:   resourceShutdowns,
+			Singular: "shutdown",
+			Kind:     "Shutdown",
+			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:   resourceImages,
+			Singular: "image",
+			Kind:     "Image",
+			Verbs:    readVerbs,
 		},
 		{
 			Plural:   resourceReboots,

@@ -20,7 +20,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/pkg/etcd"
 	"github.com/siderolabs/talos/pkg/grpc/middleware/authz"
-	"github.com/siderolabs/talos/pkg/machinery/api/common"
+	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
@@ -65,7 +65,7 @@ func (m *machinedSocket) ServiceLog(ctx context.Context, id string, follow bool,
 
 	stream, err := m.machine.Logs(ctx, &machineapi.LogsRequest{
 		Namespace: constants.SystemContainerdNamespace,
-		Driver:    common.ContainerDriver_CONTAINERD,
+		Driver:    commonapi.ContainerDriver_CONTAINERD,
 		Id:        id,
 		Kind:      machineapi.LogKind_LOG_KIND_SERVICE,
 		Follow:    follow,
@@ -241,4 +241,36 @@ func attachRoles(ctx context.Context, roles role.Set) context.Context {
 	authz.SetMetadata(md, roles)
 
 	return metadata.NewOutgoingContext(ctx, md)
+}
+
+// Shutdown powers off the node.
+func (m *machinedSocket) Shutdown(ctx context.Context, req *machineapi.ShutdownRequest) (string, error) {
+	resp, err := m.machine.Shutdown(attachRoles(ctx, role.MakeSet(role.Admin)), req)
+	if err != nil {
+		return "", fmt.Errorf("requesting shutdown: %w", err)
+	}
+	return firstActorID(resp.GetMessages()), nil
+}
+
+// ImageList lists images in containerd for the given namespace.
+func (m *machinedSocket) ImageList(ctx context.Context, namespace commonapi.ContainerdNamespace) ([]*machineapi.ImageServiceListResponse, error) {
+	stream, err := m.images.List(attachRoles(ctx, role.MakeSet(role.Reader)), &machineapi.ImageServiceListRequest{
+		Containerd: &commonapi.ContainerdInstance{
+			Namespace: namespace,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing images: %w", err)
+	}
+	var result []*machineapi.ImageServiceListResponse
+	for {
+		msg, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return result, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("listing images: %w", err)
+		}
+		result = append(result, msg)
+	}
 }
