@@ -178,7 +178,7 @@ func (ctrl *ManifestApplyController) apply(
 	next, sortedErr := ctrl.applyObjects(ctx, logger, mapper, dyn, sorted, inv)
 
 	if sortedErr != nil && !canContinue(sortedErr) {
-		return inv, sortedErr
+		return withoutNewCRDs(sorted, inv, next), sortedErr
 	}
 
 	inv, waitErr := waitForNewCRDs(ctx, mapper, dyn, sorted, inv, next)
@@ -196,6 +196,23 @@ func (ctrl *ManifestApplyController) apply(
 	}
 
 	return inv, sortedErr
+}
+
+// withoutNewCRDs returns the inventory with the objects that were applied, except for the CRDs that are
+// new in it. The wait for them did not happen, and the next attempt waits only for CRDs it finds outside
+// the inventory.
+func withoutNewCRDs(objects []*unstructured.Unstructured, before, now object.ObjMetadataSet) object.ObjMetadataSet {
+	for _, obj := range objects {
+		if !isCRD(obj.GroupVersionKind()) {
+			continue
+		}
+
+		if id, err := object.RuntimeToObjMeta(obj); err == nil && !before.Contains(id) {
+			now = now.Remove(id)
+		}
+	}
+
+	return now
 }
 
 // canContinue reports whether the ordered manifests can be applied after this error of the sorted ones.
@@ -271,7 +288,8 @@ func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Un
 	crds := dyn.Resource(schema.GroupVersionResource{
 		Group: obj.GroupVersionKind().Group, Version: obj.GroupVersionKind().Version, Resource: "customresourcedefinitions",
 	})
-	rejected := ""
+
+	var conditions []crdCondition
 
 	err := wait.PollUntilContextTimeout(ctx, crdPollInterval, crdTimeout, true, func(ctx context.Context) (bool, error) {
 		crd, err := crds.Get(ctx, obj.GetName(), metav1.GetOptions{})
@@ -283,25 +301,28 @@ func waitForCRD(ctx context.Context, dyn dynamic.Interface, obj *unstructured.Un
 			return false, err //nolint:wrapcheck // wrapped below
 		}
 
-		conditions := crdConditions(crd)
-		rejected = rejectedConditions(conditions)
+		conditions = crdConditions(crd)
 
 		return isEstablished(conditions), nil
 	})
+
+	rejected := rejection(conditions)
+
 	switch {
 	case err == nil:
 		return nil
 	case rejected != "":
-		return fmt.Errorf("CRD %q was not established, correct or remove it: %s: %w", obj.GetName(), rejected, err)
+		return fmt.Errorf("the API server refuses CRD %q, correct or remove it: %s: %w", obj.GetName(), rejected, err)
 	case ctx.Err() == nil && wait.Interrupted(err):
-		return fmt.Errorf("CRD %q was not established within %s: %w", obj.GetName(), crdTimeout, err)
+		return fmt.Errorf("CRD %q was not established within %s, the next attempt waits for it again: %s: %w",
+			obj.GetName(), crdTimeout, describeConditions(conditions), err)
 	default:
 		return fmt.Errorf("waiting for CRD %q: %w", obj.GetName(), err)
 	}
 }
 
 type crdCondition struct {
-	kind, status, message string
+	kind, status, reason, message string
 }
 
 func crdConditions(crd *unstructured.Unstructured) []crdCondition {
@@ -315,9 +336,10 @@ func crdConditions(crd *unstructured.Unstructured) []crdCondition {
 		fields, _ := item.(map[string]any)
 		kind, _ := fields["type"].(string)
 		status, _ := fields["status"].(string)
+		reason, _ := fields["reason"].(string)
 		message, _ := fields["message"].(string)
 
-		conditions = append(conditions, crdCondition{kind: kind, status: status, message: message})
+		conditions = append(conditions, crdCondition{kind: kind, status: status, reason: reason, message: message})
 	}
 
 	return conditions
@@ -327,15 +349,36 @@ func isEstablished(conditions []crdCondition) bool {
 	return slices.ContainsFunc(conditions, func(c crdCondition) bool { return c.kind == "Established" && c.status == "True" })
 }
 
-// rejectedConditions says why the API server does not serve a CRD, for example a name that another CRD has.
-func rejectedConditions(conditions []crdCondition) string {
-	var reasons []string
-
+// rejection says why the API server will never serve a CRD, for example because another CRD has one of its names.
+//
+// It is empty while the API server is still installing the CRD: then Established is False as well, but
+// the names are accepted.
+func rejection(conditions []crdCondition) string {
 	for _, c := range conditions {
-		if c.status == "False" {
-			reasons = append(reasons, c.kind+" is False: "+c.message)
+		if c.kind == "NamesAccepted" && c.status == "False" {
+			return "NamesAccepted is False: " + c.message
 		}
 	}
 
-	return strings.Join(reasons, ", ")
+	return ""
+}
+
+// describeConditions says what the API server last reported about a CRD that did not become established.
+func describeConditions(conditions []crdCondition) string {
+	if len(conditions) == 0 {
+		return "the API server has reported no conditions yet"
+	}
+
+	states := make([]string, 0, len(conditions))
+
+	for _, c := range conditions {
+		state := c.kind + " is " + c.status
+		if c.reason != "" {
+			state += " (" + c.reason + ")"
+		}
+
+		states = append(states, state)
+	}
+
+	return "the API server reports " + strings.Join(states, ", ")
 }

@@ -364,6 +364,56 @@ func TestCloudProviderCRDsAreAwaitedBeforeTheFirstOrderedManifest(t *testing.T) 
 	})
 }
 
+// A CRD which the API server is still installing has Established=False as well. That is no reason to
+// correct the CRD.
+func TestTimeoutWhileInstallingDoesNotBlameCRD(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
+		dyn.PrependReactor("get", "customresourcedefinitions", func(clienttesting.Action) (bool, runtime.Object, error) {
+			return true, &unstructured.Unstructured{Object: map[string]any{
+				"status": map[string]any{"conditions": []any{
+					map[string]any{"type": "NamesAccepted", "status": "True", "reason": "NoConflicts"},
+					map[string]any{"type": "Established", "status": "False", "reason": "Installing", "message": "the initial names have been accepted"},
+				}},
+			}}, nil
+		})
+
+		err := waitForCRD(t.Context(), dyn, k8sadapter.Manifest(testManifest(t, "99-definition", crdYAML)).Objects()[0])
+
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		require.ErrorContains(t, err, `CRD "widgets.example.org" was not established within 1m0s, the next attempt waits for it again: `+
+			"the API server reports NamesAccepted is True (NoConflicts), Established is False (Installing)")
+		require.NotContains(t, err.Error(), "correct or remove it")
+	})
+}
+
+// A request that fails for another reason than the object ends the pass. The objects created before it
+// are in the inventory, so that upgrade-k8s knows about them, and a new CRD is waited for next time.
+func TestFatalErrorOfSortedManifestsKeepsWhatWasApplied(t *testing.T) {
+	provider := testManifest(t, "30-provider", crdYAML+"---\n"+namespaceYAML+
+		"---\napiVersion: v1\nkind: ConfigMap\nmetadata: {name: settings, namespace: later}\n")
+	dyn := fake.NewSimpleDynamicClient(runtime.NewScheme())
+	dyn.PrependReactor("patch", "*", func(clienttesting.Action) (bool, runtime.Object, error) {
+		return true, &unstructured.Unstructured{}, nil
+	})
+	dyn.PrependReactor("patch", "configmaps", func(clienttesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewServiceUnavailable("the API server is restarting")
+	})
+
+	mapper := newMapper(&metav1.APIResourceList{GroupVersion: "v1", APIResources: []metav1.APIResource{
+		{Name: "namespaces", Kind: "Namespace"},
+		{Name: "configmaps", Kind: "ConfigMap", Namespaced: true},
+	}})
+
+	inv, err := (&ManifestApplyController{}).apply(t.Context(), zap.NewNop(), mapper, dyn, bootstrapManifests{
+		sorted: []resource.Resource{provider}, ordered: []resource.Resource{testManifest(t, "99-later", widgetYAML)},
+	}, nil)
+
+	require.ErrorContains(t, err, "the API server is restarting")
+	require.Equal(t, []string{"later"}, xslices.Map(inv, func(m object.ObjMetadata) string { return m.Name }),
+		"the namespace was created, and the CRD was not waited for")
+}
+
 // Shortly before the timeout the client refuses to send another request, and that error is not a timeout.
 func TestRejectedCRDKeepsItsReason(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
