@@ -44,10 +44,10 @@ If something is missing, the first finding says so, and the review stops there.
 
 - **A problem that exists.** The description links an issue that states the problem. A bug fix shows the failure before the fix: a test that fails without the change, a log, or a recording. A performance change shows measurements before and after. Several rejected pull requests in our sample fixed problems that nobody had seen, or rested on a premise that the maintainer showed to be wrong.
 - **No duplicate work.** Before starting, the author searched for open pull requests that reference the issue and said on the issue that they are working on it. When two pull requests address the same issue, a maintainer picks one within two working days and closes the other with a link.
-- **Tests.** Every change in behaviour comes with a test that fails without it. The test checks the behaviour, not that the code was called; a test that cannot fail is not a test.
+- **Tests.** Every change in behaviour comes with a test that fails without it. The test checks the behaviour, not that the code was called; a test that cannot fail is not a test. The author ran the tests locally and put the output into the description, or says what could not be run.
 - **A live run where unit tests cannot prove the change.** A change to boot, installation or upgrade has an `e2e-qemu` run linked in the pull request. A change that a user sees on the command line or in the API comes with a terminal recording of the real command on a test cluster (`asciinema rec`), as the [test strategy](../testing/strategy.md) describes.
 - **A design, when one is required.** See the next section.
-- **Disclosure.** The description says which AI tool was used and whether a person read the code, as [AI_POLICY.md](../../AI_POLICY.md) requires. A named person answers for the change and for the replies to review.
+- **Disclosure.** The description says which AI tool and which exact model wrote the change, and whether a person read the code, as [AI_POLICY.md](../../AI_POLICY.md) requires. A named person answers for the change and for the replies to review.
 - **Green mechanical checks.** Sign-off, license headers, the title format and the linters are checked by CI. A reviewer points to a failing check instead of repeating it.
 
 ## Design first

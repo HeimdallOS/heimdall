@@ -22,7 +22,7 @@ When an agent gets something wrong in a way that a rule would have prevented, we
 
 ## Maintainers review every change
 
-An agent opens a pull request like any contributor, and the [AI policy](../../AI_POLICY.md) applies: the pull request says which tool wrote it and whether a person read the code before it was opened.
+An agent opens a pull request like any contributor, and the [AI policy](../../AI_POLICY.md) applies: the pull request says which tool and which model wrote it and whether a person read the code before it was opened, and it carries the results of a local test run.
 A bot account works under a named maintainer or contributor, who answers for what it submits.
 Every merge into main is a maintainer's decision, made on the change itself, its checks and its QA verdicts, and the maintainer who merges answers for it.
 A larger change starts with a design document in `docs/design/`, and the maintainers agree on it before the code is written.
