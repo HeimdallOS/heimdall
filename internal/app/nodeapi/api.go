@@ -248,3 +248,22 @@ const (
 	PhaseAccepted = "Accepted"
 	PhaseDryRun   = "DryRun"
 )
+
+// Image is one image in the containerd cache of a node.
+type Image struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Status            ImageStatus `json:"status,omitzero"`
+}
+
+// ImageStatus describes a cached image.
+type ImageStatus struct {
+	// Name is the fully-qualified image reference.
+	Name string `json:"name"`
+	// Digest is the content-addressable digest of the image.
+	Digest string `json:"digest"`
+	// Size is the compressed size of the image in bytes.
+	Size int64 `json:"size"`
+	// Namespace is the containerd namespace the image lives in: cri or system.
+	Namespace string `json:"namespace"`
+}
