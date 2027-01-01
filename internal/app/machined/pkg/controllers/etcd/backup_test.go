@@ -5,6 +5,7 @@ package etcd_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config/types/v1alpha1"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
+	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 )
 
 const backupMountID = "etcd.BackupController-/var/lib"
@@ -30,7 +32,12 @@ type backupCall struct {
 	spec   *etcdctrl.BackupSpec
 	varLib string
 	// result ends the backup. The backup also ends when its context does.
-	result chan error
+	result chan backupEnd
+}
+
+type backupEnd struct {
+	outcome etcdctrl.BackupOutcome
+	err     error
 }
 
 type BackupSuite struct {
@@ -41,22 +48,24 @@ type BackupSuite struct {
 }
 
 // backup stands in for a real backup. The next one is due after 50 milliseconds.
-func (suite *BackupSuite) backup(ctx context.Context, _ *zap.Logger, spec *etcdctrl.BackupSpec, varLib string) (time.Duration, error) {
-	call := backupCall{spec: spec, varLib: varLib, result: make(chan error)}
+func (suite *BackupSuite) backup(ctx context.Context, _ *zap.Logger, spec *etcdctrl.BackupSpec, varLib string) (etcdctrl.BackupOutcome, error) {
+	call := backupCall{spec: spec, varLib: varLib, result: make(chan backupEnd)}
 
 	select {
 	case suite.calls <- call:
 	case <-ctx.Done():
-		return 0, ctx.Err()
+		return etcdctrl.BackupOutcome{}, ctx.Err()
 	}
 
 	select {
-	case err := <-call.result:
-		return 50 * time.Millisecond, err
+	case end := <-call.result:
+		end.outcome.Next = 50 * time.Millisecond
+
+		return end.outcome, end.err
 	case <-ctx.Done():
 		suite.stopped <- struct{}{}
 
-		return 0, ctx.Err()
+		return etcdctrl.BackupOutcome{}, ctx.Err()
 	}
 }
 
@@ -143,7 +152,7 @@ func (suite *BackupSuite) TestSchedule() {
 	suite.Contains(first.spec.Environment, "https_proxy=http://proxy")
 
 	// the next one starts when it is due
-	first.result <- nil
+	first.result <- backupEnd{}
 
 	second := suite.nextCall()
 
@@ -152,7 +161,7 @@ func (suite *BackupSuite) TestSchedule() {
 	unrelated.Metadata().Labels().Set("changed", "")
 	suite.replaceConfig(unrelated)
 
-	second.result <- nil
+	second.result <- backupEnd{}
 
 	// new settings replace a running backup
 	third := suite.nextCall()
@@ -160,6 +169,36 @@ func (suite *BackupSuite) TestSchedule() {
 	suite.replaceConfig(backupConfig("controlplane", 5))
 	suite.assertStopped()
 	suite.Equal(5, suite.nextCall().spec.Keep)
+}
+
+func (suite *BackupSuite) assertStatus(expected etcd.BackupStatusSpec) {
+	ctest.AssertResource(suite, etcd.BackupStatusID, func(status *etcd.BackupStatus, asrt *assert.Assertions) {
+		actual := *status.TypedSpec()
+		asrt.False(actual.NextAttempt.IsZero())
+
+		actual.NextAttempt = time.Time{}
+		asrt.Equal(expected, actual)
+	})
+}
+
+func (suite *BackupSuite) TestStatus() {
+	suite.Create(backupConfig("controlplane", 3))
+	suite.mount()
+
+	noon := time.Date(2026, 1, 3, 12, 0, 0, 0, time.UTC)
+	saved := etcdctrl.BackupOutcome{LastBackup: noon, Location: "s3://snapshots/noon"}
+
+	suite.nextCall().result <- backupEnd{outcome: saved}
+	suite.assertStatus(etcd.BackupStatusSpec{LastBackup: noon, Location: "s3://snapshots/noon"})
+
+	saved.Warning = errors.New("old snapshots are still in the bucket")
+
+	suite.nextCall().result <- backupEnd{outcome: saved}
+	suite.assertStatus(etcd.BackupStatusSpec{LastBackup: noon, Location: "s3://snapshots/noon", Error: "old snapshots are still in the bucket"})
+
+	// the node cannot read the record, but it knows about the last backup from before
+	suite.nextCall().result <- backupEnd{err: errors.New("etcd does not answer")}
+	suite.assertStatus(etcd.BackupStatusSpec{LastBackup: noon, Location: "s3://snapshots/noon", Error: "etcd does not answer"})
 }
 
 func (suite *BackupSuite) TestVolumeTeardownStopsBackup() {
@@ -183,11 +222,14 @@ func (suite *BackupSuite) TestVolumeTeardownStopsBackup() {
 func (suite *BackupSuite) TestRemovedConfigReleasesVolume() {
 	suite.Create(backupConfig("controlplane", 3))
 	suite.mount()
+	suite.nextCall().result <- backupEnd{}
+	suite.assertStatus(etcd.BackupStatusSpec{})
 	suite.nextCall()
 
 	suite.replaceConfig(machineConfig("controlplane"))
 	suite.assertStopped()
 	ctest.AssertNoResource[*block.VolumeMountRequest](suite, backupMountID)
+	ctest.AssertNoResource[*etcd.BackupStatus](suite, etcd.BackupStatusID)
 }
 
 func (suite *BackupSuite) TestWorkerTakesNoBackups() {

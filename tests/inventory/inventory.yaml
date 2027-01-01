@@ -12,7 +12,7 @@ counts:
   controller: 274
   kernel_arg: 34
   nodeapi_resource: 6
-  resource: 229
+  resource: 230
   talosctl_command: 134
   talosctl_flag: 964
 categories:
@@ -531,7 +531,7 @@ categories:
       goType: runtime.EtcFileConfigV1Alpha1
     - id: config.EtcdBackupConfig
       name: EtcdBackupConfig
-      source: pkg/machinery/config/types/etcd/backup.go:54
+      source: pkg/machinery/config/types/etcd/backup.go:56
       doc: One control plane node takes each etcd snapshot, encrypts it with age and
         uploads it to S3.
       apiVersion: v1alpha1
@@ -2439,7 +2439,7 @@ categories:
       type: string
     - id: config.EtcdBackupConfig.bucket
       name: bucket
-      source: pkg/machinery/config/types/etcd/backup.go:76
+      source: pkg/machinery/config/types/etcd/backup.go:78
       doc: 'Bucket for encrypted snapshots. The credentials need the right to write,
         list and delete objects in it. Add a lifecycle rule to the bucket that removes
         incomplete multipart uploads: a node that loses power during an upload can
@@ -2447,37 +2447,37 @@ categories:
       type: string
     - id: config.EtcdBackupConfig.credentialsSecret
       name: credentialsSecret
-      source: pkg/machinery/config/types/etcd/backup.go:80
+      source: pkg/machinery/config/types/etcd/backup.go:82
       doc: 'Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID`
         and `secretAccessKey`.'
       type: string
     - id: config.EtcdBackupConfig.endpoint
       name: endpoint
-      source: pkg/machinery/config/types/etcd/backup.go:65
+      source: pkg/machinery/config/types/etcd/backup.go:67
       doc: HTTPS endpoint of the S3 service.
       type: string
     - id: config.EtcdBackupConfig.interval
       name: interval
-      source: pkg/machinery/config/types/etcd/backup.go:61
+      source: pkg/machinery/config/types/etcd/backup.go:63
       doc: Time between backups, at least one minute.
       type: integer
     - id: config.EtcdBackupConfig.keep
       name: keep
-      source: pkg/machinery/config/types/etcd/backup.go:87
+      source: pkg/machinery/config/types/etcd/backup.go:89
       doc: Number of recent snapshots to keep, at least one. Older snapshots of the
         same series are deleted after each upload. If that fails, the backup still
-        counts, and the node logs a warning. Snapshots of other series stay in the
-        bucket until you delete them.
+        counts, and the status shows the error. Snapshots of other series stay in
+        the bucket until you delete them.
       type: integer
     - id: config.EtcdBackupConfig.recipients
       name: recipients
-      source: pkg/machinery/config/types/etcd/backup.go:91
+      source: pkg/machinery/config/types/etcd/backup.go:93
       doc: Public age X25519 keys. The owner of any of the private keys can decrypt
         the snapshots.
       type: list
     - id: config.EtcdBackupConfig.region
       name: region
-      source: pkg/machinery/config/types/etcd/backup.go:69
+      source: pkg/machinery/config/types/etcd/backup.go:71
       doc: Signing region for the bucket.
       type: string
     - id: config.EtcdCAConfig.acceptedCAs
@@ -9028,7 +9028,7 @@ categories:
       goType: etcd.AdvertisedPeerController
     - id: controller.etcd.BackupController
       name: etcd.BackupController
-      source: internal/app/machined/pkg/controllers/etcd/backup.go:41
+      source: internal/app/machined/pkg/controllers/etcd/backup.go:42
       doc: BackupController takes an encrypted etcd snapshot at every interval of
         the EtcdBackupConfig document.
       area: etcd
@@ -11157,6 +11157,12 @@ categories:
         `/etc` directory.
       goType: files.EtcFileStatus
       namespace: files
+    - id: resource.EtcdBackupStatuses.etcd.talos.dev
+      name: EtcdBackupStatuses.etcd.talos.dev
+      source: pkg/machinery/resources/etcd/backup_status.go:24
+      doc: BackupStatus shows whether the scheduled etcd backups work.
+      goType: etcd.BackupStatus
+      namespace: etcd
     - id: resource.EtcdBootstrapRequests.etcd.talos.dev
       name: EtcdBootstrapRequests.etcd.talos.dev
       source: pkg/machinery/resources/etcd/bootstrap_request.go:28

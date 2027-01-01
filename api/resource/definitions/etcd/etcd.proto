@@ -6,11 +6,24 @@ option go_package = "github.com/siderolabs/talos/pkg/machinery/api/resource/defi
 option java_package = "dev.talos.api.resource.definitions.etcd";
 
 import "common/common.proto";
+import "google/protobuf/timestamp.proto";
 import "resource/definitions/enums/enums.proto";
 
 // ArgValues represents values for a command line argument which can be specified multiple times.
 message ArgValues {
   repeated string values = 1;
+}
+
+// BackupStatusSpec describes the backups of the cluster as this machine knows them.
+message BackupStatusSpec {
+  // LastBackup is the time of the last backup that any control plane machine has taken.
+  google.protobuf.Timestamp last_backup = 1;
+  // Location is the URL of the last backup.
+  string location = 2;
+  // NextAttempt is the time when this machine checks again whether a backup is due.
+  google.protobuf.Timestamp next_attempt = 3;
+  // Error is the reason why the last attempt of this machine failed, or why it could not delete old backups.
+  string error = 4;
 }
 
 // BootstrapRequestSpec describes the etcd bootstrap request.

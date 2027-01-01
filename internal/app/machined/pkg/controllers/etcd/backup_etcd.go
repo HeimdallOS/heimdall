@@ -35,6 +35,9 @@ type backupRecord struct {
 	EtcdClusterID string    `json:"etcdClusterID"`
 	Series        string    `json:"series"`
 	LastSlot      time.Time `json:"lastSlot"`
+	// LastBackup and Location tell all nodes about the last backup, whichever of them has taken it.
+	LastBackup time.Time `json:"lastBackup"`
+	Location   string    `json:"location"`
 }
 
 // forCluster returns the record if it belongs to this etcd cluster, or the start of a new series.
@@ -67,17 +70,17 @@ type lockedEtcd struct {
 
 // withBackupLock runs a function while this node holds the backup lock. The context of the function ends
 // when the node loses the lock. The error is concurrency.ErrLocked if another node has the lock.
-func withBackupLock(ctx context.Context, locked func(context.Context, backupEtcd) (time.Duration, error)) (delay time.Duration, err error) {
+func withBackupLock(ctx context.Context, locked func(context.Context, backupEtcd) (BackupOutcome, error)) (outcome BackupOutcome, err error) {
 	client, err := etcdcli.NewLocalClient(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("connecting to the etcd of this node: %w", err)
+		return BackupOutcome{}, fmt.Errorf("connecting to the etcd of this node: %w", err)
 	}
 
 	defer func() { err = errors.Join(err, client.Close()) }()
 
 	session, err := newBackupSession(ctx, client)
 	if err != nil {
-		return 0, err
+		return BackupOutcome{}, err
 	}
 
 	defer func() { err = errors.Join(err, client.RevokeSession(ctx, session)) }()
@@ -88,7 +91,7 @@ func withBackupLock(ctx context.Context, locked func(context.Context, backupEtcd
 	defer cancelLock()
 
 	if err = mutex.TryLock(lockCtx); err != nil {
-		return 0, fmt.Errorf("taking the backup lock: %w", err)
+		return BackupOutcome{}, fmt.Errorf("taking the backup lock: %w", err)
 	}
 
 	ctx, cancel := context.WithCancel(session.Ctx())

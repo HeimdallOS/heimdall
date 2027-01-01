@@ -115,8 +115,11 @@ func testRecipient(t *testing.T) []string {
 
 func TestTakeIfDue(t *testing.T) {
 	slot := time.Now().Truncate(24 * time.Hour)
-	earlier := backupRecord{EtcdClusterID: "a", Series: "series", LastSlot: slot.Add(-24 * time.Hour)}
-	done := backupRecord{EtcdClusterID: "a", Series: "series", LastSlot: slot}
+	earlier := backupRecord{
+		EtcdClusterID: "a", Series: "series", LastSlot: slot.Add(-24 * time.Hour),
+		LastBackup: slot.Add(-23 * time.Hour), Location: "s3://snapshots/earlier.db.age",
+	}
+	done := backupRecord{EtcdClusterID: "a", Series: "series", LastSlot: slot, LastBackup: slot, Location: "s3://snapshots/done.db.age"}
 	all := []string{"record", "snapshot", "upload", "record"}
 
 	for _, tc := range []struct {
@@ -140,7 +143,7 @@ func TestTakeIfDue(t *testing.T) {
 			etcd := &fakeEtcd{log: &log, record: tc.record, size: tc.size, snapshot: strings.NewReader("private")}
 			run := &backupRun{
 				logger: zaptest.NewLogger(t), varLib: t.TempDir(),
-				spec: &BackupSpec{Interval: 24 * time.Hour, ClusterID: "cluster", Recipients: testRecipient(t)},
+				spec: &BackupSpec{Interval: 24 * time.Hour, Bucket: "snapshots", ClusterID: "cluster", Recipients: testRecipient(t)},
 				upload: func(_ context.Context, _ *BackupSpec, key, snapshot string) error {
 					log = append(log, "upload")
 
@@ -151,18 +154,28 @@ func TestTakeIfDue(t *testing.T) {
 				},
 			}
 
-			next, err := run.takeIfDue(t.Context(), etcd)
+			outcome, err := run.takeIfDue(t.Context(), etcd)
 			require.Equal(t, tc.log, log)
-			require.Equal(t, tc.after, etcd.record)
+			require.Equal(t, tc.after.LastSlot, etcd.record.LastSlot)
+			require.Equal(t, tc.after.Series, etcd.record.Series)
+			require.Equal(t, etcd.record.LastBackup, outcome.LastBackup)
+			require.Equal(t, etcd.record.Location, outcome.Location)
 
 			if tc.err != "" {
 				require.ErrorContains(t, err, tc.err)
+				require.Equal(t, earlier.Location, outcome.Location, "a failed attempt does not hide the last backup")
 
 				return
 			}
 
 			require.NoError(t, err)
-			require.InDelta(t, time.Until(slot.Add(24*time.Hour)), next, float64(time.Minute))
+			require.ErrorIs(t, outcome.Warning, tc.uploadErr)
+			require.InDelta(t, time.Until(slot.Add(24*time.Hour)), outcome.Next, float64(time.Minute))
+
+			if len(log) == len(all) {
+				require.Regexp(t, `^s3://snapshots/heimdall/.+\.db\.age$`, outcome.Location)
+				require.WithinDuration(t, time.Now(), outcome.LastBackup, time.Minute)
+			}
 		})
 	}
 }
@@ -186,7 +199,7 @@ func TestRetriesSlowDown(t *testing.T) {
 	require.Equal(t, time.Minute, ctrl.nextStart(zap.NewNop(), locked))
 	require.Equal(t, 10*time.Minute, ctrl.nextStart(zap.NewNop(), failed), "an attempt of another node does not end the outage")
 
-	require.Equal(t, time.Hour, ctrl.nextStart(zap.NewNop(), backupResult{next: time.Hour}))
+	require.Equal(t, time.Hour, ctrl.nextStart(zap.NewNop(), backupResult{outcome: BackupOutcome{Next: time.Hour}}))
 	require.Equal(t, time.Minute, ctrl.nextStart(zap.NewNop(), failed), "a saved backup ends the outage")
 }
 
