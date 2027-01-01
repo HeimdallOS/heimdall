@@ -163,6 +163,60 @@ func (m *machinedSocket) EtcdMemberStatus(ctx context.Context, clientURL string)
 	return nil
 }
 
+// EtcdRemoveMember removes the member with the ID from the etcd cluster.
+func (m *machinedSocket) EtcdRemoveMember(ctx context.Context, id uint64) error {
+	if _, err := m.machine.EtcdRemoveMemberByID(ctx, &machineapi.EtcdRemoveMemberByIDRequest{MemberId: id}); err != nil {
+		return fmt.Errorf("removing an etcd member: %w", err)
+	}
+
+	return nil
+}
+
+// EtcdDefragment defragments the etcd database of the node and returns when etcd is done.
+func (m *machinedSocket) EtcdDefragment(ctx context.Context) error {
+	if _, err := m.machine.EtcdDefragment(ctx, &emptypb.Empty{}); err != nil {
+		return fmt.Errorf("defragmenting etcd: %w", err)
+	}
+
+	return nil
+}
+
+// EtcdDowngrade validates, enables or cancels a downgrade of the etcd cluster and returns the version
+// of the cluster.
+func (m *machinedSocket) EtcdDowngrade(ctx context.Context, action, version string) (string, error) {
+	switch action {
+	case downgradeValidate:
+		resp, err := m.machine.EtcdDowngradeValidate(ctx, &machineapi.EtcdDowngradeValidateRequest{Version: version})
+
+		return etcdClusterVersion(resp.GetMessages(), err)
+	case downgradeEnable:
+		resp, err := m.machine.EtcdDowngradeEnable(ctx, &machineapi.EtcdDowngradeEnableRequest{Version: version})
+
+		return etcdClusterVersion(resp.GetMessages(), err)
+	case downgradeCancel:
+		resp, err := m.machine.EtcdDowngradeCancel(ctx, &emptypb.Empty{})
+
+		return etcdClusterVersion(resp.GetMessages(), err)
+	default:
+		return "", fmt.Errorf("unknown etcd downgrade action %q", action)
+	}
+}
+
+// etcdClusterVersion returns the cluster version in the first message of an answer about a downgrade.
+func etcdClusterVersion[T interface {
+	GetClusterDowngrade() *machineapi.EtcdClusterDowngrade
+}](messages []T, err error) (string, error) {
+	if err != nil {
+		return "", fmt.Errorf("downgrading etcd: %w", err)
+	}
+
+	if len(messages) == 0 {
+		return "", nil
+	}
+
+	return messages[0].GetClusterDowngrade().GetClusterVersion(), nil
+}
+
 // Reboot starts a reboot and returns the actor ID of the request.
 func (m *machinedSocket) Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error) {
 	resp, err := m.machine.Reboot(ctx, req)

@@ -530,6 +530,12 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 		obj, err = s.local.createEtcdAlarmDisarm(ctx, req.kind, body, dryRun)
 	case resourceEtcdForfeits:
 		obj, err = s.local.createEtcdForfeitLeadership(ctx, req.kind, body, dryRun)
+	case resourceEtcdRemovals:
+		obj, err = s.local.createEtcdRemoval(ctx, req.kind, body, dryRun)
+	case resourceEtcdDefragments:
+		obj, err = s.local.createEtcdDefragment(ctx, req.kind, body, dryRun)
+	case resourceEtcdDowngrades:
+		obj, err = s.local.createEtcdDowngrade(ctx, req.kind, body, dryRun)
 	default:
 		err = errMethodNotSupported(req.kind, verbCreate)
 	}

@@ -52,7 +52,10 @@ Two kinds of resources:
 | `jointickets` | `gen config` for further nodes, `apply-config` | a one-time ticket that a new node redeems to receive its configuration and join as a worker or a control plane |
 | `etcdalarmsdisarm` | `etcd alarm disarm` | disarms all etcd alarms on the target control plane node |
 | `etcdforfeits` | `etcd forfeit-leadership` | asks the local etcd member to give up leadership to another member |
-| `etcdmembers`, `etcdsnapshots`, `etcdrecoveries` | `etcd members`, `etcd snapshot`, `etcd remove-member`, `bootstrap --recover-from` | etcd membership, snapshots to the client or to S3, recovery |
+| `etcdmembers`, `etcdsnapshots`, `etcdrecoveries` | `etcd members`, `etcd snapshot`, `bootstrap --recover-from` | etcd membership, snapshots to the client or to S3, recovery |
+| `etcdremovals` | `etcd remove-member` | removes a member whose node is gone from the etcd cluster |
+| `etcddefragments` | `etcd defrag` | releases the unused space in the etcd database of a node |
+| `etcddowngrades` | `etcd downgrade` | validates, enables or cancels a downgrade of etcd |
 | `nodeservices` with subresource `log` | `services`, `service`, `logs`, `restart` | system services, their state and logs; `kubectl logs` style streaming |
 | `kernellogs` | `dmesg` | kernel messages, streamed |
 | `packetcaptures` | `pcap` | a capture on an interface, streamed to the client |
