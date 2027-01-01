@@ -40,8 +40,9 @@ func checkAnswers(ctx context.Context, address string) error {
 
 	defer conn.Close() //nolint:errcheck
 
-	//nolint:gosec // nothing is sent over this connection, so it does not matter who answers
-	client := tls.Client(conn, &tls.Config{InsecureSkipVerify: true})
+	// the handshake fails, because no system service has a certificate for this name from a public
+	// authority, but the process has to answer before that
+	client := tls.Client(conn, &tls.Config{ServerName: "localhost"})
 
 	if err = client.HandshakeContext(ctx); err != nil && ctx.Err() != nil {
 		return fmt.Errorf("%s accepts connections, but the process does not answer: %w", address, ctx.Err())
