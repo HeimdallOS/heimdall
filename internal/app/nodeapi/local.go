@@ -62,6 +62,8 @@ type Machine interface {
 	Upgrade(ctx context.Context, req *machineapi.UpgradeRequest) (string, error)
 	// ImageList returns the images in the containerd cache for the given namespace.
 	ImageList(ctx context.Context, inst *commonapi.ContainerdInstance) ([]*machineapi.ImageServiceListResponse, error)
+	// PullImage pulls an OCI image into the given containerd namespace.
+	PullImage(ctx context.Context, inst *commonapi.ContainerdInstance, ref string) error
 }
 
 // object is an API object as JSON-compatible values.

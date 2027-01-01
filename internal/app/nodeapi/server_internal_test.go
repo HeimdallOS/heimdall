@@ -62,6 +62,10 @@ type fakeMachine struct {
 	resets         []*machineapi.ResetRequest
 	upgrades       []*machineapi.UpgradeRequest
 	imageListCalls []*commonapi.ContainerdInstance
+	// pullDelay and pullErr are how long an image pull takes and how it ends
+	pullDelay time.Duration
+	pullErr   error
+	pulls     []imagePullCall
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
