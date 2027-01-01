@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/events"
@@ -31,6 +32,17 @@ type Metricsd struct {
 	ListenAddresses []netip.AddrPort
 	// AllowedSubnets are the subnets that may connect.
 	AllowedSubnets []netip.Prefix
+	// TLS makes it serve HTTPS with the certificate in constants.MetricsdRuntimePath.
+	TLS bool
+	// ClientCA is the CA of the clients. It is in the same directory; a change needs a restart.
+	ClientCA string
+}
+
+// Equal tells whether both services have the same settings.
+func (m *Metricsd) Equal(other *Metricsd) bool {
+	return slices.Equal(m.ListenAddresses, other.ListenAddresses) &&
+		slices.Equal(m.AllowedSubnets, other.AllowedSubnets) &&
+		m.TLS == other.TLS && m.ClientCA == other.ClientCA
 }
 
 // ID implements the Service interface.
@@ -89,7 +101,7 @@ func (m *Metricsd) Runner(r runtime.Runtime) (runner.Runner, error) {
 }
 
 func (m *Metricsd) processArgs() []string {
-	args := make([]string, 0, 1+len(m.ListenAddresses)+len(m.AllowedSubnets))
+	args := make([]string, 0, 3+len(m.ListenAddresses)+len(m.AllowedSubnets))
 	args = append(args, "/usr/bin/"+constants.MetricsdServiceID)
 
 	for _, address := range m.ListenAddresses {
@@ -98,6 +110,14 @@ func (m *Metricsd) processArgs() []string {
 
 	for _, subnet := range m.AllowedSubnets {
 		args = append(args, "--allow="+subnet.String())
+	}
+
+	if m.TLS {
+		args = append(args, "--tls")
+	}
+
+	if m.ClientCA != "" {
+		args = append(args, "--client-ca")
 	}
 
 	return args

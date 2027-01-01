@@ -272,6 +272,7 @@ func All() []meta.ResourceWithRD {
 		&secrets.OSRoot{},
 		&secrets.Trustd{},
 		&secrets.DiscoveryService{},
+		&secrets.NodeMetrics{},
 		&security.ImageVerificationRule{},
 		&security.TUFTrustedRoot{},
 		&siderolink.Config{},

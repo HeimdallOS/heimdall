@@ -27,7 +27,13 @@ func TestParseArguments(t *testing.T) {
 		allowed: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("fd00::/8")},
 	}, args)
 
+	args, err = parseArguments([]string{"--listen=10.0.0.5:9100", "--allow=10.0.0.0/8", "--tls", "--client-ca"})
+	require.NoError(t, err)
+	assert.True(t, args.tls)
+	assert.True(t, args.clientCA)
+
 	for _, bad := range [][]string{
+		{"--listen=10.0.0.5:9100", "--allow=10.0.0.0/8", "--client-ca"},
 		nil,
 		{"--listen=10.0.0.5:9100"},
 		{"--allow=10.0.0.0/8"},

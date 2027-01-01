@@ -4,12 +4,8 @@
 package cluster
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/cosi-project/runtime/pkg/controller"
 	"github.com/cosi-project/runtime/pkg/safe"
@@ -17,9 +13,9 @@ import (
 	"github.com/siderolabs/gen/optional"
 	"go.uber.org/zap"
 
+	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/internal/servicefiles"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/services"
-	"github.com/siderolabs/talos/internal/pkg/selinux"
 	"github.com/siderolabs/talos/internal/pkg/selinux/selabel"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/resources/cluster"
@@ -110,28 +106,22 @@ func (ctrl *DiscoverydController) Run(ctx context.Context, r controller.Runtime,
 	}
 }
 
-func (ctrl *DiscoverydController) runtimePath() string {
-	if ctrl.RuntimePath != "" {
-		return ctrl.RuntimePath
+func (ctrl *DiscoverydController) runtimeDir() servicefiles.Dir {
+	dir := servicefiles.Dir{
+		Path:  constants.DiscoverydRuntimePath,
+		Owner: constants.DiscoverydUserID,
+		Label: selabel.DiscoverydRuntime(),
 	}
 
-	return constants.DiscoverydRuntimePath
-}
-
-func (ctrl *DiscoverydController) selinuxLabel() string {
 	if ctrl.RuntimePath != "" {
-		return ""
+		dir.Path, dir.Label = ctrl.RuntimePath, ""
 	}
 
-	return selabel.DiscoverydRuntime()
-}
-
-func (ctrl *DiscoverydController) fileOwner() int {
 	if ctrl.FileOwner != nil {
-		return *ctrl.FileOwner
+		dir.Owner = *ctrl.FileOwner
 	}
 
-	return constants.DiscoverydUserID
+	return dir
 }
 
 // desiredClusterID returns the cluster ID that discoveryd should serve, or an empty string
@@ -207,65 +197,15 @@ func (ctrl *DiscoverydController) reconcile(ctx context.Context, r controller.Ru
 	return ctrl.ensureRunning(ctx, logger, clusterID)
 }
 
-// writeCertificate writes the certificate and key of discoveryd, replacing each file in one
-// rename so that discoveryd never reads a half-written file.
+// writeCertificate writes the certificate and key of discoveryd.
 func (ctrl *DiscoverydController) writeCertificate(crt, key []byte) error {
-	dir := ctrl.runtimePath()
-
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("error creating %q: %w", dir, err)
-	}
-
-	owner := ctrl.fileOwner()
-
-	if err := os.Chown(dir, owner, owner); err != nil {
-		return fmt.Errorf("error changing the owner of %q: %w", dir, err)
-	}
-
-	if err := selinux.SetLabel(dir, ctrl.selinuxLabel()); err != nil {
-		return fmt.Errorf("error labeling %q: %w", dir, err)
-	}
-
 	// The key goes first: discoveryd loads the pair when the certificate changes, and keeps
 	// serving the previous pair until both files match.
-	for _, file := range []struct {
-		name     string
-		contents []byte
-	}{
-		{constants.DiscoverydKeyFilename, key},
-		{constants.DiscoverydCertFilename, crt},
-	} {
-		if err := writeFileAtomic(filepath.Join(dir, file.name), file.contents, owner, ctrl.selinuxLabel()); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-// writeFileAtomic replaces path with contents, owned by owner, readable only by it and
-// labeled with label. A file with the same contents is left untouched.
-func writeFileAtomic(path string, contents []byte, owner int, label string) error {
-	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, contents) {
-		return nil
-	}
-
-	tmp := path + ".tmp"
-
-	if err := os.WriteFile(tmp, contents, 0o400); err != nil {
-		return fmt.Errorf("error writing %q: %w", tmp, err)
-	}
-
-	if err := os.Chown(tmp, owner, owner); err != nil {
-		return fmt.Errorf("error changing the owner of %q: %w", tmp, err)
-	}
-
-	if err := selinux.SetLabel(tmp, label); err != nil {
-		return fmt.Errorf("error labeling %q: %w", tmp, err)
-	}
-
-	if err := os.Rename(tmp, path); err != nil {
-		return fmt.Errorf("error replacing %q: %w", path, err)
+	if err := ctrl.runtimeDir().Write(
+		servicefiles.File{Name: constants.DiscoverydKeyFilename, Contents: key},
+		servicefiles.File{Name: constants.DiscoverydCertFilename, Contents: crt},
+	); err != nil {
+		return fmt.Errorf("error writing the discovery service certificate: %w", err)
 	}
 
 	return nil
@@ -314,7 +254,7 @@ func (ctrl *DiscoverydController) teardown(ctx context.Context, logger *zap.Logg
 		}
 	}
 
-	if err := os.RemoveAll(ctrl.runtimePath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := ctrl.runtimeDir().Remove(); err != nil {
 		return fmt.Errorf("error removing the discovery service certificate: %w", err)
 	}
 

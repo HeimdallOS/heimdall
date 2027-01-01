@@ -913,6 +913,22 @@ const (
 	// MetricsdMaxProcs is the maximum number of GOMAXPROCS for metricsd.
 	MetricsdMaxProcs = 2
 
+	// MetricsdServerName is the only name in the certificate of metricsd.
+	MetricsdServerName = "metricsd"
+
+	// MetricsdRuntimePath is the tmpfs directory with the certificate, the key and the client CA of
+	// metricsd. Only machined and metricsd can read it.
+	MetricsdRuntimePath = SystemRunPath + "/metricsd"
+
+	// MetricsdCertFilename is the name of the certificate file in MetricsdRuntimePath.
+	MetricsdCertFilename = "tls.crt"
+
+	// MetricsdKeyFilename is the name of the private key file in MetricsdRuntimePath.
+	MetricsdKeyFilename = "tls.key"
+
+	// MetricsdClientCAFilename is the name of the client CA file in MetricsdRuntimePath.
+	MetricsdClientCAFilename = "client-ca.crt"
+
 	// CgroupMetricsd is the cgroup name for the metricsd process.
 	CgroupMetricsd = CgroupSystem + "/" + MetricsdServiceID
 
