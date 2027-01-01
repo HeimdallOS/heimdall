@@ -84,8 +84,8 @@ func allowedRoles(required role.Role) role.Set {
 	}
 }
 
-func authorizeNode(c *caller, k *kind, verb string) error {
-	required := k.nodeRole(verb)
+func authorizeNode(c *caller, k *kind, verb string, subresource ...string) error {
+	required := k.nodeRole(verb, subresource...)
 
 	if !c.Roles.IncludesAny(allowedRoles(required)) {
 		return apierrors.NewForbidden(groupResource(k), "", fmt.Errorf("%s of %s needs the node API role %s", verb, k.Plural, required))

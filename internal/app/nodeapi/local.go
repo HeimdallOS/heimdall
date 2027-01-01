@@ -21,6 +21,7 @@ import (
 	sigsyaml "sigs.k8s.io/yaml"
 
 	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
+	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
@@ -69,6 +70,8 @@ type Machine interface {
 	// EtcdForfeitLeadership asks the local etcd member to give up leadership and returns
 	// the hostname of the new leader.
 	EtcdForfeitLeadership(ctx context.Context) (string, error)
+	// Diagnostics returns a client for the network diagnostics service of the node.
+	Diagnostics() diagnosticsapi.DiagnosticsClient
 }
 
 // object is an API object as JSON-compatible values.

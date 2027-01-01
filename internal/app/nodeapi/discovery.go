@@ -39,9 +39,9 @@ func apiResourceList(all []*kind) *metav1.APIResourceList {
 	for _, k := range all {
 		list.APIResources = append(list.APIResources, k.apiResource())
 
-		if k.HasLog {
+		for _, sub := range k.subresources() {
 			list.APIResources = append(list.APIResources, metav1.APIResource{
-				Name:  k.Plural + "/" + subresourceLog,
+				Name:  k.Plural + "/" + sub,
 				Kind:  k.Kind,
 				Verbs: []string{verbGet},
 			})

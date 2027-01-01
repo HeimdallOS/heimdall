@@ -37,8 +37,12 @@ const (
 	resourceImages           = "images"
 	resourceEtcdAlarmDisarms = "etcdalarmsdisarm"
 	resourceEtcdForfeits     = "etcdforfeits"
+	resourceDiagnostics      = "diagnostics"
 
-	subresourceLog = "log"
+	subresourceLog        = "log"
+	subresourcePing       = "ping"
+	subresourceTraceroute = "traceroute"
+	subresourceResolve    = "resolve"
 )
 
 // column is one column of the table kubectl prints.
@@ -54,12 +58,15 @@ type column struct {
 
 // kind is one resource of the API group.
 type kind struct {
-	Plural     string
-	Singular   string
-	Kind       string
-	ShortNames []string
-	Verbs      []string
-	HasLog     bool
+	Plural        string
+	Singular      string
+	Kind          string
+	ShortNames    []string
+	Verbs         []string
+	HasLog        bool
+	HasPing       bool
+	HasTraceroute bool
+	HasResolve    bool
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -80,16 +87,28 @@ var adminActions = []string{
 	resourceEtcdForfeits,
 }
 
+// operatorSubresources are not for readers: they send traffic from the node, or show data such as the
+// content of etcd, the logs of the system or the packets on an interface.
+var operatorSubresources = []string{
+	subresourcePing,
+	subresourceTraceroute,
+	subresourceResolve,
+}
+
 // nodeRole is the node API role a request needs on the node, and the role a control plane
 // forwards a request with: never more than the request needs.
-func (k *kind) nodeRole(verb string) role.Role {
+func (k *kind) nodeRole(verb string, subresource ...string) role.Role {
+	forOperators := slices.ContainsFunc(subresource, func(sub string) bool {
+		return slices.Contains(operatorSubresources, sub)
+	})
+
 	switch {
-	case verb != verbCreate:
-		return role.Reader
-	case slices.Contains(adminActions, k.Plural):
+	case verb == verbCreate && slices.Contains(adminActions, k.Plural):
 		return role.Admin
-	default:
+	case verb == verbCreate || forOperators:
 		return role.Operator
+	default:
+		return role.Reader
 	}
 }
 
@@ -153,6 +172,19 @@ func readKinds() []*kind {
 				{Name: "Learner", JSONPath: "{.status.learner}"},
 				{Name: "Peer URLs", JSONPath: "{.status.peerURLs}", Priority: 1},
 			},
+		},
+		{
+			// diagnostics is a COSI-generated read-only resource that also serves
+			// network check subresources (ping, traceroute, resolve). It is listed
+			// here to add the subresource flags; list() delegates to listGenerated
+			// so kubectl get diagnostics still works.
+			Plural:        resourceDiagnostics,
+			Singular:      "diagnostic",
+			Kind:          "Diagnostic",
+			Verbs:         readVerbs,
+			HasPing:       true,
+			HasTraceroute: true,
+			HasResolve:    true,
 		},
 		{
 			Plural:   resourceImages,
@@ -236,6 +268,11 @@ func kinds(ctx context.Context, st state.State) ([]*kind, error) {
 	taken := map[string]struct{}{}
 
 	for _, k := range result {
+		// Do not mark handwritten kinds that need a COSI ResourceDefinition as taken;
+		// the generated kind supplies the Definition, which the copy loop below moves over.
+		if k.HasPing || k.HasTraceroute || k.HasResolve {
+			continue
+		}
 		taken[k.Plural] = struct{}{}
 	}
 
@@ -278,9 +315,8 @@ func kinds(ctx context.Context, st state.State) ([]*kind, error) {
 		})
 	}
 
-	return append(result, generated...), nil
+	return append(result, mergeDefinitions(result, generated)...), nil
 }
-
 func generatedKind(def *spec.ResourceDefinitionSpec) *kind {
 	if def.Sensitivity == meta.Sensitive {
 		return nil
@@ -324,4 +360,56 @@ func findKind(all []*kind, plural string) *kind {
 	}
 
 	return nil
+}
+
+// subresourceNeedsCreate reports whether accessing this subresource should use verbCreate in
+// SAR checks. The ClusterRoles grant "create" on operator-only subresources to operators and
+// admins, but not to readers. nodeapi asks SAR for create on such subresources so that readers
+// (who have get on "*") are still denied.
+func (k *kind) subresourceNeedsCreate(sub string) bool {
+	return k.nodeRole("", sub) != role.Reader
+}
+
+// mergeDefinitions gives every handwritten kind the COSI definition of the generated kind with the
+// same name, and returns the generated kinds which are left.
+func mergeDefinitions(handwritten, generated []*kind) []*kind {
+	byPlural := make(map[string]*kind, len(handwritten))
+	for _, k := range handwritten {
+		byPlural[k.Plural] = k
+	}
+
+	rest := make([]*kind, 0, len(generated))
+
+	for _, k := range generated {
+		if h, ok := byPlural[k.Plural]; ok {
+			h.Definition = k.Definition
+
+			continue
+		}
+
+		rest = append(rest, k)
+	}
+
+	return rest
+}
+
+// subresources returns the names of the subresources the kind serves.
+func (k *kind) subresources() []string {
+	var names []string
+
+	for _, sub := range []struct {
+		name   string
+		served bool
+	}{
+		{subresourceLog, k.HasLog},
+		{subresourcePing, k.HasPing},
+		{subresourceTraceroute, k.HasTraceroute},
+		{subresourceResolve, k.HasResolve},
+	} {
+		if sub.served {
+			names = append(names, sub.name)
+		}
+	}
+
+	return names
 }

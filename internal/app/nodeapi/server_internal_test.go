@@ -36,6 +36,7 @@ import (
 	k8stesting "k8s.io/client-go/testing"
 
 	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
+	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
@@ -50,7 +51,8 @@ import (
 
 // fakeMachine is a node with COSI state in memory, which records the actions it is asked for.
 type fakeMachine struct {
-	st state.State
+	st                state.State
+	diagnosticsClient diagnosticsapi.DiagnosticsClient
 
 	etcdMembers    []*machineapi.EtcdMember
 	etcdMembersErr error
