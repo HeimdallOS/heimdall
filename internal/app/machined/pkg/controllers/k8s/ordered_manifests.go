@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/cosi-project/runtime/pkg/controller"
+	"github.com/cosi-project/runtime/pkg/controller/generic/transform"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/hashicorp/go-multierror"
 	"github.com/siderolabs/go-kubernetes/kubernetes/ssa/object"
-	"github.com/siderolabs/go-pointer"
 	"go.uber.org/zap"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -29,106 +29,63 @@ import (
 	"k8s.io/client-go/restmapper"
 
 	k8sadapter "github.com/siderolabs/talos/internal/app/machined/pkg/adapters/k8s"
-	"github.com/siderolabs/talos/pkg/machinery/config/config"
-	"github.com/siderolabs/talos/pkg/machinery/config/types/v1alpha1"
+	talosconfig "github.com/siderolabs/talos/pkg/machinery/config/config"
+	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 )
 
 const (
-	// extraManifestPrefix starts the ID of every manifest from the cluster configuration.
-	extraManifestPrefix = "99-"
-	crdTimeout          = time.Minute
-	crdPollInterval     = 500 * time.Millisecond
+	crdTimeout      = time.Minute
+	crdPollInterval = 500 * time.Millisecond
 )
 
-// clusterManifests returns the manifests of the cluster configuration, and whether bootstrap has to apply
-// them in this order.
-func clusterManifests(cfg config.Config, docs []config.Document, names manifestNamer) ([]k8s.ExtraManifest, bool) {
-	var manifests []k8s.ExtraManifest
+// ManifestOrderController turns KubeManifestOrderConfig into the IDs of the Manifest resources to apply in order.
+type ManifestOrderController = transform.Controller[*config.MachineConfig, *k8s.ManifestOrder]
 
-	for _, manifest := range cfg.K8sExternalManifestConfigs() {
-		manifests = append(manifests, externalManifest(manifest, names))
-	}
+// NewManifestOrderController instantiates the controller.
+//
+// It writes the resource on every control plane node, also without the document, so that ManifestApplyController
+// can tell an empty order from one that is not there yet.
+func NewManifestOrderController() *ManifestOrderController {
+	return transform.NewController(
+		transform.Settings[*config.MachineConfig, *k8s.ManifestOrder]{
+			Name:                    "k8s.ManifestOrderController",
+			MapMetadataOptionalFunc: controlplaneMapFunc(k8s.NewManifestOrder()),
+			TransformFunc: func(_ context.Context, _ controller.Reader, _ *zap.Logger, machineConfig *config.MachineConfig, res *k8s.ManifestOrder) error {
+				res.TypedSpec().Manifests = listedManifestIDs(machineConfig.Config())
 
-	for _, manifest := range cfg.K8sInlineManifestConfigs() {
-		manifests = append(manifests, inlineManifest(manifest, names))
-	}
-
-	order, enabled := manifestOrder(docs, names)
-	if !enabled {
-		return manifests, false
-	}
-
-	return reorder(manifests, order), true
+				return nil
+			},
+		},
+	)
 }
 
-// manifestOrder returns the IDs of the manifests of the cluster configuration in the order in which
-// bootstrap applies them. It returns false if the configuration does not ask for an order.
-func manifestOrder(docs []config.Document, names manifestNamer) ([]resource.ID, bool) {
-	// The container places the v1alpha1 configuration before the named documents.
-	if len(docs) == 0 {
-		return nil, false
+// listedManifestIDs returns the IDs of the Manifest resources which KubeManifestOrderConfig lists, in its order.
+//
+// The validation of the machine configuration makes sure that every name belongs to exactly one manifest.
+func listedManifestIDs(cfg talosconfig.Config) []resource.ID {
+	order := cfg.K8sManifestOrderConfig()
+	if order == nil {
+		return nil
 	}
 
-	cfg, ok := docs[0].(*v1alpha1.Config)
-	if !ok || cfg.ClusterConfig == nil || !pointer.SafeDeref(cfg.ClusterConfig.OrderedManifests) {
-		return nil, false
-	}
+	byName := map[string]resource.ID{}
 
-	var order []resource.ID
-
-	// The list ends with the URLs of a custom CNI. Here they come first: one extraManifests URL that
-	// cannot be downloaded must not leave the cluster without a network.
-	external := cfg.K8sExternalManifestConfigs()
-	cni := len(cfg.ClusterConfig.ExtraManifests)
-
-	for _, manifest := range slices.Concat(external[cni:], external[:cni]) {
-		order = append(order, externalManifest(manifest, names).ManifestID())
-	}
-
-	for _, inline := range cfg.K8sInlineManifestConfigs() {
-		order = append(order, inlineManifest(inline, names).ManifestID())
-	}
-
-	for _, doc := range docs[1:] {
-		switch m := doc.(type) {
-		case config.K8sExternalManifestConfig:
-			order = append(order, externalManifest(m, names).ManifestID())
-		case config.K8sInlineManifestConfig:
-			order = append(order, inlineManifest(m, names).ManifestID())
+	for _, manifest := range configuredManifests(cfg) {
+		if manifest.listedAs != "" {
+			byName[manifest.listedAs] = manifest.ManifestID()
 		}
 	}
 
-	return order, true
-}
+	ids := make([]resource.ID, 0, len(order.Manifests()))
 
-// reorder changes nothing but the order. An ID must have the same contents with and without the order,
-// because talosctl upgrade-k8s deletes the objects that are no longer in any manifest.
-func reorder(manifests []k8s.ExtraManifest, order []resource.ID) []k8s.ExtraManifest {
-	byID := map[resource.ID]k8s.ExtraManifest{}
-
-	for _, manifest := range manifests {
-		byID[manifest.ManifestID()] = manifest // of several manifests with one ID, the last one is applied
-	}
-
-	ordered := make([]k8s.ExtraManifest, 0, len(order))
-
-	for _, id := range order {
-		if manifest, ok := byID[id]; ok {
-			ordered = append(ordered, manifest)
-			delete(byID, id)
+	for _, name := range order.Manifests() {
+		if id, ok := byName[name]; ok {
+			ids = append(ids, id)
 		}
 	}
 
-	return ordered
-}
-
-func inlineManifest(manifest config.K8sInlineManifestConfig, names manifestNamer) k8s.ExtraManifest {
-	return k8s.ExtraManifest{
-		Name:           names.unique(manifest.Name(), manifest.Contents()),
-		Priority:       "99", // make sure extra manifests come last
-		InlineManifest: manifest.Contents(),
-	}
+	return ids
 }
 
 // bootstrapManifests are the manifests that can be applied now.
@@ -145,54 +102,53 @@ func (m bootstrapManifests) all() []resource.Resource {
 	return slices.Concat(m.sorted, m.ordered)
 }
 
-func readManifests(ctx context.Context, r controller.Reader) (bootstrapManifests, error) {
+// readManifests returns the manifests to apply, and false while ManifestOrderController has not written the order yet.
+func readManifests(ctx context.Context, r controller.Reader) (bootstrapManifests, bool, error) {
+	order, err := safe.ReaderGetByID[*k8s.ManifestOrder](ctx, r, k8s.ManifestOrderID)
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return bootstrapManifests{}, false, nil
+		}
+
+		return bootstrapManifests{}, false, fmt.Errorf("error reading the order of the manifests: %w", err)
+	}
+
 	manifests, err := r.List(ctx, resource.NewMetadata(k8s.ControlPlaneNamespaceName, k8s.ManifestType, "", resource.VersionUndefined))
 	if err != nil {
-		return bootstrapManifests{}, fmt.Errorf("error listing manifests: %w", err)
+		return bootstrapManifests{}, false, fmt.Errorf("error listing manifests: %w", err)
 	}
 
 	slices.SortFunc(manifests.Items, func(a, b resource.Resource) int {
 		return cmp.Compare(a.Metadata().ID(), b.Metadata().ID())
 	})
 
-	cfg, err := safe.ReaderGetByID[*k8s.ExtraManifestsConfig](ctx, r, k8s.ExtraManifestsConfigID)
-	if err != nil && !state.IsNotFoundError(err) {
-		return bootstrapManifests{}, fmt.Errorf("error reading the list of extra manifests: %w", err)
-	}
-
-	if cfg == nil || !cfg.TypedSpec().Ordered {
-		return bootstrapManifests{sorted: manifests.Items}, nil
-	}
-
-	return orderManifests(manifests.Items, cfg.TypedSpec().ExtraManifests), nil
+	return orderManifests(manifests.Items, order.TypedSpec().Manifests), true, nil
 }
 
-// orderManifests puts the manifests of the cluster configuration in the order of the list.
+// orderManifests puts the listed manifests in the order of the list, after all others.
 //
 // A failed download leaves a gap. The manifests after the gap are on the node all the same, because
-// talosctl upgrade-k8s deletes the objects of manifests that the node does not have. For the same
-// reason a node can still have a manifest that is no longer in the list. It is not applied.
-func orderManifests(manifests []resource.Resource, list []k8s.ExtraManifest) bootstrapManifests {
+// talosctl upgrade-k8s deletes the objects of manifests that the node does not have, but they wait.
+func orderManifests(manifests []resource.Resource, order []resource.ID) bootstrapManifests {
 	var result bootstrapManifests
 
-	extra := map[resource.ID]resource.Resource{}
+	listed := map[resource.ID]resource.Resource{}
+
+	for _, id := range order {
+		listed[id] = nil
+	}
 
 	for _, manifest := range manifests {
-		if id := manifest.Metadata().ID(); strings.HasPrefix(id, extraManifestPrefix) {
-			extra[id] = manifest
+		if _, ok := listed[manifest.Metadata().ID()]; ok {
+			listed[manifest.Metadata().ID()] = manifest
 		} else {
 			result.sorted = append(result.sorted, manifest)
 		}
 	}
 
-	for _, entry := range list {
-		id := entry.ManifestID()
-		if !strings.HasPrefix(id, extraManifestPrefix) {
-			continue
-		}
-
-		manifest, ok := extra[id]
-		if !ok {
+	for _, id := range order {
+		manifest := listed[id]
+		if manifest == nil {
 			result.missing = id
 
 			break
@@ -204,6 +160,7 @@ func orderManifests(manifests []resource.Resource, list []k8s.ExtraManifest) boo
 	return result
 }
 
+// apply returns the new contents of the inventory, also with an error: the caller stores them in any case.
 func (ctrl *ManifestApplyController) apply(
 	ctx context.Context,
 	logger *zap.Logger,

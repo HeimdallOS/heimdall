@@ -3,8 +3,11 @@
 id: config.ordered-manifests
 title: Bootstrap a custom resource immediately after its definition
 covers:
-  - config.v1alpha1.cluster.orderedManifests
-  - config.v1alpha1.cluster.inlineManifests
+  - config.KubeManifestOrderConfig
+  - config.KubeManifestOrderConfig.manifests
+  - config.KubeInlineManifestConfig
+  - controller.k8s.ManifestOrderController
+  - resource.ManifestOrders.kubernetes.talos.dev
   - controller.k8s.ControlPlaneExtraManifestsController
   - controller.k8s.ExtraManifestController
   - controller.k8s.ManifestApplyController
@@ -15,41 +18,55 @@ setup:
   version: latest
   controlplane-patches:
     - |
-      cluster:
-        orderedManifests: true
-        inlineManifests:
-          - name: z-definition
-            contents: |
-              apiVersion: apiextensions.k8s.io/v1
-              kind: CustomResourceDefinition
-              metadata:
-                name: widgets.example.org
-              spec:
-                group: example.org
-                scope: Cluster
-                names:
-                  kind: Widget
-                  singular: widget
-                  plural: widgets
-                versions:
-                  - name: v1
-                    served: true
-                    storage: true
-                    schema:
-                      openAPIV3Schema:
-                        type: object
-          - name: a-widget
-            contents: |
-              apiVersion: example.org/v1
-              kind: Widget
-              metadata:
-                name: bootstrap
+      apiVersion: v1alpha1
+      kind: KubeInlineManifestConfig
+      name: z-definition
+      manifest: |
+        apiVersion: apiextensions.k8s.io/v1
+        kind: CustomResourceDefinition
+        metadata:
+          name: widgets.example.org
+        spec:
+          group: example.org
+          scope: Cluster
+          names:
+            kind: Widget
+            singular: widget
+            plural: widgets
+          versions:
+            - name: v1
+              served: true
+              storage: true
+              schema:
+                openAPIV3Schema:
+                  type: object
+    - |
+      apiVersion: v1alpha1
+      kind: KubeInlineManifestConfig
+      name: a-widget
+      manifest: |
+        apiVersion: example.org/v1
+        kind: Widget
+        metadata:
+          name: bootstrap
+    - |
+      apiVersion: v1alpha1
+      kind: KubeManifestOrderConfig
+      manifests:
+        - z-definition
+        - a-widget
 steps:
   - name: The API server has established the definition
     do: kubectl
     args: [wait, --for=condition=Established, crd/widgets.example.org, --timeout=60s]
     timeout: 2m
 success:
+  - name: The node has the order of the document
+    do: talosctl
+    nodes: [cp-1]
+    args: [get, manifestorders, -o, yaml]
+    output-contains: [99-z-definition, 99-a-widget]
+    timeout: 1m
   - name: Bootstrap created the widget
     do: kubectl
     args: [get, widgets.example.org, bootstrap, -o, name]

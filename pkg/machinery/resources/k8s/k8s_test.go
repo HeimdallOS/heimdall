@@ -42,6 +42,7 @@ func TestRegisterResource(t *testing.T) {
 		&k8s.KubeletStatus{},
 		&k8s.KubePrismStatuses{},
 		&k8s.KubePrismConfig{},
+		&k8s.ManifestOrder{},
 		&k8s.ManifestStatus{},
 		&k8s.Manifest{},
 		&k8s.BootstrapManifestsConfig{},

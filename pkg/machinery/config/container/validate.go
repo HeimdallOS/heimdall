@@ -613,6 +613,10 @@ func (container *Container) validateContainer(mode validation.RuntimeMode) ([]st
 		warnings = append(warnings, "KubeMachineCAConfig: .configMap.namespaces take effect only on control plane machines")
 	}
 
+	if err := container.validateManifestOrder(); err != nil {
+		errs = multierror.Append(errs, err)
+	}
+
 	controlplaneDocs := findMatchingDocs[ControlplaneOnlyConfig](container.documents)
 
 	if len(controlplaneDocs) > 0 && !machineType.IsControlPlane() {

@@ -1252,10 +1252,8 @@ func (x *ExtraManifest) GetInlineManifest() string {
 type ExtraManifestsConfigSpec struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ExtraManifests []*ExtraManifest       `protobuf:"bytes,1,rep,name=extra_manifests,json=extraManifests,proto3" json:"extra_manifests,omitempty"`
-	// Ordered makes bootstrap apply the manifests of the cluster configuration in the order of this list.
-	Ordered       bool `protobuf:"varint,2,opt,name=ordered,proto3" json:"ordered,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ExtraManifestsConfigSpec) Reset() {
@@ -1293,13 +1291,6 @@ func (x *ExtraManifestsConfigSpec) GetExtraManifests() []*ExtraManifest {
 		return x.ExtraManifests
 	}
 	return nil
-}
-
-func (x *ExtraManifestsConfigSpec) GetOrdered() bool {
-	if x != nil {
-		return x.Ordered
-	}
-	return false
 }
 
 // ExtraVolume is a configuration of extra volume.
@@ -3020,10 +3011,9 @@ const file_resource_definitions_k8s_k8s_proto_rawDesc = "" +
 	"\x0finline_manifest\x18\x05 \x01(\tR\x0einlineManifest\x1a?\n" +
 	"\x11ExtraHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8c\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"r\n" +
 	"\x18ExtraManifestsConfigSpec\x12V\n" +
-	"\x0fextra_manifests\x18\x01 \x03(\v2-.talos.resource.definitions.k8s.ExtraManifestR\x0eextraManifests\x12\x18\n" +
-	"\aordered\x18\x02 \x01(\bR\aordered\"z\n" +
+	"\x0fextra_manifests\x18\x01 \x03(\v2-.talos.resource.definitions.k8s.ExtraManifestR\x0eextraManifests\"z\n" +
 	"\vExtraVolume\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\thost_path\x18\x02 \x01(\tR\bhostPath\x12\x1d\n" +

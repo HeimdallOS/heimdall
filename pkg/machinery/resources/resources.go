@@ -156,6 +156,7 @@ func All() []meta.ResourceWithRD {
 		&k8s.KubePrismConfig{},
 		&k8s.KubePrismStatuses{},
 		&k8s.Manifest{},
+		&k8s.ManifestOrder{},
 		&k8s.ManifestStatus{},
 		&k8s.BootstrapManifestsConfig{},
 		&k8s.NodeAnnotationSpec{},

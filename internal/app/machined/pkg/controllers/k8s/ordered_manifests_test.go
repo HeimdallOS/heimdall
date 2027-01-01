@@ -33,128 +33,62 @@ import (
 
 	k8sadapter "github.com/siderolabs/talos/internal/app/machined/pkg/adapters/k8s"
 	"github.com/siderolabs/talos/pkg/machinery/config/configloader"
-	"github.com/siderolabs/talos/pkg/machinery/config/configpatcher"
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 )
 
-func TestManifestsKeepConfigurationOrderOnlyWhenEnabled(t *testing.T) {
+func TestListedManifestIDs(t *testing.T) {
 	const source = `version: v1alpha1
 cluster:
-  orderedManifests: true
-  extraManifests:
-    - https://example.org/z
-    - https://example.org/a
-  network:
-    cni:
-      name: custom
-      urls: [https://example.org/cni]
+  externalCloudProvider:
+    enabled: true
+    manifests: [https://example.com/ccm.yaml]
+  extraManifests: [https://example.com/extra.yaml]
   inlineManifests:
-    - name: z
-      contents: first
-    - name: a
-      contents: second
+    - name: legacy
+      contents: "kind: A"
 ---
 apiVersion: v1alpha1
 kind: KubeInlineManifestConfig
-name: last-inline
-manifest: third
+name: crds
+manifest: "kind: CustomResourceDefinition"
 ---
 apiVersion: v1alpha1
 kind: KubeExternalManifestConfig
-name: last-external
-url: https://example.org/external
+name: operator
+url: https://example.com/operator.yaml
 `
 
-	legacy, err := configloader.NewFromBytes([]byte(strings.Replace(source, "  orderedManifests: true\n", "", 1)))
-	require.NoError(t, err)
+	for _, tc := range []struct {
+		name     string
+		order    string
+		expected []resource.ID
+	}{
+		{
+			name: "orders nothing without the document",
+		},
+		{
+			name:     "returns the IDs in the order of the list",
+			order:    "[operator, legacy, crds]",
+			expected: []resource.ID{"99-operator", "99-legacy", "99-crds"},
+		},
+		{
+			name:     "leaves out the manifests which are not listed",
+			order:    "[crds]",
+			expected: []resource.ID{"99-crds"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			document := source
+			if tc.order != "" {
+				document += "---\napiVersion: v1alpha1\nkind: KubeManifestOrderConfig\nmanifests: " + tc.order + "\n"
+			}
 
-	_, enabled := clusterManifests(legacy, legacy.Documents(), manifestNamer{})
-	require.False(t, enabled)
+			cfg, err := configloader.NewFromBytes([]byte(document))
+			require.NoError(t, err)
 
-	cfg, err := configloader.NewFromBytes([]byte(source))
-	require.NoError(t, err)
-
-	manifests, enabled := clusterManifests(cfg, cfg.Documents(), manifestNamer{})
-	require.True(t, enabled)
-
-	names := make([]string, 0, len(manifests))
-
-	for _, m := range manifests {
-		names = append(names, m.Name)
-		require.Equal(t, "99", m.Priority, "the setting must not change the IDs, or a node keeps two copies of a manifest")
+			require.Equal(t, tc.expected, listedManifestIDs(cfg))
+		})
 	}
-
-	require.Equal(t, []string{"https://example.org/cni", "https://example.org/z", "https://example.org/a", "z", "a", "last-inline", "last-external"}, names)
-}
-
-// talosctl upgrade-k8s deletes objects that are in no manifest of the node. If the setting gave an ID
-// other contents, a failed download could delete the CNI.
-func TestOrderSettingKeepsContentsOfEveryManifest(t *testing.T) {
-	const source = `version: v1alpha1
-cluster:
-  extraManifests:
-    - http://host/render?file=extra
-    - http://host/render?file=other
-    - http://host/render?file=extra
-  network:
-    cni:
-      name: custom
-      urls: [http://host/render?file=cni]
-  inlineManifests:
-    - name: twice
-      contents: from the main document
----
-apiVersion: v1alpha1
-kind: KubeInlineManifestConfig
-name: twice
-manifest: from a document of its own
----
-apiVersion: v1alpha1
-kind: KubeExternalManifestConfig
-name: twice
-url: https://example.org/external
-`
-
-	contents := func(source string) (map[string]string, []string) {
-		cfg, err := configloader.NewFromBytes([]byte(source))
-		require.NoError(t, err)
-
-		manifests, _ := clusterManifests(cfg, cfg.Documents(), manifestNamer{})
-		result := map[string]string{}
-		order := make([]string, 0, len(manifests))
-
-		// The controller writes one manifest after another, so the last one with the same ID wins.
-		for _, m := range manifests {
-			result[m.ManifestID()] = m.URL + m.InlineManifest
-			order = append(order, m.URL+m.InlineManifest)
-		}
-
-		return result, order
-	}
-
-	off, _ := contents(source)
-	on, order := contents(strings.Replace(source, "cluster:\n", "cluster:\n  orderedManifests: true\n", 1))
-
-	require.Equal(t, off, on)
-	require.Equal(t, []string{
-		"http://host/render?file=cni", "http://host/render?file=extra", "http://host/render?file=other", "from the main document",
-		"from a document of its own", "https://example.org/external",
-	}, order)
-}
-
-func TestPatchCanTurnOffOrderedManifests(t *testing.T) {
-	patches, err := configpatcher.LoadPatches([]string{"cluster:\n  orderedManifests: false\n"})
-	require.NoError(t, err)
-
-	base := configpatcher.WithBytes([]byte("version: v1alpha1\ncluster:\n  orderedManifests: true\n"))
-	result, err := configpatcher.Apply(base, patches)
-	require.NoError(t, err)
-
-	cfg, err := result.Config()
-	require.NoError(t, err)
-
-	_, enabled := clusterManifests(cfg, cfg.Documents(), manifestNamer{})
-	require.False(t, enabled)
 }
 
 func testManifest(t *testing.T, id, contents string) *k8s.Manifest {
@@ -472,48 +406,31 @@ func TestUnreachableAPIServerKeepsInventory(t *testing.T) {
 func TestReadManifests(t *testing.T) {
 	const builtin = "00-kubelet-bootstrapping-token"
 
-	list := []k8s.ExtraManifest{
-		{Name: "provider", Priority: "30"},
-		{Name: "z", Priority: "99"},
-		{Name: "b", Priority: "99"},
-		{Name: "a", Priority: "99"},
-	}
+	order := []resource.ID{"99-z", "99-b", "99-a"}
 
 	for _, tc := range []struct {
 		name            string
 		manifests       []string
-		cfg             *k8s.ExtraManifestsConfigSpec
+		order           []resource.ID
 		sorted, ordered []string
 		missing         string
 	}{
 		{
-			name:      "everything is there",
-			manifests: []string{"99-a", "99-b", "99-z", "30-provider", builtin},
-			cfg:       &k8s.ExtraManifestsConfigSpec{ExtraManifests: list, Ordered: true},
-			sorted:    []string{builtin, "30-provider"}, ordered: []string{"99-z", "99-b", "99-a"},
+			name:      "applies the listed manifests in the order of the list after all others",
+			manifests: []string{"99-a", "99-b", "99-c", "99-z", "30-provider", builtin},
+			order:     order,
+			sorted:    []string{builtin, "30-provider", "99-c"}, ordered: []string{"99-z", "99-b", "99-a"},
 		},
 		{
-			name:      "a download failed",
+			name:      "holds back the listed manifests after one that failed to download",
 			manifests: []string{"99-a", "99-z", builtin},
-			cfg:       &k8s.ExtraManifestsConfigSpec{ExtraManifests: list, Ordered: true},
+			order:     order,
 			sorted:    []string{builtin}, ordered: []string{"99-z"}, missing: "99-b",
 		},
 		{
-			name:      "a manifest left the configuration",
-			manifests: []string{"99-a", "99-b", "99-removed", "99-z"},
-			cfg:       &k8s.ExtraManifestsConfigSpec{ExtraManifests: list, Ordered: true},
-			ordered:   []string{"99-z", "99-b", "99-a"},
-		},
-		{
-			name:      "the order is off",
-			manifests: []string{"99-z", "99-a", "99-removed", builtin},
-			cfg:       &k8s.ExtraManifestsConfigSpec{ExtraManifests: list},
-			sorted:    []string{builtin, "99-a", "99-removed", "99-z"},
-		},
-		{
-			name:      "there is no configuration",
-			manifests: []string{"99-z", "99-a"},
-			sorted:    []string{"99-a", "99-z"},
+			name:      "applies all manifests in one pass with an empty order",
+			manifests: []string{"99-z", "99-a", builtin},
+			sorted:    []string{builtin, "99-a", "99-z"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -523,20 +440,28 @@ func TestReadManifests(t *testing.T) {
 				require.NoError(t, resources.Create(t.Context(), k8s.NewManifest(k8s.ControlPlaneNamespaceName, id)))
 			}
 
-			if tc.cfg != nil {
-				cfg := k8s.NewExtraManifestsConfig()
-				*cfg.TypedSpec() = *tc.cfg
+			manifestOrder := k8s.NewManifestOrder()
+			manifestOrder.TypedSpec().Manifests = tc.order
+			require.NoError(t, resources.Create(t.Context(), manifestOrder))
 
-				require.NoError(t, resources.Create(t.Context(), cfg))
-			}
-
-			manifests, err := readManifests(t.Context(), resources)
+			manifests, ready, err := readManifests(t.Context(), resources)
 			require.NoError(t, err)
+			require.True(t, ready)
 			require.Equal(t, tc.sorted, ids(manifests.sorted))
 			require.Equal(t, tc.ordered, ids(manifests.ordered))
 			require.Equal(t, tc.missing, manifests.missing)
 		})
 	}
+}
+
+// Without the order, a first pass could apply a listed manifest together with the others.
+func TestReadManifestsWaitsForTheOrder(t *testing.T) {
+	resources := state.WrapCore(inmem.NewState())
+	require.NoError(t, resources.Create(t.Context(), k8s.NewManifest(k8s.ControlPlaneNamespaceName, "99-a")))
+
+	_, ready, err := readManifests(t.Context(), resources)
+	require.NoError(t, err)
+	require.False(t, ready)
 }
 
 func ids(manifests []resource.Resource) []string {
@@ -546,6 +471,6 @@ func ids(manifests []resource.Resource) []string {
 // The order can change without a change in any manifest.
 func TestManifestApplyFollowsTheList(t *testing.T) {
 	require.True(t, slices.ContainsFunc((&ManifestApplyController{}).Inputs(), func(input controller.Input) bool {
-		return input.Type == k8s.ExtraManifestsConfigType
+		return input.Type == k8s.ManifestOrderType
 	}))
 }

@@ -890,40 +890,6 @@ func (suite *K8sControlPlaneSuite) TestReconcileExtraManifestURLCredentials() {
 	)
 }
 
-func (suite *K8sControlPlaneSuite) TestReconcileOrderedManifests() {
-	u, err := url.Parse("https://foo:6443")
-	suite.Require().NoError(err)
-
-	suite.setupMachine(config.NewMachineConfig(container.NewV1Alpha1(&v1alpha1.Config{
-		ConfigVersion: "v1alpha1",
-		MachineConfig: &v1alpha1.MachineConfig{MachineType: "controlplane"},
-		ClusterConfig: &v1alpha1.ClusterConfig{
-			ClusterNetwork:         &v1alpha1.ClusterNetworkConfig{},                                   //nolint:staticcheck // legacy config
-			ControlPlane:           &v1alpha1.ControlPlaneConfig{Endpoint: &v1alpha1.Endpoint{URL: u}}, //nolint:staticcheck // legacy config
-			OrderedManifests:       new(true),
-			ExtraManifests:         []string{"https://example.com/z.yaml"},                                                        //nolint:staticcheck // legacy config
-			ClusterInlineManifests: v1alpha1.ClusterInlineManifests{{InlineManifestName: "a", InlineManifestContents: "kind: A"}}, //nolint:staticcheck // legacy config
-			ExternalCloudProviderConfig: &v1alpha1.ExternalCloudProviderConfig{
-				ExternalEnabled: new(true), ExternalManifests: []string{"https://example.com/ccm.yaml"},
-			},
-		},
-	})))
-
-	rtestutils.AssertResources(
-		suite.Ctx(), suite.T(), suite.State(), []resource.ID{k8s.ExtraManifestsConfigID},
-		func(extraManifests *k8s.ExtraManifestsConfig, assert *assert.Assertions) {
-			assert.Equal(&k8s.ExtraManifestsConfigSpec{
-				ExtraManifests: []k8s.ExtraManifest{
-					{Name: "https://example.com/ccm.yaml", URL: "https://example.com/ccm.yaml", Priority: "30"},
-					{Name: "https://example.com/z.yaml", URL: "https://example.com/z.yaml", Priority: "99"},
-					{Name: "a", InlineManifest: "kind: A", Priority: "99"},
-				},
-				Ordered: true,
-			}, extraManifests.TypedSpec())
-		},
-	)
-}
-
 func (suite *K8sControlPlaneSuite) TestReconcileInlineManifests() {
 	u, err := url.Parse("https://foo:6443")
 	suite.Require().NoError(err)

@@ -69,8 +69,8 @@ func (ctrl *ManifestApplyController) Inputs() []controller.Input {
 		},
 		{
 			Namespace: k8s.ControlPlaneNamespaceName,
-			Type:      k8s.ExtraManifestsConfigType,
-			ID:        optional.Some(k8s.ExtraManifestsConfigID),
+			Type:      k8s.ManifestOrderType,
+			ID:        optional.Some(k8s.ManifestOrderID),
 			Kind:      controller.InputWeak,
 		},
 		{
@@ -128,9 +128,13 @@ func (ctrl *ManifestApplyController) Run(ctx context.Context, r controller.Runti
 			continue
 		}
 
-		manifests, err := readManifests(ctx, r)
+		manifests, ready, err := readManifests(ctx, r)
 		if err != nil {
 			return err
+		}
+
+		if !ready {
+			continue
 		}
 
 		if manifests.missing != "" {
@@ -279,6 +283,8 @@ func defaultObjects(manifests []resource.Resource) []*unstructured.Unstructured 
 	return objects
 }
 
+// applyObjects returns the inventory with the objects it applied, also with an error.
+//
 //nolint:gocyclo,cyclop
 func (ctrl *ManifestApplyController) applyObjects(
 	ctx context.Context,

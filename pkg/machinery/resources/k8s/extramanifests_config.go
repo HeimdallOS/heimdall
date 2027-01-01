@@ -31,8 +31,6 @@ type ExtraManifestsConfig = typed.Resource[ExtraManifestsConfigSpec, ExtraManife
 //gotagsrewrite:gen
 type ExtraManifestsConfigSpec struct {
 	ExtraManifests []ExtraManifest `yaml:"extraManifests" protobuf:"1"`
-	// Ordered makes bootstrap apply the manifests of the cluster configuration in the order of this list.
-	Ordered bool `yaml:"ordered,omitempty" protobuf:"2"`
 }
 
 // ExtraManifest defines a single extra manifest to download.
