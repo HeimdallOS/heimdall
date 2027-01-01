@@ -64,12 +64,11 @@ func (s *Server) registerLoop(ctx context.Context) {
 	}
 }
 
-// registrationObjects are the objects which make kube-apiserver serve the group through this
-// server: an ExternalName Service pointing to localhost, so that every kube-apiserver reaches
-// nodeapi on its own node, the APIService, and the roles to grant.
-func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
-	labels := map[string]any{"app.kubernetes.io/managed-by": fieldManager}
-
+// clusterRoleRules returns the rules of the ClusterRoles for readers, operators and admins.
+func clusterRoleRules() (reader, operator, admin []any) {
+	// readRules grants get and list on every resource. Operator-only subresources
+	// are protected by requiring "create" on them instead of "get", so that RBAC
+	// can deny readers without an explicit deny rule.
 	readRules := []any{
 		map[string]any{
 			"apiGroups": []any{Group},
@@ -77,8 +76,21 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 			"verbs":     []any{"get", "list"},
 		},
 	}
-
-	operatorRules := append([]any{
+	// operatorSubresourceRules grants "create" on the subresources that need the
+	// operator role. nodeapi maps GET /…/ping to a SAR for create on diagnostics/ping,
+	// so readers (who lack create) get 403 while operators and admins get through.
+	operatorSubresourceRules := []any{
+		map[string]any{
+			"apiGroups": []any{Group},
+			"resources": []any{
+				resourceDiagnostics + "/" + subresourcePing,
+				resourceDiagnostics + "/" + subresourceTraceroute,
+				resourceDiagnostics + "/" + subresourceResolve,
+			},
+			"verbs": []any{"create"},
+		},
+	}
+	operatorRules := append(append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
 			"resources": []any{
@@ -88,9 +100,8 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 			},
 			"verbs": []any{"create"},
 		},
-	}, readRules...)
-
-	adminRules := append([]any{
+	}, operatorSubresourceRules...), readRules...)
+	adminRules := append(append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
 			"resources": []any{
@@ -103,7 +114,18 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 			},
 			"verbs": []any{"create"},
 		},
-	}, readRules...)
+	}, operatorSubresourceRules...), readRules...)
+
+	return readRules, operatorRules, adminRules
+}
+
+// registrationObjects are the objects which make kube-apiserver serve the group through this
+// server: an ExternalName Service pointing to localhost, so that every kube-apiserver reaches
+// nodeapi on its own node, the APIService, and the roles to grant.
+func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
+	labels := map[string]any{"app.kubernetes.io/managed-by": fieldManager}
+
+	readRules, operatorRules, adminRules := clusterRoleRules()
 
 	clusterRole := func(name string, rules []any) *unstructured.Unstructured {
 		return &unstructured.Unstructured{Object: map[string]any{

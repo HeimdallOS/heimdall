@@ -20,6 +20,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/services"
 	"github.com/siderolabs/talos/internal/app/nodeapi"
+	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 	"github.com/siderolabs/talos/pkg/machinery/role"
@@ -41,6 +42,9 @@ func TestNodeAPIMethods(t *testing.T) {
 	assert.ElementsMatch(t, []string{
 		"/cosi.resource.State/Get",
 		"/cosi.resource.State/List",
+		"/heimdall.diagnostics.Diagnostics/Ping",
+		"/heimdall.diagnostics.Diagnostics/Resolve",
+		"/heimdall.diagnostics.Diagnostics/Traceroute",
 		"/machine.ImageService/List",
 		"/machine.ImageService/Pull",
 		"/machine.MachineService/EtcdAlarmDisarm",
@@ -72,18 +76,45 @@ func TestNodeAPICalls(t *testing.T) {
 	require.Error(t, err)
 
 	for name, method := range reflect.ValueOf(machine).Methods() {
-		if name.Name == "Resources" {
+		// these return a client and don't call machined themselves
+		if name.Name == "Resources" || name.Name == "Diagnostics" {
 			continue
 		}
 
 		method.Call(arguments(t, method.Type()))
 	}
 
+	callChecks(t, machine.Diagnostics())
+
 	for _, method := range machined.asked() {
 		assert.True(t, services.AuthorizationRules[method].Includes(role.NodeAPI), "nodeapi calls %s, so its rule needs role.NodeAPI", method)
 	}
 
 	assert.Contains(t, machined.asked(), "/machine.MachineService/Reboot")
+}
+
+// callChecks runs the network checks that nodeapi offers. machined refuses a stream with its first
+// message, so each of them is read once.
+func callChecks(t *testing.T, checks diagnosticsapi.DiagnosticsClient) {
+	t.Helper()
+
+	ping, err := checks.Ping(t.Context(), &diagnosticsapi.PingRequest{})
+	require.NoError(t, err)
+
+	_, err = ping.Recv()
+	require.Error(t, err)
+
+	traceroute, err := checks.Traceroute(t.Context(), &diagnosticsapi.TracerouteRequest{})
+	require.NoError(t, err)
+
+	_, err = traceroute.Recv()
+	require.Error(t, err)
+
+	resolve, err := checks.Resolve(t.Context(), &diagnosticsapi.ResolveRequest{})
+	require.NoError(t, err)
+
+	_, err = resolve.Recv()
+	require.Error(t, err)
 }
 
 // arguments returns the context of the test and empty values for the other parameters.
