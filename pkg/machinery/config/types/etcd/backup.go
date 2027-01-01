@@ -24,7 +24,7 @@ func init() {
 	registry.Register(EtcdBackupConfig, func(version string) config.Document {
 		switch version {
 		case "v1alpha1":
-			return &EtcdBackupConfigV1Alpha1{}
+			return &BackupConfigV1Alpha1{}
 		default:
 			return nil
 		}
@@ -33,23 +33,23 @@ func init() {
 
 // Check interfaces.
 var (
-	_ config.EtcdBackupConfig             = &EtcdBackupConfigV1Alpha1{}
-	_ config.Validator                    = &EtcdBackupConfigV1Alpha1{}
-	_ container.V1Alpha1ConflictValidator = &EtcdBackupConfigV1Alpha1{}
-	_ container.ControlplaneOnlyConfig    = &EtcdBackupConfigV1Alpha1{}
+	_ config.EtcdBackupConfig             = &BackupConfigV1Alpha1{}
+	_ config.Validator                    = &BackupConfigV1Alpha1{}
+	_ container.V1Alpha1ConflictValidator = &BackupConfigV1Alpha1{}
+	_ container.ControlplaneOnlyConfig    = &BackupConfigV1Alpha1{}
 )
 
-// EtcdBackupConfigV1Alpha1 configures scheduled etcd backups to S3-compatible storage.
+// BackupConfigV1Alpha1 configures scheduled etcd backups to S3-compatible storage.
 //
 //	description: |
 //	  Configures scheduled snapshots of etcd data to S3-compatible object storage.
 //	  This document is only valid on controlplane machines.
 //	examples:
-//	  - value: exampleEtcdBackupConfigV1Alpha1()
+//	  - value: exampleBackupConfigV1Alpha1()
 //	alias: EtcdBackupConfig
 //	schemaRoot: true
 //	schemaMeta: v1alpha1/EtcdBackupConfig
-type EtcdBackupConfigV1Alpha1 struct {
+type BackupConfigV1Alpha1 struct {
 	meta.Meta `yaml:",inline"`
 
 	//   description: |
@@ -60,15 +60,15 @@ type EtcdBackupConfigV1Alpha1 struct {
 
 	//   description: |
 	//     S3 destination configuration.
-	BackupDestination EtcdBackupDestinationV1Alpha1 `yaml:"destination"`
+	BackupDestination BackupDestinationV1Alpha1 `yaml:"destination"`
 
 	//   description: |
 	//     Retention policy for stored snapshots.
-	BackupRetention EtcdBackupRetentionV1Alpha1 `yaml:"retention,omitempty"`
+	BackupRetention BackupRetentionV1Alpha1 `yaml:"retention,omitempty"`
 }
 
-// EtcdBackupDestinationV1Alpha1 configures the S3 destination.
-type EtcdBackupDestinationV1Alpha1 struct {
+// BackupDestinationV1Alpha1 configures the S3 destination.
+type BackupDestinationV1Alpha1 struct {
 	//   description: |
 	//     S3 bucket name.
 	DestBucket string `yaml:"bucket"`
@@ -97,7 +97,7 @@ type EtcdBackupDestinationV1Alpha1 struct {
 
 	//   description: |
 	//     Credential configuration. Leave absent to use the EC2 instance profile.
-	DestCredentials *EtcdBackupCredentialsV1Alpha1 `yaml:"credentials,omitempty"`
+	DestCredentials *BackupCredentialsV1Alpha1 `yaml:"credentials,omitempty"`
 
 	//   description: |
 	//     Optional PEM-encoded CA certificate for TLS verification.
@@ -105,8 +105,8 @@ type EtcdBackupDestinationV1Alpha1 struct {
 	DestTLSCACert string `yaml:"tlsCACert,omitempty"`
 }
 
-// EtcdBackupCredentialsV1Alpha1 configures S3 credentials.
-type EtcdBackupCredentialsV1Alpha1 struct {
+// BackupCredentialsV1Alpha1 configures S3 credentials.
+type BackupCredentialsV1Alpha1 struct {
 	//   description: |
 	//     Static access key ID.
 	CredAccessKeyID string `yaml:"accessKeyID,omitempty"`
@@ -130,26 +130,26 @@ type EtcdBackupCredentialsV1Alpha1 struct {
 	CredWebIdentityTokenFile string `yaml:"webIdentityTokenFile,omitempty"`
 }
 
-// EtcdBackupRetentionV1Alpha1 configures backup retention.
-type EtcdBackupRetentionV1Alpha1 struct {
+// BackupRetentionV1Alpha1 configures backup retention.
+type BackupRetentionV1Alpha1 struct {
 	//   description: |
 	//     Number of snapshots to retain per node. Older snapshots are deleted automatically.
 	//     Defaults to 24.
 	RetentionCount int `yaml:"count,omitempty"`
 }
 
-// NewEtcdBackupConfigV1Alpha1 creates a new EtcdBackupConfig config document.
-func NewEtcdBackupConfigV1Alpha1() *EtcdBackupConfigV1Alpha1 {
-	return &EtcdBackupConfigV1Alpha1{
+// NewBackupConfigV1Alpha1 creates a new EtcdBackupConfig config document.
+func NewBackupConfigV1Alpha1() *BackupConfigV1Alpha1 {
+	return &BackupConfigV1Alpha1{
 		MetaAPIVersion: "v1alpha1",
 		MetaKind:       EtcdBackupConfig,
 	}
 }
 
-func exampleEtcdBackupConfigV1Alpha1() *EtcdBackupConfigV1Alpha1 {
-	cfg := NewEtcdBackupConfigV1Alpha1()
+func exampleBackupConfigV1Alpha1() *BackupConfigV1Alpha1 {
+	cfg := NewBackupConfigV1Alpha1()
 	cfg.BackupSchedule = "0 */6 * * *"
-	cfg.BackupDestination = EtcdBackupDestinationV1Alpha1{
+	cfg.BackupDestination = BackupDestinationV1Alpha1{
 		DestBucket: "my-cluster-backups",
 		DestPrefix: "heimdall/prod/",
 		DestRegion: "eu-central-1",
@@ -159,12 +159,12 @@ func exampleEtcdBackupConfigV1Alpha1() *EtcdBackupConfigV1Alpha1 {
 }
 
 // Clone implements config.Document interface.
-func (s *EtcdBackupConfigV1Alpha1) Clone() config.Document {
+func (s *BackupConfigV1Alpha1) Clone() config.Document {
 	return s.DeepCopy()
 }
 
 // Validate implements config.Validator interface.
-func (s *EtcdBackupConfigV1Alpha1) Validate(validation.RuntimeMode, ...validation.Option) ([]string, error) {
+func (s *BackupConfigV1Alpha1) Validate(validation.RuntimeMode, ...validation.Option) ([]string, error) {
 	var errs error
 
 	if s.BackupSchedule == "" {
@@ -193,51 +193,51 @@ func (s *EtcdBackupConfigV1Alpha1) Validate(validation.RuntimeMode, ...validatio
 }
 
 // V1Alpha1ConflictValidate implements container.V1Alpha1ConflictValidator interface.
-func (s *EtcdBackupConfigV1Alpha1) V1Alpha1ConflictValidate(v1alpha1Cfg *v1alpha1.Config) error {
+func (s *BackupConfigV1Alpha1) V1Alpha1ConflictValidate(v1alpha1Cfg *v1alpha1.Config) error {
 	return v1alpha1ConflictValidate(v1alpha1Cfg)
 }
 
 // ControlplaneOnlyDocument implements container.ControlplaneOnlyConfig interface.
-func (s *EtcdBackupConfigV1Alpha1) ControlplaneOnlyDocument() {}
+func (s *BackupConfigV1Alpha1) ControlplaneOnlyDocument() {}
 
 // EtcdBackupConfigSignal implements config.EtcdBackupConfig interface.
-func (s *EtcdBackupConfigV1Alpha1) EtcdBackupConfigSignal() {}
+func (s *BackupConfigV1Alpha1) EtcdBackupConfigSignal() {}
 
 // Schedule implements config.EtcdBackupConfig interface.
-func (s *EtcdBackupConfigV1Alpha1) Schedule() string {
+func (s *BackupConfigV1Alpha1) Schedule() string {
 	return s.BackupSchedule
 }
 
 // Destination implements config.EtcdBackupConfig interface.
-func (s *EtcdBackupConfigV1Alpha1) Destination() config.EtcdBackupDestination {
+func (s *BackupConfigV1Alpha1) Destination() config.EtcdBackupDestination {
 	return &s.BackupDestination
 }
 
 // Retention implements config.EtcdBackupConfig interface.
-func (s *EtcdBackupConfigV1Alpha1) Retention() config.EtcdBackupRetention {
+func (s *BackupConfigV1Alpha1) Retention() config.EtcdBackupRetention {
 	return &s.BackupRetention
 }
 
 // Bucket implements config.EtcdBackupDestination interface.
-func (d *EtcdBackupDestinationV1Alpha1) Bucket() string { return d.DestBucket }
+func (d *BackupDestinationV1Alpha1) Bucket() string { return d.DestBucket }
 
 // Endpoint implements config.EtcdBackupDestination interface.
-func (d *EtcdBackupDestinationV1Alpha1) Endpoint() string { return d.DestEndpoint }
+func (d *BackupDestinationV1Alpha1) Endpoint() string { return d.DestEndpoint }
 
 // Prefix implements config.EtcdBackupDestination interface.
-func (d *EtcdBackupDestinationV1Alpha1) Prefix() string { return d.DestPrefix }
+func (d *BackupDestinationV1Alpha1) Prefix() string { return d.DestPrefix }
 
 // Region implements config.EtcdBackupDestination interface.
-func (d *EtcdBackupDestinationV1Alpha1) Region() string { return d.DestRegion }
+func (d *BackupDestinationV1Alpha1) Region() string { return d.DestRegion }
 
 // PathStyle implements config.EtcdBackupDestination interface.
-func (d *EtcdBackupDestinationV1Alpha1) PathStyle() bool { return d.DestPathStyle }
+func (d *BackupDestinationV1Alpha1) PathStyle() bool { return d.DestPathStyle }
 
 // TLSCACert implements config.EtcdBackupDestination interface.
-func (d *EtcdBackupDestinationV1Alpha1) TLSCACert() string { return d.DestTLSCACert }
+func (d *BackupDestinationV1Alpha1) TLSCACert() string { return d.DestTLSCACert }
 
 // Credentials implements config.EtcdBackupDestination interface.
-func (d *EtcdBackupDestinationV1Alpha1) Credentials() config.EtcdBackupCredentials {
+func (d *BackupDestinationV1Alpha1) Credentials() config.EtcdBackupCredentials {
 	if d.DestCredentials == nil {
 		return nil
 	}
@@ -246,21 +246,21 @@ func (d *EtcdBackupDestinationV1Alpha1) Credentials() config.EtcdBackupCredentia
 }
 
 // AccessKeyID implements config.EtcdBackupCredentials interface.
-func (c *EtcdBackupCredentialsV1Alpha1) AccessKeyID() string { return c.CredAccessKeyID }
+func (c *BackupCredentialsV1Alpha1) AccessKeyID() string { return c.CredAccessKeyID }
 
 // SecretAccessKey implements config.EtcdBackupCredentials interface.
-func (c *EtcdBackupCredentialsV1Alpha1) SecretAccessKey() string { return c.CredSecretAccessKey }
+func (c *BackupCredentialsV1Alpha1) SecretAccessKey() string { return c.CredSecretAccessKey }
 
 // RoleARN implements config.EtcdBackupCredentials interface.
-func (c *EtcdBackupCredentialsV1Alpha1) RoleARN() string { return c.CredRoleARN }
+func (c *BackupCredentialsV1Alpha1) RoleARN() string { return c.CredRoleARN }
 
 // WebIdentityTokenFile implements config.EtcdBackupCredentials interface.
-func (c *EtcdBackupCredentialsV1Alpha1) WebIdentityTokenFile() string {
+func (c *BackupCredentialsV1Alpha1) WebIdentityTokenFile() string {
 	return c.CredWebIdentityTokenFile
 }
 
 // Count implements config.EtcdBackupRetention interface.
-func (r *EtcdBackupRetentionV1Alpha1) Count() int {
+func (r *BackupRetentionV1Alpha1) Count() int {
 	if r.RetentionCount == 0 {
 		return 24
 	}
