@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/robfig/cron/v3"
+
 	"github.com/siderolabs/talos/pkg/machinery/config/config"
 	"github.com/siderolabs/talos/pkg/machinery/config/container"
 	"github.com/siderolabs/talos/pkg/machinery/config/internal/registry"
@@ -50,7 +52,7 @@ var (
 //	  Configures scheduled snapshots of etcd data to S3-compatible object storage.
 //	  This document is only valid on controlplane machines.
 //	examples:
-//	  - value: exampleBackupConfigV1Alpha1()
+//	  - value: exampleEtcdBackupConfigV1Alpha1()
 //	alias: EtcdBackupConfig
 //	schemaRoot: true
 //	schemaMeta: v1alpha1/EtcdBackupConfig
@@ -143,16 +145,16 @@ type BackupRetentionV1Alpha1 struct {
 	RetentionCount int `yaml:"count,omitempty"`
 }
 
-// NewBackupConfigV1Alpha1 creates a new EtcdBackupConfig config document.
-func NewBackupConfigV1Alpha1() *BackupConfigV1Alpha1 {
+// NewEtcdBackupConfigV1Alpha1 creates a new EtcdBackupConfig config document.
+func NewEtcdBackupConfigV1Alpha1() *BackupConfigV1Alpha1 {
 	return &BackupConfigV1Alpha1{
 		MetaAPIVersion: v1alpha1Version,
 		MetaKind:       EtcdBackupConfig,
 	}
 }
 
-func exampleBackupConfigV1Alpha1() *BackupConfigV1Alpha1 {
-	cfg := NewBackupConfigV1Alpha1()
+func exampleEtcdBackupConfigV1Alpha1() *BackupConfigV1Alpha1 {
+	cfg := NewEtcdBackupConfigV1Alpha1()
 	cfg.BackupSchedule = "0 */6 * * *"
 	cfg.BackupDestination = BackupDestinationV1Alpha1{
 		DestBucket: "my-cluster-backups",
@@ -174,32 +176,49 @@ func (s *BackupConfigV1Alpha1) Validate(validation.RuntimeMode, ...validation.Op
 
 	if s.BackupSchedule == "" {
 		errs = errors.Join(errs, fmt.Errorf("etcd backup: schedule is required"))
+	} else if _, err := cron.ParseStandard(s.BackupSchedule); err != nil {
+		errs = errors.Join(errs, fmt.Errorf("etcd backup: invalid schedule %q: %w", s.BackupSchedule, err))
 	}
 
 	if s.BackupDestination.DestBucket == "" {
 		errs = errors.Join(errs, fmt.Errorf("etcd backup: destination.bucket is required"))
 	}
 
-	if s.BackupDestination.DestCredentials != nil {
-		creds := s.BackupDestination.DestCredentials
-		hasStatic := creds.CredAccessKeyID != "" || creds.CredSecretAccessKey != ""
-		hasWebIdentity := creds.CredRoleARN != ""
-
-		if hasStatic && hasWebIdentity {
-			errs = errors.Join(errs, fmt.Errorf("etcd backup: credentials: static and web identity credentials are mutually exclusive"))
-		}
-
-		if hasStatic && (creds.CredAccessKeyID == "" || creds.CredSecretAccessKey == "") {
-			errs = errors.Join(errs, fmt.Errorf("etcd backup: credentials: both accessKeyID and secretAccessKey must be set together"))
-		}
+	if s.BackupRetention.RetentionCount < 0 {
+		errs = errors.Join(errs, fmt.Errorf("etcd backup: retention.count must not be negative"))
 	}
+
+	errs = errors.Join(errs, validateBackupCredentials(s.BackupDestination.DestCredentials))
 
 	return nil, errs
 }
 
+func validateBackupCredentials(creds *BackupCredentialsV1Alpha1) error {
+	if creds == nil {
+		return nil
+	}
+
+	var errs error
+
+	hasStatic := creds.CredAccessKeyID != "" || creds.CredSecretAccessKey != ""
+	hasWebIdentity := creds.CredRoleARN != ""
+
+	if hasStatic && hasWebIdentity {
+		errs = errors.Join(errs, fmt.Errorf("etcd backup: credentials: static and web identity credentials are mutually exclusive"))
+	}
+
+	if hasStatic && (creds.CredAccessKeyID == "" || creds.CredSecretAccessKey == "") {
+		errs = errors.Join(errs, fmt.Errorf("etcd backup: credentials: both accessKeyID and secretAccessKey must be set together"))
+	}
+
+	return errs
+}
+
 // V1Alpha1ConflictValidate implements container.V1Alpha1ConflictValidator interface.
-func (s *BackupConfigV1Alpha1) V1Alpha1ConflictValidate(v1alpha1Cfg *v1alpha1.Config) error {
-	return v1alpha1ConflictValidate(v1alpha1Cfg)
+//
+// EtcdBackupConfig does not conflict with the legacy v1alpha1 format.
+func (s *BackupConfigV1Alpha1) V1Alpha1ConflictValidate(*v1alpha1.Config) error {
+	return nil
 }
 
 // ControlplaneOnlyDocument implements container.ControlplaneOnlyConfig interface.

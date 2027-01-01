@@ -39,14 +39,42 @@ import (
 	runtimeresource "github.com/siderolabs/talos/pkg/machinery/resources/runtime"
 )
 
+// backupMeta holds the precomputed values needed to start a backup run.
+type backupMeta struct {
+	cfg      machineconfig.EtcdBackupConfig
+	dest     machineconfig.EtcdBackupDestination
+	nodePart string
+	s3Key    string
+	statusID string
+}
+
+// backupResult carries the outcome of one completed backup run to the event loop.
+type backupResult struct {
+	statusID    string
+	completedAt time.Time
+	sizeBytes   int64
+	phase       runtimeresource.EtcdBackupPhase
+	errMsg      string // empty on success; never contains credentials
+}
+
 // EtcdBackupController runs on control-plane nodes and exports etcd snapshots
 // to S3-compatible object storage on a cron schedule, or on manual request.
+//
+// All writes to controller.Runtime happen exclusively from the event loop; the
+// backup goroutine communicates its outcome through backupResultCh.
 type EtcdBackupController struct {
-	// mu guards cronJob and currentSchedule against concurrent access from
-	// the COSI event loop and the cron goroutine.
+	// mu guards cronJob, currentSchedule, and backupRunning.
 	mu              sync.Mutex
 	cronJob         *cron.Cron
 	currentSchedule string
+	// backupRunning is true while a backup goroutine is in flight.
+	// SkipIfStillRunning on the cron handles overlapping cron ticks;
+	// this flag prevents a manual trigger from racing with a cron run.
+	backupRunning bool
+
+	// backupResultCh receives results from backup goroutines so the event loop
+	// can write to controller.Runtime safely.
+	backupResultCh chan backupResult
 }
 
 // Name implements controller.Controller interface.
@@ -94,20 +122,33 @@ func (ctrl *EtcdBackupController) Outputs() []controller.Output {
 
 // Run implements controller.Controller interface.
 func (ctrl *EtcdBackupController) Run(ctx context.Context, r controller.Runtime, logger *zap.Logger) error {
+	// backupResultCh is initialized here so it is always non-nil during the run.
+	ctrl.backupResultCh = make(chan backupResult, 8)
+
 	for {
 		select {
 		case <-ctx.Done():
 			ctrl.stopCron()
 
 			return nil
+
+		case res := <-ctrl.backupResultCh:
+			// A backup goroutine finished. Write its result through r from the event loop.
+			if err := ctrl.applyResult(ctx, r, logger, res); err != nil {
+				return err
+			}
+
+			ctrl.mu.Lock()
+			ctrl.backupRunning = false
+			ctrl.mu.Unlock()
+
 		case <-r.EventCh():
-		}
+			if err := ctrl.reconcile(ctx, r, logger); err != nil {
+				return err
+			}
 
-		if err := ctrl.reconcile(ctx, r, logger); err != nil {
-			return err
+			r.ResetRestartBackoff()
 		}
-
-		r.ResetRestartBackoff()
 	}
 }
 
@@ -164,7 +205,7 @@ func (ctrl *EtcdBackupController) handleManualTrigger(ctx context.Context, r con
 		return fmt.Errorf("error clearing backup request: %w", err)
 	}
 
-	go ctrl.runBackup(ctx, r, logger, backupCfg)
+	ctrl.startBackupGoroutine(ctx, r, logger, backupCfg)
 
 	return nil
 }
@@ -178,7 +219,10 @@ func (ctrl *EtcdBackupController) reconcileCron(ctx context.Context, r controlle
 	}
 
 	if ctrl.cronJob != nil {
-		ctrl.cronJob.Stop()
+		// Wait for any in-flight cron job to finish before replacing the scheduler.
+		stopCtx := ctrl.cronJob.Stop()
+		<-stopCtx.Done()
+
 		ctrl.cronJob = nil
 	}
 
@@ -192,7 +236,7 @@ func (ctrl *EtcdBackupController) reconcileCron(ctx context.Context, r controlle
 	)
 
 	if _, err := c.AddFunc(ctrl.currentSchedule, func() {
-		ctrl.runBackup(ctx, r, logger, nil)
+		ctrl.startBackupGoroutine(ctx, r, logger, nil)
 	}); err != nil {
 		return fmt.Errorf("invalid backup schedule %q: %w", ctrl.currentSchedule, err)
 	}
@@ -208,112 +252,170 @@ func (ctrl *EtcdBackupController) stopCron() {
 	defer ctrl.mu.Unlock()
 
 	if ctrl.cronJob != nil {
-		ctrl.cronJob.Stop()
+		stopCtx := ctrl.cronJob.Stop()
+		<-stopCtx.Done() // wait for any running cron job to finish
+
 		ctrl.cronJob = nil
 		ctrl.currentSchedule = ""
 	}
 }
 
-// runBackup performs one backup cycle: snapshot etcd and upload to S3.
-// When called from the cron goroutine, backupCfg may be nil and is re-read
-// from the COSI state so cron goroutines always use the current configuration.
-func (ctrl *EtcdBackupController) runBackup(ctx context.Context, r controller.Runtime, logger *zap.Logger, _ machineconfig.EtcdBackupConfig) {
-	cfg, memberID, ok := ctrl.prepareBackup(ctx, r, logger)
-	if !ok {
+// startBackupGoroutine launches a backup in a goroutine if none is already running.
+// It writes a Running status entry via r (from the event loop) before returning.
+// The goroutine reports its result through backupResultCh so the event loop can
+// write the final status — r is never touched from the goroutine itself.
+func (ctrl *EtcdBackupController) startBackupGoroutine(ctx context.Context, r controller.Runtime, logger *zap.Logger, _ machineconfig.EtcdBackupConfig) {
+	ctrl.mu.Lock()
+	if ctrl.backupRunning {
+		ctrl.mu.Unlock()
+		logger.Info("etcd backup: skipping, a backup is already running")
+
 		return
 	}
 
-	dest := cfg.Destination()
-	startedAt := time.Now().UTC()
-	keyTimestamp := formatKeyTimestamp(startedAt)
+	ctrl.backupRunning = true
+	ctrl.mu.Unlock()
 
-	// Node name falls back to "node-<memberID>" until a dedicated hostname resource is available.
-	nodePart := "node"
-	if memberID != "" {
-		nodePart = "node-" + memberID
+	meta, ok := ctrl.readBackupMeta(ctx, r, logger)
+	if !ok {
+		ctrl.mu.Lock()
+		ctrl.backupRunning = false
+		ctrl.mu.Unlock()
+
+		return
 	}
 
-	s3Key := buildS3Key(dest.Prefix(), nodePart, startedAt, keyTimestamp, memberID)
-	statusID := nodePart + "." + keyTimestamp
+	startedAt := time.Now().UTC()
 
-	if err := ctrl.writeStatus(ctx, r, statusID, func(res *runtimeresource.EtcdBackupStatus) {
-		res.TypedSpec().Node = nodePart
+	if err := safe.WriterModify(ctx, r, runtimeresource.NewEtcdBackupStatus(meta.statusID), func(res *runtimeresource.EtcdBackupStatus) error {
+		res.TypedSpec().Node = meta.nodePart
 		res.TypedSpec().StartedAt = startedAt
-		res.TypedSpec().S3Key = s3Key
-		res.TypedSpec().MemberID = memberID
+		res.TypedSpec().S3Key = meta.s3Key
+		res.TypedSpec().MemberID = meta.statusID[strings.LastIndex(meta.statusID, "-")+1:]
 		res.TypedSpec().Phase = runtimeresource.EtcdBackupPhaseRunning
+
+		return nil
 	}); err != nil {
+		ctrl.mu.Lock()
+		ctrl.backupRunning = false
+		ctrl.mu.Unlock()
 		logger.Error("etcd backup: cannot write running status", zap.Error(err))
 
 		return
 	}
 
-	sizeBytes, uploadErr := ctrl.uploadSnapshot(ctx, cfg, dest, s3Key)
-	if uploadErr != nil {
-		ctrl.recordFailure(ctx, r, logger, statusID, uploadErr.Error())
+	resultCh := ctrl.backupResultCh
 
-		return
-	}
+	go func() {
+		sizeBytes, uploadErr := uploadSnapshot(ctx, meta.cfg, meta.dest, meta.s3Key)
 
-	completedAt := time.Now().UTC()
+		res := backupResult{
+			statusID:    meta.statusID,
+			completedAt: time.Now().UTC(),
+		}
 
-	if err := ctrl.writeStatus(ctx, r, statusID, func(res *runtimeresource.EtcdBackupStatus) {
-		res.TypedSpec().CompletedAt = completedAt
-		res.TypedSpec().SizeBytes = sizeBytes
-		res.TypedSpec().Phase = runtimeresource.EtcdBackupPhaseSucceeded
-	}); err != nil {
-		logger.Error("etcd backup: cannot write success status", zap.Error(err))
-	}
+		if uploadErr != nil {
+			res.phase = runtimeresource.EtcdBackupPhaseFailed
+			res.errMsg = uploadErr.Error()
+		} else {
+			res.phase = runtimeresource.EtcdBackupPhaseSucceeded
+			res.sizeBytes = sizeBytes
+		}
 
-	logger.Info("etcd backup completed",
-		zap.String("s3Key", s3Key),
-		zap.Int64("sizeBytes", sizeBytes),
-		zap.Duration("duration", completedAt.Sub(startedAt)),
-	)
+		// Pruning does not touch r — it uses its own S3 client.
+		if uploadErr == nil {
+			pruneOldBackups(ctx, meta.cfg, meta.dest, meta.nodePart, logger)
+		}
 
-	s3Client, err := buildS3Client(ctx, cfg)
-	if err == nil {
-		ctrl.pruneOldBackups(ctx, s3Client, logger, cfg, dest, nodePart)
-	}
+		resultCh <- res
+	}()
 }
 
-// prepareBackup reads the current config and etcd membership, returning false when the backup
-// should be skipped (config gone, etcd not a member).
-func (ctrl *EtcdBackupController) prepareBackup(ctx context.Context, r controller.Runtime, logger *zap.Logger) (machineconfig.EtcdBackupConfig, string, bool) {
+// readBackupMeta reads the current machine config and etcd membership, builds the S3 key
+// and returns the precomputed values needed to start a backup. Returns ok=false when the
+// backup should be skipped.
+func (ctrl *EtcdBackupController) readBackupMeta(ctx context.Context, r controller.Runtime, logger *zap.Logger) (backupMeta, bool) {
+	var meta backupMeta
+
 	machineConfig, err := safe.ReaderGetByID[*configresource.MachineConfig](ctx, r, configresource.ActiveID)
 	if err != nil {
 		logger.Error("etcd backup: cannot read machine config", zap.Error(err))
 
-		return nil, "", false
+		return meta, false
 	}
 
-	cfg := machineConfig.Config().EtcdBackupConfig()
-	if cfg == nil {
-		return nil, "", false
+	meta.cfg = machineConfig.Config().EtcdBackupConfig()
+	if meta.cfg == nil {
+		return meta, false
 	}
 
 	membership, err := safe.ReaderGetByID[*etcdresource.MembershipStatus](ctx, r, etcdresource.MembershipStatusID)
 	if err != nil {
 		logger.Warn("etcd backup skipped: cannot read etcd membership status", zap.Error(err))
 
-		return nil, "", false
+		return meta, false
 	}
 
 	if membership.TypedSpec().Phase != etcdresource.MembershipPhaseMember {
 		logger.Warn("etcd backup skipped: member not ready",
 			zap.String("phase", membership.TypedSpec().Phase.String()))
 
-		return nil, "", false
+		return meta, false
 	}
 
-	return cfg, membership.TypedSpec().MemberID, true
+	memberID := membership.TypedSpec().MemberID
+	startedAt := time.Now().UTC()
+	meta.dest = meta.cfg.Destination()
+
+	// Node name falls back to "node-<memberID>" until a dedicated hostname resource is available.
+	meta.nodePart = "node"
+	if memberID != "" {
+		meta.nodePart = "node-" + memberID
+	}
+
+	keyTimestamp := formatKeyTimestamp(startedAt)
+	meta.s3Key = buildS3Key(meta.dest.Prefix(), meta.nodePart, startedAt, keyTimestamp, memberID)
+	meta.statusID = meta.nodePart + "." + keyTimestamp
+
+	return meta, true
+}
+
+// applyResult writes the final status of a completed backup.
+// Called from the event loop so it may safely use r.
+func (ctrl *EtcdBackupController) applyResult(ctx context.Context, r controller.Runtime, logger *zap.Logger, res backupResult) error {
+	if err := safe.WriterModify(ctx, r, runtimeresource.NewEtcdBackupStatus(res.statusID), func(status *runtimeresource.EtcdBackupStatus) error {
+		status.TypedSpec().CompletedAt = res.completedAt
+		status.TypedSpec().Phase = res.phase
+		status.TypedSpec().Error = res.errMsg
+		status.TypedSpec().SizeBytes = res.sizeBytes
+
+		return nil
+	}); err != nil {
+		return fmt.Errorf("applyResult: %w", err)
+	}
+
+	if res.phase == runtimeresource.EtcdBackupPhaseSucceeded {
+		logger.Info("etcd backup completed",
+			zap.String("statusID", res.statusID),
+			zap.Int64("sizeBytes", res.sizeBytes),
+			zap.Duration("duration", res.completedAt.Sub(time.Time{})),
+		)
+	} else {
+		logger.Error("etcd backup failed",
+			zap.String("statusID", res.statusID),
+			zap.String("error", res.errMsg),
+		)
+	}
+
+	return nil
 }
 
 // uploadSnapshot streams an etcd snapshot directly to S3 and returns the number of bytes uploaded.
-func (ctrl *EtcdBackupController) uploadSnapshot(ctx context.Context, cfg machineconfig.EtcdBackupConfig, dest machineconfig.EtcdBackupDestination, s3Key string) (int64, error) {
+// It is called from a goroutine and must not touch controller.Runtime.
+func uploadSnapshot(ctx context.Context, cfg machineconfig.EtcdBackupConfig, dest machineconfig.EtcdBackupDestination, s3Key string) (int64, error) {
 	awsCfg, err := buildAWSConfig(ctx, cfg)
 	if err != nil {
-		return 0, fmt.Errorf("cannot build AWS config: %w", err)
+		return 0, fmt.Errorf("cannot build AWS config: %s", sanitizeError(err))
 	}
 
 	etcdClient, err := pkgetcd.NewLocalClient(ctx)
@@ -344,37 +446,17 @@ func (ctrl *EtcdBackupController) uploadSnapshot(ctx context.Context, cfg machin
 	return countingRd.n, nil
 }
 
-func (ctrl *EtcdBackupController) writeStatus(ctx context.Context, r controller.Runtime, statusID string, fn func(*runtimeresource.EtcdBackupStatus)) error {
-	if err := safe.WriterModify(ctx, r, runtimeresource.NewEtcdBackupStatus(statusID), func(res *runtimeresource.EtcdBackupStatus) error {
-		fn(res)
+// pruneOldBackups removes old snapshots from S3, keeping the most recent retention.count objects.
+// It is called from a goroutine and must not touch controller.Runtime.
+func pruneOldBackups(ctx context.Context, cfg machineconfig.EtcdBackupConfig, dest machineconfig.EtcdBackupDestination, nodePart string, logger *zap.Logger) {
+	awsCfg, err := buildAWSConfig(ctx, cfg)
+	if err != nil {
+		logger.Warn("etcd backup: cannot build S3 client for pruning", zap.Error(err))
 
-		return nil
-	}); err != nil {
-		return fmt.Errorf("writeStatus: %w", err)
+		return
 	}
 
-	return nil
-}
-
-func (ctrl *EtcdBackupController) recordFailure(ctx context.Context, r controller.Runtime, logger *zap.Logger, statusID, msg string) {
-	logger.Error("etcd backup failed", zap.String("error", msg))
-
-	if err := ctrl.writeStatus(ctx, r, statusID, func(res *runtimeresource.EtcdBackupStatus) {
-		res.TypedSpec().Phase = runtimeresource.EtcdBackupPhaseFailed
-		res.TypedSpec().Error = msg
-	}); err != nil {
-		logger.Error("etcd backup: cannot write failure status", zap.Error(err))
-	}
-}
-
-func (ctrl *EtcdBackupController) pruneOldBackups(
-	ctx context.Context,
-	s3Client *s3.Client,
-	logger *zap.Logger,
-	cfg machineconfig.EtcdBackupConfig,
-	dest machineconfig.EtcdBackupDestination,
-	nodePart string,
-) {
+	s3Client := buildS3ClientFromConfig(awsCfg, dest)
 	nodePrefix := dest.Prefix() + nodePart + "/"
 	retentionCount := cfg.Retention().Count()
 
@@ -401,17 +483,17 @@ func (ctrl *EtcdBackupController) pruneOldBackups(
 	}
 
 	// Sort by the timestamp embedded in the key name (not LastModified).
+	// Member IDs are hex strings and cannot contain hyphens, so the last hyphen
+	// in the filename is always the separator between timestamp and member ID.
 	sort.Slice(objects, func(i, j int) bool {
 		return extractKeyTimestamp(aws.ToString(objects[i].Key)) < extractKeyTimestamp(aws.ToString(objects[j].Key))
 	})
 
-	ctrl.deleteOldObjects(ctx, s3Client, logger, dest.Bucket(), objects[:len(objects)-retentionCount], retentionCount)
-}
+	toDelete := objects[:len(objects)-retentionCount]
 
-func (ctrl *EtcdBackupController) deleteOldObjects(ctx context.Context, s3Client *s3.Client, logger *zap.Logger, bucket string, toDelete []types.Object, retentionCount int) {
 	for i := range toDelete {
 		if _, err := s3Client.DeleteObject(ctx, &s3.DeleteObjectInput{
-			Bucket: aws.String(bucket),
+			Bucket: aws.String(dest.Bucket()),
 			Key:    toDelete[i].Key,
 		}); err != nil {
 			logger.Warn("etcd backup: cannot delete old snapshot",
@@ -440,16 +522,6 @@ func buildAWSConfig(ctx context.Context, cfg machineconfig.EtcdBackupConfig) (aw
 	}
 
 	return awsCfg, nil
-}
-
-// buildS3Client constructs an S3 client including AWS config setup.
-func buildS3Client(ctx context.Context, cfg machineconfig.EtcdBackupConfig) (*s3.Client, error) {
-	awsCfg, err := buildAWSConfig(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return buildS3ClientFromConfig(awsCfg, cfg.Destination()), nil
 }
 
 // buildS3ClientFromConfig constructs an s3.Client from a pre-built aws.Config and destination settings.
@@ -561,6 +633,7 @@ func extractKeyTimestamp(key string) string {
 
 	filename := parts[len(parts)-1]
 	// filename: <timestamp>-<memberID>.etcd.snapshot
+	// Member IDs are hex strings (no hyphens), so the last hyphen separates timestamp from ID.
 	if idx := strings.LastIndex(filename, "-"); idx > 0 {
 		return filename[:idx]
 	}
@@ -569,17 +642,32 @@ func extractKeyTimestamp(key string) string {
 }
 
 // sanitizeError strips any URL from an error string to avoid leaking credentials
-// that might appear in S3 endpoint URLs.
+// that might appear in S3 endpoint URLs. It also handles URLs quoted with double-quotes
+// as the AWS SDK v2 sometimes emits.
 func sanitizeError(err error) string {
 	msg := err.Error()
 
 	for _, scheme := range []string{"https://", "http://"} {
-		if idx := strings.Index(msg, scheme); idx >= 0 {
-			end := strings.IndexByte(msg[idx:], ' ')
+		for {
+			idx := strings.Index(msg, scheme)
+			if idx < 0 {
+				break
+			}
+
+			end := -1
+
+			for _, term := range []byte{0x20, 0x22, 0x27} {
+				if i := strings.IndexByte(msg[idx:], term); i >= 0 && (end < 0 || i < end) {
+					end = i
+				}
+			}
+
 			if end >= 0 {
 				msg = msg[:idx] + "<endpoint>" + msg[idx+end:]
 			} else {
 				msg = msg[:idx] + "<endpoint>"
+
+				break
 			}
 		}
 	}
@@ -597,9 +685,6 @@ func (cr *countingReader) Read(p []byte) (int, error) {
 	n, err := cr.r.Read(p)
 	cr.n += int64(n)
 
-	if err != nil {
-		return n, fmt.Errorf("read: %w", err)
-	}
-
-	return n, nil
+	// io.EOF must be returned unwrapped — io.Reader contract.
+	return n, err //nolint:wrapcheck
 }
