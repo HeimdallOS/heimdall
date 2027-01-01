@@ -45,6 +45,7 @@ func NewServer(machine Machine, logger *zap.Logger) *Server {
 	}
 
 	s.kubeClient = s.creds.kube
+	s.local.kubeClient = s.creds.kube
 
 	return s
 }

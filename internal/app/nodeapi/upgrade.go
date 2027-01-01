@@ -58,6 +58,15 @@ func (l *local) createUpgrade(ctx context.Context, k *kind, body []byte, dryRun 
 	if err := l.checkUpgradeQuorum(ctx, k, &upgrade); err != nil {
 		return nil, err
 	}
+	release, fenceErr := l.acquireUpgradeFence(ctx, k, &upgrade)
+	if fenceErr != nil {
+		return nil, fenceErr
+	}
+	defer func() {
+		ctx2, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		release(ctx2)
+	}()
 
 	upgrade.Labels = map[string]string{NodeLabel: spec.NodeName}
 	upgrade.Status.FromVersion = version.Tag

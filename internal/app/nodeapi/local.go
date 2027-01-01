@@ -19,6 +19,7 @@ import (
 	"go.uber.org/zap"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	sigsyaml "sigs.k8s.io/yaml"
+	"k8s.io/client-go/kubernetes"
 
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
@@ -66,8 +67,9 @@ type object = map[string]any
 
 // local answers requests about the node nodeapi runs on.
 type local struct {
-	machine Machine
-	logger  *zap.Logger
+	machine    Machine
+	kubeClient func(context.Context) (kubernetes.Interface, error)
+	logger     *zap.Logger
 }
 
 // nodeName is the Kubernetes name of this node, which is also the prefix of the names of its objects.
