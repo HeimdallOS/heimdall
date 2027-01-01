@@ -37,6 +37,13 @@ type Runner interface {
 	Close() error
 }
 
+// Restarter is a [Runner] which can stop a process that hangs and start a new one.
+type Restarter interface {
+	// Restart stops the process, and handles that like a run which failed for the given reason. It does
+	// nothing if the process does not run.
+	Restart(reason error)
+}
+
 // OnStart is a callback, called when the process is started.
 //
 // pid is the PID of the process in the PID namespace of machined, whatever namespace the process was
