@@ -264,20 +264,11 @@ func (o *APID) HealthFunc(r runtime.Runtime) health.Check {
 			host = "127.0.0.1"
 		}
 
-		endpoint := net.JoinHostPort(host, port)
-
-		var d net.Dialer
-
-		conn, err := d.DialContext(ctx, "tcp", endpoint)
-		if err != nil {
-			return err
-		}
-
-		return conn.Close()
+		return checkAnswers(ctx, net.JoinHostPort(host, port))
 	}
 }
 
 // HealthSettings implements the HealthcheckedService interface.
 func (o *APID) HealthSettings(runtime.Runtime) *health.Settings {
-	return &health.DefaultSettings
+	return &answersHealthSettings
 }

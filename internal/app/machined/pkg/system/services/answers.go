@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright The HeimdallOS Authors.
+
+package services
+
+import (
+	"context"
+	"crypto/tls"
+	"fmt"
+	"net"
+	"time"
+
+	"github.com/siderolabs/talos/internal/app/machined/pkg/system/health"
+)
+
+// answersHealthSettings goes with [checkAnswers]. The process has to do some work for its answer, so on a
+// busy node it needs more time than the kernel needs to open a connection.
+var answersHealthSettings = func() health.Settings {
+	settings := health.DefaultSettings
+	settings.Timeout = 3 * time.Second
+
+	return settings
+}()
+
+// checkAnswers starts a TLS handshake with the service which listens on address.
+//
+// To open a connection is not enough, because the kernel accepts it for a process which hangs. Only the
+// process itself can answer the handshake. Any answer will do, also a refusal or an HTTP error.
+func checkAnswers(ctx context.Context, address string) error {
+	var d net.Dialer
+
+	conn, err := d.DialContext(ctx, "tcp", address)
+	if err != nil {
+		return fmt.Errorf("connecting to %s: %w", address, err)
+	}
+
+	defer conn.Close() //nolint:errcheck
+
+	//nolint:gosec // nothing is sent over this connection, so it does not matter who answers
+	client := tls.Client(conn, &tls.Config{InsecureSkipVerify: true})
+
+	if err = client.HandshakeContext(ctx); err != nil && ctx.Err() != nil {
+		return fmt.Errorf("%s accepts connections, but the process does not answer: %w", address, ctx.Err())
+	}
+
+	return nil
+}
