@@ -174,12 +174,6 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	switch {
-	case req.subresource == subresourceStream && req.kind.HasStream:
-		s.serveKernelLog(w, r, c, req)
-		return
-	case req.subresource == subresourceCapture && req.kind.HasCapture:
-		s.servePacketCapture(w, r, c, req)
-		return
 	case req.subresource == subresourceList && req.kind.HasFileList:
 		s.serveFileList(w, r, c, req)
 		return

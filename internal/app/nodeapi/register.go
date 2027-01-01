@@ -82,11 +82,8 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 	operatorSubresourceRules := []any{
 		map[string]any{
 			"apiGroups": []any{Group},
-			"resources": []any{
-				resourceKernelLogs + "/" + subresourceStream,
-				resourcePacketCaptures + "/" + subresourceCapture,
-			},
-			"verbs": []any{"create"},
+			"resources": []any{},
+			"verbs":     []any{"create"},
 		},
 	}
 	// adminSubresourceRules grants "create" on admin-only subresources (sensitive file data).
@@ -114,7 +111,7 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 			"verbs":     []any{"create"},
 		},
 	}, append(adminSubresourceRules, operatorSubresourceRules...)...), readRules...)
-	
+
 	clusterRole := func(name string, rules []any) *unstructured.Unstructured {
 		return &unstructured.Unstructured{Object: map[string]any{
 			"apiVersion":  "rbac.authorization.k8s.io/v1",

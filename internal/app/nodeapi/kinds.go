@@ -27,15 +27,13 @@ const (
 
 // Names of the resources written by hand.
 const (
-	resourceNodeInfos      = "nodeinfos"
-	resourceNodeServices   = "nodeservices"
-	resourceEtcdMembers    = "etcdmembers"
-	resourceReboots        = "reboots"
-	resourceResets         = "resets"
-	resourceUpgrades       = "upgrades"
-	resourceKernelLogs     = "kernellogs"
-	resourcePacketCaptures = "packetcaptures"
-	resourceNodeFiles      = "nodefiles"
+	resourceNodeInfos    = "nodeinfos"
+	resourceNodeServices = "nodeservices"
+	resourceEtcdMembers  = "etcdmembers"
+	resourceReboots      = "reboots"
+	resourceResets       = "resets"
+	resourceUpgrades     = "upgrades"
+	resourceNodeFiles    = "nodefiles"
 
 	subresourceLog     = "log"
 	subresourceStream  = "stream"  // kernellogs
@@ -155,20 +153,7 @@ func handwrittenKinds() []*kind {
 				{Name: "Peer URLs", JSONPath: "{.status.peerURLs}", Priority: 1},
 			},
 		},
-		{
-			Plural:    resourceKernelLogs,
-			Singular:  "kernellog",
-			Kind:      "KernelLog",
-			Verbs:     []string{},
-			HasStream: true,
-		},
-		{
-			Plural:     resourcePacketCaptures,
-			Singular:   "packetcapture",
-			Kind:       "PacketCapture",
-			Verbs:      []string{},
-			HasCapture: true,
-		},
+
 		{
 			Plural:      resourceNodeFiles,
 			Singular:    "nodefile",
@@ -310,10 +295,6 @@ func (k *kind) allowsSubresource(sub string) bool {
 	switch sub {
 	case subresourceLog:
 		return k.HasLog
-	case subresourceStream:
-		return k.HasStream
-	case subresourceCapture:
-		return k.HasCapture
 	case subresourceList:
 		return k.HasFileList
 	case subresourceRead:
