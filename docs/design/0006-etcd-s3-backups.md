@@ -1,5 +1,5 @@
 # Design 0006: scheduled etcd backups to S3-compatible storage
-Status: proposed
+Status: implemented
 Tracking: roadmap item 5
 
 ## Summary

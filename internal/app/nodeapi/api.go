@@ -253,8 +253,11 @@ type EtcdBackup struct {
 
 // EtcdBackupSpec is written by an operator to request a manual backup.
 type EtcdBackupSpec struct {
+	// NodeName is the name of the node to back up. Must match the node this request reaches.
+	NodeName string `json:"nodeName"`
 	// Manual, when true, asks nodeapi to trigger an immediate backup outside the schedule.
-	Manual bool `json:"manual,omitempty"`
+	// The only valid value for a create request is true.
+	Manual bool `json:"manual"`
 }
 
 // EtcdBackupStatus describes the outcome of one etcd backup.

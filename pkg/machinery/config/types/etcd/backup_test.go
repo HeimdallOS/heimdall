@@ -22,8 +22,27 @@ func (testRuntimeMode) String() string        { return "test" }
 var _ validation.RuntimeMode = testRuntimeMode{}
 
 func TestEtcdBackupConfigValidate(t *testing.T) {
+	t.Run("invalid cron expression", func(t *testing.T) {
+		cfg := NewEtcdBackupConfigV1Alpha1()
+		cfg.BackupSchedule = "every six hours"
+		cfg.BackupDestination.DestBucket = "test-bucket"
+
+		_, err := cfg.Validate(testRuntimeMode{})
+		assert.ErrorContains(t, err, "invalid schedule")
+	})
+
+	t.Run("negative retention count", func(t *testing.T) {
+		cfg := NewEtcdBackupConfigV1Alpha1()
+		cfg.BackupSchedule = "0 */6 * * *"
+		cfg.BackupDestination.DestBucket = "test-bucket"
+		cfg.BackupRetention.RetentionCount = -1
+
+		_, err := cfg.Validate(testRuntimeMode{})
+		assert.ErrorContains(t, err, "must not be negative")
+	})
+
 	t.Run("valid static credentials", func(t *testing.T) {
-		cfg := NewBackupConfigV1Alpha1()
+		cfg := NewEtcdBackupConfigV1Alpha1()
 		cfg.BackupSchedule = "0 */6 * * *"
 		cfg.BackupDestination.DestBucket = "test-bucket"
 		cfg.BackupDestination.DestCredentials = &BackupCredentialsV1Alpha1{
@@ -36,7 +55,7 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 	})
 
 	t.Run("mutually exclusive credentials", func(t *testing.T) {
-		cfg := NewBackupConfigV1Alpha1()
+		cfg := NewEtcdBackupConfigV1Alpha1()
 		cfg.BackupSchedule = "0 */6 * * *"
 		cfg.BackupDestination.DestBucket = "test-bucket"
 		cfg.BackupDestination.DestCredentials = &BackupCredentialsV1Alpha1{
@@ -50,7 +69,7 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 	})
 
 	t.Run("incomplete static credentials", func(t *testing.T) {
-		cfg := NewBackupConfigV1Alpha1()
+		cfg := NewEtcdBackupConfigV1Alpha1()
 		cfg.BackupSchedule = "0 */6 * * *"
 		cfg.BackupDestination.DestBucket = "test-bucket"
 		cfg.BackupDestination.DestCredentials = &BackupCredentialsV1Alpha1{
@@ -63,7 +82,7 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 	})
 
 	t.Run("missing schedule", func(t *testing.T) {
-		cfg := NewBackupConfigV1Alpha1()
+		cfg := NewEtcdBackupConfigV1Alpha1()
 		cfg.BackupDestination.DestBucket = "test-bucket"
 
 		_, err := cfg.Validate(testRuntimeMode{})
@@ -71,7 +90,7 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 	})
 
 	t.Run("missing bucket", func(t *testing.T) {
-		cfg := NewBackupConfigV1Alpha1()
+		cfg := NewEtcdBackupConfigV1Alpha1()
 		cfg.BackupSchedule = "0 */6 * * *"
 
 		_, err := cfg.Validate(testRuntimeMode{})
@@ -88,7 +107,7 @@ func TestEtcdBackupRetentionDefault(t *testing.T) {
 }
 
 func TestEtcdBackupConfigDeepCopy(t *testing.T) {
-	cfg := exampleBackupConfigV1Alpha1()
+	cfg := exampleEtcdBackupConfigV1Alpha1()
 	cfg.BackupDestination.DestCredentials = &BackupCredentialsV1Alpha1{
 		CredAccessKeyID:     "key",
 		CredSecretAccessKey: "secret",

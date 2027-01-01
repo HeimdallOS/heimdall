@@ -7,4 +7,4 @@ package etcd
 
 //go:generate go tool github.com/siderolabs/talos/tools/docgen -output etcd_doc.go etcd.go ca.go member.go backup.go
 
-//go:generate go tool github.com/siderolabs/deep-copy -type EtcdCAConfigV1Alpha1 -type EtcdMemberConfigV1Alpha1 -type EtcdBackupConfigV1Alpha1 -pointer-receiver -header-file ../../../../../hack/boilerplate.txt -o deep_copy.generated.go .
+//go:generate go tool github.com/siderolabs/deep-copy -type EtcdCAConfigV1Alpha1 -type EtcdMemberConfigV1Alpha1 -type BackupConfigV1Alpha1 -pointer-receiver -header-file ../../../../../hack/boilerplate.txt -o deep_copy.generated.go .

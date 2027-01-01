@@ -16,9 +16,10 @@ func TestFormatKeyTimestamp(t *testing.T) {
 	ts := time.Date(2025, 7, 14, 6, 0, 0, 0, time.UTC)
 	got := backup.FormatKeyTimestamp(ts)
 
-	// Must not contain colons (invalid in Kubernetes names) or uppercase T.
+	// Must not contain colons (invalid in Kubernetes names) or uppercase letters.
 	assert.NotContains(t, got, ":")
 	assert.NotContains(t, got, "T")
+	assert.NotContains(t, got, "Z")
 	assert.Equal(t, "2025-07-14t06-00-00z", got)
 }
 
@@ -38,12 +39,22 @@ func TestExtractKeyTimestamp(t *testing.T) {
 	assert.Equal(t, "2025-07-14t06-00-00z", ts)
 }
 
-func TestSanitizeError(t *testing.T) {
+func TestSanitizeErrorHTTPS(t *testing.T) {
 	err := &fakeError{msg: "RequestError: send request failed caused by: Post https://s3.amazonaws.com/bucket: dial tcp: timeout"}
 
 	sanitized := backup.SanitizeError(err)
 
 	assert.NotContains(t, sanitized, "s3.amazonaws.com")
+	assert.Contains(t, sanitized, "<endpoint>")
+}
+
+func TestSanitizeErrorQuotedURL(t *testing.T) {
+	// AWS SDK v2 often quotes URLs in error messages.
+	err := &fakeError{msg: `RequestError: send request failed: Post "https://minio.example.com/bucket": context deadline exceeded`}
+
+	sanitized := backup.SanitizeError(err)
+
+	assert.NotContains(t, sanitized, "minio.example.com")
 	assert.Contains(t, sanitized, "<endpoint>")
 }
 
