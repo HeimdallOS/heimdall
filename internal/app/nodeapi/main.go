@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -72,7 +73,7 @@ func run() error {
 	tel, telErr := initTelemetry(ctx, c.State())
 	if telErr != nil {
 		// Telemetry init failure is non-fatal: nodeapi continues without it.
-		logger.Warn("telemetry init failed, continuing without OTLP", logging.Component(telErr.Error()))
+		logger.Warn("telemetry init failed, continuing without OTLP", zap.Error(telErr))
 	}
 
 	if tel != nil {

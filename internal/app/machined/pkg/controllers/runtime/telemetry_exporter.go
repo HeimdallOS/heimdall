@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/cosi-project/runtime/pkg/controller"
@@ -57,13 +58,21 @@ type TelemetryExporterController struct {
 
 	drainSub *machinedruntime.DrainSubscription
 
-	// active OTLP providers — non-nil when a connection is established
+	// active OTLP connection and providers — non-nil when a connection is established.
+	// conn is closed in shutdownProviders to prevent gRPC connection leaks on reinit.
+	conn           *grpc.ClientConn
 	meterProvider  *otelsdkmetric.MeterProvider
 	loggerProvider *otelsdklog.LoggerProvider
 	tracerProvider *otelsdktrace.TracerProvider
 
 	// zap core bridge — added to the logger when providers are initialized
 	zapCore zapcore.Core
+
+	// lastCPU and lastMemory hold the most recent perf snapshots for the metric callbacks.
+	// Registered callbacks read from these atomics so they always reflect the latest data
+	// without re-registering instruments on every COSI event.
+	lastCPU    atomic.Pointer[perf.CPUSpec]
+	lastMemory atomic.Pointer[perf.MemorySpec]
 }
 
 // Name implements controller.Controller interface.
@@ -157,13 +166,17 @@ func (ctrl *TelemetryExporterController) handleConfigChange(ctx context.Context,
 
 	if cfg == nil {
 		// Telemetry disabled — shut down providers if they were running.
-		if ctrl.meterProvider != nil {
+		if ctrl.conn != nil {
 			ctrl.shutdownProviders(logger)
 			ctrl.restartNodeAPI(ctx, logger)
 		}
 
 		return nil
 	}
+
+	// Update perf snapshots before (re-)initializing so the very first export
+	// contains current data.
+	ctrl.updatePerfSnapshots(ctx, r, logger)
 
 	spec := cfg.TypedSpec()
 
@@ -178,13 +191,11 @@ func (ctrl *TelemetryExporterController) handleConfigChange(ctx context.Context,
 
 	ctrl.restartNodeAPI(ctx, logger)
 
-	// Record current perf observations now that providers are up.
-	ctrl.recordPerf(ctx, r, logger)
-
 	return nil
 }
 
 // initProviders dials the OTLP collector and creates MeterProvider, LoggerProvider and TracerProvider.
+// Metric callbacks are registered once here and read from the atomic perf snapshots on each collection.
 func (ctrl *TelemetryExporterController) initProviders(ctx context.Context, spec *runtime.TelemetryConfigSpec, logger *zap.Logger) error {
 	hostname, _ := os.Hostname() //nolint:errcheck
 
@@ -193,33 +204,34 @@ func (ctrl *TelemetryExporterController) initProviders(ctx context.Context, spec
 		return fmt.Errorf("building otel resource: %w", err)
 	}
 
-	dialOpts := []grpc.DialOption{}
+	var dialOpts []grpc.DialOption
+
 	if spec.Insecure {
 		dialOpts = append(dialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	} else {
 		dialOpts = append(dialOpts, grpc.WithTransportCredentials(credentials.NewTLS(nil)))
 	}
 
-	connCtx, connCancel := context.WithTimeout(ctx, 10*time.Second)
-	defer connCancel()
-
 	conn, err := grpc.NewClient(spec.Endpoint, dialOpts...)
 	if err != nil {
 		return fmt.Errorf("dialing OTLP endpoint %q: %w", spec.Endpoint, err)
 	}
 
+	// Store conn so shutdownProviders can close it and prevent gRPC connection leaks.
+	ctrl.conn = conn
+
+	connCtx, connCancel := context.WithTimeout(ctx, 10*time.Second)
+	defer connCancel()
+
 	// Metrics
 	metricExp, err := otlpmetricgrpc.New(connCtx, otlpmetricgrpc.WithGRPCConn(conn))
 	if err != nil {
-		conn.Close() //nolint:errcheck
+		ctrl.shutdownProviders(logger)
 
 		return fmt.Errorf("creating metric exporter: %w", err)
 	}
 
-	interval := spec.Interval
-	if interval < 5*time.Second {
-		interval = 30 * time.Second
-	}
+	interval := max(spec.Interval, 5*time.Second)
 
 	ctrl.meterProvider = otelsdkmetric.NewMeterProvider(
 		otelsdkmetric.WithResource(res),
@@ -228,11 +240,16 @@ func (ctrl *TelemetryExporterController) initProviders(ctx context.Context, spec
 		),
 	)
 
+	if err = ctrl.registerMetricCallbacks(logger); err != nil {
+		ctrl.shutdownProviders(logger)
+
+		return fmt.Errorf("registering metric callbacks: %w", err)
+	}
+
 	// Traces
 	traceExp, err := otlptracegrpc.New(connCtx, otlptracegrpc.WithGRPCConn(conn))
 	if err != nil {
 		ctrl.shutdownProviders(logger)
-		conn.Close() //nolint:errcheck
 
 		return fmt.Errorf("creating trace exporter: %w", err)
 	}
@@ -246,7 +263,6 @@ func (ctrl *TelemetryExporterController) initProviders(ctx context.Context, spec
 	logExp, err := otlploggrpc.New(connCtx, otlploggrpc.WithGRPCConn(conn))
 	if err != nil {
 		ctrl.shutdownProviders(logger)
-		conn.Close() //nolint:errcheck
 
 		return fmt.Errorf("creating log exporter: %w", err)
 	}
@@ -266,7 +282,81 @@ func (ctrl *TelemetryExporterController) initProviders(ctx context.Context, spec
 	return nil
 }
 
-// shutdownProviders gracefully shuts down all active providers.
+// registerMetricCallbacks registers the system.cpu.time and system.memory.usage
+// observable instruments once. The callbacks read from the atomic perf snapshots
+// (lastCPU, lastMemory) so they always reflect the most recent COSI data without
+// needing to re-register on every perf event.
+func (ctrl *TelemetryExporterController) registerMetricCallbacks(logger *zap.Logger) error {
+	meter := ctrl.meterProvider.Meter("machined")
+
+	cpuTime, err := meter.Float64ObservableCounter(
+		"system.cpu.time",
+		metric.WithDescription("Seconds the CPU spent in each mode"),
+		metric.WithUnit("s"),
+	)
+	if err != nil {
+		return fmt.Errorf("creating system.cpu.time instrument: %w", err)
+	}
+
+	memUsage, err := meter.Int64ObservableGauge(
+		"system.memory.usage",
+		metric.WithDescription("Memory in use by state"),
+		metric.WithUnit("By"),
+	)
+	if err != nil {
+		return fmt.Errorf("creating system.memory.usage instrument: %w", err)
+	}
+
+	_, err = meter.RegisterCallback(func(_ context.Context, obs metric.Observer) error {
+		if s := ctrl.lastCPU.Load(); s != nil {
+			for _, st := range []struct {
+				name  string
+				value float64
+			}{
+				{"user", s.CPUTotal.User},
+				{"system", s.CPUTotal.System},
+				{"idle", s.CPUTotal.Idle},
+				{"iowait", s.CPUTotal.Iowait},
+				{"irq", s.CPUTotal.Irq},
+				{"softirq", s.CPUTotal.SoftIrq},
+				{"steal", s.CPUTotal.Steal},
+				{"nice", s.CPUTotal.Nice},
+			} {
+				obs.ObserveFloat64(cpuTime, st.value,
+					metric.WithAttributes(attribute.String("cpu.state", st.name)),
+				)
+			}
+		}
+
+		if s := ctrl.lastMemory.Load(); s != nil {
+			for _, st := range []struct {
+				name  string
+				value uint64
+			}{
+				{"used", s.MemUsed},
+				{"free", s.MemAvailable},
+				{"cached", s.Cached},
+				{"buffers", s.Buffers},
+				{"slab", s.Slab},
+			} {
+				obs.ObserveInt64(memUsage, int64(st.value), //nolint:gosec
+					metric.WithAttributes(attribute.String("memory.state", st.name)),
+				)
+			}
+		}
+
+		return nil
+	}, cpuTime, memUsage)
+	if err != nil {
+		return fmt.Errorf("registering metric callback: %w", err)
+	}
+
+	logger.Debug("OTLP metric callbacks registered")
+
+	return nil
+}
+
+// shutdownProviders gracefully shuts down all active providers and closes the gRPC connection.
 func (ctrl *TelemetryExporterController) shutdownProviders(logger *zap.Logger) {
 	if ctrl.meterProvider != nil {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -301,24 +391,28 @@ func (ctrl *TelemetryExporterController) shutdownProviders(logger *zap.Logger) {
 		ctrl.loggerProvider = nil
 	}
 
+	if ctrl.conn != nil {
+		if err := ctrl.conn.Close(); err != nil {
+			logger.Warn("error closing OTLP gRPC connection", zap.Error(err))
+		}
+
+		ctrl.conn = nil
+	}
+
 	ctrl.zapCore = nil
 }
 
-// recordPerf reads perf.CPU and perf.Memory COSI resources and records their values as OTLP metrics.
-func (ctrl *TelemetryExporterController) recordPerf(ctx context.Context, r controller.Reader, logger *zap.Logger) {
-	if ctrl.meterProvider == nil {
-		return
-	}
-
-	meter := ctrl.meterProvider.Meter("machined")
-
+// updatePerfSnapshots reads the latest perf.CPU and perf.Memory COSI resources
+// and stores them in the atomic snapshot fields for the metric callbacks.
+func (ctrl *TelemetryExporterController) updatePerfSnapshots(ctx context.Context, r controller.Reader, logger *zap.Logger) {
 	cpuRes, err := safe.ReaderGetByID[*perf.CPU](ctx, r, perf.CPUID)
 	if err != nil && !state.IsNotFoundError(err) {
 		logger.Warn("error reading perf CPU resource", zap.Error(err))
 	}
 
 	if cpuRes != nil {
-		ctrl.recordCPU(meter, cpuRes.TypedSpec(), logger)
+		s := cpuRes.TypedSpec()
+		ctrl.lastCPU.Store(s)
 	}
 
 	memRes, err := safe.ReaderGetByID[*perf.Memory](ctx, r, perf.MemoryID)
@@ -327,86 +421,8 @@ func (ctrl *TelemetryExporterController) recordPerf(ctx context.Context, r contr
 	}
 
 	if memRes != nil {
-		ctrl.recordMemory(meter, memRes.TypedSpec(), logger)
-	}
-}
-
-// recordCPU records CPU time observations from a CPUSpec.
-func (ctrl *TelemetryExporterController) recordCPU(meter metric.Meter, spec *perf.CPUSpec, logger *zap.Logger) {
-	cpuTime, err := meter.Float64ObservableCounter(
-		"system.cpu.time",
-		metric.WithDescription("Seconds the CPU spent in each mode"),
-		metric.WithUnit("s"),
-	)
-	if err != nil {
-		logger.Warn("error creating system.cpu.time instrument", zap.Error(err))
-
-		return
-	}
-
-	states := []struct {
-		name  string
-		value float64
-	}{
-		{"user", spec.CPUTotal.User},
-		{"system", spec.CPUTotal.System},
-		{"idle", spec.CPUTotal.Idle},
-		{"iowait", spec.CPUTotal.Iowait},
-		{"irq", spec.CPUTotal.Irq},
-		{"softirq", spec.CPUTotal.SoftIrq},
-		{"steal", spec.CPUTotal.Steal},
-		{"nice", spec.CPUTotal.Nice},
-	}
-
-	_, err = meter.RegisterCallback(func(_ context.Context, obs metric.Observer) error {
-		for _, s := range states {
-			obs.ObserveFloat64(cpuTime, s.value,
-				metric.WithAttributes(attribute.String("cpu.state", s.name)),
-			)
-		}
-
-		return nil
-	}, cpuTime)
-	if err != nil {
-		logger.Warn("error registering CPU callback", zap.Error(err))
-	}
-}
-
-// recordMemory records memory usage observations from a MemorySpec.
-func (ctrl *TelemetryExporterController) recordMemory(meter metric.Meter, spec *perf.MemorySpec, logger *zap.Logger) {
-	memUsage, err := meter.Int64ObservableGauge(
-		"system.memory.usage",
-		metric.WithDescription("Memory in use by state"),
-		metric.WithUnit("By"),
-	)
-	if err != nil {
-		logger.Warn("error creating system.memory.usage instrument", zap.Error(err))
-
-		return
-	}
-
-	states := []struct {
-		name  string
-		value uint64
-	}{
-		{"used", spec.MemUsed},
-		{"free", spec.MemAvailable},
-		{"cached", spec.Cached},
-		{"buffers", spec.Buffers},
-		{"slab", spec.Slab},
-	}
-
-	_, err = meter.RegisterCallback(func(_ context.Context, obs metric.Observer) error {
-		for _, s := range states {
-			obs.ObserveInt64(memUsage, int64(s.value), //nolint:gosec
-				metric.WithAttributes(attribute.String("memory.state", s.name)),
-			)
-		}
-
-		return nil
-	}, memUsage)
-	if err != nil {
-		logger.Warn("error registering memory callback", zap.Error(err))
+		s := memRes.TypedSpec()
+		ctrl.lastMemory.Store(s)
 	}
 }
 
@@ -435,6 +451,7 @@ func (ctrl *TelemetryExporterController) restartNodeAPI(ctx context.Context, log
 // newTelemetryResource builds an OTLP resource with standard and user-supplied attributes.
 func newTelemetryResource(hostname string, spec *runtime.TelemetryConfigSpec) (*otelresource.Resource, error) {
 	attrs := make([]attribute.KeyValue, 0, 3+len(spec.ResourceAttributes))
+
 	attrs = append(attrs,
 		semconv.ServiceName("machined"),
 		attribute.String("k8s.node.name", hostname),
