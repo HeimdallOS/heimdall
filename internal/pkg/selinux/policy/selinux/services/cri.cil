@@ -247,3 +247,12 @@
 
 ; the CRI creates and relabels the files of every pod, whatever its categories
 (typeattributeset mcs_exempt_p pod_containerd_t)
+
+; The files of a new volume have no label. The kubelet sets their group, then the CRI gives them the label of the pod.
+; Devices are left out, so that none of them gets a type that pods may open.
+(allow kubelet_t unlabeled_t (dir (getattr open read search setattr)))
+(allow kubelet_t unlabeled_t (file (getattr setattr)))
+(allow kubelet_t unlabeled_t (lnk_file (getattr read setattr)))
+(allow pod_containerd_t unlabeled_t (dir (getattr open read search relabelfrom)))
+(allow pod_containerd_t unlabeled_t (file (getattr relabelfrom)))
+(allow pod_containerd_t unlabeled_t (lnk_file (getattr read relabelfrom)))
