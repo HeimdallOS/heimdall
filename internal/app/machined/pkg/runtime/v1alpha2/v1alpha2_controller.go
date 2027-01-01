@@ -574,6 +574,10 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 			Cmdline: procfs.ProcCmdline(),
 		},
 		&runtimecontrollers.TelemetryConfigController{},
+		&runtimecontrollers.TelemetryExporterController{
+			Drainer:          drainer,
+			V1Alpha1Services: system.Services(ctrl.v1alpha1Runtime),
+		},
 		&runtimecontrollers.KmsgLogDeliveryController{
 			Drainer: drainer,
 		},

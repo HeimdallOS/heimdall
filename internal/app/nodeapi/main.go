@@ -66,8 +66,18 @@ func run() error {
 	machine := &machinedSocket{
 		machine: c.MachineClient,
 		images:  c.ImageService(),
-		state:   c.COSI,
+		state:   c.State(),
 	}
 
-	return NewServer(machine, logger).Run(ctx)
+	tel, telErr := initTelemetry(ctx, c.State())
+	if telErr != nil {
+		// Telemetry init failure is non-fatal: nodeapi continues without it.
+		logger.Warn("telemetry init failed, continuing without OTLP", logging.Component(telErr.Error()))
+	}
+
+	if tel != nil {
+		defer tel.shutdown()
+	}
+
+	return NewServer(machine, logger).WithTelemetry(tel).Run(ctx)
 }

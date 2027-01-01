@@ -28,12 +28,21 @@ const maxBodySize = 1 << 20
 
 // Server is nodeapi on one node.
 type Server struct {
-	local  *local
-	creds  *credentials
-	logger *zap.Logger
+	local     *local
+	creds     *credentials
+	logger    *zap.Logger
+	telemetry *telemetryProviders
 
 	// kubeClient returns a client of the cluster API; tests replace it.
 	kubeClient func(context.Context) (kubernetes.Interface, error)
+}
+
+// WithTelemetry sets optional OTLP telemetry providers on the server.
+// The providers must be shut down by the caller after Run returns.
+func (s *Server) WithTelemetry(tel *telemetryProviders) *Server {
+	s.telemetry = tel
+
+	return s
 }
 
 // NewServer creates the server for the node machine runs on.
@@ -75,7 +84,7 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 
 	server := &http.Server{
-		Handler:           s,
+		Handler:           s.telemetry.wrapHandler(s, "nodeapi"),
 		TLSConfig:         s.TLSConfig(ctx),
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          zap.NewStdLog(s.logger),
