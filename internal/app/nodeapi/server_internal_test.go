@@ -633,3 +633,7 @@ func (m *fakeMachine) ReadFile(_ context.Context, _ string) (io.ReadCloser, erro
 
 func (m *fakeMachine) EtcdRemoveMember(_ context.Context, _ uint64) error { return nil }
 func (m *fakeMachine) EtcdDefragment(_ context.Context) error              { return nil }
+
+func (m *fakeMachine) EtcdDowngradeValidate(_ context.Context, _ string) (string, error) { return "", nil }
+func (m *fakeMachine) EtcdDowngradeEnable(_ context.Context, _ string) (string, error)   { return "", nil }
+func (m *fakeMachine) EtcdDowngradeCancel(_ context.Context) error                       { return nil }

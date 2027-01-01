@@ -87,3 +87,61 @@ func (l *local) createEtcdDefragment(ctx context.Context, k *kind, body []byte, 
 func memberIDHex(id uint64) string {
 	return "0x" + strings.ToUpper(strconv.FormatUint(id, 16))
 }
+
+// createEtcdDowngrade manages etcd version downgrade operations (validate/enable/cancel).
+func (l *local) createEtcdDowngrade(ctx context.Context, k *kind, body []byte, dryRun bool) (object, error) {
+	var d EtcdDowngrade
+	if err := decodeAction(k, body, &d); err != nil {
+		return nil, err
+	}
+
+	errs := checkActionMeta(k, d.TypeMeta, &d.ObjectMeta, d.Spec.NodeName)
+
+	validActions := map[string]bool{"validate": true, "enable": true, "cancel": true}
+	if d.Spec.Action == "" {
+		errs = append(errs, field.Required(field.NewPath("spec", "action"),
+			"action must be one of: validate, enable, cancel"))
+	} else if !validActions[d.Spec.Action] {
+		errs = append(errs, field.NotSupported(field.NewPath("spec", "action"),
+			d.Spec.Action, []string{"validate", "enable", "cancel"}))
+	}
+	if d.Spec.Action != "cancel" && d.Spec.Version == "" {
+		errs = append(errs, field.Required(field.NewPath("spec", "version"),
+			"version is required for validate and enable actions"))
+	}
+
+	if len(errs) > 0 {
+		return nil, errInvalid(k, d.Name, errs)
+	}
+
+	if err := l.checkLocalNode(ctx, k, d.Name); err != nil {
+		return nil, err
+	}
+	d.Labels = map[string]string{NodeLabel: d.Spec.NodeName}
+
+	if dryRun {
+		d.Status.Phase = PhaseDryRun
+		d.Status.Message = fmt.Sprintf("etcd downgrade %s %s would run on node %s",
+			d.Spec.Action, d.Spec.Version, d.Spec.NodeName)
+		return toObject(d)
+	}
+
+	var status string
+	var err error
+	switch d.Spec.Action {
+	case "validate":
+		status, err = l.machine.EtcdDowngradeValidate(ctx, d.Spec.Version)
+	case "enable":
+		status, err = l.machine.EtcdDowngradeEnable(ctx, d.Spec.Version)
+	case "cancel":
+		err = l.machine.EtcdDowngradeCancel(ctx)
+	}
+	if err != nil {
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("etcd downgrade %s refused: %s", d.Spec.Action, err))
+	}
+
+	d.Status.Phase = PhaseAccepted
+	d.Status.ClusterDowngrade = status
+	d.Status.Message = fmt.Sprintf("etcd downgrade %s accepted on node %s", d.Spec.Action, d.Spec.NodeName)
+	return toObject(d)
+}

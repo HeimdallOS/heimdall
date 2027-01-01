@@ -353,3 +353,38 @@ func (m *machinedSocket) EtcdDefragment(ctx context.Context) error {
 	}
 	return nil
 }
+
+// EtcdDowngradeValidate validates an etcd cluster downgrade.
+func (m *machinedSocket) EtcdDowngradeValidate(ctx context.Context, version string) (string, error) {
+	resp, err := m.machine.EtcdDowngradeValidate(attachRoles(ctx, role.MakeSet(role.Admin)), &machineapi.EtcdDowngradeValidateRequest{Version: version})
+	if err != nil {
+		return "", fmt.Errorf("validating etcd downgrade: %w", err)
+	}
+	msgs := resp.GetMessages()
+	if len(msgs) > 0 && msgs[0].GetClusterDowngrade() != nil {
+		return msgs[0].GetClusterDowngrade().String(), nil
+	}
+	return "", nil
+}
+
+// EtcdDowngradeEnable enables an etcd cluster downgrade.
+func (m *machinedSocket) EtcdDowngradeEnable(ctx context.Context, version string) (string, error) {
+	resp, err := m.machine.EtcdDowngradeEnable(attachRoles(ctx, role.MakeSet(role.Admin)), &machineapi.EtcdDowngradeEnableRequest{Version: version})
+	if err != nil {
+		return "", fmt.Errorf("enabling etcd downgrade: %w", err)
+	}
+	msgs := resp.GetMessages()
+	if len(msgs) > 0 && msgs[0].GetClusterDowngrade() != nil {
+		return msgs[0].GetClusterDowngrade().String(), nil
+	}
+	return "", nil
+}
+
+// EtcdDowngradeCancel cancels an in-progress etcd cluster downgrade.
+func (m *machinedSocket) EtcdDowngradeCancel(ctx context.Context) error {
+	_, err := m.machine.EtcdDowngradeCancel(attachRoles(ctx, role.MakeSet(role.Admin)), &emptypb.Empty{})
+	if err != nil {
+		return fmt.Errorf("cancelling etcd downgrade: %w", err)
+	}
+	return nil
+}

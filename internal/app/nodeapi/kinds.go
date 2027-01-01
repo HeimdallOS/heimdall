@@ -38,7 +38,8 @@ const (
 	resourcePacketCaptures = "packetcaptures"
 	resourceNodeFiles       = "nodefiles"
 	resourceEtcdRemovals   = "etcdremovals"
-	resourceEtcdDefragments = "etcddefragments"
+	resourceEtcdDefragments  = "etcddefragments"
+	resourceEtcdDowngrades   = "etcddowngrades"
 	subresourceList        = "list"
 	subresourceRead        = "read"
 	subresourceCapture     = "capture"
@@ -92,7 +93,8 @@ func (k *kind) nodeRole(verb string) role.Role {
 	case verb != verbCreate:
 		return role.Reader
 	case k.Plural == resourceResets || k.Plural == resourceUpgrades || k.Plural == resourceShutdowns ||
-		k.Plural == resourceEtcdRemovals || k.Plural == resourceEtcdDefragments:
+		k.Plural == resourceEtcdRemovals || k.Plural == resourceEtcdDefragments ||
+		k.Plural == resourceEtcdDowngrades:
 		return role.Admin
 	default:
 		return role.Operator
@@ -188,6 +190,13 @@ func handwrittenKinds() []*kind {
 			Singular: "image",
 			Kind:     "Image",
 			Verbs:    readVerbs,
+		},
+		{
+			Plural:      resourceEtcdDowngrades,
+			Singular:    "etcddowngrade",
+			Kind:        "EtcdDowngrade",
+			Verbs:       []string{verbCreate},
+			ClusterWide: true,
 		},
 		{
 			Plural:      resourceEtcdRemovals,

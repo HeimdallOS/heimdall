@@ -76,6 +76,12 @@ type Machine interface {
 	EtcdRemoveMember(ctx context.Context, memberID uint64) error
 	// EtcdDefragment defragments the etcd data directory on this node.
 	EtcdDefragment(ctx context.Context) error
+	// EtcdDowngradeValidate validates an etcd cluster downgrade to version.
+	EtcdDowngradeValidate(ctx context.Context, version string) (string, error)
+	// EtcdDowngradeEnable enables an etcd cluster downgrade to version.
+	EtcdDowngradeEnable(ctx context.Context, version string) (string, error)
+	// EtcdDowngradeCancel cancels an etcd cluster downgrade.
+	EtcdDowngradeCancel(ctx context.Context) error
 }
 
 // object is an API object as JSON-compatible values.

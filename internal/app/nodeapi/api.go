@@ -355,3 +355,29 @@ type EtcdDefragmentSpec struct {
 type EtcdDefragmentStatus struct {
 	ActionStatus `json:",inline"`
 }
+
+// EtcdDowngrade manages etcd version downgrade operations.
+// kubectl create -f etcddowngrade.yaml  (equivalent of talosctl etcd downgrade-*)
+type EtcdDowngrade struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec   EtcdDowngradeSpec   `json:"spec"`
+	Status EtcdDowngradeStatus `json:"status,omitzero"`
+}
+
+// EtcdDowngradeSpec describes the downgrade operation.
+type EtcdDowngradeSpec struct {
+	// NodeName is the control plane node to send the operation to.
+	NodeName string `json:"nodeName"`
+	// Action is the downgrade action: "validate", "enable", or "cancel".
+	Action string `json:"action"`
+	// Version is the target etcd version (required for validate and enable).
+	Version string `json:"version,omitempty"`
+}
+
+// EtcdDowngradeStatus reports the result.
+type EtcdDowngradeStatus struct {
+	ActionStatus `json:",inline"`
+	// ClusterDowngrade contains the cluster downgrade status from etcd.
+	ClusterDowngrade string `json:"clusterDowngrade,omitempty"`
+}
