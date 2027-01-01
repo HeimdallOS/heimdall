@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -175,6 +176,16 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 	switch {
 	case req.subresource == subresourceLog:
 		s.serveLog(w, r, c, req)
+	case req.subresource == subresourcePing || req.subresource == subresourceTraceroute || req.subresource == subresourceResolve:
+		s.serveDiagnostics(w, r, c, req)
+	case req.subresource == subresourceSnapshot:
+		s.serveEtcdSnapshot(w, r, c, req)
+	case req.subresource == subresourceStream:
+		s.serveKernelLog(w, r, c, req)
+	case req.subresource == subresourceCapture:
+		s.servePacketCapture(w, r, c, req)
+	case req.subresource == subresourceArchive:
+		s.serveSupportBundle(w, r, c, req)
 	case req.verb == verbList:
 		s.serveList(w, r, c, req)
 	case req.verb == verbGet:
@@ -198,7 +209,7 @@ func (s *Server) authenticate(ctx context.Context, r *http.Request) (*caller, er
 // API roles for a node API client.
 func (s *Server) authorize(ctx context.Context, c *caller, req *request) error {
 	if !c.Aggregated {
-		return authorizeNode(c, req.kind, req.verb)
+		return authorizeNode(c, req.kind, req.verb, req.subresource)
 	}
 
 	client, err := s.kubeClient(ctx)
@@ -206,7 +217,14 @@ func (s *Server) authorize(ctx context.Context, c *caller, req *request) error {
 		return err
 	}
 
-	return authorizeAggregated(ctx, client, c, req.kind, req.verb, req.name, req.subresource)
+	// For operator-only subresources, ask SAR for "create" instead of "get".
+	// ClusterRoles grant create on these subresources to operators+admins, not readers.
+	verbForSAR := req.verb
+	if req.subresource != "" && req.kind.subresourceNeedsCreate(req.subresource) {
+		verbForSAR = verbCreate
+	}
+
+	return authorizeAggregated(ctx, client, c, req.kind, verbForSAR, req.name, req.subresource)
 }
 
 // serveDiscovery answers the health and discovery paths, and reports whether path was one of them.
@@ -261,7 +279,8 @@ func parseRequest(all []*kind, method, rest string, query map[string][]string) (
 		return nil, err
 	}
 
-	if !req.kind.allows(verb) {
+	// the verbs of a kind don't cover its subresources, which verbOf has already checked
+	if req.subresource == "" && !req.kind.allows(verb) {
 		return nil, errMethodNotSupported(req.kind, verb)
 	}
 
@@ -293,10 +312,9 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 	}
 }
 
-// subresourceVerbOf maps a request for a subresource; the only one served is the log of a kind
-// that has one, read with GET.
+// subresourceVerbOf maps a request for a subresource to a verb; only GET is supported.
 func subresourceVerbOf(req *request, method string) (string, error) {
-	if req.subresource != subresourceLog || !req.kind.HasLog {
+	if !req.kind.allowsSubresource(req.subresource) {
 		return "", errNotFound(req.kind, req.name+"/"+req.subresource)
 	}
 
@@ -504,8 +522,22 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 		obj, err = s.local.createReboot(ctx, req.kind, body, dryRun)
 	case resourceResets:
 		obj, err = s.local.createReset(ctx, req.kind, body, dryRun)
+	case resourceImagePulls:
+		obj, err = s.local.createImagePull(ctx, req.kind, body, dryRun)
+	case resourceMachineConfigs:
+		obj, err = s.local.createMachineConfig(ctx, req.kind, body, dryRun)
 	case resourceUpgrades:
 		obj, err = s.local.createUpgrade(ctx, req.kind, body, dryRun)
+	case resourceEtcdAlarmDisarms:
+		obj, err = s.local.createEtcdAlarmDisarm(ctx, req.kind, body, dryRun)
+	case resourceEtcdForfeits:
+		obj, err = s.local.createEtcdForfeitLeadership(ctx, req.kind, body, dryRun)
+	case resourceEtcdRemovals:
+		obj, err = s.local.createEtcdRemoval(ctx, req.kind, body, dryRun)
+	case resourceEtcdDefragments:
+		obj, err = s.local.createEtcdDefragment(ctx, req.kind, body, dryRun)
+	case resourceEtcdDowngrades:
+		obj, err = s.local.createEtcdDowngrade(ctx, req.kind, body, dryRun)
 	default:
 		err = errMethodNotSupported(req.kind, verbCreate)
 	}
@@ -600,7 +632,7 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	if !t.Local {
-		s.forwardLog(w, r, t, c, req)
+		s.forwardSubresource(w, r, t, c, req)
 
 		return
 	}
@@ -630,12 +662,15 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 
 	defer reader.Close() //nolint:errcheck
 
-	streamCopy(w, reader)
+	streamCopy(w, reader) //nolint:errcheck // a followed log ends when the client leaves
 }
 
-// forwardLog passes a log request to the node that runs the service and copies its answer.
-func (s *Server) forwardLog(w http.ResponseWriter, r *http.Request, t target, c *caller, req *request) {
-	resp, err := s.forward(r.Context(), t, c, req.kind.nodeRole(verbGet), http.MethodGet, resourcePath(req.kind.Plural, req.name, subresourceLog), r.URL.Query(), nil)
+// forwardSubresource passes a request for a log or an archive to the node it is about and copies
+// the answer.
+func (s *Server) forwardSubresource(w http.ResponseWriter, r *http.Request, t target, c *caller, req *request) {
+	path := resourcePath(req.kind.Plural, req.name, req.subresource)
+
+	resp, err := s.forward(r.Context(), t, c, req.kind.nodeRole(verbGet, req.subresource), http.MethodGet, path, r.URL.Query(), nil)
 	if err != nil {
 		s.writeError(w, err)
 
@@ -688,7 +723,9 @@ func parseTailLines(value string) (int, error) {
 // streamCopy copies a log to the client as plain text, flushing after every read so that a
 // followed log arrives line by line. A log holds whatever services print, so the browser is told
 // not to guess another content type.
-func streamCopy(w http.ResponseWriter, r io.Reader) {
+//
+// It returns an error when r ends early. A client that is gone is not an error.
+func streamCopy(w http.ResponseWriter, r io.Reader) error {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
@@ -701,7 +738,7 @@ func streamCopy(w http.ResponseWriter, r io.Reader) {
 		n, err := r.Read(buf)
 		if n > 0 {
 			if _, werr := w.Write(buf[:n]); werr != nil {
-				return
+				return nil //nolint:nilerr // the client is gone, nobody is left to tell
 			}
 
 			if flusher != nil {
@@ -709,12 +746,18 @@ func streamCopy(w http.ResponseWriter, r io.Reader) {
 			}
 		}
 
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+
 		if err != nil {
-			return
+			return fmt.Errorf("reading the stream: %w", err)
 		}
 	}
 }
 
+// copyResponse passes the answer of another node on. When that node breaks off, the connection to the
+// client is cut as well, because the client would take the part it has for the whole answer.
 func copyResponse(w http.ResponseWriter, resp *http.Response) {
 	for _, h := range []string{"Content-Type", "Warning"} {
 		for _, v := range resp.Header.Values(h) {
@@ -724,7 +767,9 @@ func copyResponse(w http.ResponseWriter, resp *http.Response) {
 
 	w.WriteHeader(resp.StatusCode)
 
-	streamCopy(w, resp.Body)
+	if err := streamCopy(w, resp.Body); err != nil {
+		abortResponse()
+	}
 }
 
 func (s *Server) writeObjects(w http.ResponseWriter, r *http.Request, k *kind, items []object, isList bool) {

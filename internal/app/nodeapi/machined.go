@@ -20,7 +20,8 @@ import (
 
 	"github.com/siderolabs/talos/internal/pkg/etcd"
 	"github.com/siderolabs/talos/pkg/grpc/middleware/authz"
-	"github.com/siderolabs/talos/pkg/machinery/api/common"
+	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
+	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
@@ -31,9 +32,10 @@ import (
 // machinedSocket gives nodeapi the node through machined's local socket: the COSI state and the
 // machine API, the same calls that apid forwards to machined.
 type machinedSocket struct {
-	machine machineapi.MachineServiceClient
-	images  machineapi.ImageServiceClient
-	state   state.State
+	machine     machineapi.MachineServiceClient
+	images      machineapi.ImageServiceClient
+	diagnostics diagnosticsapi.DiagnosticsClient
+	state       state.State
 }
 
 // Resources returns the COSI state of the node.
@@ -65,7 +67,7 @@ func (m *machinedSocket) ServiceLog(ctx context.Context, id string, follow bool,
 
 	stream, err := m.machine.Logs(ctx, &machineapi.LogsRequest{
 		Namespace: constants.SystemContainerdNamespace,
-		Driver:    common.ContainerDriver_CONTAINERD,
+		Driver:    commonapi.ContainerDriver_CONTAINERD,
 		Id:        id,
 		Kind:      machineapi.LogKind_LOG_KIND_SERVICE,
 		Follow:    follow,
@@ -161,6 +163,60 @@ func (m *machinedSocket) EtcdMemberStatus(ctx context.Context, clientURL string)
 	return nil
 }
 
+// EtcdRemoveMember removes the member with the ID from the etcd cluster.
+func (m *machinedSocket) EtcdRemoveMember(ctx context.Context, id uint64) error {
+	if _, err := m.machine.EtcdRemoveMemberByID(ctx, &machineapi.EtcdRemoveMemberByIDRequest{MemberId: id}); err != nil {
+		return fmt.Errorf("removing an etcd member: %w", err)
+	}
+
+	return nil
+}
+
+// EtcdDefragment defragments the etcd database of the node and returns when etcd is done.
+func (m *machinedSocket) EtcdDefragment(ctx context.Context) error {
+	if _, err := m.machine.EtcdDefragment(ctx, &emptypb.Empty{}); err != nil {
+		return fmt.Errorf("defragmenting etcd: %w", err)
+	}
+
+	return nil
+}
+
+// EtcdDowngrade validates, enables or cancels a downgrade of the etcd cluster and returns the version
+// of the cluster.
+func (m *machinedSocket) EtcdDowngrade(ctx context.Context, action, version string) (string, error) {
+	switch action {
+	case downgradeValidate:
+		resp, err := m.machine.EtcdDowngradeValidate(ctx, &machineapi.EtcdDowngradeValidateRequest{Version: version})
+
+		return etcdClusterVersion(resp.GetMessages(), err)
+	case downgradeEnable:
+		resp, err := m.machine.EtcdDowngradeEnable(ctx, &machineapi.EtcdDowngradeEnableRequest{Version: version})
+
+		return etcdClusterVersion(resp.GetMessages(), err)
+	case downgradeCancel:
+		resp, err := m.machine.EtcdDowngradeCancel(ctx, &emptypb.Empty{})
+
+		return etcdClusterVersion(resp.GetMessages(), err)
+	default:
+		return "", fmt.Errorf("unknown etcd downgrade action %q", action)
+	}
+}
+
+// etcdClusterVersion returns the cluster version in the first message of an answer about a downgrade.
+func etcdClusterVersion[T interface {
+	GetClusterDowngrade() *machineapi.EtcdClusterDowngrade
+}](messages []T, err error) (string, error) {
+	if err != nil {
+		return "", fmt.Errorf("downgrading etcd: %w", err)
+	}
+
+	if len(messages) == 0 {
+		return "", nil
+	}
+
+	return messages[0].GetClusterDowngrade().GetClusterVersion(), nil
+}
+
 // Reboot starts a reboot and returns the actor ID of the request.
 func (m *machinedSocket) Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error) {
 	resp, err := m.machine.Reboot(ctx, req)
@@ -241,4 +297,126 @@ func attachRoles(ctx context.Context, roles role.Set) context.Context {
 	authz.SetMetadata(md, roles)
 
 	return metadata.NewOutgoingContext(ctx, md)
+}
+
+// ImageList lists images in containerd for the given namespace.
+func (m *machinedSocket) ImageList(ctx context.Context, inst *commonapi.ContainerdInstance) ([]*machineapi.ImageServiceListResponse, error) {
+	stream, err := m.images.List(attachRoles(ctx, role.MakeSet(role.Reader)), &machineapi.ImageServiceListRequest{
+		Containerd: inst,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing images: %w", err)
+	}
+
+	var result []*machineapi.ImageServiceListResponse
+
+	for {
+		msg, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return result, nil
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf("listing images: %w", err)
+		}
+
+		result = append(result, msg)
+	}
+}
+
+// EtcdAlarmDisarm disarms all etcd alarms on the node.
+func (m *machinedSocket) EtcdAlarmDisarm(ctx context.Context) ([]*machineapi.EtcdMemberAlarm, error) {
+	resp, err := m.machine.EtcdAlarmDisarm(ctx, &emptypb.Empty{})
+	if err != nil {
+		return nil, fmt.Errorf("disarming etcd alarms: %w", err)
+	}
+
+	if len(resp.GetMessages()) == 0 {
+		return nil, nil
+	}
+
+	return resp.GetMessages()[0].GetMemberAlarms(), nil
+}
+
+// EtcdForfeitLeadership asks the local etcd member to give up leadership.
+func (m *machinedSocket) EtcdForfeitLeadership(ctx context.Context) (string, error) {
+	resp, err := m.machine.EtcdForfeitLeadership(ctx, &machineapi.EtcdForfeitLeadershipRequest{})
+	if err != nil {
+		return "", fmt.Errorf("forfeiting etcd leadership: %w", err)
+	}
+
+	if len(resp.GetMessages()) == 0 {
+		return "", nil
+	}
+
+	return resp.GetMessages()[0].GetMember(), nil
+}
+
+// Diagnostics returns the diagnostics gRPC client for network checks.
+func (m *machinedSocket) Diagnostics() diagnosticsapi.DiagnosticsClient {
+	return m.diagnostics
+}
+
+// EtcdSnapshot streams a raw etcd snapshot to w.
+func (m *machinedSocket) EtcdSnapshot(ctx context.Context, w io.Writer) error {
+	stream, err := m.machine.EtcdSnapshot(attachRoles(ctx, role.MakeSet(role.Operator)), &machineapi.EtcdSnapshotRequest{})
+	if err != nil {
+		return fmt.Errorf("requesting etcd snapshot: %w", err)
+	}
+	// EtcdSnapshot returns grpc.ServerStreamingClient[common.Data] — drain chunks into w.
+	for {
+		chunk, err := stream.Recv()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+
+			return fmt.Errorf("streaming etcd snapshot: %w", err)
+		}
+
+		if _, werr := w.Write(chunk.GetBytes()); werr != nil {
+			return fmt.Errorf("writing snapshot chunk: %w", werr)
+		}
+	}
+}
+
+// Dmesg opens a stream of kernel messages.
+func (m *machinedSocket) Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error) {
+	stream, err := m.machine.Dmesg(attachRoles(ctx, role.MakeSet(role.Reader)), &machineapi.DmesgRequest{
+		Follow: follow,
+		Tail:   tail,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("opening dmesg: %w", err)
+	}
+
+	return client.ReadStream(stream)
+}
+
+// PacketCapture starts a pcap capture and returns the binary stream.
+func (m *machinedSocket) PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error) {
+	stream, err := m.machine.PacketCapture(attachRoles(ctx, role.MakeSet(role.Operator)), &machineapi.PacketCaptureRequest{
+		Interface:   iface,
+		Promiscuous: promiscuous,
+		SnapLen:     snapLen,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("starting packet capture: %w", err)
+	}
+
+	return client.ReadStream(stream)
+}
+
+// ApplyConfiguration applies a machine configuration to the node.
+func (m *machinedSocket) ApplyConfiguration(ctx context.Context, req *machineapi.ApplyConfigurationRequest) (*machineapi.ApplyConfiguration, error) {
+	resp, err := m.machine.ApplyConfiguration(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("applying configuration: %w", err)
+	}
+
+	if len(resp.GetMessages()) == 0 {
+		return &machineapi.ApplyConfiguration{}, nil
+	}
+
+	return resp.GetMessages()[0], nil
 }
