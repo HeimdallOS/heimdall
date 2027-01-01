@@ -25,6 +25,7 @@ name: e2e-qemu
         options:
           - qemu
           - discovery
+          - full
         default: qemu
   workflow_call:
     inputs:
@@ -181,6 +182,7 @@ jobs:
           SHORT_INTEGRATION_TEST: "yes"
           REGISTRY_MIRROR_FLAGS: "no"
           WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml"
+          INTEGRATION_TEST_RUN: "TestIntegration/(k8s.TinkSuite|api.StorageSuite)"
           QEMU_CONTROLPLANES: "1"
           QEMU_WORKERS: "1"
           QEMU_CPUS: "4"
