@@ -30,6 +30,7 @@ const (
 	resourceNodeInfos    = "nodeinfos"
 	resourceNodeServices = "nodeservices"
 	resourceEtcdMembers  = "etcdmembers"
+	resourceImagePulls   = "imagepulls"
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
 	resourceUpgrades     = "upgrades"
@@ -150,6 +151,12 @@ func handwrittenKinds() []*kind {
 				{Name: "Size", JSONPath: "{.status.size}"},
 				{Name: "Digest", JSONPath: "{.status.digest}", Priority: 1},
 			},
+		},
+		{
+			Plural:   resourceImagePulls,
+			Singular: "imagepull",
+			Kind:     "ImagePull",
+			Verbs:    []string{verbCreate},
 		},
 		{
 			Plural:   resourceReboots,

@@ -267,3 +267,27 @@ type ImageStatus struct {
 	// Namespace is the containerd namespace the image lives in: cri or system.
 	Namespace string `json:"namespace"`
 }
+
+// ImagePull asks the node to pull an OCI image into the CRI.
+// kubectl create -f imagepull.yaml  (equivalent of talosctl image pull).
+type ImagePull struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec              ImagePullSpec   `json:"spec"`
+	Status            ImagePullStatus `json:"status,omitzero"`
+}
+
+// ImagePullSpec names the image to pull.
+type ImagePullSpec struct {
+	// NodeName is the name of the node that pulls the image.
+	NodeName string `json:"nodeName"`
+	// Image is the fully-qualified OCI image reference (e.g. docker.io/library/nginx:1.25).
+	Image string `json:"image"`
+	// Namespace is the containerd namespace to pull into: cri (default) or system.
+	Namespace string `json:"namespace,omitempty"`
+}
+
+// ImagePullStatus reports whether the pull was accepted.
+type ImagePullStatus struct {
+	ActionStatus `json:",inline"`
+}
