@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -183,6 +184,8 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 		s.serveKernelLog(w, r, c, req)
 	case req.subresource == subresourceCapture:
 		s.servePacketCapture(w, r, c, req)
+	case req.subresource == subresourceArchive:
+		s.serveSupportBundle(w, r, c, req)
 	case req.verb == verbList:
 		s.serveList(w, r, c, req)
 	case req.verb == verbGet:
@@ -621,7 +624,7 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	if !t.Local {
-		s.forwardLog(w, r, t, c, req)
+		s.forwardSubresource(w, r, t, c, req)
 
 		return
 	}
@@ -651,12 +654,15 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 
 	defer reader.Close() //nolint:errcheck
 
-	streamCopy(w, reader)
+	streamCopy(w, reader) //nolint:errcheck // a followed log ends when the client leaves
 }
 
-// forwardLog passes a log request to the node that runs the service and copies its answer.
-func (s *Server) forwardLog(w http.ResponseWriter, r *http.Request, t target, c *caller, req *request) {
-	resp, err := s.forward(r.Context(), t, c, req.kind.nodeRole(verbGet), http.MethodGet, resourcePath(req.kind.Plural, req.name, subresourceLog), r.URL.Query(), nil)
+// forwardSubresource passes a request for a log or an archive to the node it is about and copies
+// the answer.
+func (s *Server) forwardSubresource(w http.ResponseWriter, r *http.Request, t target, c *caller, req *request) {
+	path := resourcePath(req.kind.Plural, req.name, req.subresource)
+
+	resp, err := s.forward(r.Context(), t, c, req.kind.nodeRole(verbGet, req.subresource), http.MethodGet, path, r.URL.Query(), nil)
 	if err != nil {
 		s.writeError(w, err)
 
@@ -709,7 +715,9 @@ func parseTailLines(value string) (int, error) {
 // streamCopy copies a log to the client as plain text, flushing after every read so that a
 // followed log arrives line by line. A log holds whatever services print, so the browser is told
 // not to guess another content type.
-func streamCopy(w http.ResponseWriter, r io.Reader) {
+//
+// It returns an error when r ends early. A client that is gone is not an error.
+func streamCopy(w http.ResponseWriter, r io.Reader) error {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
@@ -722,7 +730,7 @@ func streamCopy(w http.ResponseWriter, r io.Reader) {
 		n, err := r.Read(buf)
 		if n > 0 {
 			if _, werr := w.Write(buf[:n]); werr != nil {
-				return
+				return nil //nolint:nilerr // the client is gone, nobody is left to tell
 			}
 
 			if flusher != nil {
@@ -730,12 +738,18 @@ func streamCopy(w http.ResponseWriter, r io.Reader) {
 			}
 		}
 
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+
 		if err != nil {
-			return
+			return fmt.Errorf("reading the stream: %w", err)
 		}
 	}
 }
 
+// copyResponse passes the answer of another node on. When that node breaks off, the connection to the
+// client is cut as well, because the client would take the part it has for the whole answer.
 func copyResponse(w http.ResponseWriter, resp *http.Response) {
 	for _, h := range []string{"Content-Type", "Warning"} {
 		for _, v := range resp.Header.Values(h) {
@@ -745,7 +759,9 @@ func copyResponse(w http.ResponseWriter, resp *http.Response) {
 
 	w.WriteHeader(resp.StatusCode)
 
-	streamCopy(w, resp.Body)
+	if err := streamCopy(w, resp.Body); err != nil {
+		abortResponse()
+	}
 }
 
 func (s *Server) writeObjects(w http.ResponseWriter, r *http.Request, k *kind, items []object, isList bool) {
