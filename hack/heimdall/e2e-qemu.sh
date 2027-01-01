@@ -20,6 +20,9 @@ set -euo pipefail
 
 SUITE="${1:-qemu}"
 
+: "${TAG:?TAG must name the version that was built}"
+: "${IMAGE_REGISTRY:?IMAGE_REGISTRY must name the registry the cluster pulls the installer from}"
+
 # The cluster has the name of the make target that boots it.
 case "${SUITE}" in
   qemu)
@@ -28,10 +31,13 @@ case "${SUITE}" in
   full)
     CLUSTER_NAME=e2e-qemu
     # Four nodes have to fit into the memory of the runner. The storage tests need up to four
-    # disks and skip themselves when a node has fewer.
+    # empty disks and skip themselves when a node has fewer. An earlier test leaves one in use.
     export SHORT_INTEGRATION_TEST=no
     export QEMU_CONTROLPLANES=3 QEMU_CPUS=2 QEMU_MEMORY_CONTROLPLANES=4096
-    export QEMU_EXTRA_DISKS=4 QEMU_EXTRA_DISKS_DRIVERS=ide,nvme QEMU_EXTRA_DISKS_SIZE=10240
+    export QEMU_EXTRA_DISKS=5 QEMU_EXTRA_DISKS_DRIVERS=ide,nvme QEMU_EXTRA_DISKS_SIZE=10240
+    # k8s.TinkSuite runs the system in a pod. hack/test/e2e.sh names an image that we do not build,
+    # and the last flag wins.
+    export EXTRA_TEST_ARGS="${EXTRA_TEST_ARGS:-} -talos.image=${IMAGE_REGISTRY}/${USERNAME:?USERNAME must name the owner of the images}/talos"
     # These tests need the images and the small cluster of the qemu suite, which runs them.
     unset WITH_TEST
     ;;
@@ -43,9 +49,6 @@ case "${SUITE}" in
     exit 1
     ;;
 esac
-
-: "${TAG:?TAG must name the version that was built}"
-: "${IMAGE_REGISTRY:?IMAGE_REGISTRY must name the registry the cluster pulls the installer from}"
 
 TALOSCTL="_out/talosctl-linux-amd64"
 

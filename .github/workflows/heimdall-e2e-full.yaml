@@ -2,7 +2,7 @@
 # Copyright The HeimdallOS Authors.
 #
 # Runs the integration tests that the e2e-qemu workflow skips, because they reboot, reset or
-# reconfigure nodes, take hours or need three control plane nodes. docs/testing/strategy.md lists
+# reconfigure nodes, take long or need three control plane nodes. docs/testing/strategy.md lists
 # what this run does not cover either.
 #
 # It is a workflow of its own, so that its result does not decide about a pull request or about the

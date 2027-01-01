@@ -145,6 +145,11 @@ jobs:
         run: |
           make installer-base imager PUSH=true
           make installer
+      - name: build the container image for the full suite
+        if: inputs.suite == 'full'
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: make talos PUSH=true
       - name: build the installer to upgrade to
         # The node API test upgrades both nodes with kubectl. The cluster boots the
         # version built above and upgrades to this one, which differs only in its
