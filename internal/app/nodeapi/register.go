@@ -77,7 +77,8 @@ func clusterRoleRules() (reader, operator, admin []any) {
 		},
 	}
 	// operatorSubresourceRules grants "create" on the subresources that need the
-	// operator role. nodeapi maps GET /…/ping to a SAR for create on diagnostics/ping,
+	// operator role, because they send traffic from the node or expose sensitive data.
+	// nodeapi maps GET /…/ping to a SAR for create on diagnostics/ping,
 	// so readers (who lack create) get 403 while operators and admins get through.
 	operatorSubresourceRules := []any{
 		map[string]any{
@@ -86,6 +87,7 @@ func clusterRoleRules() (reader, operator, admin []any) {
 				resourceDiagnostics + "/" + subresourcePing,
 				resourceDiagnostics + "/" + subresourceTraceroute,
 				resourceDiagnostics + "/" + subresourceResolve,
+				resourceEtcdSnapshots + "/" + subresourceSnapshot,
 			},
 			"verbs": []any{"create"},
 		},

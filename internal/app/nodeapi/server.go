@@ -177,6 +177,8 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 		s.serveLog(w, r, c, req)
 	case req.subresource == subresourcePing || req.subresource == subresourceTraceroute || req.subresource == subresourceResolve:
 		s.serveDiagnostics(w, r, c, req)
+	case req.subresource == subresourceSnapshot:
+		s.serveEtcdSnapshot(w, r, c, req)
 	case req.verb == verbList:
 		s.serveList(w, r, c, req)
 	case req.verb == verbGet:
@@ -270,7 +272,8 @@ func parseRequest(all []*kind, method, rest string, query map[string][]string) (
 		return nil, err
 	}
 
-	if !req.kind.allows(verb) {
+	// the verbs of a kind don't cover its subresources, which verbOf has already checked
+	if req.subresource == "" && !req.kind.allows(verb) {
 		return nil, errMethodNotSupported(req.kind, verb)
 	}
 
@@ -302,26 +305,9 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 	}
 }
 
-// subresourceVerbOf maps a request for a subresource to a verb.
+// subresourceVerbOf maps a request for a subresource to a verb; only GET is supported.
 func subresourceVerbOf(req *request, method string) (string, error) {
-	switch req.subresource {
-	case subresourceLog:
-		if !req.kind.HasLog {
-			return "", errNotFound(req.kind, req.name+"/"+req.subresource)
-		}
-	case subresourcePing:
-		if !req.kind.HasPing {
-			return "", errNotFound(req.kind, req.name+"/"+req.subresource)
-		}
-	case subresourceTraceroute:
-		if !req.kind.HasTraceroute {
-			return "", errNotFound(req.kind, req.name+"/"+req.subresource)
-		}
-	case subresourceResolve:
-		if !req.kind.HasResolve {
-			return "", errNotFound(req.kind, req.name+"/"+req.subresource)
-		}
-	default:
+	if !req.kind.allowsSubresource(req.subresource) {
 		return "", errNotFound(req.kind, req.name+"/"+req.subresource)
 	}
 

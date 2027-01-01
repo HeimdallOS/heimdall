@@ -38,11 +38,13 @@ const (
 	resourceEtcdAlarmDisarms = "etcdalarmsdisarm"
 	resourceEtcdForfeits     = "etcdforfeits"
 	resourceDiagnostics      = "diagnostics"
+	resourceEtcdSnapshots    = "etcdsnapshots"
 
 	subresourceLog        = "log"
 	subresourcePing       = "ping"
 	subresourceTraceroute = "traceroute"
 	subresourceResolve    = "resolve"
+	subresourceSnapshot   = "snapshot"
 )
 
 // column is one column of the table kubectl prints.
@@ -67,6 +69,7 @@ type kind struct {
 	HasPing       bool
 	HasTraceroute bool
 	HasResolve    bool
+	HasSnapshot   bool
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -78,6 +81,11 @@ type kind struct {
 
 func (k *kind) allows(verb string) bool {
 	return slices.Contains(k.Verbs, verb)
+}
+
+// allowsSubresource reports whether the kind has the given subresource.
+func (k *kind) allowsSubresource(sub string) bool {
+	return slices.Contains(k.subresources(), sub)
 }
 
 // adminActions need the admin role; every other action needs the operator role.
@@ -93,6 +101,7 @@ var operatorSubresources = []string{
 	subresourcePing,
 	subresourceTraceroute,
 	subresourceResolve,
+	subresourceSnapshot,
 }
 
 // nodeRole is the node API role a request needs on the node, and the role a control plane
@@ -128,7 +137,7 @@ var readVerbs = []string{verbGet, verbList}
 
 // handwrittenKinds are served by code in this package; generated kinds never take their names.
 func handwrittenKinds() []*kind {
-	return slices.Concat(readKinds(), nodeActionKinds(), etcdActionKinds())
+	return slices.Concat(readKinds(), subresourceKinds(), nodeActionKinds(), etcdActionKinds())
 }
 
 // readKinds are read with kubectl get.
@@ -197,6 +206,21 @@ func readKinds() []*kind {
 				{Name: "Size", JSONPath: "{.status.size}"},
 				{Name: "Digest", JSONPath: "{.status.digest}", Priority: 1},
 			},
+		},
+	}
+}
+
+// subresourceKinds are only served through a subresource.
+func subresourceKinds() []*kind {
+	return []*kind{
+		{
+			Plural:   resourceEtcdSnapshots,
+			Singular: "etcdsnapshot",
+			Kind:     "EtcdSnapshot",
+			// EtcdSnapshot streams binary data via a subresource; the top-level resource
+			// lists metadata only.
+			Verbs:       []string{},
+			HasSnapshot: true,
 		},
 	}
 }
@@ -405,6 +429,7 @@ func (k *kind) subresources() []string {
 		{subresourcePing, k.HasPing},
 		{subresourceTraceroute, k.HasTraceroute},
 		{subresourceResolve, k.HasResolve},
+		{subresourceSnapshot, k.HasSnapshot},
 	} {
 		if sub.served {
 			names = append(names, sub.name)

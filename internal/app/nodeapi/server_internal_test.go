@@ -72,6 +72,10 @@ type fakeMachine struct {
 	pulls         []imagePullCall
 	etcdAlarms    []*machineapi.EtcdMemberAlarm
 	etcdNewLeader string
+	// snapshotErr breaks a snapshot off after its first bytes
+	snapshotErr error
+	// snapshotDone is closed when a long snapshot ends
+	snapshotDone chan struct{}
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
@@ -672,4 +676,22 @@ func createdBy(t *testing.T, role string) []string {
 	}
 
 	return resources
+}
+
+func (m *fakeMachine) EtcdSnapshot(_ context.Context, w io.Writer) error {
+	if _, err := w.Write([]byte("fake-etcd-snapshot-data")); err != nil {
+		return err
+	}
+
+	if m.snapshotDone != nil {
+		defer close(m.snapshotDone)
+
+		for range 100 {
+			if _, err := w.Write(make([]byte, 64*1024)); err != nil {
+				return err
+			}
+		}
+	}
+
+	return m.snapshotErr
 }

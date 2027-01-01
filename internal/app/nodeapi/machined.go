@@ -302,3 +302,26 @@ func (m *machinedSocket) EtcdForfeitLeadership(ctx context.Context) (string, err
 func (m *machinedSocket) Diagnostics() diagnosticsapi.DiagnosticsClient {
 	return m.diagnostics
 }
+
+// EtcdSnapshot streams a raw etcd snapshot to w.
+func (m *machinedSocket) EtcdSnapshot(ctx context.Context, w io.Writer) error {
+	stream, err := m.machine.EtcdSnapshot(attachRoles(ctx, role.MakeSet(role.Operator)), &machineapi.EtcdSnapshotRequest{})
+	if err != nil {
+		return fmt.Errorf("requesting etcd snapshot: %w", err)
+	}
+	// EtcdSnapshot returns grpc.ServerStreamingClient[common.Data] — drain chunks into w.
+	for {
+		chunk, err := stream.Recv()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+
+			return fmt.Errorf("streaming etcd snapshot: %w", err)
+		}
+
+		if _, werr := w.Write(chunk.GetBytes()); werr != nil {
+			return fmt.Errorf("writing snapshot chunk: %w", werr)
+		}
+	}
+}

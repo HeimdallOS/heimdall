@@ -72,6 +72,8 @@ type Machine interface {
 	EtcdForfeitLeadership(ctx context.Context) (string, error)
 	// Diagnostics returns a client for the network diagnostics service of the node.
 	Diagnostics() diagnosticsapi.DiagnosticsClient
+	// EtcdSnapshot streams a raw etcd snapshot to w.
+	EtcdSnapshot(ctx context.Context, w io.Writer) error
 }
 
 // object is an API object as JSON-compatible values.
