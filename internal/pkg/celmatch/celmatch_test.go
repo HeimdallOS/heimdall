@@ -42,6 +42,8 @@ func TestExpressions(t *testing.T) {
 		{PartitionLabel: "EPHEMERAL", Name: "xfs"},
 		{Name: "iso9660", Label: "TALOS_V1_14"},
 		{Name: "vfat", Label: "TALOS_V1_14"},
+		{Name: "iso9660", Label: "HEIMDALLOS_V1_15_0"},
+		{Name: "iso9660", Label: "CIDATA"},
 		{Name: "vfat", Label: "EFI"},
 		{ParentDevPath: "/dev/sda", PartitionIndex: 1},
 		{ParentDevPath: "/dev/sda", PartitionIndex: 2},
@@ -91,7 +93,7 @@ func TestExpressions(t *testing.T) {
 			name:     "image cache ISO",
 			expr:     celmatch.ImageCacheISO(),
 			env:      celenv.VolumeLocator(),
-			expected: `volume.name in ["iso9660", "vfat"] && volume.label.startsWith("TALOS_")`,
+			expected: `volume.name in ["iso9660", "vfat"] && (volume.label.startsWith("TALOS_") || volume.label.startsWith("HEIMDALLOS_"))`,
 		},
 		{
 			name:     "partition label",
