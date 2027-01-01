@@ -25,18 +25,11 @@ var errNotPruned = errors.New("old snapshots could not be deleted, see \"talosct
 
 // upload runs the etcd-backup process and waits for it. The process gets the snapshot as its standard
 // input, so it needs no access to the file system. The error is errNotPruned if the snapshot is saved.
-func (ctrl *BackupController) upload(ctx context.Context, spec *BackupSpec, key, snapshot string) error {
+func (ctrl *BackupController) upload(ctx context.Context, spec *BackupSpec, object etcdbackup.Object, snapshot string) error {
 	uploader := process.NewRunner(
 		false, &runner.Args{
-			ID: constants.EtcdBackupProcessID,
-			ProcessArgs: []string{
-				"/usr/bin/" + constants.EtcdBackupProcessID,
-				"--endpoint=" + spec.Endpoint,
-				"--region=" + spec.Region,
-				"--bucket=" + spec.Bucket,
-				"--key=" + key,
-				"--keep=" + strconv.Itoa(spec.Keep),
-			},
+			ID:          constants.EtcdBackupProcessID,
+			ProcessArgs: uploadArgs(spec, object),
 		},
 		append(uploadOptions(spec, snapshot), runner.WithLoggingManager(ctrl.Logging))...,
 	)
@@ -59,12 +52,26 @@ func (ctrl *BackupController) upload(ctx context.Context, spec *BackupSpec, key,
 	return nil
 }
 
-// uploadOptions leaves the process nothing but the snapshot and the access to the bucket.
+// uploadArgs must not have a secret, because every user on the node can read them.
+func uploadArgs(spec *BackupSpec, object etcdbackup.Object) []string {
+	return []string{
+		"/usr/bin/" + constants.EtcdBackupProcessID,
+		"--endpoint=" + spec.Endpoint,
+		"--region=" + spec.Region,
+		"--bucket=" + spec.Bucket,
+		"--key=" + object.Key,
+		"--hmac=" + object.HMAC,
+		"--keep=" + strconv.Itoa(spec.Keep),
+	}
+}
+
+// uploadOptions leaves the process nothing but the snapshot and the access to the bucket. In particular,
+// the process does not get the HMAC key.
 func uploadOptions(spec *BackupSpec, snapshot string) []runner.Option {
 	return []runner.Option{
 		runner.WithEnv(append([]string{
-			etcdbackup.AccessKeyIDEnv + "=" + spec.AccessKeyID,
-			etcdbackup.SecretAccessKeyEnv + "=" + spec.SecretAccessKey,
+			etcdbackup.AccessKeyIDEnv + "=" + spec.Secrets.AccessKeyID,
+			etcdbackup.SecretAccessKeyEnv + "=" + spec.Secrets.SecretAccessKey,
 			constants.EnvEtcdBackupGomemlimit(),
 		}, spec.Environment...)),
 		runner.WithOnlyOwnEnv(),

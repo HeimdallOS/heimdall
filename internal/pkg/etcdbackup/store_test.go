@@ -4,6 +4,7 @@
 package etcdbackup
 
 import (
+	"crypto/md5" //nolint:gosec // the header Content-MD5 needs it
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -16,13 +17,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-const testBucket = "backups"
+const (
+	testBucket = "backups"
+	testHMAC   = "0123"
+	hmacHeader = "X-Amz-Meta-Heimdall-Hmac-Sha256"
+)
 
 type fakeObject struct {
 	data     string
+	hmac     string
 	modified time.Time
 }
 
@@ -32,6 +39,8 @@ type fakeS3 struct {
 	now     time.Time
 	objects map[string]fakeObject
 	parts   map[string]string
+	// partsHMAC is the HMAC of the upload in parts. S3 takes the metadata when such an upload starts.
+	partsHMAC string
 	// refuse makes the service answer 403 to matching requests.
 	refuse func(*http.Request) bool
 	token  string
@@ -80,12 +89,18 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && key == "":
 		f.list(w, query.Get("prefix"))
 	case r.Method == http.MethodGet:
+		if hmac := f.objects[key].hmac; hmac != "" {
+			w.Header().Set(hmacHeader, hmac)
+		}
+
 		io.WriteString(w, f.objects[key].data) //nolint:errcheck
 	case r.Method == http.MethodPost && query.Has("uploads"):
+		f.partsHMAC = r.Header.Get(hmacHeader)
+
 		fmt.Fprint(w, "<InitiateMultipartUploadResult><UploadId>upload</UploadId></InitiateMultipartUploadResult>")
 	case r.Method == http.MethodPut && query.Has("partNumber"):
 		w.Header().Set("ETag", query.Get("partNumber"))
-		f.parts[query.Get("partNumber")] = f.body(r)
+		f.parts[query.Get("partNumber")] = f.checkedBody(r)
 	case r.Method == http.MethodPut, r.Method == http.MethodPost:
 		f.create(w, r, key)
 	case r.Method == http.MethodDelete && query.Has("uploadId"):
@@ -99,10 +114,13 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // create stores the object of a simple upload, or puts the parts of an upload together.
 func (f *fakeS3) create(w http.ResponseWriter, r *http.Request, key string) {
-	data := f.body(r)
+	var data, hmac string
 
-	if r.Method == http.MethodPost {
-		data = ""
+	if r.Method == http.MethodPut {
+		data, hmac = f.checkedBody(r), r.Header.Get(hmacHeader)
+	} else {
+		hmac = f.partsHMAC
+
 		for _, number := range slices.Sorted(maps.Keys(f.parts)) {
 			data += f.parts[number]
 		}
@@ -112,13 +130,21 @@ func (f *fakeS3) create(w http.ResponseWriter, r *http.Request, key string) {
 	}
 
 	f.store(key, data)
+
+	object := f.objects[key]
+	object.hmac = hmac
+	f.objects[key] = object
 }
 
-func (f *fakeS3) body(r *http.Request) string {
+// checkedBody is as strict as S3 is for a bucket with object lock.
+func (f *fakeS3) checkedBody(r *http.Request) string {
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
 		f.t.Error(err)
 	}
+
+	sum := md5.Sum(data) //nolint:gosec // the header needs it
+	assert.Equal(f.t, base64.StdEncoding.EncodeToString(sum[:]), r.Header.Get("Content-MD5"))
 
 	return string(data)
 }
@@ -138,7 +164,7 @@ func (f *fakeS3) list(w http.ResponseWriter, prefix string) {
 func save(t *testing.T, store *Store, key, data string, keep int) error {
 	t.Helper()
 
-	return store.Save(t.Context(), key, strings.NewReader(data), int64(len(data)), keep)
+	return store.Save(t.Context(), Object{Key: key, HMAC: testHMAC}, strings.NewReader(data), int64(len(data)), keep)
 }
 
 // testKey has a fixed random part.
@@ -153,6 +179,17 @@ func TestNewSnapshotKey(t *testing.T) {
 	require.True(t, isSnapshotName(path.Base(key)))
 	require.NotEqual(t, NewSnapshotKey("a", "b", time.Unix(0, 0)), NewSnapshotKey("a", "b", time.Unix(0, 0)),
 		"a node with a wrong clock can have used the slot before")
+}
+
+func TestSnapshotClusterID(t *testing.T) {
+	id, err := SnapshotClusterID(NewSnapshotKey("c/~", "20260101T000000Z-abc", time.Unix(0, 0)))
+	require.NoError(t, err)
+	require.Equal(t, "c/~", id)
+
+	for _, key := range []string{"", "etcd.db", "other/Yy9-/a/20260103T040000Z-abcdefgh.db.age", "heimdall/%/a/20260103T040000Z-abcdefgh.db.age", "heimdall/Yy9-/a/etcd.db"} {
+		_, err = SnapshotClusterID(key)
+		require.Error(t, err, key)
+	}
 }
 
 func TestSaveKeepsTheNewestSnapshotsOfTheSeries(t *testing.T) {
@@ -176,6 +213,33 @@ func TestSaveKeepsTheNewestSnapshotsOfTheSeries(t *testing.T) {
 
 	require.NoError(t, save(t, store, testKey("cluster", "a", 4), "data", 1))
 	require.ElementsMatch(t, append(untouched, testKey("cluster", "a", 4)), fake.keys())
+}
+
+func TestSaveWithoutRetentionOnlyWrites(t *testing.T) {
+	old := testKey("cluster", "a", 1)
+	key := testKey("cluster", "a", 2)
+
+	for _, data := range []string{"0123", "0123456789"} {
+		fake, store := newFakeS3(t, old)
+		store.partSize = 4
+		fake.refuse = func(r *http.Request) bool {
+			assert.NotContains(t, []string{http.MethodGet, http.MethodDelete}, r.Method, "the credentials may only write")
+
+			return false
+		}
+
+		require.NoError(t, save(t, store, key, data, 0))
+		require.Equal(t, []string{old, key}, fake.keys())
+		require.Equal(t, testHMAC, fake.objects[key].hmac)
+	}
+}
+
+func TestSaveRefusesToStart(t *testing.T) {
+	fake, store := newFakeS3(t)
+
+	require.ErrorContains(t, save(t, store, testKey("cluster", "a", 1), "data", -1), "must not be negative")
+	require.ErrorContains(t, store.Save(t.Context(), Object{Key: testKey("cluster", "a", 1)}, strings.NewReader("data"), 4, 1), "no HMAC")
+	require.Empty(t, fake.keys())
 }
 
 func TestSaveWithoutTheRightToCleanUp(t *testing.T) {

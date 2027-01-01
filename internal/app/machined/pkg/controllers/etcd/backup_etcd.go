@@ -67,14 +67,7 @@ type lockedEtcd struct {
 
 // withBackupLock runs a function while this node holds the backup lock. The context of the function ends
 // when the node loses the lock. The error is concurrency.ErrLocked if another node has the lock.
-func withBackupLock(ctx context.Context, locked func(context.Context, backupEtcd) (time.Duration, error)) (delay time.Duration, err error) {
-	client, err := etcdcli.NewLocalClient(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("connecting to the etcd of this node: %w", err)
-	}
-
-	defer func() { err = errors.Join(err, client.Close()) }()
-
+func withBackupLock(ctx context.Context, client *etcdcli.Client, locked func(context.Context, backupEtcd) (time.Duration, error)) (delay time.Duration, err error) {
 	session, err := newBackupSession(ctx, client)
 	if err != nil {
 		return 0, err

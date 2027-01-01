@@ -35,6 +35,8 @@ func snapshotFile(t *testing.T) *os.File {
 func TestRunUploadsStandardInput(t *testing.T) {
 	uploads := map[string]string{}
 
+	var hmac string
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPut {
 			fmt.Fprint(w, "<ListBucketResult/>")
@@ -48,15 +50,17 @@ func TestRunUploadsStandardInput(t *testing.T) {
 		}
 
 		uploads[r.URL.Path] = string(data)
+		hmac = r.Header.Get("X-Amz-Meta-Heimdall-Hmac-Sha256")
 	}))
 	defer server.Close()
 
 	t.Setenv(etcdbackup.AccessKeyIDEnv, "id")
 	t.Setenv(etcdbackup.SecretAccessKeyEnv, "secret")
 
-	args := []string{"--endpoint=" + server.URL, "--region=us-east-1", "--bucket=backups", "--key=heimdall/a/b/20260101T000000Z.db.age", "--keep=1"}
+	args := []string{"--endpoint=" + server.URL, "--region=us-east-1", "--bucket=backups", "--key=heimdall/a/b/20260101T000000Z.db.age", "--hmac=0123", "--keep=1"}
 	require.NoError(t, run(t.Context(), args, snapshotFile(t)))
 	require.Equal(t, map[string]string{"/backups/heimdall/a/b/20260101T000000Z.db.age": "encrypted"}, uploads)
+	require.Equal(t, "0123", hmac)
 }
 
 func TestExitCode(t *testing.T) {

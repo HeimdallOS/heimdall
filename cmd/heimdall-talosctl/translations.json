@@ -51,6 +51,7 @@
       "--nodes": "This option has no translation; use the full talosctl when this option is required.",
       "--recover-endpoint": "This option has no translation; use the full talosctl when this option is required.",
       "--recover-from": "This option has no translation; use the full talosctl when this option is required.",
+      "--recover-hmac-key": "This option has no translation; use the full talosctl when this option is required.",
       "--recover-identity": "This option has no translation; use the full talosctl when this option is required.",
       "--recover-region": "This option has no translation; use the full talosctl when this option is required.",
       "--recover-skip-hash-check": "This option has no translation; use the full talosctl when this option is required.",

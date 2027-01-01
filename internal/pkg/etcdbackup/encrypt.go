@@ -10,7 +10,8 @@ import (
 	"filippo.io/age"
 )
 
-// Encrypt writes src to dst so that only the owners of the recipients' private keys can read it.
+// Encrypt writes src to dst so that only the owners of the recipients' private keys can read it. They
+// cannot tell who encrypted it, see Authenticator.
 func Encrypt(dst io.Writer, src io.Reader, recipients []string) error {
 	parsed := make([]age.Recipient, 0, len(recipients))
 

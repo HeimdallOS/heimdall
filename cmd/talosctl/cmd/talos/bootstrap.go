@@ -21,9 +21,9 @@ import (
 )
 
 var bootstrapCmdFlags struct {
-	recoverEndpoint, recoverRegion, recoverIdentity string
-	recoverFrom                                     string
-	recoverSkipHashCheck                            bool
+	recoverEndpoint, recoverRegion, recoverIdentity, recoverHMACKey string
+	recoverFrom                                                     string
+	recoverSkipHashCheck                                            bool
 }
 
 // bootstrapCmd represents the bootstrap command.
@@ -37,7 +37,13 @@ Other control plane nodes will join etcd cluster once Kubernetes is bootstrapped
 
 This command should not be used when "init" type node are used.
 
-Talos etcd cluster can be recovered from a known snapshot with '--recover-from=' flag.`,
+Talos etcd cluster can be recovered from a known snapshot with '--recover-from=' flag.
+
+With '--recover-from=s3://bucket/key' the command recovers from a scheduled backup (EtcdBackupConfig). It takes
+the credentials for the bucket from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, and decrypts only a snapshot whose
+HMAC shows that it comes from the cluster. The decrypted snapshot, with every secret of the cluster, is in the
+temporary directory of this computer until the node has it. If the command is killed or the computer crashes,
+delete the directory etcd-restore-* there. To use another disk, set TMPDIR (on Windows, TMP).`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := checkRecoverFlags(cmd.Flags()); err != nil {
@@ -85,7 +91,15 @@ Talos etcd cluster can be recovered from a known snapshot with '--recover-from='
 		}
 
 		if source := bootstrapCmdFlags.recoverFrom; strings.HasPrefix(source, s3Scheme) {
-			if err := etcdbackup.Restore(ctx, source, bootstrapCmdFlags.recoverEndpoint, bootstrapCmdFlags.recoverRegion, bootstrapCmdFlags.recoverIdentity, upload); err != nil {
+			warnAboutOtherCluster(ctx, c.State(), source)
+
+			if err := etcdbackup.Restore(ctx, etcdbackup.RestoreOptions{
+				Source:       source,
+				Endpoint:     bootstrapCmdFlags.recoverEndpoint,
+				Region:       bootstrapCmdFlags.recoverRegion,
+				IdentityFile: bootstrapCmdFlags.recoverIdentity,
+				HMACKeyFile:  bootstrapCmdFlags.recoverHMACKey,
+			}, upload); err != nil {
 				return err
 			}
 		} else if source != "" {
@@ -116,7 +130,7 @@ func checkRecoverFlags(flags *pflag.FlagSet) error {
 		return errors.New("--recover-skip-hash-check does not work with a snapshot from S3")
 	}
 
-	for _, name := range []string{"recover-endpoint", "recover-region", "recover-identity"} {
+	for _, name := range []string{"recover-endpoint", "recover-region", "recover-identity", "recover-hmac-key"} {
 		flag := flags.Lookup(name)
 
 		switch {
@@ -135,6 +149,7 @@ func newRecoverFlags() *pflag.FlagSet {
 	flags.StringVar(&bootstrapCmdFlags.recoverEndpoint, "recover-endpoint", "", "HTTPS S3 endpoint for --recover-from s3://bucket/key")
 	flags.StringVar(&bootstrapCmdFlags.recoverRegion, "recover-region", "", "S3 region for recovery")
 	flags.StringVar(&bootstrapCmdFlags.recoverIdentity, "recover-identity", "", "age identity file for S3 recovery")
+	flags.StringVar(&bootstrapCmdFlags.recoverHMACKey, "recover-hmac-key", "", "file with the HMAC key of the backups for S3 recovery")
 	flags.StringVar(&bootstrapCmdFlags.recoverFrom, "recover-from", "", "recover etcd cluster from the snapshot, a file or s3://bucket/key")
 	flags.BoolVar(&bootstrapCmdFlags.recoverSkipHashCheck, "recover-skip-hash-check", false, "skip integrity check when recovering etcd (use when recovering from data directory copy)")
 

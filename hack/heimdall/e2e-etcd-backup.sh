@@ -3,7 +3,7 @@
 # Copyright The HeimdallOS Authors.
 #
 # Run only on a disposable QEMU runner with branch images. The first
-# machine configuration and the age identity stay outside the recording.
+# machine configuration, the age identity and the HMAC key stay outside the recording.
 set -euo pipefail
 umask 077
 root=$PWD
@@ -58,6 +58,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=storage \
   -addext subjectAltName=IP:172.20.1.1 -keyout "$work/certs/private.key" -out "$work/certs/public.crt" 2>/dev/null
 age-keygen -o "$work/identity" 2>/dev/null
 recipient=$(age-keygen -y "$work/identity")
+openssl rand -hex 32 >"$work/hmac-key"
 AWS_ACCESS_KEY_ID=$(openssl rand -hex 10)
 AWS_SECRET_ACCESS_KEY=$(openssl rand -hex 24)
 export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
@@ -72,7 +73,7 @@ docker run -d --network host --user 65534:65534 -e ROOT_ACCESS_KEY_ID -e ROOT_SE
 unset ROOT_ACCESS_KEY_ID ROOT_SECRET_ACCESS_KEY
 export AWS_DEFAULT_REGION=us-east-1 AWS_CA_BUNDLE="$work/certs/public.crt"
 cat >"$work/bucket.py" <<'PY'
-"""Usage: bucket.py ENDPOINT create | bucket.py ENDPOINT list NUMBER
+"""Usage: bucket.py ENDPOINT create | bucket.py ENDPOINT list NUMBER | bucket.py ENDPOINT copy KEY NEWKEY
 
 list prints the snapshots, the oldest first, and fails when there are fewer than NUMBER.
 """
@@ -83,6 +84,9 @@ import boto3
 client = boto3.client("s3", endpoint_url=sys.argv[1], verify=os.environ["AWS_CA_BUNDLE"])
 if sys.argv[2] == "create":
     client.create_bucket(Bucket="snapshots")
+elif sys.argv[2] == "copy":
+    original = client.get_object(Bucket="snapshots", Key=sys.argv[3])
+    client.put_object(Bucket="snapshots", Key=sys.argv[4], Body=original["Body"].read(), Metadata=original["Metadata"])
 else:
     objects = client.list_objects_v2(Bucket="snapshots").get("Contents", [])
     snapshots = sorted((obj["LastModified"], obj["Key"]) for obj in objects if obj["Key"].endswith(".db.age"))
@@ -108,6 +112,8 @@ files:
     contents: "$AWS_ACCESS_KEY_ID"
   secretAccessKey:
     contents: "$AWS_SECRET_ACCESS_KEY"
+  hmacKey:
+    contents: "$(cat "$work/hmac-key")"
 ---
 apiVersion: v1alpha1
 kind: EtcdBackupConfig
@@ -154,10 +160,16 @@ key=$(tail -1 "$work/before")
 export TALOSCONFIG="$work/original.config"
 retry "$ctl" --nodes "$machine" --endpoints "$machine" apply-config --insecure --file "$work/original/controlplane.yaml"
 retry "$ctl" -n "$machine" version
+restore=(env "SSL_CERT_FILE=$AWS_CA_BUNDLE" "$ctl" -n "$machine" bootstrap --recover-endpoint "$endpoint" --recover-region us-east-1
+  --recover-identity "$work/identity" --recover-hmac-key "$work/hmac-key" --recover-from)
+echo 'Restoring a copy of the latest snapshot under another name, which has to be refused'
+"${bucket[@]}" copy "$key" renamed
+if "${restore[@]}" s3://snapshots/renamed >"$work/renamed.log" 2>&1; then echo 'talosctl restored the renamed snapshot'; exit 1; fi
+grep -F 'HMAC is not valid' "$work/renamed.log" || { cat "$work/renamed.log"; exit 1; }
 echo 'Restoring the latest snapshot with talosctl bootstrap'
 # the node refuses the bootstrap until its etcd service and its clock are ready
-SSL_CERT_FILE="$AWS_CA_BUNDLE" ATTEMPT=120 retry "$ctl" -n "$machine" bootstrap --recover-from "s3://snapshots/$key" \
-  --recover-endpoint "$endpoint" --recover-region us-east-1 --recover-identity "$work/identity"
+ATTEMPT=120 retry "${restore[@]}" "s3://snapshots/$key"
+if grep -F 'the snapshot comes from' "$work/attempt.log"; then echo 'talosctl takes the cluster for another one'; exit 1; fi
 retry "$kubectl" get deployment marker
 "$kubectl" wait nodes --all --for=condition=Ready --timeout=10m
 "$kubectl" rollout status deployment/marker --timeout=10m

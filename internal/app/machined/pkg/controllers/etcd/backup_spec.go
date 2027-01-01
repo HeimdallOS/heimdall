@@ -22,12 +22,13 @@ import (
 
 // BackupSpec is everything a backup needs from the machine configuration.
 type BackupSpec struct {
-	Interval                     time.Duration
-	Keep                         int
-	Recipients                   []string
-	ClusterID                    string
-	Endpoint, Region, Bucket     string
-	AccessKeyID, SecretAccessKey string
+	Interval                 time.Duration
+	Keep                     int
+	Recipients               []string
+	ClusterID                string
+	Endpoint, Region, Bucket string
+	// Secrets has the credentials for the bucket and the HMAC key.
+	Secrets configconfig.EtcdBackupSecrets
 	// Environment has the proxy settings, among others.
 	Environment []string
 }
@@ -60,23 +61,21 @@ func newBackupSpec(cfg configconfig.Config) (*BackupSpec, error) {
 		return nil, errors.New("etcd backups need a cluster ID, set .cluster.id or a DiscoveryIdentityConfig document")
 	}
 
-	accessKeyID, secretAccessKey := configconfig.EtcdBackupCredentials(cfg)
-	if accessKeyID == "" || secretAccessKey == "" {
-		return nil, fmt.Errorf("etcd backups need the files %q and %q in the secret InlineDataVolumeConfig %q",
-			configconfig.EtcdBackupAccessKeyIDFile, configconfig.EtcdBackupSecretAccessKeyFile, backup.CredentialsVolume())
+	secrets, err := configconfig.ReadEtcdBackupSecrets(cfg, backup)
+	if err != nil {
+		return nil, fmt.Errorf("reading the secrets for the etcd backups: %w", err)
 	}
 
 	return &BackupSpec{
-		Interval:        backup.Interval(),
-		Keep:            backup.Keep(),
-		Recipients:      backup.Recipients(),
-		ClusterID:       identity.ClusterID(),
-		Endpoint:        backup.Endpoint(),
-		Region:          backup.Region(),
-		Bucket:          backup.Bucket(),
-		AccessKeyID:     accessKeyID,
-		SecretAccessKey: secretAccessKey,
-		Environment:     sortedEnvironment(cfg),
+		Interval:    backup.Interval(),
+		Keep:        backup.Keep(),
+		Recipients:  backup.Recipients(),
+		ClusterID:   identity.ClusterID(),
+		Endpoint:    backup.Endpoint(),
+		Region:      backup.Region(),
+		Bucket:      backup.Bucket(),
+		Secrets:     secrets,
+		Environment: sortedEnvironment(cfg),
 	}, nil
 }
 

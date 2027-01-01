@@ -25,7 +25,9 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner"
 	"github.com/siderolabs/talos/internal/pkg/capability"
+	"github.com/siderolabs/talos/internal/pkg/etcdbackup"
 	"github.com/siderolabs/talos/internal/pkg/selinux/selabel"
+	configconfig "github.com/siderolabs/talos/pkg/machinery/config/config"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 )
 
@@ -140,12 +142,21 @@ func TestTakeIfDue(t *testing.T) {
 			etcd := &fakeEtcd{log: &log, record: tc.record, size: tc.size, snapshot: strings.NewReader("private")}
 			run := &backupRun{
 				logger: zaptest.NewLogger(t), varLib: t.TempDir(),
-				spec: &BackupSpec{Interval: 24 * time.Hour, ClusterID: "cluster", Recipients: testRecipient(t)},
-				upload: func(_ context.Context, _ *BackupSpec, key, snapshot string) error {
+				spec: &BackupSpec{
+					Interval: 24 * time.Hour, ClusterID: "cluster", Recipients: testRecipient(t),
+					Secrets: configconfig.EtcdBackupSecrets{HMACKey: "key"},
+				},
+				upload: func(_ context.Context, _ *BackupSpec, object etcdbackup.Object, snapshot string) error {
 					log = append(log, "upload")
 
-					require.FileExists(t, snapshot)
-					require.Contains(t, key, "/series/"+slot.UTC().Format("20060102T150405Z")+"-")
+					require.Contains(t, object.Key, "/series/"+slot.UTC().Format("20060102T150405Z")+"-")
+
+					data, err := os.ReadFile(snapshot)
+					require.NoError(t, err)
+
+					authenticator := etcdbackup.NewAuthenticator("key", object.Key)
+					authenticator.Write(data)
+					require.Equal(t, authenticator.HMAC(), object.HMAC, "the HMAC must cover the encrypted snapshot and its name")
 
 					return tc.uploadErr
 				},
@@ -204,10 +215,19 @@ func TestUploadError(t *testing.T) {
 
 func TestUploadProcessHasNoRights(t *testing.T) {
 	options := runner.DefaultOptions()
+	spec := &BackupSpec{
+		Secrets:     configconfig.EtcdBackupSecrets{AccessKeyID: "id", SecretAccessKey: "secret", HMACKey: "hmac key"},
+		Environment: []string{"https_proxy=http://proxy"},
+	}
 
-	for _, set := range uploadOptions(&BackupSpec{AccessKeyID: "id", SecretAccessKey: "secret", Environment: []string{"https_proxy=http://proxy"}}, "/snapshot") {
+	for _, set := range uploadOptions(spec, "/snapshot") {
 		set(options)
 	}
+
+	args := strings.Join(uploadArgs(spec, etcdbackup.Object{Key: "key", HMAC: "0123"}), " ")
+	require.Contains(t, args, "--hmac=0123")
+	require.NotContains(t, args, "secret", "every user on the node can read the arguments")
+	require.NotContains(t, args+strings.Join(options.Env, " "), "hmac key", "the process could make valid snapshots with it")
 
 	require.True(t, options.OnlyOwnEnv, "in a container, the environment of machined has the whole machine configuration")
 	require.Subset(t, options.Env, []string{"AWS_ACCESS_KEY_ID=id", "AWS_SECRET_ACCESS_KEY=secret", "https_proxy=http://proxy"})
@@ -227,7 +247,7 @@ func TestStageSnapshot(t *testing.T) {
 	require.NoError(t, os.Mkdir(dir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "left.db.age"), []byte("after a power loss"), 0o600))
 
-	path, err := stageSnapshot(t.Context(), &fakeEtcd{log: &log, snapshot: strings.NewReader("private")}, varLib, recipients)
+	path, err := stageSnapshot(t.Context(), &fakeEtcd{log: &log, snapshot: strings.NewReader("private")}, varLib, recipients, io.Discard)
 	require.NoError(t, err)
 
 	entries, err := os.ReadDir(dir)
@@ -239,7 +259,7 @@ func TestStageSnapshot(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(data), "private")
 
-	_, err = stageSnapshot(t.Context(), &fakeEtcd{log: &log, snapshot: failingReader{}}, varLib, recipients)
+	_, err = stageSnapshot(t.Context(), &fakeEtcd{log: &log, snapshot: failingReader{}}, varLib, recipients, io.Discard)
 	require.ErrorContains(t, err, "etcd went away")
 
 	entries, err = os.ReadDir(dir)

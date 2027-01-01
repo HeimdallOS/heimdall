@@ -48,6 +48,15 @@ var (
 //	  The objects are named `heimdall/<cluster>/<series>/<time>-<random>.db.age`.
 //	  `<cluster>` is the cluster ID in unpadded URL-safe Base64.
 //	  Every new and every restored etcd cluster starts a new series.
+//
+//	  The encryption does not prove where a snapshot comes from, because anyone can encrypt with a public key.
+//	  So each object has an HMAC-SHA256 in its metadata, as `heimdall-hmac-sha256`.
+//	  It covers the name of the object and the encrypted content.
+//	  `talosctl bootstrap` checks it before it decrypts the snapshot, and refuses an object that was changed or renamed.
+//	  The bucket does not get the HMAC key: keep a copy of it, together with the age identity, outside the cluster.
+//
+//	  The credentials on the nodes can overwrite the snapshots, so protect the snapshots in the bucket as well.
+//	  Turn on versioning, or object lock if the service has it: earlier versions then survive, and you can bring them back.
 //	alias: EtcdBackupConfig
 //	schemaRoot: true
 //	schemaMeta: v1alpha1/EtcdBackupConfig
@@ -69,22 +78,33 @@ type BackupConfigV1Alpha1 struct {
 	BackupRegion string `yaml:"region"`
 	//   description: |
 	//     Bucket for encrypted snapshots.
-	//     The credentials need the right to write, list and delete objects in it.
+	//     The credentials need the right to write objects in it and to abort multipart uploads.
+	//     With `keep` they also need the right to list and delete objects.
 	//     Add a lifecycle rule to the bucket that removes incomplete multipart uploads:
 	//     a node that loses power during an upload can leave one behind.
 	//   schemaRequired: true
 	BackupBucket string `yaml:"bucket"`
 	//   description: |
-	//     Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID` and `secretAccessKey`.
+	//     Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID`, `secretAccessKey` and `hmacKey`.
+	//     `hmacKey` is a random text of at least 32 characters, for example the output of `openssl rand -hex 32`.
+	//     Every control plane node needs the same one.
 	//   schemaRequired: true
 	BackupCredentialsSecret string `yaml:"credentialsSecret"`
 	//   description: |
-	//     Number of recent snapshots to keep, at least one.
-	//     Older snapshots of the same series are deleted after each upload.
-	//     If that fails, the backup still counts, and the node logs a warning.
+	//     Number of recent snapshots to keep.
+	//     If it is not set, the nodes never delete a snapshot, and their credentials do not need the right to do so.
+	//     Then a lifecycle rule in the bucket has to remove the old ones.
+	//     Such a rule also runs while the backups fail, so give yourself enough time to notice that.
+	//
+	//     With a number, the nodes delete older snapshots of the same series after each upload.
+	//     Anyone who gets the credentials from a node can then delete all backups.
+	//     If the deletion fails, the backup still counts, and the node logs a warning.
 	//     Snapshots of other series stay in the bucket until you delete them.
-	//   schemaRequired: true
-	BackupKeep int `yaml:"keep"`
+	//
+	//     With versioning or object lock in the bucket, a deleted snapshot is only hidden.
+	//     Some services refuse to delete it instead, and then the node logs the warning after every backup.
+	//     In both cases only a lifecycle rule frees the space.
+	BackupKeep int `yaml:"keep,omitempty"`
 	//   description: |
 	//     Public age X25519 keys. The owner of any of the private keys can decrypt the snapshots.
 	//   schemaRequired: true
@@ -148,8 +168,12 @@ func (b *BackupConfigV1Alpha1) validate() error {
 		return errors.New("etcd backup requires a region, bucket and credentialsSecret")
 	}
 
-	if b.BackupInterval < time.Minute || b.BackupKeep < 1 || len(b.BackupRecipients) == 0 {
-		return errors.New("etcd backup requires an interval of at least one minute, positive retention and age recipients")
+	if b.BackupInterval < time.Minute || len(b.BackupRecipients) == 0 {
+		return errors.New("etcd backup requires an interval of at least one minute and age recipients")
+	}
+
+	if b.BackupKeep < 0 {
+		return errors.New("etcd backup cannot keep a negative number of snapshots")
 	}
 
 	if i := slices.IndexFunc(b.BackupRecipients, func(r string) bool { return !validAgeRecipient(r) }); i >= 0 {

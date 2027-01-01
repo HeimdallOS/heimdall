@@ -24,7 +24,10 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 )
 
-const backupMountID = "etcd.BackupController-/var/lib"
+const (
+	backupMountID = "etcd.BackupController-/var/lib"
+	testHMACKey   = "0123456789abcdef0123456789abcdef"
+)
 
 type backupCall struct {
 	spec   *etcdctrl.BackupSpec
@@ -106,6 +109,7 @@ func credentialsVolume(name string, secret bool) *blockcfg.InlineDataVolumeConfi
 	volume.FilesConfig = map[string]blockcfg.InlineDataVolumeFileV1Alpha1{
 		"accessKeyID":     {FileContents: "id\n"},
 		"secretAccessKey": {FileContents: "secret"},
+		"hmacKey":         {FileContents: testHMACKey + "\n"},
 	}
 
 	return volume
@@ -138,8 +142,7 @@ func (suite *BackupSuite) TestSchedule() {
 	first := suite.nextCall()
 	suite.Equal("/mounted", first.varLib)
 	suite.Equal("cluster", first.spec.ClusterID)
-	suite.Equal("id", first.spec.AccessKeyID)
-	suite.Equal("secret", first.spec.SecretAccessKey)
+	suite.Equal(configconfig.EtcdBackupSecrets{AccessKeyID: "id", SecretAccessKey: "secret", HMACKey: testHMACKey}, first.spec.Secrets)
 	suite.Contains(first.spec.Environment, "https_proxy=http://proxy")
 
 	// the next one starts when it is due

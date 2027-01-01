@@ -16,6 +16,7 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/sys/unix"
 
+	etcdcli "github.com/siderolabs/talos/internal/pkg/etcd"
 	"github.com/siderolabs/talos/internal/pkg/etcdbackup"
 	"github.com/siderolabs/talos/internal/pkg/selinux"
 	"github.com/siderolabs/talos/internal/pkg/selinux/selabel"
@@ -46,14 +47,21 @@ func (ctrl *BackupController) backup(ctx context.Context, logger *zap.Logger, sp
 
 	run := &backupRun{logger: logger, spec: spec, varLib: varLib, upload: ctrl.upload}
 
-	return withBackupLock(ctx, run.takeIfDue)
+	client, err := etcdcli.NewLocalClient(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("connecting to the etcd of this node: %w", err)
+	}
+
+	defer client.Close() //nolint:errcheck
+
+	return withBackupLock(ctx, client, run.takeIfDue)
 }
 
 type backupRun struct {
 	logger *zap.Logger
 	spec   *BackupSpec
 	varLib string
-	upload func(ctx context.Context, spec *BackupSpec, key, snapshot string) error
+	upload func(ctx context.Context, spec *BackupSpec, object etcdbackup.Object, snapshot string) error
 }
 
 func (run *backupRun) takeIfDue(ctx context.Context, etcd backupEtcd) (time.Duration, error) {
@@ -79,7 +87,10 @@ func (run *backupRun) take(ctx context.Context, etcd backupEtcd, record backupRe
 		return err //nolint:wrapcheck // the error says what failed
 	}
 
-	snapshot, err := stageSnapshot(ctx, etcd, run.varLib, run.spec.Recipients)
+	key := etcdbackup.NewSnapshotKey(run.spec.ClusterID, record.Series, slot)
+	authenticator := etcdbackup.NewAuthenticator(run.spec.Secrets.HMACKey, key)
+
+	snapshot, err := stageSnapshot(ctx, etcd, run.varLib, run.spec.Recipients, authenticator)
 	if err != nil {
 		return err
 	}
@@ -90,9 +101,7 @@ func (run *backupRun) take(ctx context.Context, etcd backupEtcd, record backupRe
 		}
 	}()
 
-	key := etcdbackup.NewSnapshotKey(run.spec.ClusterID, record.Series, slot)
-
-	err = run.upload(ctx, run.spec, key, snapshot)
+	err = run.upload(ctx, run.spec, etcdbackup.Object{Key: key, HMAC: authenticator.HMAC()}, snapshot)
 	if err != nil && !errors.Is(err, errNotPruned) {
 		return err
 	}
@@ -113,11 +122,11 @@ func (run *backupRun) take(ctx context.Context, etcd backupEtcd, record backupRe
 	return nil
 }
 
-// stageSnapshot writes an encrypted snapshot under /var/lib and returns its path.
+// stageSnapshot writes an encrypted snapshot under /var/lib and to the authenticator, and returns its path.
 //
 // etcd holds a read transaction open while it sends a snapshot, and its database file grows in the
 // meantime. So the snapshot goes to the disk first and does not wait for the network.
-func stageSnapshot(ctx context.Context, etcd snapshotSource, varLib string, recipients []string) (path string, err error) {
+func stageSnapshot(ctx context.Context, etcd snapshotSource, varLib string, recipients []string, authenticator io.Writer) (path string, err error) {
 	dir, err := emptyStagingDirectory(varLib)
 	if err != nil {
 		return "", err
@@ -145,7 +154,7 @@ func stageSnapshot(ctx context.Context, etcd snapshotSource, varLib string, reci
 
 	defer snapshot.Close() //nolint:errcheck
 
-	if err := etcdbackup.Encrypt(file, snapshot, recipients); err != nil {
+	if err := etcdbackup.Encrypt(io.MultiWriter(file, authenticator), snapshot, recipients); err != nil {
 		return "", err //nolint:wrapcheck // the error says what failed
 	}
 

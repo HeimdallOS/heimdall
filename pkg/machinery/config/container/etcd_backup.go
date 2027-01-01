@@ -25,9 +25,8 @@ func validateEtcdBackup(container *Container) error {
 		errs = append(errs, errors.New("cluster ID (.cluster.id or DiscoveryIdentityConfig) should be set when etcd backups (EtcdBackupConfig) are enabled"))
 	}
 
-	if accessKeyID, secretAccessKey := config.EtcdBackupCredentials(container); accessKeyID == "" || secretAccessKey == "" {
-		errs = append(errs, fmt.Errorf("EtcdBackupConfig: credentialsSecret %q should name an InlineDataVolumeConfig with \"secret: true\" and the files %q and %q",
-			backup.CredentialsVolume(), config.EtcdBackupAccessKeyIDFile, config.EtcdBackupSecretAccessKeyFile))
+	if _, err := config.ReadEtcdBackupSecrets(container, backup); err != nil {
+		errs = append(errs, fmt.Errorf("EtcdBackupConfig: %w", err))
 	}
 
 	return errors.Join(errs...)

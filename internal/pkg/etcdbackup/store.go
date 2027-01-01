@@ -7,6 +7,7 @@ package etcdbackup
 import (
 	"cmp"
 	"context"
+	"crypto/md5" //nolint:gosec // see contentMD5
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -25,6 +26,7 @@ import (
 )
 
 const (
+	snapshotPrefix = "heimdall"
 	slotLayout     = "20060102T150405Z"
 	randomLength   = 8
 	snapshotSuffix = ".db.age"
@@ -84,7 +86,22 @@ func refuseRedirect(*http.Request, []*http.Request) error {
 func NewSnapshotKey(clusterID, series string, slot time.Time) string {
 	cluster := base64.RawURLEncoding.EncodeToString([]byte(clusterID))
 
-	return path.Join("heimdall", cluster, series, TimeID(slot)+snapshotSuffix)
+	return path.Join(snapshotPrefix, cluster, series, TimeID(slot)+snapshotSuffix)
+}
+
+// SnapshotClusterID returns the ID of the cluster that made the snapshot with this object key.
+func SnapshotClusterID(key string) (string, error) {
+	parts := strings.Split(key, "/")
+	if len(parts) != 4 || parts[0] != snapshotPrefix || !isSnapshotName(parts[3]) {
+		return "", fmt.Errorf("%q is not the object key of a scheduled snapshot", key)
+	}
+
+	id, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return "", fmt.Errorf("reading the cluster ID in the object key %q: %w", key, err)
+	}
+
+	return string(id), nil
 }
 
 // TimeID returns a unique name that starts with the time, so that names sort by age.
@@ -107,15 +124,32 @@ func (e *PruneError) Unwrap() error {
 	return e.Err
 }
 
+// Object is an encrypted snapshot in the bucket.
+type Object struct {
+	// Key is the name of the object, see NewSnapshotKey.
+	Key string
+	// HMAC is the result of the Authenticator for the key and the content.
+	HMAC string
+}
+
+func (o Object) metadata() map[string]string {
+	return map[string]string{hmacMetadata: o.HMAC}
+}
+
 // Save uploads an encrypted snapshot, then deletes all but the newest snapshots of its series. The
-// error is a PruneError if only the second step has failed.
-func (s *Store) Save(ctx context.Context, key string, snapshot io.ReaderAt, size int64, keep int) error {
-	if keep < 1 {
-		return fmt.Errorf("keeping %d snapshots: the number must be positive", keep)
+// error is a PruneError if only the second step has failed. If keep is zero, it never lists or deletes
+// objects, so the credentials do not need the right to do that.
+func (s *Store) Save(ctx context.Context, object Object, snapshot io.ReaderAt, size int64, keep int) error {
+	if keep < 0 {
+		return fmt.Errorf("keeping %d snapshots: the number must not be negative", keep)
 	}
 
 	if size < 1 {
-		return fmt.Errorf("uploading snapshot %q: it is empty", key)
+		return fmt.Errorf("uploading snapshot %q: it is empty", object.Key)
+	}
+
+	if object.HMAC == "" {
+		return fmt.Errorf("uploading snapshot %q: it has no HMAC, so nobody could restore it", object.Key)
 	}
 
 	upload := s.uploadWhole
@@ -123,23 +157,36 @@ func (s *Store) Save(ctx context.Context, key string, snapshot io.ReaderAt, size
 		upload = s.uploadParts
 	}
 
-	if err := upload(ctx, key, snapshot, size); err != nil {
-		return fmt.Errorf("uploading snapshot %q: %w", key, err)
+	if err := upload(ctx, object, snapshot, size); err != nil {
+		return fmt.Errorf("uploading snapshot %q: %w", object.Key, err)
 	}
 
-	if err := s.prune(ctx, key, keep); err != nil {
+	if keep == 0 {
+		return nil
+	}
+
+	if err := s.prune(ctx, object.Key, keep); err != nil {
 		return &PruneError{Err: err}
 	}
 
 	return nil
 }
 
-func (s *Store) uploadWhole(ctx context.Context, key string, snapshot io.ReaderAt, size int64) error {
-	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+func (s *Store) uploadWhole(ctx context.Context, object Object, snapshot io.ReaderAt, size int64) error {
+	body := io.NewSectionReader(snapshot, 0, size)
+
+	checksum, err := contentMD5(body)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:        &s.bucket,
-		Key:           &key,
-		Body:          io.NewSectionReader(snapshot, 0, size),
+		Key:           &object.Key,
+		Metadata:      object.metadata(),
+		Body:          body,
 		ContentLength: &size,
+		ContentMD5:    checksum,
 	})
 	if err != nil {
 		return fmt.Errorf("sending %d bytes: %w", size, err)
@@ -148,15 +195,17 @@ func (s *Store) uploadWhole(ctx context.Context, key string, snapshot io.ReaderA
 	return nil
 }
 
-func (s *Store) uploadParts(ctx context.Context, key string, snapshot io.ReaderAt, size int64) (err error) {
-	upload, err := s.client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{Bucket: &s.bucket, Key: &key})
+func (s *Store) uploadParts(ctx context.Context, object Object, snapshot io.ReaderAt, size int64) (err error) {
+	upload, err := s.client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
+		Bucket: &s.bucket, Key: &object.Key, Metadata: object.metadata(),
+	})
 	if err != nil {
 		return fmt.Errorf("starting an upload in parts: %w", err)
 	}
 
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, s.abort(ctx, key, upload.UploadId))
+			err = errors.Join(err, s.abort(ctx, object.Key, upload.UploadId))
 		}
 	}()
 
@@ -166,13 +215,20 @@ func (s *Store) uploadParts(ctx context.Context, key string, snapshot io.ReaderA
 
 	for offset := int64(0); offset < size; offset += partSize {
 		number := int32(len(parts) + 1)
+		body := io.NewSectionReader(snapshot, offset, min(partSize, size-offset))
+
+		checksum, err := contentMD5(body)
+		if err != nil {
+			return err
+		}
 
 		part, err := s.client.UploadPart(ctx, &s3.UploadPartInput{
 			Bucket:     &s.bucket,
-			Key:        &key,
+			Key:        &object.Key,
 			UploadId:   upload.UploadId,
 			PartNumber: &number,
-			Body:       io.NewSectionReader(snapshot, offset, min(partSize, size-offset)),
+			Body:       body,
+			ContentMD5: checksum,
 		})
 		if err != nil {
 			return fmt.Errorf("sending part %d: %w", number, err)
@@ -183,7 +239,7 @@ func (s *Store) uploadParts(ctx context.Context, key string, snapshot io.ReaderA
 
 	_, err = s.client.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{
 		Bucket:          &s.bucket,
-		Key:             &key,
+		Key:             &object.Key,
 		UploadId:        upload.UploadId,
 		MultipartUpload: &types.CompletedMultipartUpload{Parts: parts},
 	})
@@ -192,6 +248,23 @@ func (s *Store) uploadParts(ctx context.Context, key string, snapshot io.ReaderA
 	}
 
 	return nil
+}
+
+// contentMD5 returns the value of the Content-MD5 header. S3 refuses uploads without a checksum if the
+// bucket has object lock with a default retention. All S3 services know this header, which is not true
+// for the newer checksums.
+func contentMD5(body io.ReadSeeker) (*string, error) {
+	sum := md5.New() //nolint:gosec // it only finds transmission errors, see Authenticator for the rest
+
+	if _, err := io.Copy(sum, body); err != nil {
+		return nil, fmt.Errorf("computing the checksum: %w", err)
+	}
+
+	if _, err := body.Seek(0, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("going back to the start of the snapshot: %w", err)
+	}
+
+	return aws.String(base64.StdEncoding.EncodeToString(sum.Sum(nil))), nil
 }
 
 // abort removes the parts of a failed upload, which take up space in the bucket but are not listed.

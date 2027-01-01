@@ -5,8 +5,8 @@
 //
 // machined starts it as /usr/bin/etcd-backup for every scheduled snapshot. The S3 client talks to a
 // server outside the cluster, so it runs outside machined, with a user, an SELinux domain and a
-// memory limit of its own. It gets the snapshot already encrypted, on its standard input, and has no
-// access to etcd.
+// memory limit of its own. It gets the snapshot already encrypted, on its standard input, and its HMAC,
+// but not the HMAC key. It has no access to etcd.
 package etcdbackup
 
 import (
@@ -57,7 +57,7 @@ func exitCode(err error) int {
 func run(ctx context.Context, args []string, snapshot *os.File) error {
 	var (
 		options etcdbackup.Options
-		key     string
+		object  etcdbackup.Object
 		keep    int
 	)
 
@@ -65,8 +65,9 @@ func run(ctx context.Context, args []string, snapshot *os.File) error {
 	flags.StringVar(&options.Endpoint, "endpoint", "", "HTTPS endpoint of the S3 service")
 	flags.StringVar(&options.Region, "region", "", "signing region of the bucket")
 	flags.StringVar(&options.Bucket, "bucket", "", "bucket for the snapshots")
-	flags.StringVar(&key, "key", "", "object key of the snapshot")
-	flags.IntVar(&keep, "keep", 0, "number of snapshots to keep, including this one")
+	flags.StringVar(&object.Key, "key", "", "object key of the snapshot")
+	flags.StringVar(&object.HMAC, "hmac", "", "HMAC of the object key and the snapshot")
+	flags.IntVar(&keep, "keep", 0, "number of snapshots to keep, including this one, or 0 to never delete a snapshot")
 
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("reading the arguments: %w", err)
@@ -88,11 +89,11 @@ func run(ctx context.Context, args []string, snapshot *os.File) error {
 	ctx, cancel := context.WithTimeout(ctx, constants.EtcdBackupTimeout)
 	defer cancel()
 
-	if err := etcdbackup.NewStore(options).Save(ctx, key, snapshot, size, keep); err != nil {
+	if err := etcdbackup.NewStore(options).Save(ctx, object, snapshot, size, keep); err != nil {
 		return fmt.Errorf("saving the snapshot in bucket %q at %s: %w", options.Bucket, options.Endpoint, err)
 	}
 
-	log.Printf("saved snapshot %q, %d bytes, in bucket %q", key, size, options.Bucket)
+	log.Printf("saved snapshot %q, %d bytes, in bucket %q", object.Key, size, options.Bucket)
 
 	return nil
 }

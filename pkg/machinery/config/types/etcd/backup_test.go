@@ -11,6 +11,7 @@ import (
 
 	"github.com/siderolabs/talos/pkg/machinery/config/config"
 	"github.com/siderolabs/talos/pkg/machinery/config/configloader"
+	"github.com/siderolabs/talos/pkg/machinery/config/encoder"
 	"github.com/siderolabs/talos/pkg/machinery/config/types/etcd"
 )
 
@@ -57,6 +58,18 @@ func TestBackupDocument(t *testing.T) {
 	require.Equal(t, []string{ageRecipient}, cfg.Recipients())
 }
 
+func TestBackupDocumentWithoutRetention(t *testing.T) {
+	document := backupDocument(t)
+	document.BackupKeep = 0
+
+	_, err := document.Validate(nil)
+	require.NoError(t, err)
+
+	data, err := encoder.NewEncoder(document).Encode()
+	require.NoError(t, err)
+	require.NotContains(t, string(data), "keep:")
+}
+
 func TestBackupDocumentRejects(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
@@ -66,6 +79,7 @@ func TestBackupDocumentRejects(t *testing.T) {
 		{"an endpoint without TLS", func(b *etcd.BackupConfigV1Alpha1) { b.BackupEndpoint = "http://s3.example.org" }, "HTTPS origin"},
 		{"no region", func(b *etcd.BackupConfigV1Alpha1) { b.BackupRegion = "" }, "requires a region"},
 		{"an interval under a minute", func(b *etcd.BackupConfigV1Alpha1) { b.BackupInterval = time.Second }, "at least one minute"},
+		{"a negative retention", func(b *etcd.BackupConfigV1Alpha1) { b.BackupKeep = -1 }, "negative number"},
 		{"no recipient", func(b *etcd.BackupConfigV1Alpha1) { b.BackupRecipients = nil }, "age recipients"},
 		{"an empty recipient", func(b *etcd.BackupConfigV1Alpha1) { b.BackupRecipients = []string{""} }, "age X25519"},
 		{"a private key", func(b *etcd.BackupConfigV1Alpha1) { b.BackupRecipients = []string{"AGE-SECRET-KEY-1"} }, "age X25519"},
