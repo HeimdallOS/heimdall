@@ -5,9 +5,11 @@ package etcd_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
@@ -162,6 +164,42 @@ func (suite *BackupSuite) TestSchedule() {
 	suite.Equal(3, third.spec.Keep)
 	suite.replaceConfig(backupConfig("controlplane", 5))
 	suite.assertStopped()
+	suite.Equal(5, suite.nextCall().spec.Keep)
+}
+
+// After a failure, the next attempt waits for about a minute.
+func (suite *BackupSuite) TestEventsDoNotEndThePause() {
+	suite.Create(backupConfig("controlplane", 3))
+
+	status := suite.mount()
+	suite.nextCall().result <- errors.New("no route to host")
+
+	// the controller has dealt with an event when the finalizer is back
+	event := func() {
+		suite.Require().NoError(suite.State().RemoveFinalizer(suite.Ctx(), status.Metadata(), "etcd.BackupController"))
+
+		_, err := suite.State().WatchFor(suite.Ctx(), status.Metadata(), state.WithCondition(func(r resource.Resource) (bool, error) {
+			return r.Metadata().Finalizers().Has("etcd.BackupController"), nil
+		}))
+		suite.Require().NoError(err)
+	}
+
+	unrelated := backupConfig("controlplane", 3)
+	unrelated.Metadata().Labels().Set("changed", "")
+	suite.replaceConfig(unrelated)
+
+	for range 3 {
+		event()
+	}
+
+	select {
+	case <-suite.calls:
+		suite.Fail("an event started a backup in the pause after a failure")
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	// other settings may be the fix, so they do not have to wait
+	suite.replaceConfig(backupConfig("controlplane", 5))
 	suite.Equal(5, suite.nextCall().spec.Keep)
 }
 

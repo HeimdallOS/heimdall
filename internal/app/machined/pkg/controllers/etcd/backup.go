@@ -46,6 +46,7 @@ type BackupController struct {
 	Backup func(ctx context.Context, logger *zap.Logger, spec *BackupSpec, varLib string) (time.Duration, error)
 
 	job   *backupJob
+	pause *backupPause
 	retry *backoff.ExponentialBackOff
 }
 
@@ -98,8 +99,10 @@ func (ctrl *BackupController) Run(ctx context.Context, r controller.Runtime, log
 		ctrl.Backup = ctrl.backup
 	}
 
-	ctrl.retry = backoff.NewExponentialBackOff()
-	ctrl.retry.InitialInterval = backupFirstRetry
+	if ctrl.retry == nil {
+		ctrl.retry = backoff.NewExponentialBackOff()
+		ctrl.retry.InitialInterval = backupFirstRetry
+	}
 
 	defer ctrl.stopJob()
 
@@ -113,15 +116,20 @@ func (ctrl *BackupController) Run(ctx context.Context, r controller.Runtime, log
 		case <-r.EventCh():
 		case <-next.C:
 		case result := <-ctrl.jobDone():
-			next.Reset(ctrl.nextStart(logger, result))
-
+			ctrl.pause = &backupPause{spec: ctrl.job.spec, end: time.Now().Add(ctrl.nextStart(logger, result))}
 			ctrl.job = nil
+		}
 
-			continue
+		if ctrl.pause != nil && !time.Now().Before(ctrl.pause.end) {
+			ctrl.pause = nil
 		}
 
 		if err := ctrl.reconcile(ctx, r, logger); err != nil {
 			return err
+		}
+
+		if ctrl.pause != nil {
+			next.Reset(time.Until(ctrl.pause.end))
 		}
 
 		r.ResetRestartBackoff()
@@ -136,6 +144,7 @@ func (ctrl *BackupController) reconcile(ctx context.Context, r controller.Runtim
 
 	if spec == nil {
 		ctrl.stopJob()
+		ctrl.pause = nil
 
 		return ctrl.releaseVolume(ctx, r)
 	}
@@ -153,7 +162,7 @@ func (ctrl *BackupController) reconcile(ctx context.Context, r controller.Runtim
 		ctrl.stopJob()
 	}
 
-	if ctrl.job == nil {
+	if ctrl.job == nil && !ctrl.pause.covers(spec) {
 		ctrl.startJob(ctx, logger, spec, varLib)
 	}
 
@@ -256,6 +265,19 @@ type backupResult struct {
 	err  error
 }
 
+// backupPause is the time between two backups, or between a failed backup and the next attempt.
+type backupPause struct {
+	spec *BackupSpec
+	end  time.Time
+}
+
+// covers reports whether a backup with these settings has to wait. Events do not end the pause: otherwise
+// every change of the machine configuration or of the volume would upload a full snapshot after a failure.
+// Only other settings for the backup do, because they may be the fix.
+func (p *backupPause) covers(spec *BackupSpec) bool {
+	return p != nil && reflect.DeepEqual(p.spec, spec)
+}
+
 func (ctrl *BackupController) startJob(ctx context.Context, logger *zap.Logger, spec *BackupSpec, varLib string) {
 	ctx, cancel := context.WithCancel(ctx)
 
@@ -269,6 +291,7 @@ func (ctrl *BackupController) startJob(ctx context.Context, logger *zap.Logger, 
 	}()
 
 	ctrl.job = job
+	ctrl.pause = nil
 }
 
 // nextStart returns the time until the backup after the current job starts.
