@@ -80,6 +80,7 @@ The server enforces the rules, so that a script, a GitOps tool or another client
 - A `Reset` or `Wipe` must carry `spec.confirmNodeName`, equal to the hostname of the node it is sent to. A request without it, or with another name, is refused with an error that names the node.
 - On a control plane, the server checks etcd: a reset that would leave the cluster without quorum, or reset the last control plane of a cluster with workers, is refused unless `spec.allowQuorumLoss: true`; the error says how many members remain.
 - The status of a reset lists exactly what was wiped.
+- An `EtcdRecovery` needs `spec.confirmNodeName` as well, and a node that has no etcd data. It only works on a direct connection to the node: as long as kube-apiserver answers, etcd is running, and a recovery on one of its nodes would start a second cluster. The snapshot is uploaded first, to the subresource `snapshot` of `etcdrecoveries`.
 - Server-side dry run (`kubectl create -f reset.yaml --dry-run=server`) returns what would be wiped and the etcd check without doing it.
 
 Nothing on the client is needed for these rules. Tools that want an interactive prompt can show the server-side dry run and ask for the node name before they create the resource.

@@ -90,6 +90,11 @@ type Machine interface {
 	SupportBundle(ctx context.Context, node string, w io.Writer) error
 	// ApplyConfiguration applies a machine configuration to the node.
 	ApplyConfiguration(ctx context.Context, req *machineapi.ApplyConfigurationRequest) (*machineapi.ApplyConfiguration, error)
+	// UploadEtcdSnapshot gives the node an etcd snapshot to recover from and returns its size.
+	// When reading the snapshot fails, the node keeps nothing of it.
+	UploadEtcdSnapshot(ctx context.Context, snapshot io.Reader) (int64, error)
+	// RecoverEtcd starts etcd on this node from the uploaded snapshot.
+	RecoverEtcd(ctx context.Context, skipHashCheck bool) error
 }
 
 // object is an API object as JSON-compatible values.

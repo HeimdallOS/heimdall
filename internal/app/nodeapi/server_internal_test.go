@@ -84,6 +84,10 @@ type fakeMachine struct {
 	etcdCalls           fakeEtcdCalls
 	applyConfigRequests []*machineapi.ApplyConfigurationRequest
 	applyConfigError    error
+	// snapshots are the uploads that arrived completely
+	snapshots [][]byte
+	// recoveries holds skipHashCheck of every recovery
+	recoveries []bool
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
@@ -131,6 +135,29 @@ func (m *fakeMachine) Reset(_ context.Context, req *machineapi.ResetRequest) (st
 
 func (m *fakeMachine) SupportBundle(_ context.Context, _ string, w io.Writer) error {
 	return m.supportBundle(w)
+}
+
+func (m *fakeMachine) UploadEtcdSnapshot(_ context.Context, snapshot io.Reader) (int64, error) {
+	data, err := io.ReadAll(snapshot)
+	if err != nil {
+		return 0, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.snapshots = append(m.snapshots, data)
+
+	return int64(len(data)), nil
+}
+
+func (m *fakeMachine) RecoverEtcd(_ context.Context, skipHashCheck bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.recoveries = append(m.recoveries, skipHashCheck)
+
+	return nil
 }
 
 // newNode builds a node called name of the machine type, with resource definitions for one
@@ -273,6 +300,7 @@ func TestDiscovery(t *testing.T) {
 	assert.Equal(t, []string{"create"}, []string(byName["resets"].Verbs))
 	assert.Equal(t, []string{"get"}, []string(byName["nodeservices/log"].Verbs))
 	assert.Equal(t, []string{"get"}, []string(byName["supportbundles/archive"].Verbs))
+	assert.Equal(t, []string{"create"}, []string(byName["etcdrecoveries/snapshot"].Verbs))
 	assert.Contains(t, byName["linkstatuses"].ShortNames, "links")
 	assert.Equal(t, "LinkStatus", byName["linkstatuses"].Kind)
 

@@ -46,6 +46,7 @@ const (
 	resourceEtcdDefragments  = "etcddefragments"
 	resourceEtcdDowngrades   = "etcddowngrades"
 	resourceMachineConfigs   = "machineconfigs"
+	resourceEtcdRecoveries   = "etcdrecoveries"
 
 	subresourceLog        = "log"
 	subresourcePing       = "ping"
@@ -85,6 +86,10 @@ type kind struct {
 	// HasArchive kinds serve a zip archive in the subresource archive. It shows the logs of the
 	// node and of the system pods, so it needs the operator role.
 	HasArchive bool
+	// TakesSnapshot kinds accept an etcd snapshot, uploaded to the subresource snapshot.
+	TakesSnapshot bool
+	// DirectOnly kinds are refused when the request comes through kube-apiserver.
+	DirectOnly bool
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -111,6 +116,7 @@ var adminActions = []string{
 	resourceEtcdRemovals,
 	resourceEtcdDowngrades,
 	resourceMachineConfigs,
+	resourceEtcdRecoveries,
 }
 
 // operatorSubresources are not for readers: they send traffic from the node, or show data such as the
@@ -337,6 +343,14 @@ func etcdActionKinds() []*kind {
 			Singular: "etcddowngrade",
 			Kind:     "EtcdDowngrade",
 			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:        resourceEtcdRecoveries,
+			Singular:      "etcdrecovery",
+			Kind:          "EtcdRecovery",
+			Verbs:         []string{verbCreate},
+			TakesSnapshot: true,
+			DirectOnly:    true,
 		},
 	}
 }

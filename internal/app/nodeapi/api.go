@@ -214,6 +214,27 @@ type UpgradeStatus struct {
 	FromVersion string `json:"fromVersion,omitempty"`
 }
 
+// EtcdRecovery starts etcd on a control plane node from a snapshot that was uploaded to the
+// subresource snapshot before.
+type EtcdRecovery struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+
+	Spec   EtcdRecoverySpec `json:"spec"`
+	Status ActionStatus     `json:"status,omitzero"`
+}
+
+// EtcdRecoverySpec says which node starts etcd from the snapshot, and carries the confirmation.
+type EtcdRecoverySpec struct {
+	// NodeName is the Kubernetes name of the control plane node to start etcd on.
+	NodeName string `json:"nodeName"`
+	// ConfirmNodeName must equal the hostname of the node, or the recovery is refused.
+	ConfirmNodeName string `json:"confirmNodeName"`
+	// SkipHashCheck accepts a snapshot without a checksum, such as a copy of the database file
+	// from an etcd data directory.
+	SkipHashCheck bool `json:"skipHashCheck,omitempty"`
+}
+
 // ActionStatus is the result of creating an action.
 type ActionStatus struct {
 	// Phase is Accepted when the node started the action, DryRun for a server-side dry run.
