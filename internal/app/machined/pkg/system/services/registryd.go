@@ -30,7 +30,7 @@ type registryD struct{}
 // NewRegistryD returns a new docker mirror registry service.
 func NewRegistryD() system.Service                                       { return &registryD{} }
 func (r *registryD) ID(runtime.Runtime) string                           { return constants.RegistrydServiceID }
-func (r *registryD) HealthSettings(runtime.Runtime) *health.Settings     { return &health.DefaultSettings }
+func (r *registryD) HealthSettings(runtime.Runtime) *health.Settings     { return &answersHealthSettings }
 func (r *registryD) PreFunc(context.Context, runtime.Runtime) error      { return nil }
 func (r *registryD) PostFunc(runtime.Runtime, events.ServiceState) error { return nil }
 func (r *registryD) Condition(runtime.Runtime) conditions.Condition      { return nil }

@@ -98,9 +98,10 @@ func (suite *FreezeTrialSuite) TestFreeze() {
 
 	start := time.Now()
 
-	for range 9 {
+	for range 14 {
 		time.Sleep(10 * time.Second)
 		report("frozen for " + time.Since(start).Round(time.Second).String())
+		suite.T().Logf("TRIAL PIDs %v", pids())
 	}
 
 	suite.T().Logf("TRIAL pull while frozen: nginx:1.27-alpine took %s", suite.pull(ctx, node.Name, "docker.io/library/nginx:1.27-alpine"))
@@ -108,21 +109,9 @@ func (suite *FreezeTrialSuite) TestFreeze() {
 	report("frozen for " + time.Since(start).Round(time.Second).String())
 	suite.T().Logf("TRIAL PIDs before %v, after %v", before, pids())
 
-	restart := time.Now()
-
-	_, err = suite.Client.ServiceRestart(nodeCtx, "registryd")
-	suite.T().Logf("TRIAL restart of registryd through the API: err=%v after %s", err, time.Since(restart).Round(time.Second))
-
-	time.Sleep(5 * time.Second)
-	report("registryd restarted")
-	suite.T().Logf("TRIAL PIDs after the restart of registryd %v", pids())
-	suite.T().Logf("TRIAL pull after the restart: nginx:1.28-alpine took %s", suite.pull(ctx, node.Name, "docker.io/library/nginx:1.28-alpine"))
-
-	delete(before, "registryd")
-	signal("-CONT", before)
-
-	time.Sleep(10 * time.Second)
-	report("thawed")
+	report("after the pull")
+	suite.T().Logf("TRIAL PIDs at the end %v", pids())
+	suite.T().Logf("TRIAL pull at the end: nginx:1.28-alpine took %s", suite.pull(ctx, node.Name, "docker.io/library/nginx:1.28-alpine"))
 }
 
 // pull starts a pod with an image the node does not have, and returns how long the pull took.
