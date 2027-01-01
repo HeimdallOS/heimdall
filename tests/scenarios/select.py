@@ -24,6 +24,8 @@ if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
              for path in (item["filename"], item.get("previous_filename", "")) if path]
     selected = set()
     for path in paths:
+        if path.startswith(("pkg/machinery/config/configpatcher/", "pkg/machinery/config/configloader/")):
+            selected.add("config.targeted-patches")
         if "etcd" in path:
             selected.add("etcd.partition")
         if any(part in path for part in ("config/", "nodeapi/", "patch")):

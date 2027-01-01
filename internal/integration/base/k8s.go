@@ -248,6 +248,7 @@ type podInfo interface { //nolint:interfacebloat
 	WithSELinuxOptions(opts *corev1.SELinuxOptions) podInfo
 	WithHostPID() podInfo
 	WithPersistentVolumeClaim(claim, mountPath string) podInfo
+	WithFSGroup(group int64) podInfo
 	Create(ctx context.Context, waitTimeout time.Duration) error
 	Delete(ctx context.Context) error
 	Exec(ctx context.Context, command string) (string, string, error)
@@ -322,6 +323,16 @@ func (p *pod) WithSELinuxOptions(opts *corev1.SELinuxOptions) podInfo {
 
 func (p *pod) WithHostPID() podInfo {
 	p.pod.Spec.HostPID = true
+
+	return p
+}
+
+func (p *pod) WithFSGroup(group int64) podInfo {
+	if p.pod.Spec.SecurityContext == nil {
+		p.pod.Spec.SecurityContext = &corev1.PodSecurityContext{}
+	}
+
+	p.pod.Spec.SecurityContext.FSGroup = new(group)
 
 	return p
 }

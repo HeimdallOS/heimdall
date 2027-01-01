@@ -24,7 +24,7 @@ func JSON6902(talosMachineConfig []byte, patch jsonpatch.Patch) ([]byte, error) 
 	}
 
 	if numDocuments != 1 {
-		return nil, errors.New("JSON6902 patches are not supported for multi-document machine configuration")
+		return nil, errors.New("JSON6902 patches are not supported for multi-document machine configuration, unless they select a document: {target: {kind: ..., name: ...}, patch: [...]}")
 	}
 
 	// apply JSON patch

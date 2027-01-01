@@ -539,33 +539,41 @@ func NewControlPlaneBootstrapManifestsController() *ControlPlaneBootstrapManifes
 	)
 }
 
-// manifestNamer names the extra manifests which have no name of their own but their URL.
+// manifestNamer gives every extra manifest a name of its own.
 //
 // The name of a manifest ends up in the IDs of the manifest resources and in the manifest status, none
 // of which can be redacted, while the URL may well carry the credentials for the download. So the
-// name is the URL with the credentials taken out, see [redactable.RedactURL].
+// name of a manifest without one is the URL with the credentials taken out, see [redactable.RedactURL].
 //
-// Two URLs which differ only in what is taken out would get the same name, and so would be stored as
-// the same manifest: the later ones get a counter appended to their names. The same URL listed twice
-// keeps the same name, as it always did.
-type manifestNamer map[string]string // name -> URL
+// Two manifests with the same name would be stored as the same resource, and one of them would be lost.
+// That happens to two URLs which differ only in what is taken out, and to an external and an inline
+// manifest which the user gave the same name. The later ones get a counter appended to their names.
+// The same manifest listed twice keeps the same name, as it always did.
+//
+// The configuration is not refused for that: a node validates its stored configuration when it boots, so
+// it would come up without one after an upgrade.
+type manifestNamer map[string]string // name -> URL or contents
 
 func (names manifestNamer) fromURL(rawURL string) string {
 	redacted, _ := redactable.RedactURL(rawURL)
 
-	name := redacted
+	return names.unique(redacted, rawURL)
+}
+
+func (names manifestNamer) unique(name, source string) string {
+	candidate := name
 
 	for i := 2; ; i++ {
-		if existing, taken := names[name]; !taken || existing == rawURL {
+		if existing, taken := names[candidate]; !taken || existing == source {
 			break
 		}
 
-		name = fmt.Sprintf("%s (%d)", redacted, i)
+		candidate = fmt.Sprintf("%s (%d)", name, i)
 	}
 
-	names[name] = rawURL
+	names[candidate] = source
 
-	return name
+	return candidate
 }
 
 // ControlPlaneExtraManifestsController manages k8s.ExtraManifestsConfig based on configuration.
@@ -592,11 +600,13 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 				}
 
 				for _, manifest := range cfgProvider.K8sExternalManifestConfigs() {
-					name := manifest.Name()
+					var name string
 
-					if name == manifest.URL() {
+					if manifest.Name() == manifest.URL() {
 						// the v1alpha1 extra manifests are named after their URL
-						name = names.fromURL(name)
+						name = names.fromURL(manifest.URL())
+					} else {
+						name = names.unique(manifest.Name(), manifest.URL())
 					}
 
 					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
@@ -609,7 +619,7 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 
 				for _, manifest := range cfgProvider.K8sInlineManifestConfigs() {
 					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
-						Name:           manifest.Name(),
+						Name:           names.unique(manifest.Name(), manifest.Contents()),
 						Priority:       "99", // make sure extra manifests come last
 						InlineManifest: manifest.Contents(),
 					})

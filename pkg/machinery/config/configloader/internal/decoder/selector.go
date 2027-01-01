@@ -15,7 +15,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config/config"
 )
 
-// Selector represents a delete selector for a document.
+// Selector deletes a part of a document, or clears a list that a patch replaces.
 type Selector interface {
 	config.Document
 	DocIdx() int
@@ -24,6 +24,7 @@ type Selector interface {
 
 type selector struct {
 	path          []string
+	parents       listParents
 	docIdx        int
 	docAPIVersion string
 	docKind       string
@@ -41,6 +42,7 @@ func (s *selector) PathAsString() string { return strings.Join(s.path, ".") }
 func (s *selector) clone() selector {
 	return selector{
 		path:          slices.Clone(s.path),
+		parents:       s.parents,
 		docIdx:        s.docIdx,
 		docAPIVersion: s.docAPIVersion,
 		docKind:       s.docKind,
@@ -90,7 +92,7 @@ var ErrZeroedDocument = errors.New("document is empty now")
 // ApplyTo applies the delete selector to the given document.
 func (s *selector) ApplyTo(doc config.Document) error {
 	if err := s.applyTo(doc); err != nil {
-		return fmt.Errorf("patch delete: path '%s' in document '%s/%s': %w", s.PathAsString(), doc.APIVersion(), doc.Kind(), err)
+		return fmt.Errorf("%s: path '%s' in document '%s/%s': %w", s.operation(), s.PathAsString(), doc.APIVersion(), doc.Kind(), err)
 	}
 
 	return nil
@@ -119,7 +121,17 @@ func (s *selector) applyTo(doc config.Document) error {
 		return ErrZeroedDocument
 	}
 
-	err := deleteForPath(val.Elem(), s.path, s.key, s.value)
+	err := s.deleteForPath(val.Elem(), s.path)
+
+	if s.parents != nil {
+		// the merge that follows a replacement creates a missing parent
+		if errors.Is(err, ErrLookupFailed) {
+			return nil
+		}
+
+		return err
+	}
+
 	if err != nil {
 		return fmt.Errorf("failed to delete path '%s': %w", s.PathAsString(), err)
 	}
@@ -133,7 +145,7 @@ var searchForType = reflect.TypeFor[string]()
 var ErrLookupFailed = errors.New("lookup failed")
 
 //nolint:gocyclo,cyclop
-func deleteForPath(val reflect.Value, path []string, key, value string) error {
+func (s *selector) deleteForPath(val reflect.Value, path []string) error {
 	if len(path) == 0 {
 		return errors.New("path is empty")
 	}
@@ -143,7 +155,7 @@ func deleteForPath(val reflect.Value, path []string, key, value string) error {
 			return ErrLookupFailed
 		}
 
-		return deleteForPath(val.Elem(), path, key, value)
+		return s.deleteForPath(val.Elem(), path)
 	}
 
 	searchFor := path[0]
@@ -169,12 +181,12 @@ func deleteForPath(val reflect.Value, path []string, key, value string) error {
 					return nil
 				}
 
-				return deleteForPath(val.Field(i), path, key, value)
+				return s.deleteForPath(val.Field(i), path)
 			}
 
 			// if there is an embedded struct, descend into it
 			if len(yamlTags) > 1 && yamlTags[0] == "" && yamlTags[1] == "inline" {
-				err := deleteForPath(val.Field(i), append([]string{searchFor}, path...), key, value)
+				err := s.deleteForPath(val.Field(i), append([]string{searchFor}, path...))
 				if err == nil {
 					// value found & deleted
 					return nil
@@ -208,11 +220,15 @@ func deleteForPath(val reflect.Value, path []string, key, value string) error {
 					return nil
 				}
 
-				return deleteForPath(idx, path, key, value)
+				return s.deleteForPath(idx, path)
 			}
 		}
 	case reflect.Slice:
-		return deleteStructFrom(val, searchFor, path, key, value)
+		if s.parents != nil {
+			return s.clearNestedList(val, path)
+		}
+
+		return deleteStructFrom(val, searchFor, path, s.key, s.value)
 	}
 
 	return ErrLookupFailed
@@ -299,7 +315,7 @@ func (n *namedSelector) Clone() config.Document {
 // ApplyTo applies the delete selector to the given document.
 func (n *namedSelector) ApplyTo(doc config.Document) error {
 	if err := n.applyTo(doc); err != nil {
-		return fmt.Errorf("named patch delete: document %s/%s: %w", doc.APIVersion(), doc.Kind(), err)
+		return fmt.Errorf("named %s: document %s/%s: %w", n.operation(), doc.APIVersion(), doc.Kind(), err)
 	}
 
 	return nil

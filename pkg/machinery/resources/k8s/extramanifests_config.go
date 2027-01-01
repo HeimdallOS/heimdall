@@ -6,6 +6,8 @@
 package k8s
 
 import (
+	"fmt"
+
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/resource/meta"
 	"github.com/cosi-project/runtime/pkg/resource/protobuf"
@@ -40,6 +42,11 @@ type ExtraManifest struct {
 	Priority       string            `yaml:"priority" protobuf:"3"`
 	ExtraHeaders   map[string]string `yaml:"extraHeaders" protobuf:"4"`
 	InlineManifest string            `yaml:"inlineManifest" protobuf:"5"`
+}
+
+// ManifestID returns the ID of the Manifest resource with the contents of the manifest.
+func (manifest ExtraManifest) ManifestID() resource.ID {
+	return fmt.Sprintf("%s-%s", manifest.Priority, manifest.Name)
 }
 
 // NewExtraManifestsConfig returns new ExtraManifestsConfig resource.

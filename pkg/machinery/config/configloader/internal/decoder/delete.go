@@ -74,6 +74,10 @@ func makeSequenceSelector(path []string, root, node *yaml.Node, i int) Selector 
 }
 
 func makeSelector(path []string, root *yaml.Node, i int, key, val string) Selector {
+	return newSelector(path, root, i, key, val, nil)
+}
+
+func newSelector(path []string, root *yaml.Node, i int, key, val string, parents listParents) Selector {
 	isRequired := len(path) == 0
 
 	apiVersion := findValue(root, "apiVersion", isRequired)
@@ -89,6 +93,7 @@ func makeSelector(path []string, root *yaml.Node, i int, key, val string) Select
 
 	sel := selector{
 		path:          slices.Clone(path),
+		parents:       parents,
 		docIdx:        i,
 		docAPIVersion: apiVersion,
 		docKind:       kind,

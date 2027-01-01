@@ -158,7 +158,7 @@ func TestApplyMultiDocFail(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := configpatcher.Apply(tt.input, patches)
-			assert.EqualError(t, err, "JSON6902 patches are not supported for multi-document machine configuration")
+			assert.EqualError(t, err, "JSON6902 patches are not supported for multi-document machine configuration, unless they select a document: {target: {kind: ..., name: ...}, patch: [...]}")
 		})
 	}
 }
