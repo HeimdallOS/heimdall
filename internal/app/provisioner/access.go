@@ -61,7 +61,7 @@ func (p *Provisioner) publish(ctx context.Context, bundle *secrets.Bundle, reach
 
 		var kubeconfig []byte
 
-		if kubeconfig, err = p.nodes.Kubeconfig(ctx, bundle, m.Address); err == nil {
+		if kubeconfig, err = p.nodes.Kubeconfig(ctx, bundle, m.Address, reach.service); err == nil {
 			return p.publishKubeconfig(ctx, existing, kubeconfig, reach)
 		}
 

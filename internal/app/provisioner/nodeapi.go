@@ -38,8 +38,9 @@ type nodeAPI interface {
 	Membership(ctx context.Context, bundle *secrets.Bundle, address string) (*etcd.MembershipStatusSpec, error)
 	// Bootstrap starts a new etcd cluster on the machine. A machine that has one already is no error.
 	Bootstrap(ctx context.Context, bundle *secrets.Bundle, address string) error
-	// Kubeconfig returns an administrator's kubeconfig once the Kubernetes API of the machine is ready.
-	Kubeconfig(ctx context.Context, bundle *secrets.Bundle, address string) ([]byte, error)
+	// Kubeconfig returns an administrator's kubeconfig once the Kubernetes API answers at the address
+	// of the Service.
+	Kubeconfig(ctx context.Context, bundle *secrets.Bundle, address, service string) ([]byte, error)
 }
 
 // machineClient reaches the machines over the network.
@@ -104,11 +105,13 @@ func (m machineClient) Bootstrap(ctx context.Context, bundle *secrets.Bundle, ad
 }
 
 // Kubeconfig implements nodeAPI.
-func (m machineClient) Kubeconfig(ctx context.Context, bundle *secrets.Bundle, address string) ([]byte, error) {
+func (m machineClient) Kubeconfig(ctx context.Context, bundle *secrets.Bundle, address, service string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
-	if err := kubernetesReady(ctx, bundle.Certs.K8s.Crt, address); err != nil {
+	// The clients use the Service. It passes connections on some seconds after the machine answers
+	// itself: the readiness probe of the machine has to succeed first.
+	if err := kubernetesReady(ctx, bundle.Certs.K8s.Crt, service); err != nil {
 		return nil, err
 	}
 
@@ -127,7 +130,7 @@ func (m machineClient) Kubeconfig(ctx context.Context, bundle *secrets.Bundle, a
 	return kubeconfig, nil
 }
 
-// kubernetesReady returns nil when the Kubernetes API of the machine reports that it is ready,
+// kubernetesReady returns nil when the Kubernetes API at the address reports that it is ready,
 // which it tells clients without credentials as well.
 func kubernetesReady(ctx context.Context, ca []byte, address string) error {
 	pool := x509.NewCertPool()
