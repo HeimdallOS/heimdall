@@ -48,3 +48,13 @@ func (o *EtcdMemberConfigV1Alpha1) DeepCopy() *EtcdMemberConfigV1Alpha1 {
 	}
 	return &cp
 }
+
+// DeepCopy generates a deep copy of *EtcdBackupConfigV1Alpha1.
+func (o *EtcdBackupConfigV1Alpha1) DeepCopy() *EtcdBackupConfigV1Alpha1 {
+	var cp EtcdBackupConfigV1Alpha1 = *o
+	if o.BackupDestination.DestCredentials != nil {
+		var cpCreds EtcdBackupCredentialsV1Alpha1 = *o.BackupDestination.DestCredentials
+		cp.BackupDestination.DestCredentials = &cpCreds
+	}
+	return &cp
+}

@@ -30,6 +30,7 @@ const (
 	resourceNodeInfos    = "nodeinfos"
 	resourceNodeServices = "nodeservices"
 	resourceEtcdMembers  = "etcdmembers"
+	resourceEtcdBackups  = "etcdbackups"
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
 	resourceUpgrades     = "upgrades"
@@ -155,6 +156,19 @@ func handwrittenKinds() []*kind {
 			Singular: "upgrade",
 			Kind:     "Upgrade",
 			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:   resourceEtcdBackups,
+			Singular: "etcdbackup",
+			Kind:     "EtcdBackup",
+			Verbs:    append(readVerbs, verbCreate),
+			Columns: []column{
+				{Name: "Node", JSONPath: "{.status.node}"},
+				{Name: "Phase", JSONPath: "{.status.phase}"},
+				{Name: "StartedAt", JSONPath: "{.status.startedAt}"},
+				{Name: "SizeBytes", JSONPath: "{.status.sizeBytes}"},
+				{Name: "S3Key", JSONPath: "{.status.s3Key}", Priority: 1},
+			},
 		},
 	}
 }

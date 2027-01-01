@@ -73,7 +73,7 @@ type Config interface { //nolint:interfacebloat
 	// - etcd:
 	EtcdCAConfig() EtcdCAConfig
 	EtcdMemberConfig() EtcdMemberConfig
-
+	EtcdBackupConfig() EtcdBackupConfig
 	// - containers:
 	ContainerConfigs() []ContainerConfig
 

@@ -54,3 +54,10 @@ func (c *Config) EtcdMemberConfig() config.EtcdMemberConfig {
 
 	return c.ClusterConfig.EtcdConfig //nolint:staticcheck // legacy config
 }
+
+// EtcdBackupConfig implements the config.Config interface.
+//
+// The legacy v1alpha1 format does not support EtcdBackupConfig; this always returns nil.
+func (c *Config) EtcdBackupConfig() config.EtcdBackupConfig {
+	return nil
+}
