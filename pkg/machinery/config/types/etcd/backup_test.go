@@ -22,10 +22,10 @@ var _ validation.RuntimeMode = testRuntimeMode{}
 
 func TestEtcdBackupConfigValidate(t *testing.T) {
 	t.Run("valid static credentials", func(t *testing.T) {
-		cfg := NewEtcdBackupConfigV1Alpha1()
+		cfg := NewBackupConfigV1Alpha1()
 		cfg.BackupSchedule = "0 */6 * * *"
 		cfg.BackupDestination.DestBucket = "test-bucket"
-		cfg.BackupDestination.DestCredentials = &EtcdBackupCredentialsV1Alpha1{
+		cfg.BackupDestination.DestCredentials = &BackupCredentialsV1Alpha1{
 			CredAccessKeyID:     "key",
 			CredSecretAccessKey: "secret",
 		}
@@ -35,10 +35,10 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 	})
 
 	t.Run("mutually exclusive credentials", func(t *testing.T) {
-		cfg := NewEtcdBackupConfigV1Alpha1()
+		cfg := NewBackupConfigV1Alpha1()
 		cfg.BackupSchedule = "0 */6 * * *"
 		cfg.BackupDestination.DestBucket = "test-bucket"
-		cfg.BackupDestination.DestCredentials = &EtcdBackupCredentialsV1Alpha1{
+		cfg.BackupDestination.DestCredentials = &BackupCredentialsV1Alpha1{
 			CredAccessKeyID:     "key",
 			CredSecretAccessKey: "secret",
 			CredRoleARN:         "arn:aws:iam::123:role/test",
@@ -49,10 +49,10 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 	})
 
 	t.Run("incomplete static credentials", func(t *testing.T) {
-		cfg := NewEtcdBackupConfigV1Alpha1()
+		cfg := NewBackupConfigV1Alpha1()
 		cfg.BackupSchedule = "0 */6 * * *"
 		cfg.BackupDestination.DestBucket = "test-bucket"
-		cfg.BackupDestination.DestCredentials = &EtcdBackupCredentialsV1Alpha1{
+		cfg.BackupDestination.DestCredentials = &BackupCredentialsV1Alpha1{
 			CredAccessKeyID: "key",
 			// SecretAccessKey missing
 		}
@@ -62,7 +62,7 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 	})
 
 	t.Run("missing schedule", func(t *testing.T) {
-		cfg := NewEtcdBackupConfigV1Alpha1()
+		cfg := NewBackupConfigV1Alpha1()
 		cfg.BackupDestination.DestBucket = "test-bucket"
 
 		_, err := cfg.Validate(testRuntimeMode{})
@@ -70,7 +70,7 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 	})
 
 	t.Run("missing bucket", func(t *testing.T) {
-		cfg := NewEtcdBackupConfigV1Alpha1()
+		cfg := NewBackupConfigV1Alpha1()
 		cfg.BackupSchedule = "0 */6 * * *"
 
 		_, err := cfg.Validate(testRuntimeMode{})
@@ -79,7 +79,7 @@ func TestEtcdBackupConfigValidate(t *testing.T) {
 }
 
 func TestEtcdBackupRetentionDefault(t *testing.T) {
-	r := &EtcdBackupRetentionV1Alpha1{}
+	r := &BackupRetentionV1Alpha1{}
 	assert.Equal(t, 24, r.Count())
 
 	r.RetentionCount = 48
@@ -87,8 +87,8 @@ func TestEtcdBackupRetentionDefault(t *testing.T) {
 }
 
 func TestEtcdBackupConfigDeepCopy(t *testing.T) {
-	cfg := exampleEtcdBackupConfigV1Alpha1()
-	cfg.BackupDestination.DestCredentials = &EtcdBackupCredentialsV1Alpha1{
+	cfg := exampleBackupConfigV1Alpha1()
+	cfg.BackupDestination.DestCredentials = &BackupCredentialsV1Alpha1{
 		CredAccessKeyID:     "key",
 		CredSecretAccessKey: "secret",
 	}
