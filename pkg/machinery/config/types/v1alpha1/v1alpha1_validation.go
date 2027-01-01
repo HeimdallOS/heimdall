@@ -300,6 +300,11 @@ func (c *Config) Validate(mode validation.RuntimeMode, options ...validation.Opt
 		result = multierror.Append(result, err)
 	}
 
+	if c.MachineConfig.MachineTelemetry != nil {
+		err := c.MachineConfig.MachineTelemetry.Validate()
+		result = multierror.Append(result, err)
+	}
+
 	if c.MachineConfig.MachineInstall != nil {
 		extensions := map[string]struct{}{}
 

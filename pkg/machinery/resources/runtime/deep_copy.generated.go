@@ -358,3 +358,15 @@ func (o WorkloadMemorySpecSpec) DeepCopy() WorkloadMemorySpecSpec {
 	var cp WorkloadMemorySpecSpec = o
 	return cp
 }
+
+// DeepCopy generates a deep copy of TelemetryConfigSpec.
+func (o TelemetryConfigSpec) DeepCopy() TelemetryConfigSpec {
+	var cp TelemetryConfigSpec = o
+	if o.ResourceAttributes != nil {
+		cp.ResourceAttributes = make(map[string]string, len(o.ResourceAttributes))
+		for k, v := range o.ResourceAttributes {
+			cp.ResourceAttributes[k] = v
+		}
+	}
+	return cp
+}

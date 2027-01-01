@@ -1707,3 +1707,12 @@ func (v VolumeMountConfig) ReadOnly() bool {
 func (u *UdevConfig) Rules() []string {
 	return u.UdevRules
 }
+
+// Telemetry implements the config.MachineConfig interface.
+func (m *MachineConfig) Telemetry() config.Telemetry {
+	if m.MachineTelemetry == nil {
+		return nil
+	}
+
+	return m.MachineTelemetry
+}

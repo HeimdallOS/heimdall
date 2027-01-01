@@ -102,3 +102,13 @@ func machineLoggingExample2() LoggingConfig {
 		},
 	}
 }
+
+func machineTelemetryExample() TelemetryConfig { //nolint:unused
+	return TelemetryConfig{
+		TelemetryEndpoint: "otelcol.observability.svc:4317",
+		TelemetryInsecure: false,
+		TelemetryResourceAttributes: map[string]string{
+			"deployment.environment": "production",
+		},
+	}
+}

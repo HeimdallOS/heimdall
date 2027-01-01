@@ -215,6 +215,13 @@ type MachineConfig struct {
 	//     - value: machineLoggingExample1()
 	//     - value: machineLoggingExample2()
 	MachineLogging *LoggingConfig `yaml:"logging,omitempty"`
+	//   description: |
+	//     Configures OpenTelemetry (OTLP) telemetry export.
+	//     When an endpoint is set, each node pushes logs, metrics and traces to the
+	//     configured collector. When the endpoint is empty, telemetry export is disabled.
+	//   examples:
+	//     - value: machineTelemetryExample()
+	MachineTelemetry *TelemetryConfig `yaml:"telemetry,omitempty"`
 	// docgen:nodoc
 	//
 	// Deprecated: Use 'KernelModuleConfig' instead.
@@ -2515,6 +2522,26 @@ type LoggingDestination struct {
 	// description: |
 	//   Extra tags (key-value) pairs to attach to every log message sent.
 	LoggingExtraTags map[string]string `yaml:"extraTags,omitempty"`
+}
+
+// TelemetryConfig struct configures OpenTelemetry (OTLP) telemetry export.
+type TelemetryConfig struct {
+	// description: |
+	//   OTLP/gRPC collector endpoint (host:port).
+	//   Setting this field enables telemetry; leaving it empty disables it.
+	TelemetryEndpoint string `yaml:"endpoint,omitempty"`
+	// description: |
+	//   Skip TLS certificate verification for the collector connection.
+	// values:
+	//   - true
+	//   - false
+	TelemetryInsecure bool `yaml:"insecure,omitempty"`
+	// description: |
+	//   Metrics export interval. Minimum value is 5s.
+	TelemetryInterval time.Duration `yaml:"interval,omitempty"`
+	// description: |
+	//   Extra OTLP resource attributes attached to every exported signal.
+	TelemetryResourceAttributes map[string]string `yaml:"resourceAttributes,omitempty"`
 }
 
 // KernelConfig struct configures Talos Linux kernel.

@@ -35,6 +35,7 @@ type MachineConfig interface {
 	Features() Features
 	Udev() UdevConfig
 	Logging() Logging
+	Telemetry() Telemetry
 }
 
 // Disk represents the options available for partitioning, formatting, and
@@ -325,4 +326,12 @@ type LoggingDestination interface {
 	Endpoint() *url.URL
 	ExtraTags() map[string]string
 	Format() string
+}
+
+// Telemetry describes OTLP telemetry export configuration.
+type Telemetry interface {
+	Endpoint() string
+	Insecure() bool
+	Interval() time.Duration
+	ResourceAttributes() map[string]string
 }
