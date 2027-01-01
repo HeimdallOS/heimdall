@@ -230,7 +230,7 @@ func (ctrl *EtcdBackupController) runBackup(ctx context.Context, r controller.Ru
 
 	keyTimestamp := formatKeyTimestamp(startedAt)
 
-	// TODO(#XXX): wire in the hostname resource for a proper node name.
+	// Node name falls back to "node-<memberID>" until a dedicated hostname resource is available.
 	nodePart := "node"
 	if memberID != "" {
 		nodePart = "node-" + memberID
