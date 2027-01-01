@@ -41,16 +41,19 @@ import (
 
 // backupMeta holds the precomputed values needed to start a backup run.
 type backupMeta struct {
-	cfg      machineconfig.EtcdBackupConfig
-	dest     machineconfig.EtcdBackupDestination
-	nodePart string
-	s3Key    string
-	statusID string
+	cfg       machineconfig.EtcdBackupConfig
+	dest      machineconfig.EtcdBackupDestination
+	nodePart  string
+	memberID  string
+	s3Key     string
+	statusID  string
+	startedAt time.Time
 }
 
 // backupResult carries the outcome of one completed backup run to the event loop.
 type backupResult struct {
 	statusID    string
+	startedAt   time.Time
 	completedAt time.Time
 	sizeBytes   int64
 	phase       runtimeresource.EtcdBackupPhase
@@ -60,21 +63,26 @@ type backupResult struct {
 // EtcdBackupController runs on control-plane nodes and exports etcd snapshots
 // to S3-compatible object storage on a cron schedule, or on manual request.
 //
-// All writes to controller.Runtime happen exclusively from the event loop; the
-// backup goroutine communicates its outcome through backupResultCh.
+// Concurrency contract:
+//   - All reads/writes to controller.Runtime happen exclusively from the Run event loop.
+//   - Cron goroutines never call r; they only send to backupTriggerCh.
+//   - ctrl.mu guards cronJob and currentSchedule. stopCron releases mu before
+//     waiting on cronJob.Stop() to avoid deadlocking with cron goroutines.
 type EtcdBackupController struct {
-	// mu guards cronJob, currentSchedule, and backupRunning.
 	mu              sync.Mutex
 	cronJob         *cron.Cron
 	currentSchedule string
-	// backupRunning is true while a backup goroutine is in flight.
-	// SkipIfStillRunning on the cron handles overlapping cron ticks;
-	// this flag prevents a manual trigger from racing with a cron run.
-	backupRunning bool
+
+	// backupTriggerCh is written by cron goroutines to request a backup.
+	// The event loop drains it and calls startBackupGoroutine directly.
+	backupTriggerCh chan struct{}
 
 	// backupResultCh receives results from backup goroutines so the event loop
 	// can write to controller.Runtime safely.
 	backupResultCh chan backupResult
+
+	// backupRunning is true while a backup goroutine is in flight, guarded by mu.
+	backupRunning bool
 }
 
 // Name implements controller.Controller interface.
@@ -122,7 +130,7 @@ func (ctrl *EtcdBackupController) Outputs() []controller.Output {
 
 // Run implements controller.Controller interface.
 func (ctrl *EtcdBackupController) Run(ctx context.Context, r controller.Runtime, logger *zap.Logger) error {
-	// backupResultCh is initialized here so it is always non-nil during the run.
+	ctrl.backupTriggerCh = make(chan struct{}, 1)
 	ctrl.backupResultCh = make(chan backupResult, 8)
 
 	for {
@@ -133,7 +141,7 @@ func (ctrl *EtcdBackupController) Run(ctx context.Context, r controller.Runtime,
 			return nil
 
 		case res := <-ctrl.backupResultCh:
-			// A backup goroutine finished. Write its result through r from the event loop.
+			// A backup goroutine finished. Write its result from the event loop.
 			if err := ctrl.applyResult(ctx, r, logger, res); err != nil {
 				return err
 			}
@@ -141,6 +149,10 @@ func (ctrl *EtcdBackupController) Run(ctx context.Context, r controller.Runtime,
 			ctrl.mu.Lock()
 			ctrl.backupRunning = false
 			ctrl.mu.Unlock()
+
+		case <-ctrl.backupTriggerCh:
+			// A cron goroutine requested a backup. Handle it from the event loop.
+			ctrl.startBackupGoroutine(ctx, r, logger)
 
 		case <-r.EventCh():
 			if err := ctrl.reconcile(ctx, r, logger); err != nil {
@@ -152,8 +164,7 @@ func (ctrl *EtcdBackupController) Run(ctx context.Context, r controller.Runtime,
 	}
 }
 
-// reconcile is called on every COSI event. It reads the current config, handles
-// a manual trigger if one is pending, and synchronizes the cron schedule.
+// reconcile is called on every COSI event.
 func (ctrl *EtcdBackupController) reconcile(ctx context.Context, r controller.Runtime, logger *zap.Logger) error {
 	machineConfig, err := safe.ReaderGetByID[*configresource.MachineConfig](ctx, r, configresource.ActiveID)
 	if err != nil {
@@ -177,12 +188,12 @@ func (ctrl *EtcdBackupController) reconcile(ctx context.Context, r controller.Ru
 		return err
 	}
 
-	return ctrl.reconcileCron(ctx, r, logger, backupCfg)
+	return ctrl.reconcileCron(logger, backupCfg)
 }
 
-// handleManualTrigger checks the EtcdBackupRequest singleton and fires a backup
+// handleManualTrigger checks the EtcdBackupRequest singleton and starts a backup
 // goroutine if the manual flag is set, then clears the flag.
-func (ctrl *EtcdBackupController) handleManualTrigger(ctx context.Context, r controller.Runtime, logger *zap.Logger, backupCfg machineconfig.EtcdBackupConfig) error {
+func (ctrl *EtcdBackupController) handleManualTrigger(ctx context.Context, r controller.Runtime, logger *zap.Logger, _ machineconfig.EtcdBackupConfig) error {
 	manualReq, err := safe.ReaderGetByID[*runtimeresource.EtcdBackupRequest](ctx, r, runtimeresource.EtcdBackupRequestID)
 	if err != nil {
 		if state.IsNotFoundError(err) {
@@ -196,7 +207,7 @@ func (ctrl *EtcdBackupController) handleManualTrigger(ctx context.Context, r con
 		return nil
 	}
 
-	// Clear the flag before starting the goroutine to avoid double-firing.
+	// Clear the flag before starting to avoid double-firing.
 	if err := safe.WriterModify(ctx, r, runtimeresource.NewEtcdBackupRequest(), func(req *runtimeresource.EtcdBackupRequest) error {
 		req.TypedSpec().Manual = false
 
@@ -205,28 +216,30 @@ func (ctrl *EtcdBackupController) handleManualTrigger(ctx context.Context, r con
 		return fmt.Errorf("error clearing backup request: %w", err)
 	}
 
-	ctrl.startBackupGoroutine(ctx, r, logger, backupCfg)
+	// Called from the event loop — safe to call startBackupGoroutine directly.
+	ctrl.startBackupGoroutine(ctx, r, logger)
 
 	return nil
 }
 
-func (ctrl *EtcdBackupController) reconcileCron(ctx context.Context, r controller.Runtime, logger *zap.Logger, backupCfg machineconfig.EtcdBackupConfig) error {
+// reconcileCron synchronizes the cron scheduler with the current schedule string.
+//
+// stopCron releases mu before blocking on cronJob.Stop() to avoid deadlocking with
+// cron goroutines that need mu to signal backupRunning.
+func (ctrl *EtcdBackupController) reconcileCron(logger *zap.Logger, backupCfg machineconfig.EtcdBackupConfig) error {
 	ctrl.mu.Lock()
-	defer ctrl.mu.Unlock()
+	same := ctrl.currentSchedule == backupCfg.Schedule() && ctrl.cronJob != nil
+	ctrl.mu.Unlock()
 
-	if ctrl.currentSchedule == backupCfg.Schedule() && ctrl.cronJob != nil {
+	if same {
 		return nil
 	}
 
-	if ctrl.cronJob != nil {
-		// Wait for any in-flight cron job to finish before replacing the scheduler.
-		stopCtx := ctrl.cronJob.Stop()
-		<-stopCtx.Done()
+	ctrl.stopCron()
 
-		ctrl.cronJob = nil
-	}
-
+	ctrl.mu.Lock()
 	ctrl.currentSchedule = backupCfg.Schedule()
+	ctrl.mu.Unlock()
 
 	logger.Info("starting etcd backup cron", zap.String("schedule", ctrl.currentSchedule))
 
@@ -235,36 +248,47 @@ func (ctrl *EtcdBackupController) reconcileCron(ctx context.Context, r controlle
 		cron.WithChain(cron.SkipIfStillRunning(cron.VerbosePrintfLogger(zap.NewStdLog(logger)))),
 	)
 
+	triggerCh := ctrl.backupTriggerCh
+
 	if _, err := c.AddFunc(ctrl.currentSchedule, func() {
-		ctrl.startBackupGoroutine(ctx, r, logger, nil)
+		// Cron goroutine: never touches r. Signal the event loop instead.
+		select {
+		case triggerCh <- struct{}{}:
+		default:
+			// A trigger is already pending; skip this tick.
+		}
 	}); err != nil {
 		return fmt.Errorf("invalid backup schedule %q: %w", ctrl.currentSchedule, err)
 	}
 
 	c.Start()
+
+	ctrl.mu.Lock()
 	ctrl.cronJob = c
+	ctrl.mu.Unlock()
 
 	return nil
 }
 
+// stopCron stops the cron scheduler and waits for any running cron goroutine to finish.
+// It releases mu before blocking so that cron goroutines can still acquire it.
 func (ctrl *EtcdBackupController) stopCron() {
 	ctrl.mu.Lock()
-	defer ctrl.mu.Unlock()
+	c := ctrl.cronJob
+	ctrl.cronJob = nil
+	ctrl.currentSchedule = ""
+	ctrl.mu.Unlock()
 
-	if ctrl.cronJob != nil {
-		stopCtx := ctrl.cronJob.Stop()
-		<-stopCtx.Done() // wait for any running cron job to finish
-
-		ctrl.cronJob = nil
-		ctrl.currentSchedule = ""
+	if c != nil {
+		stopCtx := c.Stop()
+		<-stopCtx.Done()
 	}
 }
 
-// startBackupGoroutine launches a backup in a goroutine if none is already running.
-// It writes a Running status entry via r (from the event loop) before returning.
-// The goroutine reports its result through backupResultCh so the event loop can
-// write the final status — r is never touched from the goroutine itself.
-func (ctrl *EtcdBackupController) startBackupGoroutine(ctx context.Context, r controller.Runtime, logger *zap.Logger, _ machineconfig.EtcdBackupConfig) {
+// startBackupGoroutine must be called from the event loop.
+// It reads r, writes the Running status via r, then launches the upload goroutine.
+// The upload goroutine never touches r; it sends its result to backupResultCh.
+func (ctrl *EtcdBackupController) startBackupGoroutine(ctx context.Context, r controller.Runtime, logger *zap.Logger) {
 	ctrl.mu.Lock()
 	if ctrl.backupRunning {
 		ctrl.mu.Unlock()
@@ -285,13 +309,11 @@ func (ctrl *EtcdBackupController) startBackupGoroutine(ctx context.Context, r co
 		return
 	}
 
-	startedAt := time.Now().UTC()
-
 	if err := safe.WriterModify(ctx, r, runtimeresource.NewEtcdBackupStatus(meta.statusID), func(res *runtimeresource.EtcdBackupStatus) error {
 		res.TypedSpec().Node = meta.nodePart
-		res.TypedSpec().StartedAt = startedAt
+		res.TypedSpec().StartedAt = meta.startedAt
 		res.TypedSpec().S3Key = meta.s3Key
-		res.TypedSpec().MemberID = meta.statusID[strings.LastIndex(meta.statusID, "-")+1:]
+		res.TypedSpec().MemberID = meta.memberID
 		res.TypedSpec().Phase = runtimeresource.EtcdBackupPhaseRunning
 
 		return nil
@@ -311,6 +333,7 @@ func (ctrl *EtcdBackupController) startBackupGoroutine(ctx context.Context, r co
 
 		res := backupResult{
 			statusID:    meta.statusID,
+			startedAt:   meta.startedAt,
 			completedAt: time.Now().UTC(),
 		}
 
@@ -331,9 +354,9 @@ func (ctrl *EtcdBackupController) startBackupGoroutine(ctx context.Context, r co
 	}()
 }
 
-// readBackupMeta reads the current machine config and etcd membership, builds the S3 key
-// and returns the precomputed values needed to start a backup. Returns ok=false when the
-// backup should be skipped.
+// readBackupMeta reads the current machine config and etcd membership, builds the S3 key.
+// Must be called from the event loop (uses r).
+// Returns ok=false when the backup should be skipped.
 func (ctrl *EtcdBackupController) readBackupMeta(ctx context.Context, r controller.Runtime, logger *zap.Logger) (backupMeta, bool) {
 	var meta backupMeta
 
@@ -363,18 +386,18 @@ func (ctrl *EtcdBackupController) readBackupMeta(ctx context.Context, r controll
 		return meta, false
 	}
 
-	memberID := membership.TypedSpec().MemberID
-	startedAt := time.Now().UTC()
+	meta.memberID = membership.TypedSpec().MemberID
+	meta.startedAt = time.Now().UTC()
 	meta.dest = meta.cfg.Destination()
 
 	// Node name falls back to "node-<memberID>" until a dedicated hostname resource is available.
 	meta.nodePart = "node"
-	if memberID != "" {
-		meta.nodePart = "node-" + memberID
+	if meta.memberID != "" {
+		meta.nodePart = "node-" + meta.memberID
 	}
 
-	keyTimestamp := formatKeyTimestamp(startedAt)
-	meta.s3Key = buildS3Key(meta.dest.Prefix(), meta.nodePart, startedAt, keyTimestamp, memberID)
+	keyTimestamp := formatKeyTimestamp(meta.startedAt)
+	meta.s3Key = buildS3Key(meta.dest.Prefix(), meta.nodePart, meta.startedAt, keyTimestamp, meta.memberID)
 	meta.statusID = meta.nodePart + "." + keyTimestamp
 
 	return meta, true
@@ -398,7 +421,7 @@ func (ctrl *EtcdBackupController) applyResult(ctx context.Context, r controller.
 		logger.Info("etcd backup completed",
 			zap.String("statusID", res.statusID),
 			zap.Int64("sizeBytes", res.sizeBytes),
-			zap.Duration("duration", res.completedAt.Sub(time.Time{})),
+			zap.Duration("duration", res.completedAt.Sub(res.startedAt)),
 		)
 	} else {
 		logger.Error("etcd backup failed",
