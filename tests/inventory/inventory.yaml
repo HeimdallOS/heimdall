@@ -975,7 +975,7 @@ categories:
       goType: cri.SeccompProfileConfigV1Alpha1
     - id: config.SecurityProfileConfig
       name: SecurityProfileConfig
-      source: pkg/machinery/config/types/runtime/security_profile_config.go:74
+      source: pkg/machinery/config/types/runtime/security_profile_config.go:82
       doc: The security profile groups node-level security hardening features. Additional
         hardening options will be added to this document over time.
       apiVersion: v1alpha1
@@ -4436,18 +4436,18 @@ categories:
       type: object
     - id: config.SecurityProfileConfig.ignoreCtrlAltDelete
       name: ignoreCtrlAltDelete
-      source: pkg/machinery/config/types/runtime/security_profile_config.go:86
+      source: pkg/machinery/config/types/runtime/security_profile_config.go:94
       doc: Ignore Ctrl-Alt-Delete instead of rebooting the machine.
       type: bool
     - id: config.SecurityProfileConfig.selinuxCategories
       name: selinuxCategories
-      source: pkg/machinery/config/types/runtime/security_profile_config.go:91
+      source: pkg/machinery/config/types/runtime/security_profile_config.go:99
       doc: Label workloads with SELinux MCS categories, split between the CRI, Talos
         containers and Talos itself.
       type: bool
     - id: config.SecurityProfileConfig.workloadIsolation
       name: workloadIsolation
-      source: pkg/machinery/config/types/runtime/security_profile_config.go:81
+      source: pkg/machinery/config/types/runtime/security_profile_config.go:89
       doc: Enable workload isolation (run the container plane inside the sandbox namespace).
       type: bool
     - id: config.ShutdownConfig.timeout
