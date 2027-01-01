@@ -82,7 +82,7 @@ func (ctrl *TelemetryConfigController) Run(ctx context.Context, r controller.Run
 			}
 		}
 
-		if err = safe.CleanupOutputs[*runtime.TelemetryConfig](ctx, r); err != nil {
+		if err := safe.CleanupOutputs[*runtime.TelemetryConfig](ctx, r); err != nil {
 			return err
 		}
 	}
