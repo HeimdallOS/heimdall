@@ -43,7 +43,7 @@ var rules = map[string]role.Set{
 	"/inspect.InspectService/ControllerRuntimeDependencies": role.MakeSet(role.Admin, role.Operator, role.Reader),
 
 	"/machine.ImageService/Import": role.MakeSet(role.Admin),
-	"/machine.ImageService/List":   role.MakeSet(role.Admin, role.Operator, role.Reader),
+	"/machine.ImageService/List":   role.MakeSet(role.Admin, role.Operator, role.Reader, role.NodeAPI),
 	"/machine.ImageService/Pull":   role.MakeSet(role.Admin, role.Operator, role.NodeAPI),
 	"/machine.ImageService/Remove": role.MakeSet(role.Admin),
 	"/machine.ImageService/Verify": role.MakeSet(role.Admin, role.Operator, role.Reader, role.ImageVerifier),

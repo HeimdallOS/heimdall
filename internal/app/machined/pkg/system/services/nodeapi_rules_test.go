@@ -41,6 +41,7 @@ func TestNodeAPIMethods(t *testing.T) {
 	assert.ElementsMatch(t, []string{
 		"/cosi.resource.State/Get",
 		"/cosi.resource.State/List",
+		"/machine.ImageService/List",
 		"/machine.ImageService/Pull",
 		"/machine.MachineService/EtcdMemberList",
 		"/machine.MachineService/Logs",
