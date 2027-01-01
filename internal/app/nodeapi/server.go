@@ -146,7 +146,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	path := strings.TrimSuffix(r.URL.Path, "/")
 
-	if s.serveDiscovery(w, r, path) {
+	if s.serveDiscovery(w, r, path) || s.serveOpenAPI(w, r, c, path) {
 		return
 	}
 
