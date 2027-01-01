@@ -50,6 +50,14 @@ metadata:
 `,
 				),
 			},
+			{
+				Name:     "empty",
+				Priority: "99",
+			},
+			{
+				// an empty item in the list of URLs stays an error
+				Priority: "99",
+			},
 		},
 	}
 
@@ -68,7 +76,10 @@ metadata:
 			asrt.Equal("build", objects[1].GetName())
 		}
 	})
-	rtestutils.AssertLength[*k8s.Manifest](suite.Ctx(), suite.T(), suite.State(), 1)
+	ctest.AssertResources(suite, []resource.ID{"99-empty"}, func(manifest *k8s.Manifest, asrt *assert.Assertions) {
+		asrt.Empty(k8sadapter.Manifest(manifest).Objects())
+	})
+	rtestutils.AssertLength[*k8s.Manifest](suite.Ctx(), suite.T(), suite.State(), 2)
 }
 
 func (suite *ExtraManifestSuite) TestReconcileURLManifests() {

@@ -146,8 +146,9 @@ func (ctrl *ExtraManifestController) Run(ctx context.Context, r controller.Runti
 func (ctrl *ExtraManifestController) process(ctx context.Context, r controller.Runtime, logger *zap.Logger, manifest k8s.ExtraManifest) (id resource.ID, err error) {
 	id = manifest.ManifestID()
 
-	// inline manifests don't require download
-	if manifest.InlineManifest != "" {
+	// Inline manifests don't require download, and an empty one has no URL to download from. They always
+	// have a name. An entry without one is an empty item in the list of URLs, and the download reports it.
+	if manifest.URL == "" && manifest.Name != "" {
 		return id, ctrl.processInline(ctx, r, manifest, id)
 	}
 
