@@ -15,9 +15,13 @@ import (
 
 // answersHealthSettings goes with [checkAnswers]. The process has to do some work for its answer, so on a
 // busy node it needs more time than the kernel needs to open a connection.
+//
+// A service which gives no answer for a minute is restarted, so these settings are only for services which
+// lose nothing in a restart. etcd for example could lose its quorum.
 var answersHealthSettings = func() health.Settings {
 	settings := health.DefaultSettings
 	settings.Timeout = 3 * time.Second
+	settings.RestartAfter = int(time.Minute / settings.Period)
 
 	return settings
 }()
