@@ -59,6 +59,14 @@ type Machine interface {
 	Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error)
 	// Upgrade starts an OS upgrade and returns the actor ID of the request.
 	Upgrade(ctx context.Context, req *machineapi.UpgradeRequest) (string, error)
+	// Dmesg opens a stream of kernel messages.
+	Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error)
+	// PacketCapture starts a packet capture on the named interface.
+	PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error)
+	// ListFiles streams FileInfo messages for the given directory path.
+	ListFiles(ctx context.Context, root string, recurse bool, depth int32) ([]*machineapi.FileInfo, error)
+	// ReadFile streams the contents of a file on the node.
+	ReadFile(ctx context.Context, path string) (io.ReadCloser, error)
 }
 
 // object is an API object as JSON-compatible values.

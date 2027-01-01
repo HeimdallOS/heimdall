@@ -4,6 +4,7 @@
 package nodeapi
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -598,4 +599,20 @@ func TestRegistrationObjects(t *testing.T) {
 
 	assert.Equal(t, map[string]int{"Service": 1, "APIService": 1, "ClusterRole": 3}, kinds)
 	assert.Equal(t, "localhost", objects[0].Object["spec"].(map[string]any)["externalName"])
+}
+
+func (m *fakeMachine) Dmesg(_ context.Context, _, _ bool) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("[    0.000000] Booting the kernel\n")), nil
+}
+
+func (m *fakeMachine) PacketCapture(_ context.Context, _ string, _ bool, _ uint32) (io.ReadCloser, error) {
+	return io.NopCloser(bytes.NewReader([]byte{0xd4, 0xc3, 0xb2, 0xa1})), nil
+}
+
+func (m *fakeMachine) ListFiles(_ context.Context, _ string, _ bool, _ int32) ([]*machineapi.FileInfo, error) {
+	return []*machineapi.FileInfo{{Name: "/etc/hosts", Size: 256, Mode: 0o644}}, nil
+}
+
+func (m *fakeMachine) ReadFile(_ context.Context, _ string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("127.0.0.1 localhost\n")), nil
 }

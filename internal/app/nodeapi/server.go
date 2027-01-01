@@ -173,6 +173,18 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	switch {
+	case req.subresource == subresourceStream && req.kind.HasStream:
+		s.serveKernelLog(w, r, c, req)
+		return
+	case req.subresource == subresourceCapture && req.kind.HasCapture:
+		s.servePacketCapture(w, r, c, req)
+		return
+	case req.subresource == subresourceList && req.kind.HasFileList:
+		s.serveFileList(w, r, c, req)
+		return
+	case req.subresource == subresourceRead && req.kind.HasFileRead:
+		s.serveFileRead(w, r, c, req)
+		return
 	case req.subresource == subresourceLog:
 		s.serveLog(w, r, c, req)
 	case req.verb == verbList:
@@ -261,7 +273,11 @@ func parseRequest(all []*kind, method, rest string, query map[string][]string) (
 		return nil, err
 	}
 
-	if !req.kind.allows(verb) {
+	if req.subresource != "" {
+		if !req.kind.allowsSubresource(req.subresource) {
+			return nil, errNotFound(req.kind, req.name+"/"+req.subresource)
+		}
+	} else if !req.kind.allows(verb) {
 		return nil, errMethodNotSupported(req.kind, verb)
 	}
 
@@ -295,15 +311,20 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 
 // subresourceVerbOf maps a request for a subresource; the only one served is the log of a kind
 // that has one, read with GET.
+// subresourceVerbOf maps a request for a subresource to a verb; only GET is supported.
 func subresourceVerbOf(req *request, method string) (string, error) {
-	if req.subresource != subresourceLog || !req.kind.HasLog {
+	switch {
+	case req.subresource == subresourceLog && req.kind.HasLog:
+	case req.subresource == subresourceStream && req.kind.HasStream:
+	case req.subresource == subresourceCapture && req.kind.HasCapture:
+	case req.subresource == subresourceList && req.kind.HasFileList:
+	case req.subresource == subresourceRead && req.kind.HasFileRead:
+	default:
 		return "", errNotFound(req.kind, req.name+"/"+req.subresource)
 	}
-
 	if method != http.MethodGet {
 		return "", errMethodNotSupported(req.kind, strings.ToLower(method))
 	}
-
 	return verbGet, nil
 }
 

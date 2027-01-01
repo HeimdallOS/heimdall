@@ -32,9 +32,16 @@ const (
 	resourceEtcdMembers  = "etcdmembers"
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
-	resourceUpgrades     = "upgrades"
+	resourceUpgrades      = "upgrades"
+	resourceKernelLogs    = "kernellogs"
+	resourcePacketCaptures = "packetcaptures"
+	resourceNodeFiles     = "nodefiles"
 
-	subresourceLog = "log"
+	subresourceLog      = "log"
+	subresourceStream   = "stream"   // kernellogs
+	subresourceCapture  = "capture"  // packetcaptures
+	subresourceList     = "list"     // nodefiles
+	subresourceRead     = "read"     // nodefiles
 )
 
 // column is one column of the table kubectl prints.
@@ -55,7 +62,11 @@ type kind struct {
 	Kind       string
 	ShortNames []string
 	Verbs      []string
-	HasLog     bool
+	HasLog      bool
+	HasStream   bool  // kernellogs
+	HasCapture  bool  // packetcaptures
+	HasFileList bool  // nodefiles /list
+	HasFileRead bool  // nodefiles /read
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -73,6 +84,12 @@ func (k *kind) allows(verb string) bool {
 // forwards a request with: never more than the request needs.
 func (k *kind) nodeRole(verb string) role.Role {
 	switch {
+	case k.HasFileList || k.HasFileRead:
+		// Node files expose the machine configuration and other sensitive files; admin required.
+		return role.Admin
+	case k.HasStream || k.HasCapture:
+		// Kernel log and packet capture send traffic from / expose node data; operator required.
+		return role.Operator
 	case verb != verbCreate:
 		return role.Reader
 	case k.Plural == resourceResets || k.Plural == resourceUpgrades:
@@ -137,6 +154,28 @@ func handwrittenKinds() []*kind {
 				{Name: "Learner", JSONPath: "{.status.learner}"},
 				{Name: "Peer URLs", JSONPath: "{.status.peerURLs}", Priority: 1},
 			},
+		},
+		{
+			Plural:    resourceKernelLogs,
+			Singular:  "kernellog",
+			Kind:      "KernelLog",
+			Verbs:     []string{},
+			HasStream: true,
+		},
+		{
+			Plural:     resourcePacketCaptures,
+			Singular:   "packetcapture",
+			Kind:       "PacketCapture",
+			Verbs:      []string{},
+			HasCapture: true,
+		},
+		{
+			Plural:      resourceNodeFiles,
+			Singular:    "nodefile",
+			Kind:        "NodeFile",
+			Verbs:       []string{},
+			HasFileList: true,
+			HasFileRead: true,
 		},
 		{
 			Plural:   resourceReboots,
@@ -264,4 +303,21 @@ func findKind(all []*kind, plural string) *kind {
 	}
 
 	return nil
+}
+
+// allowsSubresource reports whether the kind has the given subresource.
+func (k *kind) allowsSubresource(sub string) bool {
+	switch sub {
+	case subresourceLog:
+		return k.HasLog
+	case subresourceStream:
+		return k.HasStream
+	case subresourceCapture:
+		return k.HasCapture
+	case subresourceList:
+		return k.HasFileList
+	case subresourceRead:
+		return k.HasFileRead
+	}
+	return false
 }

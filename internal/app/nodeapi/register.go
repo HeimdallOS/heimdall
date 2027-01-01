@@ -77,23 +77,44 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 			"verbs":     []any{"get", "list"},
 		},
 	}
-
-	operatorRules := append([]any{
+	// operatorSubresourceRules grants "create" on operator-only subresources so that
+	// nodeapi can use verbCreate in SAR checks, denying readers who have get on *.
+	operatorSubresourceRules := []any{
+		map[string]any{
+			"apiGroups": []any{Group},
+			"resources": []any{
+				resourceKernelLogs + "/" + subresourceStream,
+				resourcePacketCaptures + "/" + subresourceCapture,
+			},
+			"verbs": []any{"create"},
+		},
+	}
+	// adminSubresourceRules grants "create" on admin-only subresources (sensitive file data).
+	adminSubresourceRules := []any{
+		map[string]any{
+			"apiGroups": []any{Group},
+			"resources": []any{
+				resourceNodeFiles + "/" + subresourceList,
+				resourceNodeFiles + "/" + subresourceRead,
+			},
+			"verbs": []any{"create"},
+		},
+	}
+	operatorRules := append(append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
 			"resources": []any{resourceReboots},
 			"verbs":     []any{"create"},
 		},
-	}, readRules...)
-
-	adminRules := append([]any{
+	}, operatorSubresourceRules...), readRules...)
+	adminRules := append(append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
 			"resources": []any{resourceReboots, resourceResets, resourceUpgrades},
 			"verbs":     []any{"create"},
 		},
-	}, readRules...)
-
+	}, append(adminSubresourceRules, operatorSubresourceRules...)...), readRules...)
+	
 	clusterRole := func(name string, rules []any) *unstructured.Unstructured {
 		return &unstructured.Unstructured{Object: map[string]any{
 			"apiVersion":  "rbac.authorization.k8s.io/v1",
