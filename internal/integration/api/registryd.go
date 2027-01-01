@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/cosi-project/runtime/pkg/safe"
@@ -50,12 +49,27 @@ func (suite *RegistrydSuite) SetupTest() {
 	suite.node = suite.RandomDiscoveredNodeInternalIP()
 	suite.nodeCtx = client.WithNode(suite.ctx, suite.node)
 
-	cache, err := safe.StateGetByID[*cri.ImageCacheConfig](suite.nodeCtx, suite.Client.State(), cri.ImageCacheConfigID)
-	suite.Require().NoError(err)
-
-	if cache.TypedSpec().Status != cri.ImageCacheStatusReady {
-		suite.T().Fatalf("the node has no image cache, its status is %s", cache.TypedSpec().Status)
+	if status := suite.imageCacheStatus(); status != cri.ImageCacheStatusReady {
+		suite.T().Fatalf("the node has no image cache, its status is %s", status)
 	}
+}
+
+// imageCacheStatus returns the status of the image cache. It waits while the cache is being prepared, which
+// is also its status after a restart of registryd, until the next health check.
+func (suite *RegistrydSuite) imageCacheStatus() cri.ImageCacheStatus {
+	status := cri.ImageCacheStatusPreparing
+
+	suite.Require().EventuallyWithT(func(collect *assert.CollectT) {
+		cache, err := safe.StateGetByID[*cri.ImageCacheConfig](suite.nodeCtx, suite.Client.State(), cri.ImageCacheConfigID)
+		if !assert.NoError(collect, err) {
+			return
+		}
+
+		status = cache.TypedSpec().Status
+		assert.NotEqual(collect, cri.ImageCacheStatusPreparing, status)
+	}, time.Minute, time.Second)
+
+	return status
 }
 
 // TearDownTest cancels the context of the test.
@@ -75,8 +89,9 @@ func (suite *RegistrydSuite) TestRestartsAfterKill() {
 	killed := suite.registrydPID()
 	suite.Require().NotZero(killed, "registryd does not run")
 
-	// a pod can't do this: with workload isolation it does not see the processes of the system
-	out, exitCode := suite.RunDebugContainer(suite.ctx, suite.node, "kill", "-9", strconv.Itoa(int(killed)))
+	// a pod can't do this: with workload isolation it does not see the processes of the system.
+	// The image has no kill program, but its shell can do it.
+	out, exitCode := suite.RunDebugContainer(suite.ctx, suite.node, "sh", "-c", fmt.Sprintf("kill -9 %d", killed))
 	suite.Require().Zero(exitCode, out)
 
 	suite.waitForNewProcess(killed)
