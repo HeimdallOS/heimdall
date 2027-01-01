@@ -842,6 +842,63 @@ func (KubePrismConfigV1Alpha1) Doc() *encoder.Doc {
 	return doc
 }
 
+func (KubeMachineCAConfigV1Alpha1) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "KubeMachineCAConfig",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "KubeMachineCAConfig is a machine CA config document." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "KubeMachineCAConfig is a machine CA config document.\nKubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.\n\nClients in the cluster use them to verify the certificates of the nodes.\nOnly certificates are published, never keys.\n\nThe control plane nodes publish them, and without this document they do not.\nWorker nodes need the document only for `clusterTrustBundle` with Kubernetes 1.33 to 1.36.\n",
+		Fields: []encoder.Doc{
+			{
+				Type:   "Meta",
+				Inline: true,
+			},
+			{
+				Name:        "configMap",
+				Type:        "MachineCAConfigMap",
+				Note:        "",
+				Description: "Publish the certificates in ConfigMaps.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Publish the certificates in ConfigMaps." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "clusterTrustBundle",
+				Type:        "bool",
+				Note:        "",
+				Description: "Publish the certificates in a ClusterTrustBundle named `heimdall-machine-ca`.\n\nOne object serves pods in all namespaces.\n\nIn Kubernetes 1.33 to 1.36 ClusterTrustBundle is a beta feature and switched off by default.\nThe node switches it on for kube-apiserver and kubelet, which restarts both once.\nPods can mount the bundle only on nodes which have this document, so add it to the workers too.\nSince Kubernetes 1.37 nothing has to be switched on.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Publish the certificates in a ClusterTrustBundle named `heimdall-machine-ca`." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
+
+	doc.AddExample("", exampleKubeMachineCAConfigV1Alpha1())
+
+	return doc
+}
+
+func (MachineCAConfigMap) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "MachineCAConfigMap",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "MachineCAConfigMap describes the ConfigMaps with the certificates of the machine CA." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "MachineCAConfigMap describes the ConfigMaps with the certificates of the machine CA.",
+		AppearsIn: []encoder.Appearance{
+			{
+				TypeName:  "KubeMachineCAConfigV1Alpha1",
+				FieldName: "configMap",
+			},
+		},
+		Fields: []encoder.Doc{
+			{
+				Name:        "namespaces",
+				Type:        "[]string",
+				Note:        "",
+				Description: "The list of Kubernetes namespaces which get a ConfigMap named `machine-ca.crt`.\n\nThe key `ca.crt` holds the certificates of all machine CAs the control plane nodes accept.\nWhile the machine CA is rotated, these are both the old and the new one.\n\nA namespace does not have to exist yet: the ConfigMap is created once it does.\nThe ConfigMap is deleted when the namespace is removed from the list.\nThe name is reserved in these namespaces: another ConfigMap with this name is overwritten.\n\nUse the same list on all control plane nodes.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "The list of Kubernetes namespaces which get a ConfigMap named `machine-ca.crt`." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
+
+	return doc
+}
+
 func (KubeNetworkConfigV1Alpha1) Doc() *encoder.Doc {
 	doc := &encoder.Doc{
 		Type:        "KubeNetworkConfig",
@@ -1309,6 +1366,8 @@ func GetFileDoc() *encoder.FileDoc {
 			KubeInlineManifestConfigV1Alpha1{}.Doc(),
 			KubeletConfigV1Alpha1{}.Doc(),
 			KubePrismConfigV1Alpha1{}.Doc(),
+			KubeMachineCAConfigV1Alpha1{}.Doc(),
+			MachineCAConfigMap{}.Doc(),
 			KubeNetworkConfigV1Alpha1{}.Doc(),
 			KubeNodeConfigV1Alpha1{}.Doc(),
 			NodeIPConfig{}.Doc(),

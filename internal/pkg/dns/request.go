@@ -96,6 +96,8 @@ type scrubWriter struct {
 	dns.ResponseWriter
 
 	req *dns.Msg
+	// written is set once a response was handed to the server; it stays unset if packing it panicked.
+	written bool
 }
 
 // WriteMsg implements [dns.ResponseWriter].
@@ -103,7 +105,11 @@ func (w *scrubWriter) WriteMsg(resp *dns.Msg) error {
 	setResponseEDNS0(w.req, resp)
 	scrub(w.req, resp, w.ResponseWriter)
 
-	return w.ResponseWriter.WriteMsg(resp)
+	err := w.ResponseWriter.WriteMsg(resp)
+
+	w.written = true
+
+	return err
 }
 
 // setResponseEDNS0 sets the EDNS0 OPT record of the response to match the request:

@@ -156,7 +156,8 @@ function destroy_cluster {
     --save-support-archive-path="/tmp/support-${LOG_ARCHIVE_SUFFIX}.zip" || true
 }
 
-# retry runs a check every 10 seconds until it passes or the timeout (in seconds) runs out.
+# retry runs a check every RETRY_INTERVAL seconds (10 by default) until it passes or the timeout
+# (in seconds) runs out.
 function retry {
   local timeout=$1
   shift
@@ -170,7 +171,7 @@ function retry {
       return 1
     fi
 
-    sleep 10
+    sleep "${RETRY_INTERVAL:-10}"
   done
 }
 
@@ -285,8 +286,9 @@ function check_reboot {
   log "rebooting ${node}"
   "${TALOSCTL}" -n "${node}" reboot --wait=false
 
-  # The node goes down a few seconds after the request.
-  retry 300 bash -c "! '${TALOSCTL}' -n '${node}' version >/dev/null 2>&1"
+  # The node goes down some time after the request, and with kexec it is back within seconds. A
+  # longer interval can miss that it was down, and so can a request that waits until it is back.
+  RETRY_INTERVAL=1 retry 300 bash -c "! timeout 2 '${TALOSCTL}' -n '${node}' version >/dev/null 2>&1"
   log "${node} is down"
 
   members_complete "${others[@]}"

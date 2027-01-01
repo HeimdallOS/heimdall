@@ -467,6 +467,48 @@ func TestCacheScrub(t *testing.T) {
 	assert.Len(t, w.msgs[0].Answer, 100)
 }
 
+func TestCachePanic(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		fn    func(w dns.ResponseWriter, req *dns.Msg) (int, error)
+		rcode int
+	}{
+		{
+			name:  "before the response",
+			fn:    func(dns.ResponseWriter, *dns.Msg) (int, error) { panic("bad answer") },
+			rcode: dns.RcodeServerFailure,
+		},
+		{
+			name: "after the response",
+			fn: func(w dns.ResponseWriter, req *dns.Msg) (int, error) {
+				resp := new(dns.Msg)
+				resp.SetRcode(req, dns.RcodeNameError)
+
+				if err := w.WriteMsg(resp); err != nil {
+					return dns.RcodeServerFailure, err
+				}
+
+				panic("too late")
+			},
+			rcode: dns.RcodeNameError,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			upstream := &upstreamFunc{fn: test.fn}
+			ct := newCacheTest(t, upstream)
+
+			// query checks that the client gets exactly one response
+			assert.Equal(t, test.rcode, ct.query(t, "panic.example.com.", dns.TypeA).Rcode)
+
+			upstream.fn = answer(dns.RcodeSuccess, func(_, resp *dns.Msg) {
+				resp.Answer = []dns.RR{aRecord("ok.example.com.", 60)}
+			}).fn
+
+			assert.Len(t, ct.query(t, "ok.example.com.", dns.TypeA).Answer, 1, "the cache must keep working after a panic")
+		})
+	}
+}
+
 func TestCacheStoreCapacity(t *testing.T) {
 	store := newCacheStore(2)
 

@@ -1,0 +1,8 @@
+apiVersion: v1alpha1
+kind: NodeMetricsConfig
+listenAddresses:
+    - 10.0.0.5:9100
+    - '[fd00::5]:9100'
+allowedSubnets:
+    - 10.0.0.0/8
+    - fd00::/8

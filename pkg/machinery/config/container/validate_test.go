@@ -357,6 +357,12 @@ func TestValidateContainer(t *testing.T) {
 	kubeNodeConfigStandalone := k8s.NewKubeNodeConfigV1Alpha1()
 	kubeNodeConfigStandalone.SkipNodeRegistrationConfig = new(true)
 
+	machineCAConfig := k8s.NewKubeMachineCAConfigV1Alpha1()
+	machineCAConfig.MachineCAConfigMap.ConfigMapNamespaces = []string{"monitoring"}
+
+	machineCATrustBundleConfig := k8s.NewKubeMachineCAConfigV1Alpha1()
+	machineCATrustBundleConfig.MachineCAClusterTrustBundle = new(true)
+
 	encryptedDNSWarning := "all configured nameservers use encrypted DNS (DoT or DoH): validating certificates requires a correct system clock, " +
 		"so boot may stall when NTP servers are configured by hostname; consider keeping at least one plain-DNS fallback or configuring NTP servers by IP address"
 
@@ -502,6 +508,20 @@ func TestValidateContainer(t *testing.T) {
 			// worker machines never get the control plane role label
 			name:      "node config without control plane role label on a worker",
 			documents: []config.Document{v1alpha1Cfg, kubeNodeConfig},
+		},
+		{
+			name:      "machine CA in ConfigMaps on a control plane machine",
+			documents: []config.Document{v1alpha1CfgControlplane, machineCAConfig},
+		},
+		{
+			name:      "machine CA in ConfigMaps on a worker",
+			documents: []config.Document{v1alpha1Cfg, machineCAConfig},
+
+			expectedWarnings: []string{"KubeMachineCAConfig: .configMap.namespaces take effect only on control plane machines"},
+		},
+		{
+			name:      "machine CA in a ClusterTrustBundle on a worker",
+			documents: []config.Document{v1alpha1Cfg, machineCATrustBundleConfig},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

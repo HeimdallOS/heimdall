@@ -270,6 +270,58 @@ func TestRunAllReportsBindFailure(t *testing.T) {
 	require.NoError(t, m.ClearAll(false))
 }
 
+// panicUpstream panics on every query, like a bug in the code which parses the answers.
+type panicUpstream struct{}
+
+func (panicUpstream) Exchange(context.Context, *dnssrv.Msg, string) (*dnssrv.Msg, error) {
+	panic("bad answer")
+}
+
+func (panicUpstream) Addr() string  { return "192.0.2.1:53" }
+func (panicUpstream) Fails() uint32 { return 0 }
+func (panicUpstream) Healthcheck()  {}
+
+// TestPanicDoesNotStopServer runs the real server, which handles every query in a goroutine of its own:
+// a panic there would end the test binary, as it would end machined.
+func TestPanicDoesNotStopServer(t *testing.T) {
+	const addr = "127.0.0.1:10710"
+
+	m := dns.NewManager(
+		&testMemberReader{},
+		&testStaticHostReader{},
+		func(e suture.Event) { t.Log("dns-runners event:", e) },
+		zaptest.NewLogger(t),
+	)
+
+	ctx, cancel := context.WithCancel(context.Background()) //nolint:usetesting
+	t.Cleanup(cancel)
+	t.Cleanup(func() { require.NoError(t, m.ClearAll(false)) })
+
+	m.SetUpstreams(slices.Values([]dns.Upstream{panicUpstream{}}))
+	m.ServeBackground(ctx)
+
+	for _, err := range m.RunAll(slices.Values([]dns.AddressPair{
+		{Network: "udp", Addr: netip.MustParseAddrPort(addr)},
+		{Network: "tcp", Addr: netip.MustParseAddrPort(addr)},
+	}), false) {
+		if err != nil && strings.Contains(err.Error(), "failed to set TCP_FASTOPEN") {
+			continue
+		}
+
+		require.NoError(t, err)
+	}
+
+	for _, network := range []string{"udp", "tcp"} {
+		client := dnssrv.Client{Net: network}
+
+		for range 3 {
+			resp, _, err := client.Exchange(createQuery("panic.example.com"), addr)
+			require.NoError(t, err)
+			require.Equal(t, dnssrv.RcodeServerFailure, resp.Rcode)
+		}
+	}
+}
+
 // silentUpstream returns the address of a bound UDP socket that never reads or answers.
 // Queries to it time out the same way on every host; a remote unroutable address
 // such as 242.242.242.242 fails at once with "network is unreachable" on some runners.

@@ -5,5 +5,5 @@
 // Package configpatcher provides methods to patch Talos config.
 package configpatcher
 
-// Patch is either JSON patch or strategic merge patch.
+// Patch is a jsonpatch.Patch, a TargetedJSONPatch or a StrategicMergePatch.
 type Patch any

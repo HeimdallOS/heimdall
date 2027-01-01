@@ -143,12 +143,8 @@ func (ctrl *ExtraManifestController) Run(ctx context.Context, r controller.Runti
 	}
 }
 
-func extraManifestID(manifest k8s.ExtraManifest) resource.ID {
-	return fmt.Sprintf("%s-%s", manifest.Priority, manifest.Name)
-}
-
 func (ctrl *ExtraManifestController) process(ctx context.Context, r controller.Runtime, logger *zap.Logger, manifest k8s.ExtraManifest) (id resource.ID, err error) {
-	id = extraManifestID(manifest)
+	id = manifest.ManifestID()
 
 	// Inline manifests don't require download, and an empty one has no URL to download from. They always
 	// have a name. An entry without one is an empty item in the list of URLs, and the download reports it.

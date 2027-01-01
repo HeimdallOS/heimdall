@@ -26,6 +26,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/config/generate/secrets"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/config/types/v1alpha1"
+	"github.com/siderolabs/talos/pkg/machinery/pemutils"
 	secretsres "github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 	"github.com/siderolabs/talos/pkg/machinery/role"
 	"github.com/siderolabs/talos/pkg/rotate/pki/internal/helpers"
@@ -62,6 +63,28 @@ type Options struct {
 	// A post-quantum Talos CA requires Talos 1.15+ on every node, which is verified before any changes are made.
 	PQC *bool
 
+	// SaveTalosconfig is called with a talosconfig for the new PKI before the nodes switch to the new CA.
+	//
+	// The talosconfig trusts both the old and the new CA, so it works with every node from then on, also if the rotation
+	// fails halfway. If it can't be saved, the nodes do not switch. It is not called in dry-run mode.
+	SaveTalosconfig func(*clientconfig.Config) error
+
+	// RemoveOtherCAs removes every other accepted CA from the nodes together with the old one.
+	//
+	// A rotation which was interrupted leaves such a CA, and the next rotation does not know about it. By default other
+	// CAs are only listed, as somebody might have added them on purpose.
+	RemoveOtherCAs bool
+
+	// SaveNewCA is called with the PEM-encoded certificate of the new CA before anything is changed in the cluster.
+	//
+	// It lets clients outside of the cluster learn the new CA before the nodes switch to it. If it fails, the rotation
+	// does not start. It is not called in dry-run mode, as the CA generated there is thrown away.
+	SaveNewCA func(certificate []byte) error
+	// WaitBeforeSwitch is the time to wait after every node accepts the new CA and before the nodes switch to it.
+	//
+	// Clients which verify the certificates of the nodes use this time to pick up the new CA.
+	WaitBeforeSwitch time.Duration
+
 	// EncoderOption is the option for encoding machine configuration (while patching).
 	EncoderOption encoder.Option
 
@@ -75,6 +98,8 @@ type rotator struct {
 	currentCA []byte
 	// requirePQCSupport is set when the new CA is post-quantum, so every node should support it.
 	requirePQCSupport bool
+	// otherCAs are the CAs which the nodes accept besides the current and the new one.
+	otherCAs helpers.OtherCAs
 
 	intermediateTalosconfig *clientconfig.Config
 	newTalosconfig          *clientconfig.Config
@@ -87,16 +112,21 @@ type rotator struct {
 //
 // The process overview:
 //   - fetch current information
+//   - save the certificate of the new CA (if requested)
 //   - verify connectivity with the existing PKI
 //   - add new Talos CA as accepted
 //   - verify connectivity with the intermediate PKI
+//   - save the talosconfig which works with both CAs (if requested)
+//   - wait for the clients to pick up the new CA (if requested)
 //   - make new CA issuing, old CA is still accepted
 //   - verify connectivity with the new PKI
-//   - remove old Talos CA
-//   - verify connectivity with the new PKI.
+//   - remove old Talos CA, and the other CAs (if requested)
+//   - verify connectivity with the new PKI
+//   - list the other CAs which the nodes still accept.
 func Rotate(ctx context.Context, opts Options) (*clientconfig.Config, error) {
 	r := rotator{
-		opts: opts,
+		opts:     opts,
+		otherCAs: helpers.OtherCAs{API: "HeimdallOS API", ConfigField: "machine.acceptedCAs"},
 	}
 
 	defer func() {
@@ -122,17 +152,7 @@ func (r *rotator) rotate(ctx context.Context) error {
 		return err
 	}
 
-	if r.opts.NewTalosCA == nil {
-		if err := r.generateNewCA(); err != nil {
-			return err
-		}
-	}
-
-	if err := r.inspectNewCA(); err != nil {
-		return err
-	}
-
-	if err := r.printNewCA(); err != nil {
+	if err := r.prepareNewCA(); err != nil {
 		return err
 	}
 
@@ -152,6 +172,14 @@ func (r *rotator) rotate(ctx context.Context) error {
 		return err
 	}
 
+	if err := r.saveTalosconfig(); err != nil {
+		return err
+	}
+
+	if err := r.waitBeforeSwitch(ctx); err != nil {
+		return err
+	}
+
 	if err := r.swapCAs(ctx); err != nil {
 		return err
 	}
@@ -168,13 +196,13 @@ func (r *rotator) rotate(ctx context.Context) error {
 		return err
 	}
 
-	return nil
+	return r.reportOtherCAs(ctx)
 }
 
 func (r *rotator) printIntro() {
-	r.opts.Printf("> Starting Talos API PKI rotation, dry-run mode %v...\n", r.opts.DryRun)
+	r.opts.Printf("> Starting HeimdallOS API PKI rotation, dry-run mode %v...\n", r.opts.DryRun)
 	r.opts.Printf("> Using config context: %q\n", r.opts.ContextName)
-	r.opts.Printf("> Using Talos API endpoints: %q\n", r.opts.Endpoints)
+	r.opts.Printf("> Using HeimdallOS API endpoints: %q\n", r.opts.Endpoints)
 
 	r.opts.Printf("> Cluster topology:\n")
 
@@ -192,7 +220,7 @@ func (r *rotator) printIntro() {
 }
 
 func (r *rotator) fetchCurrentCA(ctx context.Context) error {
-	r.opts.Printf("> Current Talos CA:\n")
+	r.opts.Printf("> Current HeimdallOS API CA:\n")
 
 	firstNode := append(
 		r.opts.ClusterInfo.NodesByType(machine.TypeInit),
@@ -201,7 +229,7 @@ func (r *rotator) fetchCurrentCA(ctx context.Context) error {
 
 	osRoot, err := safe.StateGetByID[*secretsres.OSRoot](client.WithNode(ctx, firstNode.InternalIP.String()), r.opts.CurrentClient.State(), secretsres.OSRootID)
 	if err != nil {
-		return fmt.Errorf("error fetching existing Talos CA: %w", err)
+		return fmt.Errorf("error fetching existing HeimdallOS API CA: %w", err)
 	}
 
 	r.currentCA = osRoot.TypedSpec().IssuingCA.Crt
@@ -209,20 +237,38 @@ func (r *rotator) fetchCurrentCA(ctx context.Context) error {
 	return helpers.PrintCASummary(r.opts.Printf, r.currentCA)
 }
 
+func (r *rotator) prepareNewCA() error {
+	if r.opts.NewTalosCA == nil {
+		if err := r.generateNewCA(); err != nil {
+			return err
+		}
+	}
+
+	if err := r.inspectNewCA(); err != nil {
+		return err
+	}
+
+	if err := r.printNewCA(); err != nil {
+		return err
+	}
+
+	return r.saveNewCA()
+}
+
 func (r *rotator) generateNewCA() error {
 	currentCA, err := (&x509.PEMEncodedCertificate{Crt: r.currentCA}).GetCert()
 	if err != nil {
-		return fmt.Errorf("error parsing existing Talos CA: %w", err)
+		return fmt.Errorf("error parsing existing HeimdallOS API CA: %w", err)
 	}
 
 	keyTypeOpts, err := secrets.RotationKeyTypeOptions(currentCA, r.opts.PQC)
 	if err != nil {
-		return fmt.Errorf("error determining key type of existing Talos CA: %w", err)
+		return fmt.Errorf("error determining key type of existing HeimdallOS API CA: %w", err)
 	}
 
 	newCA, err := secrets.NewTalosCA(time.Now(), config.TalosVersionCurrent, keyTypeOpts...)
 	if err != nil {
-		return fmt.Errorf("error generating new Talos CA: %w", err)
+		return fmt.Errorf("error generating new HeimdallOS API CA: %w", err)
 	}
 
 	r.opts.NewTalosCA = x509.NewCertificateAndKeyFromCertificateAuthority(newCA)
@@ -233,7 +279,7 @@ func (r *rotator) generateNewCA() error {
 func (r *rotator) inspectNewCA() error {
 	newCA, err := (&x509.PEMEncodedCertificate{Crt: r.opts.NewTalosCA.Crt}).GetCert()
 	if err != nil {
-		return fmt.Errorf("error parsing new Talos CA: %w", err)
+		return fmt.Errorf("error parsing new HeimdallOS API CA: %w", err)
 	}
 
 	r.requirePQCSupport = secrets.IsPQC(newCA)
@@ -242,9 +288,21 @@ func (r *rotator) inspectNewCA() error {
 }
 
 func (r *rotator) printNewCA() error {
-	r.opts.Printf("> New Talos CA:\n")
+	r.opts.Printf("> New HeimdallOS API CA:\n")
 
 	return helpers.PrintCASummary(r.opts.Printf, r.opts.NewTalosCA.Crt)
+}
+
+func (r *rotator) saveNewCA() error {
+	if r.opts.SaveNewCA == nil || r.opts.DryRun {
+		return nil
+	}
+
+	if err := r.opts.SaveNewCA(r.opts.NewTalosCA.Crt); err != nil {
+		return fmt.Errorf("error saving the certificate of the new HeimdallOS API CA: %w", err)
+	}
+
+	return nil
 }
 
 func (r *rotator) generateClients(ctx context.Context) error {
@@ -262,14 +320,14 @@ func (r *rotator) generateClients(ctx context.Context) error {
 		return fmt.Errorf("error generating new talosconfig: %w", err)
 	}
 
-	// using old server CA, but new client cert
-	r.intermediateTalosconfig = clientconfig.NewConfig(r.opts.ContextName, r.opts.Endpoints, r.currentCA, cert)
+	// using a new client cert, and both server CAs, so it works before, during and after the switch to the new CA
+	r.intermediateTalosconfig = clientconfig.NewConfig(r.opts.ContextName, r.opts.Endpoints, pemutils.Join(r.currentCA, r.opts.NewTalosCA.Crt), cert)
 
 	// using new server CA and a new client cert
 	r.newTalosconfig = clientconfig.NewConfig(r.opts.ContextName, r.opts.Endpoints, r.opts.NewTalosCA.Crt, cert)
 
-	// the talosconfig carries an admin client key, so it is written to the
-	// output file after the rotation and never printed
+	// the talosconfig carries an admin client key, so it is only written to the
+	// output file and never printed
 
 	r.intermediateClient, err = client.New(
 		ctx,
@@ -330,7 +388,7 @@ func (r *rotator) verifyConnectivity(ctx context.Context, c *client.Client, labe
 			}
 
 			if !contract.PQCSupported() {
-				return fmt.Errorf("node %s runs Talos %s, which doesn't support a post-quantum (ML-DSA) Talos CA, Talos v1.15+ is required", node.InternalIP, tag)
+				return fmt.Errorf("node %s runs Talos %s, which doesn't support a post-quantum (ML-DSA) HeimdallOS API CA, Talos v1.15+ is required", node.InternalIP, tag)
 			}
 		}
 
@@ -341,10 +399,10 @@ func (r *rotator) verifyConnectivity(ctx context.Context, c *client.Client, labe
 }
 
 func (r *rotator) addNewCAAccepted(ctx context.Context) error {
-	r.opts.Printf("> Adding new Talos CA as accepted...\n")
+	r.opts.Printf("> Adding new HeimdallOS API CA as accepted...\n")
 
 	if err := r.patchAllNodes(ctx, r.opts.CurrentClient,
-		func(_ machine.Type, config *v1alpha1.Config) error {
+		func(_ string, _ machine.Type, config *v1alpha1.Config) error {
 			config.MachineConfig.MachineAcceptedCAs = append(
 				config.MachineConfig.MachineAcceptedCAs,
 				&x509.PEMEncodedCertificate{
@@ -360,11 +418,47 @@ func (r *rotator) addNewCAAccepted(ctx context.Context) error {
 	return nil
 }
 
+// saveTalosconfig hands out the talosconfig as soon as every node accepts its client certificate.
+//
+// The current talosconfig does not trust the new CA, so it stops working when the nodes switch.
+func (r *rotator) saveTalosconfig() error {
+	if r.opts.SaveTalosconfig == nil || r.opts.DryRun {
+		return nil
+	}
+
+	if err := r.opts.SaveTalosconfig(r.intermediateTalosconfig); err != nil {
+		return fmt.Errorf("error saving the new talosconfig, the nodes still use the old HeimdallOS API CA: %w", err)
+	}
+
+	return nil
+}
+
+func (r *rotator) waitBeforeSwitch(ctx context.Context) error {
+	if r.opts.WaitBeforeSwitch <= 0 {
+		return nil
+	}
+
+	if r.opts.DryRun {
+		r.opts.Printf("> Waiting %s before switching to the new HeimdallOS API CA: skipped (dry-run)\n", r.opts.WaitBeforeSwitch)
+
+		return nil
+	}
+
+	r.opts.Printf("> Waiting %s before switching to the new HeimdallOS API CA...\n", r.opts.WaitBeforeSwitch)
+
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf("interrupted before switching to the new HeimdallOS API CA, the nodes still use the old one: %w", ctx.Err())
+	case <-time.After(r.opts.WaitBeforeSwitch):
+		return nil
+	}
+}
+
 func (r *rotator) swapCAs(ctx context.Context) error {
-	r.opts.Printf("> Making new Talos CA the issuing CA, old Talos CA the accepted CA...\n")
+	r.opts.Printf("> Making new HeimdallOS API CA the issuing CA, old HeimdallOS API CA the accepted CA...\n")
 
 	if err := r.patchAllNodes(ctx, r.intermediateClient,
-		func(machineType machine.Type, config *v1alpha1.Config) error {
+		func(_ string, machineType machine.Type, config *v1alpha1.Config) error {
 			config.MachineConfig.MachineAcceptedCAs = append(
 				config.MachineConfig.MachineAcceptedCAs,
 				&x509.PEMEncodedCertificate{
@@ -392,12 +486,15 @@ func (r *rotator) swapCAs(ctx context.Context) error {
 }
 
 func (r *rotator) dropOldCA(ctx context.Context) error {
-	r.opts.Printf("> Removing old Talos CA from the accepted CAs...\n")
+	r.opts.Printf("> Removing old HeimdallOS API CA from the accepted CAs...\n")
 
 	if err := r.patchAllNodes(ctx, r.newClient,
-		func(_ machine.Type, config *v1alpha1.Config) error {
+		func(nodeIP string, _ machine.Type, config *v1alpha1.Config) error {
+			r.otherCAs.Record(nodeIP, config.Machine().Security().AcceptedCAs(), r.currentCA, r.opts.NewTalosCA.Crt)
+
 			config.MachineConfig.MachineAcceptedCAs = slices.DeleteFunc(config.Machine().Security().AcceptedCAs(), func(ca *x509.PEMEncodedCertificate) bool {
-				return bytes.Equal(ca.Crt, r.currentCA)
+				// the new CA is the issuing CA of the node by now, so it is accepted without being on this list
+				return r.opts.RemoveOtherCAs || bytes.Equal(ca.Crt, r.currentCA)
 			})
 
 			return nil
@@ -408,7 +505,25 @@ func (r *rotator) dropOldCA(ctx context.Context) error {
 	return nil
 }
 
-func (r *rotator) patchAllNodes(ctx context.Context, c *client.Client, patchFunc func(machineType machine.Type, config *v1alpha1.Config) error) error {
+// reportOtherCAs lists the other CAs, which were recorded while the old CA was removed.
+func (r *rotator) reportOtherCAs(ctx context.Context) error {
+	if r.opts.DryRun {
+		if err := r.otherCAs.Fetch(ctx, r.opts.CurrentClient, r.opts.ClusterInfo.Nodes(),
+			func(provider config.Provider) []*x509.PEMEncodedCertificate {
+				return provider.Machine().Security().AcceptedCAs()
+			},
+			r.currentCA, r.opts.NewTalosCA.Crt,
+		); err != nil {
+			return err
+		}
+	}
+
+	r.otherCAs.Print(r.opts.Printf, r.opts.RemoveOtherCAs, r.opts.DryRun)
+
+	return nil
+}
+
+func (r *rotator) patchAllNodes(ctx context.Context, c *client.Client, patchFunc func(nodeIP string, machineType machine.Type, config *v1alpha1.Config) error) error {
 	for _, machineType := range []machine.Type{machine.TypeInit, machine.TypeControlPlane, machine.TypeWorker} {
 		for _, node := range r.opts.ClusterInfo.NodesByType(machineType) {
 			if r.opts.DryRun {
@@ -419,7 +534,7 @@ func (r *rotator) patchAllNodes(ctx context.Context, c *client.Client, patchFunc
 
 			if err := helpers.PatchNodeConfig(ctx, c, node.InternalIP.String(), r.opts.EncoderOption, func(provider config.Provider) (config.Provider, error) {
 				return provider.PatchV1Alpha1(func(c *v1alpha1.Config) error {
-					return patchFunc(machineType, c)
+					return patchFunc(node.InternalIP.String(), machineType, c)
 				})
 			}); err != nil {
 				return fmt.Errorf("error patching node %s: %w", node.InternalIP, err)

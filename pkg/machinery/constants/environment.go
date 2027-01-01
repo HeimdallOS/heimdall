@@ -56,6 +56,11 @@ func EnvNodeAPIGomemlimit() string {
 	return "GOMEMLIMIT=" + strconv.Itoa(CgroupNodeAPIMaxMemory/5*4)
 }
 
+// EnvMetricsdGomemlimit is the environment variable to set GOMEMLIMIT for metricsd process.
+func EnvMetricsdGomemlimit() string {
+	return "GOMEMLIMIT=" + strconv.Itoa(CgroupMetricsdMaxMemory/5*4)
+}
+
 // EnvTrustdGomemlimit is the environment variable to set GOMEMLIMIT for trustd process.
 func EnvTrustdGomemlimit() string {
 	return "GOMEMLIMIT=" + strconv.Itoa(CgroupTrustdMaxMemory/5*4)

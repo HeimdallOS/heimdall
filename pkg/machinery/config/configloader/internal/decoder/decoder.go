@@ -100,6 +100,11 @@ func parse(r io.Reader, allowPatchDelete, allowDuplicates bool) (decoded []confi
 			if manifests.IsZero() {
 				continue
 			}
+
+			decoded, err = appendReplacements(manifests.Content[0], decoded, i)
+			if err != nil {
+				return nil, fmt.Errorf("processing list replacements at line %d: %w", manifests.Line, err)
+			}
 		}
 
 		for _, manifest := range manifests.Content {

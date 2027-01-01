@@ -125,7 +125,7 @@ url: https://example.org/external
 
 		// The controller writes one manifest after another, so the last one with the same ID wins.
 		for _, m := range manifests {
-			result[extraManifestID(m)] = m.URL + m.InlineManifest
+			result[m.ManifestID()] = m.URL + m.InlineManifest
 			order = append(order, m.URL+m.InlineManifest)
 		}
 
@@ -138,6 +138,7 @@ url: https://example.org/external
 	require.Equal(t, off, on)
 	require.Equal(t, []string{
 		"http://host/render?file=cni", "http://host/render?file=extra", "http://host/render?file=other", "from the main document",
+		"from a document of its own", "https://example.org/external",
 	}, order)
 }
 

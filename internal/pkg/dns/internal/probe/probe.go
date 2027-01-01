@@ -8,6 +8,8 @@ package probe
 import (
 	"sync"
 	"time"
+
+	"github.com/siderolabs/gen/panicsafe"
 )
 
 // defaultInterval is the interval between the checks unless set with [Probe.Start].
@@ -64,7 +66,8 @@ func (p *Probe) Do(check func() error) {
 	p.mu.Unlock()
 
 	go func() {
-		for check() != nil {
+		// a panic is a failed check: this runs in machined, and must not take PID 1 down
+		for panicsafe.RunErr(check) != nil {
 			select {
 			case <-stop:
 				return

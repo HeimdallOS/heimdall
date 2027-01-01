@@ -52,8 +52,6 @@ func PatchNodeConfig(ctx context.Context, c *client.Client, node string, encoder
 }
 
 // PatchNodeConfigWithKubeletRestart patches the node config for the given node waiting for the kubelet to be restarted.
-//
-//nolint:gocyclo,cyclop
 func PatchNodeConfigWithKubeletRestart(ctx context.Context, c *client.Client, node string, encoderOpt encoder.Option, patchFunc func(config.Provider) (config.Provider, error)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -91,39 +89,8 @@ func PatchNodeConfigWithKubeletRestart(ctx context.Context, c *client.Client, no
 		return fmt.Errorf("error patching node config: %w", err)
 	}
 
-	// first, wait for kubelet to go down
-	for {
-		select {
-		case ev = <-watchCh:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-
-		if ev.Type() == state.Destroyed {
-			break
-		}
-	}
-
-	// now wait for kubelet to go up & healthy
-	for {
-		select {
-		case ev = <-watchCh:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-
-		if ev.Type() == state.Created || ev.Type() == state.Updated {
-			var service *v1alpha1res.Service
-
-			service, err = ev.Resource()
-			if err != nil {
-				return fmt.Errorf("error inspecting service: %w", err)
-			}
-
-			if service.TypedSpec().Running && service.TypedSpec().Healthy {
-				break
-			}
-		}
+	if err = waitForKubeletRestart(ctx, watchCh, kubeletRestartTimeout); err != nil {
+		return fmt.Errorf("%w%s", err, describeKubelet(ctx, c))
 	}
 
 	return nil

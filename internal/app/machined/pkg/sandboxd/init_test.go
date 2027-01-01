@@ -82,10 +82,15 @@ func TestTerminationSignalsHelper(t *testing.T) {
 	// Launch directly, not as a shell background job: Bash deliberately ignores
 	// INT/QUIT for asynchronous jobs. Check the mask after installing traps:
 	// Bash itself initially ignores QUIT, but cannot trap inherited SIG_IGN.
+	//
+	// Read the status in one go. The read builtin seeks back after every line, so the
+	// kernel generates the file again for each of them. If a number in it (SigQ) gets
+	// longer or shorter in between, read starts in the middle of the next line.
 	const script = `trap 'printf "CAUGHT\n"' TERM INT HUP QUIT
- while read -r key value rest; do
-    if [[ "$key" == SigIgn: ]]; then printf '%s\n' "$value"; fi
- done < /proc/self/status
+ mapfile -t status < /proc/self/status
+ for line in "${status[@]}"; do
+    if [[ "$line" == SigIgn:* ]]; then printf '%s\n' "${line##*[[:space:]]}"; fi
+ done
  printf 'READY\n'
  read -r sig || exit 1
  kill -s "$sig" "$$"

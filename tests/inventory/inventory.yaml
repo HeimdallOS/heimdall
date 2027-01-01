@@ -7,14 +7,14 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 104
-  config_field: 1270
-  controller: 271
+  config_document: 106
+  config_field: 1275
+  controller: 273
   kernel_arg: 34
   nodeapi_resource: 6
   resource: 229
   talosctl_command: 134
-  talosctl_flag: 958
+  talosctl_flag: 961
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -756,6 +756,12 @@ categories:
         applied to the cluster.
       apiVersion: v1alpha1
       goType: k8s.KubeInlineManifestConfigV1Alpha1
+    - id: config.KubeMachineCAConfig
+      name: KubeMachineCAConfig
+      source: pkg/machinery/config/types/k8s/machine_ca.go:62
+      doc: KubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.
+      apiVersion: v1alpha1
+      goType: k8s.KubeMachineCAConfigV1Alpha1
     - id: config.KubeNetworkConfig
       name: KubeNetworkConfig
       source: pkg/machinery/config/types/k8s/network.go:61
@@ -895,6 +901,13 @@ categories:
       doc: RuleConfigV1Alpha1 is a network firewall rule config document.
       apiVersion: v1alpha1
       goType: network.RuleConfigV1Alpha1
+    - id: config.NodeMetricsConfig
+      name: NodeMetricsConfig
+      source: pkg/machinery/config/types/runtime/node_metrics_config.go:59
+      doc: NodeMetricsConfig makes the node serve its operating system metrics to
+        Prometheus.
+      apiVersion: v1alpha1
+      goType: runtime.NodeMetricsConfigV1Alpha1
     - id: config.OOMConfig
       name: OOMConfig
       source: pkg/machinery/config/types/runtime/oom.go:50
@@ -3367,6 +3380,21 @@ categories:
       source: pkg/machinery/config/types/k8s/inline_manifest.go:55
       doc: Name of manifest.
       type: string
+    - id: config.KubeMachineCAConfig.clusterTrustBundle
+      name: clusterTrustBundle
+      source: pkg/machinery/config/types/k8s/machine_ca.go:77
+      doc: Publish the certificates in a ClusterTrustBundle named `heimdall-machine-ca`.
+      type: bool
+    - id: config.KubeMachineCAConfig.configMap
+      name: configMap
+      source: pkg/machinery/config/types/k8s/machine_ca.go:67
+      doc: Publish the certificates in ConfigMaps.
+      type: object
+    - id: config.KubeMachineCAConfig.configMap.namespaces
+      name: configMap.namespaces
+      source: pkg/machinery/config/types/k8s/machine_ca.go:94
+      doc: The list of Kubernetes namespaces which get a ConfigMap named `machine-ca.crt`.
+      type: list
     - id: config.KubeNetworkConfig.dnsDomain
       name: dnsDomain
       source: pkg/machinery/config/types/k8s/network.go:67
@@ -3999,6 +4027,16 @@ categories:
       source: pkg/machinery/config/types/network/rule_config.go:92
       doc: Protocol defines traffic protocol (e.g. TCP or UDP).
       type: integer
+    - id: config.NodeMetricsConfig.allowedSubnets
+      name: allowedSubnets
+      source: pkg/machinery/config/types/runtime/node_metrics_config.go:84
+      doc: The subnets that may connect, at least one.
+      type: list
+    - id: config.NodeMetricsConfig.listenAddresses
+      name: listenAddresses
+      source: pkg/machinery/config/types/runtime/node_metrics_config.go:73
+      doc: The addresses and ports to listen on, at least one.
+      type: list
     - id: config.OOMConfig.cgroupRankingExpression
       name: cgroupRankingExpression
       source: pkg/machinery/config/types/runtime/oom.go:80
@@ -9180,14 +9218,14 @@ categories:
       goType: k8s.ControlPlaneAuthorizationController
     - id: controller.k8s.ControlPlaneBootstrapManifestsController
       name: k8s.ControlPlaneBootstrapManifestsController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:404
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:408
       doc: ControlPlaneBootstrapManifestsController manages k8s.BootstrapManifestsConfig
         based on configuration.
       area: k8s
       goType: k8s.ControlPlaneBootstrapManifestsController
     - id: controller.k8s.ControlPlaneControllerManagerController
       name: k8s.ControlPlaneControllerManagerController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:310
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:314
       doc: ControlPlaneControllerManagerController manages k8s.ControllerManagerConfig
         based on configuration.
       area: k8s
@@ -9200,14 +9238,14 @@ categories:
       goType: k8s.ControlPlaneControllerManagerFinalController
     - id: controller.k8s.ControlPlaneExtraManifestsController
       name: k8s.ControlPlaneExtraManifestsController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:568
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:580
       doc: ControlPlaneExtraManifestsController manages k8s.ExtraManifestsConfig based
         on configuration.
       area: k8s
       goType: k8s.ControlPlaneExtraManifestsController
     - id: controller.k8s.ControlPlaneSchedulerController
       name: k8s.ControlPlaneSchedulerController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:362
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:366
       doc: ControlPlaneSchedulerController manages k8s.SchedulerConfig based on configuration.
       area: k8s
       goType: k8s.ControlPlaneSchedulerController
@@ -9426,6 +9464,12 @@ categories:
       doc: EndpointController manages Kubernetes endpoints resource for node API endpoints.
       area: kubeaccess
       goType: kubeaccess.EndpointController
+    - id: controller.kubeaccess.MachineCAController
+      name: kubeaccess.MachineCAController
+      source: internal/app/machined/pkg/controllers/kubeaccess/machine_ca.go:59
+      doc: MachineCAController publishes the certificates of the machine CA in ConfigMaps.
+      area: kubeaccess
+      goType: kubeaccess.MachineCAController
     - id: controller.kubespan.ConfigController
       name: kubespan.ConfigController
       source: internal/app/machined/pkg/controllers/kubespan/config.go:20
@@ -10065,6 +10109,13 @@ categories:
         v1alpha1.MountStatus.
       area: runtime
       goType: runtime.MountStatusController
+    - id: controller.runtime.NodeMetricsController
+      name: runtime.NodeMetricsController
+      source: internal/app/machined/pkg/controllers/runtime/node_metrics.go:32
+      doc: NodeMetricsController runs metricsd while the machine configuration has
+        a NodeMetricsConfig document.
+      area: runtime
+      goType: runtime.NodeMetricsController
     - id: controller.runtime.OOMController
       name: runtime.OOMController
       source: internal/app/machined/pkg/controllers/runtime/oom.go:41
@@ -11189,7 +11240,7 @@ categories:
         - extensions
     - id: resource.ExtraManifestsConfigs.kubernetes.talos.dev
       name: ExtraManifestsConfigs.kubernetes.talos.dev
-      source: pkg/machinery/resources/k8s/extramanifests_config.go:25
+      source: pkg/machinery/resources/k8s/extramanifests_config.go:27
       doc: ExtraManifestsConfig represents configuration for extra bootstrap manifests.
       goType: k8s.ExtraManifestsConfig
       namespace: controlplane
@@ -11626,7 +11677,7 @@ categories:
       namespace: controlplane
     - id: resource.Manifests.kubernetes.talos.dev
       name: Manifests.kubernetes.talos.dev
-      source: pkg/machinery/resources/k8s/manifest.go:21
+      source: pkg/machinery/resources/k8s/manifest.go:24
       doc: Manifest resource holds definition of kubelet static pod.
       goType: k8s.Manifest
       namespace: controlplane
@@ -13585,8 +13636,8 @@ categories:
         - --wait
     - id: talosctl.rotate-ca
       name: talosctl rotate-ca
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: Rotate cluster CAs (Talos API, Kubernetes API and etcd).
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
+      doc: Rotate cluster CAs (HeimdallOS API, Kubernetes API and etcd).
       flags:
         - --cluster
         - --context
@@ -13597,11 +13648,14 @@ categories:
         - --init-node
         - --k8s-endpoint
         - --kubernetes
+        - --new-ca-output
         - --nodes
         - --output
+        - --remove-other-cas
         - --siderov1-keys-dir
         - --talos
         - --talosconfig
+        - --wait-before-switch
         - --with-docs
         - --with-examples
         - --with-pqc
@@ -18171,98 +18225,117 @@ categories:
       type: bool
     - id: talosctl.rotate-ca.--cluster
       name: talosctl rotate-ca --cluster
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.rotate-ca.--context
       name: talosctl rotate-ca --context
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: context to be used in command
       type: string
     - id: talosctl.rotate-ca.--control-plane-nodes
       name: talosctl rotate-ca --control-plane-nodes
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: specify IPs of control plane nodes
       type: stringSlice
     - id: talosctl.rotate-ca.--dry-run
       name: talosctl rotate-ca --dry-run
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: dry-run mode (no changes to the cluster)
       type: bool
     - id: talosctl.rotate-ca.--endpoints
       name: talosctl rotate-ca --endpoints
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.rotate-ca.--etcd
       name: talosctl rotate-ca --etcd
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: rotate etcd CA
       type: bool
     - id: talosctl.rotate-ca.--init-node
       name: talosctl rotate-ca --init-node
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: specify IPs of init node
       type: string
     - id: talosctl.rotate-ca.--k8s-endpoint
       name: talosctl rotate-ca --k8s-endpoint
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: use endpoint instead of kubeconfig default
       type: string
     - id: talosctl.rotate-ca.--kubernetes
       name: talosctl rotate-ca --kubernetes
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: rotate Kubernetes API CA
       type: bool
+    - id: talosctl.rotate-ca.--new-ca-output
+      name: talosctl rotate-ca --new-ca-output
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
+      doc: path to the output certificate of the new HeimdallOS API CA (default "talos-ca.crt"
+        next to the new talosconfig)
+      type: string
     - id: talosctl.rotate-ca.--nodes
       name: talosctl rotate-ca --nodes
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.rotate-ca.--output
       name: talosctl rotate-ca --output
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: path to the output new `talosconfig`
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
+      doc: path to the output new `talosconfig`, written before the nodes switch to
+        the new HeimdallOS API CA
       type: string
+    - id: talosctl.rotate-ca.--remove-other-cas
+      name: talosctl rotate-ca --remove-other-cas
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
+      doc: also remove all other accepted CAs of the rotated HeimdallOS and Kubernetes
+        APIs from the nodes, such as one left by an interrupted rotation
+      type: bool
     - id: talosctl.rotate-ca.--siderov1-keys-dir
       name: talosctl rotate-ca --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.rotate-ca.--talos
       name: talosctl rotate-ca --talos
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: rotate Talos API CA
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
+      doc: rotate HeimdallOS API CA
       type: bool
     - id: talosctl.rotate-ca.--talosconfig
       name: talosctl rotate-ca --talosconfig
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
+    - id: talosctl.rotate-ca.--wait-before-switch
+      name: talosctl rotate-ca --wait-before-switch
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
+      doc: time to wait between adding the new HeimdallOS API CA to the nodes and
+        switching to it, so that clients can pick it up
+      type: duration
     - id: talosctl.rotate-ca.--with-docs
       name: talosctl rotate-ca --with-docs
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: patch all machine configs adding the documentation for each field
       type: bool
     - id: talosctl.rotate-ca.--with-examples
       name: talosctl rotate-ca --with-examples
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: patch all machine configs with the commented examples
       type: bool
     - id: talosctl.rotate-ca.--with-pqc
       name: talosctl rotate-ca --with-pqc
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
-      doc: rotate the Talos API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false
-        rotate a post-quantum CA back to ECDSA P-384 (by default the key type is kept,
-        Ed25519 is replaced with P-384)
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
+      doc: rotate the HeimdallOS API CA to a post-quantum (ML-DSA) one, or with --with-pqc=false
+        rotate it back to ECDSA P-384 (by default the key type is kept, Ed25519 is
+        replaced with P-384)
       type: bool
     - id: talosctl.rotate-ca.--worker-nodes
       name: talosctl rotate-ca --worker-nodes
-      source: cmd/talosctl/cmd/talos/rotate-ca.go:65
+      source: cmd/talosctl/cmd/talos/rotate-ca.go:88
       doc: specify IPs of worker nodes
       type: stringSlice
     - id: talosctl.routes.--cluster

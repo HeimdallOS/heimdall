@@ -5,6 +5,6 @@ name: heimdallos
 description: A Kubernetes cluster whose nodes are virtual machines that run HeimdallOS
 icon: /logos/heimdallos.svg
 type: application
-version: 0.1.0
+version: 0.1.1
 # The HeimdallOS release that the machines boot and install. This is the only place that names it.
-appVersion: 1.15.0-heimdall.4
+appVersion: 1.15.0-heimdall.5

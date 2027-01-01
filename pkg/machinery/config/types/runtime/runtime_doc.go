@@ -860,6 +860,38 @@ func (ShutdownConfigV1Alpha1) Doc() *encoder.Doc {
 	return doc
 }
 
+func (NodeMetricsConfigV1Alpha1) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "NodeMetricsConfig",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "NodeMetricsConfig is a node metrics config document." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "NodeMetricsConfig is a node metrics config document.\nNodeMetricsConfig makes the node serve its operating system metrics to Prometheus.\n\nThe metrics are available at `/metrics` under the names that node-exporter uses, so that existing\ndashboards and alerts keep working. They cover CPU, memory, pressure, disks, filesystems, network,\nclock and the state of the services.\n\nWithout this document the node does not serve them.\n",
+		Fields: []encoder.Doc{
+			{
+				Type:   "Meta",
+				Inline: true,
+			},
+			{
+				Name:        "listenAddresses",
+				Type:        "[]AddrPort",
+				Note:        "",
+				Description: "The addresses and ports to listen on, at least one.\n\nUse `[::]:9100` to listen on all addresses of the node. It serves both IPv6 and IPv4, and so does `0.0.0.0:9100`,\nso neither can be combined with another address on the same port.\nThe port must be 1024 or higher, because the server runs without privileges.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "The addresses and ports to listen on, at least one." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "allowedSubnets",
+				Type:        "[]Prefix",
+				Note:        "",
+				Description: "The subnets that may connect, at least one.\n\nThe node closes connections from other addresses without an answer.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "The subnets that may connect, at least one." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
+
+	doc.AddExample("", exampleNodeMetricsConfigV1Alpha1())
+
+	return doc
+}
+
 // GetFileDoc returns documentation for the file runtime_doc.go.
 func GetFileDoc() *encoder.FileDoc {
 	return &encoder.FileDoc{
@@ -890,6 +922,7 @@ func GetFileDoc() *encoder.FileDoc {
 			WorkloadResourceRoot{}.Doc(),
 			WorkloadMemoryResource{}.Doc(),
 			ShutdownConfigV1Alpha1{}.Doc(),
+			NodeMetricsConfigV1Alpha1{}.Doc(),
 		},
 	}
 }

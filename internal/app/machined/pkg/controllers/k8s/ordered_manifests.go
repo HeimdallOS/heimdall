@@ -51,7 +51,7 @@ func clusterManifests(cfg config.Config, docs []config.Document, names manifestN
 	}
 
 	for _, manifest := range cfg.K8sInlineManifestConfigs() {
-		manifests = append(manifests, inlineManifest(manifest))
+		manifests = append(manifests, inlineManifest(manifest, names))
 	}
 
 	order, enabled := manifestOrder(docs, names)
@@ -83,19 +83,19 @@ func manifestOrder(docs []config.Document, names manifestNamer) ([]resource.ID, 
 	cni := len(cfg.ClusterConfig.ExtraManifests)
 
 	for _, manifest := range slices.Concat(external[cni:], external[:cni]) {
-		order = append(order, extraManifestID(externalManifest(manifest, names)))
+		order = append(order, externalManifest(manifest, names).ManifestID())
 	}
 
 	for _, inline := range cfg.K8sInlineManifestConfigs() {
-		order = append(order, extraManifestID(inlineManifest(inline)))
+		order = append(order, inlineManifest(inline, names).ManifestID())
 	}
 
 	for _, doc := range docs[1:] {
 		switch m := doc.(type) {
 		case config.K8sExternalManifestConfig:
-			order = append(order, extraManifestID(externalManifest(m, names)))
+			order = append(order, externalManifest(m, names).ManifestID())
 		case config.K8sInlineManifestConfig:
-			order = append(order, extraManifestID(inlineManifest(m)))
+			order = append(order, inlineManifest(m, names).ManifestID())
 		}
 	}
 
@@ -108,7 +108,7 @@ func reorder(manifests []k8s.ExtraManifest, order []resource.ID) []k8s.ExtraMani
 	byID := map[resource.ID]k8s.ExtraManifest{}
 
 	for _, manifest := range manifests {
-		byID[extraManifestID(manifest)] = manifest // of several manifests with one ID, the last one is applied
+		byID[manifest.ManifestID()] = manifest // of several manifests with one ID, the last one is applied
 	}
 
 	ordered := make([]k8s.ExtraManifest, 0, len(order))
@@ -123,9 +123,9 @@ func reorder(manifests []k8s.ExtraManifest, order []resource.ID) []k8s.ExtraMani
 	return ordered
 }
 
-func inlineManifest(manifest config.K8sInlineManifestConfig) k8s.ExtraManifest {
+func inlineManifest(manifest config.K8sInlineManifestConfig, names manifestNamer) k8s.ExtraManifest {
 	return k8s.ExtraManifest{
-		Name:           manifest.Name(),
+		Name:           names.unique(manifest.Name(), manifest.Contents()),
 		Priority:       "99", // make sure extra manifests come last
 		InlineManifest: manifest.Contents(),
 	}
@@ -186,7 +186,7 @@ func orderManifests(manifests []resource.Resource, list []k8s.ExtraManifest) boo
 	}
 
 	for _, entry := range list {
-		id := extraManifestID(entry)
+		id := entry.ManifestID()
 		if !strings.HasPrefix(id, extraManifestPrefix) {
 			continue
 		}

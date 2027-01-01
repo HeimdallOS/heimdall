@@ -55,6 +55,12 @@ type Options struct {
 	// NewKubernetesCA is the new CA for Kubernetes API.
 	NewKubernetesCA *x509.PEMEncodedCertificateAndKey
 
+	// RemoveOtherCAs removes every other accepted CA from the nodes together with the old one.
+	//
+	// A rotation which was interrupted leaves such a CA, and the next rotation does not know about it. By default other
+	// CAs are only listed, as somebody might have added them on purpose.
+	RemoveOtherCAs bool
+
 	// EncoderOption is the option for encoding machine configuration (while patching).
 	EncoderOption encoder.Option
 
@@ -66,6 +72,8 @@ type rotator struct {
 	opts Options
 
 	currentCA []byte
+	// otherCAs are the CAs which the nodes accept besides the current and the new one.
+	otherCAs helpers.OtherCAs
 
 	talosClientProvider *cluster.ConfigClientProvider
 	currentKubernetes   *cluster.KubernetesClient
@@ -82,12 +90,14 @@ type rotator struct {
 //   - make new CA issuing, old CA is still accepted
 //   - verify connectivity with the new PKI
 //   - wait for the control plane static pods to be updated
-//   - remove old CA
+//   - remove old CA, and the other CAs (if requested)
 //   - verify connectivity with the new PKI
-//   - wait for the control plane static pods to be updated.
+//   - wait for the control plane static pods to be updated
+//   - list the other CAs which the nodes still accept.
 func Rotate(ctx context.Context, opts Options) error {
 	r := rotator{
-		opts: opts,
+		opts:     opts,
+		otherCAs: helpers.OtherCAs{API: "Kubernetes API", ConfigField: "the accepted Kubernetes API CAs in the machine configuration"},
 	}
 
 	defer func() {
@@ -158,7 +168,11 @@ func (r *rotator) rotate(ctx context.Context) error {
 		return err
 	}
 
-	return r.waitForControlPlane(ctx, true)
+	if err := r.waitForControlPlane(ctx, true); err != nil {
+		return err
+	}
+
+	return r.reportOtherCAs(ctx)
 }
 
 func (r *rotator) printIntro() {
@@ -505,9 +519,25 @@ func (r *rotator) swapCAs(ctx context.Context) error {
 func (r *rotator) dropOldCA(ctx context.Context) error {
 	r.opts.Printf("> Removing old Kubernetes CA from the accepted CAs...\n")
 
-	if err := r.patchAllNodes(
-		ctx,
-		rotatepatcher.K8sDeleteAcceptedCA(r.currentCA),
+	if err := r.patchAllNodesWithNode(ctx,
+		func(nodeIP string, provider config.Provider) (config.Provider, error) {
+			removedCAs := [][]byte{r.currentCA}
+
+			otherCAs := r.otherCAs.Record(nodeIP, acceptedCAs(provider), r.currentCA, r.opts.NewKubernetesCA.Crt)
+			if r.opts.RemoveOtherCAs {
+				removedCAs = append(removedCAs, otherCAs...)
+			}
+
+			var err error
+
+			for _, ca := range removedCAs {
+				if provider, err = rotatepatcher.K8sDeleteAcceptedCA(ca)(provider); err != nil {
+					return nil, err
+				}
+			}
+
+			return provider, nil
+		},
 	); err != nil {
 		return fmt.Errorf("error patching all machine configs: %w", err)
 	}
@@ -515,7 +545,35 @@ func (r *rotator) dropOldCA(ctx context.Context) error {
 	return nil
 }
 
+func acceptedCAs(provider config.Provider) []*x509.PEMEncodedCertificate {
+	caConfig := provider.K8sAPIServerCAConfig()
+	if caConfig == nil {
+		return nil
+	}
+
+	return caConfig.AcceptedCAs()
+}
+
+// reportOtherCAs lists the other CAs, which were recorded while the old CA was removed.
+func (r *rotator) reportOtherCAs(ctx context.Context) error {
+	if r.opts.DryRun {
+		if err := r.otherCAs.Fetch(ctx, r.opts.TalosClient, r.opts.ClusterInfo.Nodes(), acceptedCAs, r.currentCA, r.opts.NewKubernetesCA.Crt); err != nil {
+			return err
+		}
+	}
+
+	r.otherCAs.Print(r.opts.Printf, r.opts.RemoveOtherCAs, r.opts.DryRun)
+
+	return nil
+}
+
 func (r *rotator) patchAllNodes(ctx context.Context, patchFunc func(provider config.Provider) (config.Provider, error)) error {
+	return r.patchAllNodesWithNode(ctx, func(_ string, provider config.Provider) (config.Provider, error) {
+		return patchFunc(provider)
+	})
+}
+
+func (r *rotator) patchAllNodesWithNode(ctx context.Context, patchFunc func(nodeIP string, provider config.Provider) (config.Provider, error)) error {
 	for _, machineType := range []machine.Type{machine.TypeInit, machine.TypeControlPlane, machine.TypeWorker} {
 		for _, node := range r.opts.ClusterInfo.NodesByType(machineType) {
 			if r.opts.DryRun {
@@ -526,7 +584,9 @@ func (r *rotator) patchAllNodes(ctx context.Context, patchFunc func(provider con
 
 			if err := helpers.PatchNodeConfigWithKubeletRestart(
 				ctx, r.opts.TalosClient, node.InternalIP.String(), r.opts.EncoderOption,
-				patchFunc,
+				func(provider config.Provider) (config.Provider, error) {
+					return patchFunc(node.InternalIP.String(), provider)
+				},
 			); err != nil {
 				return fmt.Errorf("error patching node %s: %w", node.InternalIP, err)
 			}

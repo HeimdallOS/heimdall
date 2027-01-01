@@ -879,6 +879,22 @@ const (
 	// CgroupInstallerMillicores is the CPU weight for the installer container.
 	CgroupInstallerMillicores = 500
 
+	// DiagnosticsUserID is the user ID and the group ID of the diagnostics processes.
+	DiagnosticsUserID = 54
+
+	// CgroupDiagnostics is the cgroup name for the diagnostics processes: each of them runs in a
+	// child of this cgroup.
+	CgroupDiagnostics = CgroupSystem + "/diagnostics"
+
+	// CgroupDiagnosticsMaxMemory is the hard memory limit for all diagnostics processes together.
+	CgroupDiagnosticsMaxMemory = 128 * 1024 * 1024
+
+	// CgroupDiagnosticsMillicores is the CPU weight for the diagnostics processes.
+	CgroupDiagnosticsMillicores = 200
+
+	// DiagnosticsMaxProcs is the maximum number of GOMAXPROCS for a diagnostics process.
+	DiagnosticsMaxProcs = 2
+
 	// CgroupDashboard is the cgroup name for dashboard process.
 	CgroupDashboard = CgroupSystem + "/dashboard"
 
@@ -887,6 +903,27 @@ const (
 
 	// CgroupNodeAPI is the cgroup name for the nodeapi process.
 	CgroupNodeAPI = CgroupSystem + "/nodeapi"
+
+	// MetricsdServiceID is the ID of the metricsd service and the name of its process.
+	MetricsdServiceID = "metricsd"
+
+	// MetricsdUserID is the user ID of the metricsd process.
+	MetricsdUserID = 57
+
+	// MetricsdMaxProcs is the maximum number of GOMAXPROCS for metricsd.
+	MetricsdMaxProcs = 2
+
+	// CgroupMetricsd is the cgroup name for the metricsd process.
+	CgroupMetricsd = CgroupSystem + "/" + MetricsdServiceID
+
+	// CgroupMetricsdReservedMemory is the hard memory protection for the metricsd process.
+	CgroupMetricsdReservedMemory = 16 * 1024 * 1024
+
+	// CgroupMetricsdMaxMemory is the hard memory limit for the metricsd process.
+	CgroupMetricsdMaxMemory = 128 * 1024 * 1024
+
+	// CgroupMetricsdMillicores is the CPU weight for the metricsd process.
+	CgroupMetricsdMillicores = 100
 
 	// CgroupSystemSandbox is the cgroup name for the sandbox processe for the CRI workloads.
 	CgroupSystemSandbox = CgroupSystem + "/sandbox"
@@ -1294,6 +1331,15 @@ const (
 
 	// KubernetesTalosAPIServiceNamespace is the namespace of the Kubernetes service to access Talos API.
 	KubernetesTalosAPIServiceNamespace = "default"
+
+	// KubernetesMachineCAConfigMapName is the name of the ConfigMap with the certificates of the machine CA.
+	KubernetesMachineCAConfigMapName = "machine-ca.crt"
+
+	// KubernetesMachineCATrustBundleName is the name of the ClusterTrustBundle with the certificates of the machine CA.
+	KubernetesMachineCATrustBundleName = "heimdall-machine-ca"
+
+	// KubernetesMachineCAConfigMapKey is the key of the ConfigMap which holds the certificates of the machine CA.
+	KubernetesMachineCAConfigMapKey = "ca.crt"
 
 	// TalosDir is the default name of the Talos directory under user home.
 	TalosDir = ".talos"

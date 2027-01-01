@@ -73,13 +73,25 @@ type Output = Input
 
 // Apply config patches to Talos machine config.
 //
-// Apply either JSON6902 or StrategicMergePatch.
+// Apply JSON6902, TargetedJSONPatch or StrategicMergePatch.
 //
 // This method tries to minimize conversion between byte and unmarshalled
 // config representation as much as possible.
 func Apply(in Input, patches []Patch) (Output, error) {
 	for _, patch := range patches {
 		switch p := patch.(type) {
+		case TargetedJSONPatch:
+			cfg, err := in.Config()
+			if err != nil {
+				return nil, err
+			}
+
+			patched, err := p.apply(cfg)
+			if err != nil {
+				return nil, err
+			}
+
+			in = WithConfig(patched)
 		case jsonpatch.Patch:
 			bytes, err := in.Bytes()
 			if err != nil {
