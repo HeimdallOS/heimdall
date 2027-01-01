@@ -1335,6 +1335,9 @@ const (
 	// KubernetesMachineCAConfigMapName is the name of the ConfigMap with the certificates of the machine CA.
 	KubernetesMachineCAConfigMapName = "machine-ca.crt"
 
+	// KubernetesMachineCATrustBundleName is the name of the ClusterTrustBundle with the certificates of the machine CA.
+	KubernetesMachineCATrustBundleName = "heimdall-machine-ca"
+
 	// KubernetesMachineCAConfigMapKey is the key of the ConfigMap which holds the certificates of the machine CA.
 	KubernetesMachineCAConfigMapKey = "ca.crt"
 
