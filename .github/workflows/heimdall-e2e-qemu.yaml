@@ -57,7 +57,7 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'e2e-qemu') ||
       contains(github.event.pull_request.labels.*.name, 'e2e-discovery')
     runs-on: [self-hosted, heimdall, kvm]
-    timeout-minutes: 360
+    timeout-minutes: 200
     steps:
       - name: remove files left by an earlier run
         run: |
