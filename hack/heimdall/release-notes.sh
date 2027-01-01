@@ -76,6 +76,14 @@ A node that runs Talos Linux or an earlier HeimdallOS release moves to this one 
 talosctl upgrade --nodes <node> --image ${INSTALLER}
 \`\`\`
 
+A control plane node refuses to reboot, shut down, reset or roll back when etcd would lose its quorum. If you ask all three control plane nodes at once, one of them goes ahead and the other two return an error. Repeat the command for the next node when the first one is back. An upgrade of all three at once installs the new version everywhere, but only one node reboots into it.
+
+These commands stop a node without this check:
+
+- \`talosctl reboot --mode force\` does not stop the pods first.
+- \`talosctl shutdown --force\` does not drain the node first.
+- \`talosctl reset --force-quorum-loss\` needs the \`talosctl\` of this release.
+
 The discovery service registry is off by default in HeimdallOS, so a new cluster does not send its member list to a hosted service. Set \`cluster.discovery.registries.service.endpoint\` or add a \`DiscoveryServiceConfig\` document to use a discovery service you run.
 
 ## Container images
