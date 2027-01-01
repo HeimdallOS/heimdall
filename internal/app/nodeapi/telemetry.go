@@ -148,7 +148,12 @@ func buildResource(hostname string, spec *runtime.TelemetryConfigSpec) (*otelres
 		attrs = append(attrs, attribute.String(k, v))
 	}
 
-	return otelresource.New(context.Background(),
+	res, err := otelresource.New(context.Background(),
 		otelresource.WithAttributes(attrs...),
 	)
+	if err != nil {
+		return nil, fmt.Errorf("building otel resource: %w", err)
+	}
+
+	return res, nil
 }

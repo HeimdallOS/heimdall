@@ -140,37 +140,48 @@ func (ctrl *TelemetryExporterController) Run(ctx context.Context, r controller.R
 		case <-r.EventCh():
 		}
 
-		cfg, err := safe.ReaderGetByID[*runtime.TelemetryConfig](ctx, r, runtime.TelemetryConfigID)
-		if err != nil && !state.IsNotFoundError(err) {
-			return fmt.Errorf("error getting telemetry config: %w", err)
+		if err := ctrl.handleConfigChange(ctx, r, logger); err != nil {
+			return err
 		}
-
-		if cfg == nil {
-			// Telemetry disabled — shut down providers if they were running.
-			if ctrl.meterProvider != nil {
-				ctrl.shutdownProviders(logger)
-				ctrl.restartNodeAPI(ctx, logger)
-			}
-
-			continue
-		}
-
-		spec := cfg.TypedSpec()
-
-		// Re-initialize providers whenever the config changes (endpoint, interval, etc.).
-		ctrl.shutdownProviders(logger)
-
-		if err = ctrl.initProviders(ctx, spec, logger); err != nil {
-			logger.Warn("failed to initialize OTLP providers", zap.Error(err))
-
-			continue
-		}
-
-		ctrl.restartNodeAPI(ctx, logger)
-
-		// Record current perf observations now that providers are up.
-		ctrl.recordPerf(ctx, r, logger)
 	}
+}
+
+// handleConfigChange reads TelemetryConfig from COSI and (re-)initializes OTLP providers.
+//
+//nolint:gocyclo
+func (ctrl *TelemetryExporterController) handleConfigChange(ctx context.Context, r controller.Runtime, logger *zap.Logger) error {
+	cfg, err := safe.ReaderGetByID[*runtime.TelemetryConfig](ctx, r, runtime.TelemetryConfigID)
+	if err != nil && !state.IsNotFoundError(err) {
+		return fmt.Errorf("error getting telemetry config: %w", err)
+	}
+
+	if cfg == nil {
+		// Telemetry disabled — shut down providers if they were running.
+		if ctrl.meterProvider != nil {
+			ctrl.shutdownProviders(logger)
+			ctrl.restartNodeAPI(ctx, logger)
+		}
+
+		return nil
+	}
+
+	spec := cfg.TypedSpec()
+
+	// Re-initialize providers whenever the config changes (endpoint, interval, etc.).
+	ctrl.shutdownProviders(logger)
+
+	if err = ctrl.initProviders(ctx, spec, logger); err != nil {
+		logger.Warn("failed to initialize OTLP providers", zap.Error(err))
+
+		return nil
+	}
+
+	ctrl.restartNodeAPI(ctx, logger)
+
+	// Record current perf observations now that providers are up.
+	ctrl.recordPerf(ctx, r, logger)
+
+	return nil
 }
 
 // initProviders dials the OTLP collector and creates MeterProvider, LoggerProvider and TracerProvider.
@@ -434,7 +445,12 @@ func newTelemetryResource(hostname string, spec *runtime.TelemetryConfigSpec) (*
 		attrs = append(attrs, attribute.String(k, v))
 	}
 
-	return otelresource.New(context.Background(),
+	res, err := otelresource.New(context.Background(),
 		otelresource.WithAttributes(attrs...),
 	)
+	if err != nil {
+		return nil, fmt.Errorf("building otel resource: %w", err)
+	}
+
+	return res, nil
 }
