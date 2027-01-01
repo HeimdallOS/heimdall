@@ -180,7 +180,7 @@ jobs:
           WITH_CONFIG_PATCH: "@hack/heimdall/e2e-local-registry.yaml:@hack/heimdall/trial-image-cache.yaml"
           USE_DISK_IMAGE: "true"
           VIA_MAINTENANCE_MODE: "true"
-          INTEGRATION_TEST_RUN: "TestIntegration/(api.RegistrydSuite|api.ProcessSuite|cli.ImageSuite|cli.ServicesSuite)"
+          INTEGRATION_TEST_RUN: "TestIntegration/(api.RegistrydSuite|api.FreezeTrialSuite)"
           QEMU_CONTROLPLANES: "1"
           QEMU_WORKERS: "1"
           QEMU_CPUS: "4"
