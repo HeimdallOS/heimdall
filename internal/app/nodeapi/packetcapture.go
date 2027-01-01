@@ -4,6 +4,7 @@ package nodeapi
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -68,14 +69,18 @@ func (s *Server) servePacketCapture(w http.ResponseWriter, r *http.Request, c *c
 	// Buffer the first byte before committing headers.
 	var first bytes.Buffer
 	if _, err := io.CopyN(&first, rc, 1); err != nil {
-		s.writeError(w, fmt.Errorf("packet capture: %w", err))
-		return
+		if errors.Is(err, io.EOF) {
+			// empty stream: send headers with no body
+		} else {
+			s.writeError(w, fmt.Errorf("stream: %w", err))
+			return
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/vnd.tcpdump.pcap")
 	w.Header().Set("Content-Disposition", `attachment; filename="capture.pcap"`)
 	w.WriteHeader(http.StatusOK)
-	if _, err := io.Copy(w, io.MultiReader(&first, rc)); err != nil {
+	if _, err := streamFlushCopy(w, io.MultiReader(&first, rc)); err != nil {
 		s.logger.Warn("packet capture stream interrupted", zap.String("node", t.Name), zap.Error(err))
 	}
 }

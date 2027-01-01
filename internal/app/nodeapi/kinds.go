@@ -27,21 +27,21 @@ const (
 
 // Names of the resources written by hand.
 const (
-	resourceNodeInfos    = "nodeinfos"
-	resourceNodeServices = "nodeservices"
-	resourceEtcdMembers  = "etcdmembers"
-	resourceReboots      = "reboots"
-	resourceResets       = "resets"
-	resourceUpgrades      = "upgrades"
-	resourceKernelLogs    = "kernellogs"
+	resourceNodeInfos      = "nodeinfos"
+	resourceNodeServices   = "nodeservices"
+	resourceEtcdMembers    = "etcdmembers"
+	resourceReboots        = "reboots"
+	resourceResets         = "resets"
+	resourceUpgrades       = "upgrades"
+	resourceKernelLogs     = "kernellogs"
 	resourcePacketCaptures = "packetcaptures"
-	resourceNodeFiles     = "nodefiles"
+	resourceNodeFiles      = "nodefiles"
 
-	subresourceLog      = "log"
-	subresourceStream   = "stream"   // kernellogs
-	subresourceCapture  = "capture"  // packetcaptures
-	subresourceList     = "list"     // nodefiles
-	subresourceRead     = "read"     // nodefiles
+	subresourceLog     = "log"
+	subresourceStream  = "stream"  // kernellogs
+	subresourceCapture = "capture" // packetcaptures
+	subresourceList    = "list"    // nodefiles
+	subresourceRead    = "read"    // nodefiles
 )
 
 // column is one column of the table kubectl prints.
@@ -57,16 +57,16 @@ type column struct {
 
 // kind is one resource of the API group.
 type kind struct {
-	Plural     string
-	Singular   string
-	Kind       string
-	ShortNames []string
-	Verbs      []string
+	Plural      string
+	Singular    string
+	Kind        string
+	ShortNames  []string
+	Verbs       []string
 	HasLog      bool
-	HasStream   bool  // kernellogs
-	HasCapture  bool  // packetcaptures
-	HasFileList bool  // nodefiles /list
-	HasFileRead bool  // nodefiles /read
+	HasStream   bool // kernellogs
+	HasCapture  bool // packetcaptures
+	HasFileList bool // nodefiles /list
+	HasFileRead bool // nodefiles /read
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -320,4 +320,33 @@ func (k *kind) allowsSubresource(sub string) bool {
 		return k.HasFileRead
 	}
 	return false
+}
+
+// subresourceNeedsCreate reports whether accessing this subresource should use verbCreate in
+// SAR checks. The ClusterRoles grant "create" on operator-only subresources to operators and
+// admins, but not to readers. nodeapi asks SAR for create on such subresources so that readers
+// (who have get on "*") are still denied.
+func (k *kind) subresourceNeedsCreate(_ string) bool {
+	return k.nodeRole(verbGet) != role.Reader
+}
+
+// subresourceResources returns the subresource name→verbs pairs to include in apiResourceList.
+func (k *kind) subresourceResources() map[string][]string {
+	m := map[string][]string{}
+	if k.HasLog {
+		m[subresourceLog] = []string{verbGet}
+	}
+	if k.HasStream {
+		m[subresourceStream] = []string{verbGet}
+	}
+	if k.HasCapture {
+		m[subresourceCapture] = []string{verbGet}
+	}
+	if k.HasFileList {
+		m[subresourceList] = []string{verbGet}
+	}
+	if k.HasFileRead {
+		m[subresourceRead] = []string{verbGet}
+	}
+	return m
 }
