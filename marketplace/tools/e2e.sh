@@ -93,11 +93,23 @@ host() {
   apply_from "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
   kind_kubectl --namespace kubevirt wait kubevirt/kubevirt --for=condition=Available --timeout=15m
   kind_kubectl create namespace clusters
+  wait_for 120 machine_accepted
   # The provisioner has to run where the restricted standard is enforced, and
   # KubeVirt's own pods do not meet it, so its pod is checked on its own.
   kind_kubectl create namespace restricted
   kind_kubectl label namespace restricted pod-security.kubernetes.io/enforce=restricted
   df -h /
+}
+
+# KubeVirt can say that it is available before the API server reaches the webhook
+# that checks new machines. An order then fails.
+machine_accepted() {
+  outer create --dry-run=server -f - <<'EOF'
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata: {name: probe}
+spec: {runStrategy: Halted, template: {spec: {domain: {memory: {guest: 64Mi}, devices: {}}}}}
+EOF
 }
 
 chart="oci://localhost:5000/charts/heimdallos --version ${CHART_VERSION}"
