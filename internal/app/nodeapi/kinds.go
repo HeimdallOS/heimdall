@@ -33,7 +33,16 @@ const (
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
 	resourceUpgrades     = "upgrades"
-	resourceShutdowns    = "shutdowns"
+	resourceShutdowns     = "shutdowns"
+	resourceKernelLogs     = "kernellogs"
+	resourcePacketCaptures = "packetcaptures"
+	resourceNodeFiles       = "nodefiles"
+	resourceEtcdRemovals   = "etcdremovals"
+	resourceEtcdDefragments = "etcddefragments"
+	subresourceList        = "list"
+	subresourceRead        = "read"
+	subresourceCapture     = "capture"
+	subresourceStream     = "stream"
 	resourceImages       = "images"
 
 	subresourceLog = "log"
@@ -57,7 +66,12 @@ type kind struct {
 	Kind       string
 	ShortNames []string
 	Verbs      []string
-	HasLog     bool
+	HasLog      bool
+	HasSnapshot bool
+	HasKernelLog   bool
+	HasCapture  bool
+	HasList    bool
+	HasRead    bool
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -77,7 +91,8 @@ func (k *kind) nodeRole(verb string) role.Role {
 	switch {
 	case verb != verbCreate:
 		return role.Reader
-	case k.Plural == resourceResets || k.Plural == resourceUpgrades || k.Plural == resourceShutdowns:
+	case k.Plural == resourceResets || k.Plural == resourceUpgrades || k.Plural == resourceShutdowns ||
+		k.Plural == resourceEtcdRemovals || k.Plural == resourceEtcdDefragments:
 		return role.Admin
 	default:
 		return role.Operator
@@ -141,6 +156,28 @@ func handwrittenKinds() []*kind {
 			},
 		},
 		{
+			Plural:   resourceNodeFiles,
+			Singular: "nodefile",
+			Kind:     "NodeFile",
+			Verbs:    []string{},
+			HasList:  true,
+			HasRead:  true,
+		},
+		{
+			Plural:     resourcePacketCaptures,
+			Singular:   "packetcapture",
+			Kind:       "PacketCapture",
+			Verbs:      []string{},
+			HasCapture: true,
+		},
+		{
+			Plural:      resourceKernelLogs,
+			Singular:    "kernellog",
+			Kind:        "KernelLog",
+			Verbs:       []string{},
+			HasKernelLog: true,
+		},
+		{
 			Plural:   resourceShutdowns,
 			Singular: "shutdown",
 			Kind:     "Shutdown",
@@ -151,6 +188,20 @@ func handwrittenKinds() []*kind {
 			Singular: "image",
 			Kind:     "Image",
 			Verbs:    readVerbs,
+		},
+		{
+			Plural:      resourceEtcdRemovals,
+			Singular:    "etcdremoval",
+			Kind:        "EtcdRemoval",
+			Verbs:       []string{verbCreate},
+			ClusterWide: true,
+		},
+		{
+			Plural:      resourceEtcdDefragments,
+			Singular:    "etcddefragment",
+			Kind:        "EtcdDefragment",
+			Verbs:       []string{verbCreate},
+			ClusterWide: true,
 		},
 		{
 			Plural:   resourceReboots,

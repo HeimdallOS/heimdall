@@ -289,3 +289,69 @@ type ImageStatus struct {
 	// Namespace is the containerd namespace the image lives in: cri or system.
 	Namespace string `json:"namespace"`
 }
+
+// KernelLog is a synthetic resource that provides access to the kernel message ring buffer.
+// The actual log stream is available via the "stream" subresource:
+// GET /apis/node.heimdallos.dev/v1alpha1/kernellogs/{name}/stream
+type KernelLog struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+}
+
+// PacketCapture represents a running packet capture on a network interface.
+// The binary pcap stream is available via the "capture" subresource:
+// GET /apis/.../packetcaptures/{name}/capture?interface=eth0
+type PacketCapture struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+}
+
+// NodeFile is a synthetic resource representing a file or directory on a node.
+// Use the "list" subresource to list files and the "read" subresource to read file contents.
+//   - GET /apis/.../nodefiles/{name}/list?root=/etc&recurse=false
+//   - GET /apis/.../nodefiles/{name}/read?path=/etc/hosts
+type NodeFile struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+}
+
+// EtcdRemoval removes an etcd member by its member ID.
+// kubectl create -f etcdremoval.yaml  (equivalent of talosctl etcd remove-member)
+type EtcdRemoval struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec   EtcdRemovalSpec   `json:"spec"`
+	Status EtcdRemovalStatus `json:"status,omitzero"`
+}
+
+// EtcdRemovalSpec names the member to remove.
+type EtcdRemovalSpec struct {
+	// NodeName is the control plane node to send the removal to.
+	NodeName string `json:"nodeName"`
+	// MemberID is the etcd member ID (decimal or hexadecimal with 0x prefix).
+	MemberID uint64 `json:"memberID"`
+}
+
+// EtcdRemovalStatus reports the result.
+type EtcdRemovalStatus struct {
+	ActionStatus `json:",inline"`
+}
+
+// EtcdDefragment runs a defragmentation on the local etcd member.
+// kubectl create -f etcddefrag.yaml  (equivalent of talosctl etcd defrag)
+type EtcdDefragment struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec   EtcdDefragmentSpec   `json:"spec"`
+	Status EtcdDefragmentStatus `json:"status,omitzero"`
+}
+
+// EtcdDefragmentSpec names the control plane node to defragment.
+type EtcdDefragmentSpec struct {
+	NodeName string `json:"nodeName"`
+}
+
+// EtcdDefragmentStatus reports the result.
+type EtcdDefragmentStatus struct {
+	ActionStatus `json:",inline"`
+}

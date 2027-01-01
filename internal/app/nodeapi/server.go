@@ -504,6 +504,10 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 		obj, err = s.local.createReboot(ctx, req.kind, body, dryRun)
 	case resourceResets:
 		obj, err = s.local.createReset(ctx, req.kind, body, dryRun)
+	case resourceEtcdRemovals:
+		obj, err = s.local.createEtcdRemoval(ctx, req.kind, body, dryRun)
+	case resourceEtcdDefragments:
+		obj, err = s.local.createEtcdDefragment(ctx, req.kind, body, dryRun)
 	case resourceShutdowns:
 		obj, err = s.local.createShutdown(ctx, req.kind, body, dryRun)
 	case resourceUpgrades:

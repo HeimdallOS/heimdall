@@ -64,6 +64,18 @@ type Machine interface {
 	Shutdown(ctx context.Context, req *machineapi.ShutdownRequest) (string, error)
 	// ImageList returns the images in the containerd cache for the given namespace.
 	ImageList(ctx context.Context, namespace commonapi.ContainerdNamespace) ([]*machineapi.ImageServiceListResponse, error)
+	// Dmesg opens a stream of kernel messages.
+	Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error)
+	// PacketCapture starts a packet capture on the named interface and returns the pcap stream.
+	PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error)
+	// ListFiles streams FileInfo messages for the given directory path.
+	ListFiles(ctx context.Context, root string, recurse bool, depth int32) ([]*machineapi.FileInfo, error)
+	// ReadFile streams the contents of a file on the node.
+	ReadFile(ctx context.Context, path string) (io.ReadCloser, error)
+	// EtcdRemoveMember removes an etcd member by member ID.
+	EtcdRemoveMember(ctx context.Context, memberID uint64) error
+	// EtcdDefragment defragments the etcd data directory on this node.
+	EtcdDefragment(ctx context.Context) error
 }
 
 // object is an API object as JSON-compatible values.
@@ -445,4 +457,14 @@ func specOf(r resource.Resource) (any, error) {
 	}
 
 	return spec, nil
+}
+
+// checkLocalNode verifies that the action name belongs to this node.
+// It is used by ClusterWide actions that are always routed to the local control plane.
+func (l *local) checkLocalNode(ctx context.Context, k *kind, name string) error {
+	local, err := l.nodeName(ctx)
+	if err != nil {
+		return err
+	}
+	return l.checkTarget(ctx, k, name, local)
 }

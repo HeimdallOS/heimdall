@@ -274,3 +274,82 @@ func (m *machinedSocket) ImageList(ctx context.Context, namespace commonapi.Cont
 		result = append(result, msg)
 	}
 }
+
+// Dmesg opens a stream of kernel messages.
+func (m *machinedSocket) Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error) {
+	stream, err := m.machine.Dmesg(attachRoles(ctx, role.MakeSet(role.Reader)), &machineapi.DmesgRequest{
+		Follow: follow,
+		Tail:   tail,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("opening dmesg: %w", err)
+	}
+	return client.ReadStream(stream)
+}
+
+// PacketCapture starts a pcap capture and returns the binary stream.
+func (m *machinedSocket) PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error) {
+	stream, err := m.machine.PacketCapture(attachRoles(ctx, role.MakeSet(role.Operator)), &machineapi.PacketCaptureRequest{
+		Interface:   iface,
+		Promiscuous: promiscuous,
+		SnapLen:     snapLen,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("starting packet capture: %w", err)
+	}
+	return client.ReadStream(stream)
+}
+
+// ListFiles lists files and directories at root.
+func (m *machinedSocket) ListFiles(ctx context.Context, root string, recurse bool, depth int32) ([]*machineapi.FileInfo, error) {
+	stream, err := m.machine.List(attachRoles(ctx, role.MakeSet(role.Admin)), &machineapi.ListRequest{
+		Root:           root,
+		Recurse:        recurse,
+		RecursionDepth: depth,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing files: %w", err)
+	}
+	var result []*machineapi.FileInfo
+	for {
+		msg, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return result, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("listing files: %w", err)
+		}
+		result = append(result, msg)
+	}
+}
+
+// ReadFile streams the contents of a file.
+func (m *machinedSocket) ReadFile(ctx context.Context, path string) (io.ReadCloser, error) {
+	stream, err := m.machine.Read(attachRoles(ctx, role.MakeSet(role.Admin)), &machineapi.ReadRequest{
+		Path: path,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading file: %w", err)
+	}
+	return client.ReadStream(stream)
+}
+
+// EtcdRemoveMember removes an etcd member by its numeric ID.
+func (m *machinedSocket) EtcdRemoveMember(ctx context.Context, memberID uint64) error {
+	_, err := m.machine.EtcdRemoveMemberByID(attachRoles(ctx, role.MakeSet(role.Admin)), &machineapi.EtcdRemoveMemberByIDRequest{
+		MemberId: memberID,
+	})
+	if err != nil {
+		return fmt.Errorf("removing etcd member: %w", err)
+	}
+	return nil
+}
+
+// EtcdDefragment defragments the etcd data directory on the local member.
+func (m *machinedSocket) EtcdDefragment(ctx context.Context) error {
+	_, err := m.machine.EtcdDefragment(attachRoles(ctx, role.MakeSet(role.Operator)), &emptypb.Empty{})
+	if err != nil {
+		return fmt.Errorf("defragmenting etcd: %w", err)
+	}
+	return nil
+}
