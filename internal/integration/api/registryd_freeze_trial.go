@@ -42,14 +42,20 @@ func (suite *FreezeTrialSuite) TestFreeze() {
 	suite.Require().NoError(err)
 
 	signal := func(signal string, pids map[string]int32) {
-		args := []string{"kill", signal}
+		command := "kill " + signal
 		for _, pid := range pids {
-			args = append(args, strconv.Itoa(int(pid)))
+			command += " " + strconv.Itoa(int(pid))
+		}
+
+		// the image has no kill program, but its shell can do it
+		for _, pid := range pids {
+			command += " && while read -r line; do case $line in State:*) echo $line;; esac; done < /proc/" + strconv.Itoa(int(pid)) + "/status"
 		}
 
 		start := time.Now()
-		out, exitCode := suite.RunDebugContainer(ctx, ip, args...)
-		suite.T().Logf("TRIAL %v: exit code %d, output %q, took %s", args, exitCode, out, time.Since(start).Round(time.Second))
+		out, exitCode := suite.RunDebugContainer(ctx, ip, "sh", "-c", command)
+		suite.T().Logf("TRIAL %s: exit code %d, output %q, took %s", command, exitCode, out, time.Since(start).Round(time.Second))
+		suite.Require().Zero(exitCode, out)
 	}
 
 	pids := func() map[string]int32 {
@@ -98,7 +104,7 @@ func (suite *FreezeTrialSuite) TestFreeze() {
 
 	start := time.Now()
 
-	for range 14 {
+	for range 20 {
 		time.Sleep(10 * time.Second)
 		report("frozen for " + time.Since(start).Round(time.Second).String())
 		suite.T().Logf("TRIAL PIDs %v", pids())
@@ -107,7 +113,13 @@ func (suite *FreezeTrialSuite) TestFreeze() {
 	suite.T().Logf("TRIAL pull while frozen: nginx:1.27-alpine took %s", suite.pull(ctx, node.Name, "docker.io/library/nginx:1.27-alpine"))
 
 	report("frozen for " + time.Since(start).Round(time.Second).String())
-	suite.T().Logf("TRIAL PIDs before %v, after %v", before, pids())
+	after := pids()
+	suite.T().Logf("TRIAL PIDs before %v, after %v", before, after)
+
+	for _, name := range frozen {
+		suite.Assert().NotZero(after[name], "%s does not run", name)
+		suite.Assert().NotEqual(before[name], after[name], "%s was not replaced", name)
+	}
 
 	report("after the pull")
 	suite.T().Logf("TRIAL PIDs at the end %v", pids())
