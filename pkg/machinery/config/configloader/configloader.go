@@ -101,7 +101,7 @@ func WithNoValidation() Opt {
 	}
 }
 
-// Selector represents a delete selector for a document.
+// Selector deletes a part of a document, or clears a list that a patch replaces.
 type Selector = decoder.Selector
 
 // ErrZeroedDocument is returned when the document is empty after applying the delete selector.

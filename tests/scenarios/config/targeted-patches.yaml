@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: config.targeted-patches
+title: Replace the addresses of one link and leave the other link unchanged
+covers:
+  - talosctl.machineconfig.patch
+  - talosctl.machineconfig.patch.--patch
+  - talosctl.patch.--patch
+  - talosctl.patch.--dry-run
+  - config.DummyLinkConfig.addresses
+level: L1
+topology: single
+attachable: false
+setup:
+  version: latest
+steps:
+  - name: Patch a file with two links and check both addresses
+    do: talosctl
+    args:
+      - machineconfig
+      - patch
+      - "{{patch}}"
+      - --patch
+      - &replacement |
+        apiVersion: v1alpha1
+        kind: DummyLinkConfig
+        name: patch-b
+        addresses: [{$patch: replace}, {address: 192.0.2.3/32}]
+      - --patch
+      - &targeted |
+        target: {kind: DummyLinkConfig, name: patch-b}
+        patch:
+          - {op: test, path: /addresses, value: [{address: 192.0.2.3/32}]}
+          - {op: replace, path: /addresses/0/address, value: 192.0.2.4/32}
+    patch: &links |
+      apiVersion: v1alpha1
+      kind: DummyLinkConfig
+      name: patch-a
+      addresses: [{address: 192.0.2.1/32}]
+      ---
+      apiVersion: v1alpha1
+      kind: DummyLinkConfig
+      name: patch-b
+      addresses: [{address: 192.0.2.2/32}]
+    output-contains: [192.0.2.1/32, 192.0.2.4/32]
+    output-not-contains: [192.0.2.2/32, 192.0.2.3/32]
+    timeout: 1m
+  - name: Preview the same changes on the control plane node
+    do: talosctl
+    nodes: [cp-1]
+    args: [patch, machineconfig, --dry-run, --patch, *links, --patch, *replacement, --patch, *targeted]
+    # Diff context can include adjacent credentials from the active configuration.
+    hide-output: true
+    output-contains: [Dry run summary, 192.0.2.1/32, 192.0.2.4/32]
+    output-not-contains: [192.0.2.2/32, 192.0.2.3/32]
+    timeout: 2m
+success:
+  - do: expect-node
+    nodes: [cp-1]
+    state: ready
+    timeout: 2m
+evidence: [asciinema]
+duration: 15m
+schedule: [nightly, rc, stand]

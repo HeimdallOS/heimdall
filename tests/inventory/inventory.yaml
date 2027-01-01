@@ -9224,7 +9224,7 @@ categories:
       goType: k8s.ControlPlaneControllerManagerFinalController
     - id: controller.k8s.ControlPlaneExtraManifestsController
       name: k8s.ControlPlaneExtraManifestsController
-      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:572
+      source: internal/app/machined/pkg/controllers/k8s/control_plane.go:580
       doc: ControlPlaneExtraManifestsController manages k8s.ExtraManifestsConfig based
         on configuration.
       area: k8s
@@ -11230,7 +11230,7 @@ categories:
         - extensions
     - id: resource.ExtraManifestsConfigs.kubernetes.talos.dev
       name: ExtraManifestsConfigs.kubernetes.talos.dev
-      source: pkg/machinery/resources/k8s/extramanifests_config.go:25
+      source: pkg/machinery/resources/k8s/extramanifests_config.go:27
       doc: ExtraManifestsConfig represents configuration for extra bootstrap manifests.
       goType: k8s.ExtraManifestsConfig
       namespace: controlplane
@@ -11667,7 +11667,7 @@ categories:
       namespace: controlplane
     - id: resource.Manifests.kubernetes.talos.dev
       name: Manifests.kubernetes.talos.dev
-      source: pkg/machinery/resources/k8s/manifest.go:21
+      source: pkg/machinery/resources/k8s/manifest.go:24
       doc: Manifest resource holds definition of kubelet static pod.
       goType: k8s.Manifest
       namespace: controlplane

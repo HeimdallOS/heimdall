@@ -141,6 +141,16 @@ func Upgrade(ctx context.Context, cluster UpgradeProvider, options UpgradeOption
 		return err
 	}
 
+	useSSA := minTalosVersion.SupportsSSAManifestSync()
+	manifestsCtx := client.WithNode(ctx, options.controlPlaneNodes[0])
+
+	// PerformManifestsSync checks this again, but it is better to stop before anything is upgraded.
+	if !options.DryRun {
+		if err = checkPrune(manifestsCtx, talosClient.State(), useSSA, options); err != nil {
+			return err
+		}
+	}
+
 	if options.PrePullImages {
 		if err = prePullImages(ctx, talosClient, options); err != nil {
 			return fmt.Errorf("failed pre-pulling images: %w", err)
@@ -163,9 +173,7 @@ func Upgrade(ctx context.Context, cluster UpgradeProvider, options UpgradeOption
 		}
 	}
 
-	useSSA := minTalosVersion.SupportsSSAManifestSync()
-
-	return PerformManifestsSync(client.WithNode(ctx, options.controlPlaneNodes[0]), cluster, useSSA, options)
+	return PerformManifestsSync(manifestsCtx, cluster, useSSA, options)
 }
 
 func prePullImages(ctx context.Context, talosClient *client.Client, options UpgradeOptions) error {
@@ -510,7 +518,7 @@ func PerformManifestsSync(
 	useSSA bool,
 	options UpgradeOptions,
 ) error {
-	objects, err := getManifests(ctx, cluster)
+	objects, err := getManifests(ctx, cluster, useSSA, options)
 	if err != nil {
 		return err
 	}
@@ -523,13 +531,17 @@ func PerformManifestsSync(
 	return syncManifests(ctx, objects, cluster, options)
 }
 
-func getManifests(ctx context.Context, cluster UpgradeProvider) ([]*unstructured.Unstructured, error) {
+func getManifests(ctx context.Context, cluster UpgradeProvider, useSSA bool, options UpgradeOptions) ([]*unstructured.Unstructured, error) {
 	talosclient, err := cluster.Client()
 	if err != nil {
 		return nil, err
 	}
 
 	defer cluster.Close() //nolint:errcheck
+
+	if err = checkPrune(ctx, talosclient.State(), useSSA, options); err != nil {
+		return nil, err
+	}
 
 	return manifests.GetBootstrapManifests(ctx, talosclient.State(), nil)
 }

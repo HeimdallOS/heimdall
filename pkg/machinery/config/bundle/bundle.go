@@ -234,19 +234,19 @@ func (bundle *Bundle) ApplyPatches(patches []configpatcher.Patch, patchControlPl
 	if patchControlPlane {
 		bundle.InitCfg, err = apply(bundle.InitCfg)
 		if err != nil {
-			return err
+			return fmt.Errorf("control plane configuration: %w", err)
 		}
 
 		bundle.ControlPlaneCfg, err = apply(bundle.ControlPlaneCfg)
 		if err != nil {
-			return err
+			return fmt.Errorf("control plane configuration: %w", err)
 		}
 	}
 
 	if patchWorker {
 		bundle.WorkerCfg, err = apply(bundle.WorkerCfg)
 		if err != nil {
-			return err
+			return fmt.Errorf("worker configuration: %w", err)
 		}
 	}
 

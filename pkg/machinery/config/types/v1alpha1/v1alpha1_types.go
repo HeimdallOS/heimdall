@@ -594,7 +594,7 @@ func (devices *NetworkDeviceList) mergeDevice(device *Device) error {
 		}
 	case device.DeviceSelector != nil:
 		for _, d := range *devices {
-			if d.DeviceSelector != nil && *d.DeviceSelector == *device.DeviceSelector {
+			if d.DeviceSelector != nil && d.DeviceSelector.Equal(device.DeviceSelector) {
 				existing = d
 
 				break
