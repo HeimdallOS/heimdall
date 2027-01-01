@@ -361,6 +361,11 @@ func launchVM(config *LaunchConfig) error {
 		default:
 			return fmt.Errorf("unsupported disk driver %q", driver)
 		}
+
+		// the last argument is the device of the disk
+		if i == 0 {
+			args[len(args)-1] += bootIndexArg(driver, bootOrder, len(config.PFlashImages) > 0)
+		}
 	}
 
 	args = append(args, config.ArchitectureData.getMachineArgs(config.IOMMUEnabled)...)
