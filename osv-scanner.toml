@@ -3,3 +3,8 @@
 #
 # Findings that osv-scanner reports and that do not affect HeimdallOS images.
 # Every entry says why and expires, so that it is looked at again.
+
+[[IgnoredVulns]]
+id = "GHSA-fjhj-hvgg-j937"
+ignoreUntil = 2027-04-01
+reason = "False positive: the exporters are fixed since v1.48.0, the version in go.mod, and the package otlptrace has not been affected since v1.3.0, which the advisory only says in a note that the scanner does not read. It comes with the embedded etcd in the tests of the etcd backup and is not built into any image."
