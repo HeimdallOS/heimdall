@@ -168,6 +168,8 @@ func (l *local) list(ctx context.Context, k *kind) ([]object, error) {
 		items, err = l.services(ctx, node)
 	case k.Plural == resourceEtcdMembers:
 		items, err = l.etcdMembers(ctx, node)
+	case k.Plural == resourceEtcdBackups:
+		items, err = l.etcdBackups(ctx, node)
 	default:
 		return nil, errMethodNotSupported(k, verbList)
 	}

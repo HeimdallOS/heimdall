@@ -506,6 +506,8 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 		obj, err = s.local.createReset(ctx, req.kind, body, dryRun)
 	case resourceUpgrades:
 		obj, err = s.local.createUpgrade(ctx, req.kind, body, dryRun)
+	case resourceEtcdBackups:
+		obj, err = s.local.createEtcdBackup(ctx, req.kind, body, dryRun)
 	default:
 		err = errMethodNotSupported(req.kind, verbCreate)
 	}

@@ -243,6 +243,32 @@ type ResetEtcdStatus struct {
 	Unchecked []string `json:"unchecked,omitempty"`
 }
 
+// EtcdBackup represents the status of one etcd backup operation.
+type EtcdBackup struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec   EtcdBackupSpec   `json:"spec,omitempty"`
+	Status EtcdBackupStatus `json:"status"`
+}
+
+// EtcdBackupSpec is written by an operator to request a manual backup.
+type EtcdBackupSpec struct {
+	// Manual, when true, asks nodeapi to trigger an immediate backup outside the schedule.
+	Manual bool `json:"manual,omitempty"`
+}
+
+// EtcdBackupStatus describes the outcome of one etcd backup.
+type EtcdBackupStatus struct {
+	Node        string       `json:"node,omitempty"`
+	StartedAt   *metav1.Time `json:"startedAt,omitempty"`
+	CompletedAt *metav1.Time `json:"completedAt,omitempty"`
+	SizeBytes   int64        `json:"sizeBytes,omitempty"`
+	S3Key       string       `json:"s3Key,omitempty"`
+	MemberID    string       `json:"memberID,omitempty"`
+	Phase       string       `json:"phase,omitempty"`
+	Error       string       `json:"error,omitempty"`
+}
+
 // Action phases.
 const (
 	PhaseAccepted = "Accepted"

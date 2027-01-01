@@ -1128,6 +1128,16 @@ func (container *Container) EtcdMemberConfig() config.EtcdMemberConfig {
 	return nil
 }
 
+// EtcdBackupConfig implements config.Config interface.
+func (container *Container) EtcdBackupConfig() config.EtcdBackupConfig {
+	matching := findMatchingDocs[config.EtcdBackupConfig](container.documents)
+	if len(matching) > 0 {
+		return matching[0]
+	}
+
+	return nil
+}
+
 // CPUPartitionConfig implements config.Config interface.
 func (container *Container) CPUPartitionConfig() config.CPUPartitionConfig {
 	matching := findMatchingDocs[config.CPUPartitionConfig](container.documents)

@@ -20,6 +20,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
+	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/backup"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/block"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/cluster"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/config"
@@ -645,6 +646,7 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		&secrets.TrustedRootsController{},
 		&secrets.TrustdController{},
 		&secrets.DiscoveryServiceController{},
+		&backup.EtcdBackupController{},
 		&security.ImageVerificationConfigController{},
 		&security.TUFTrustedRootController{},
 		&siderolink.ConfigController{
