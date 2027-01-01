@@ -39,26 +39,26 @@ func (m *machinedSocket) Upgrade(ctx context.Context, req *machineapi.UpgradeReq
 // pullInstaller has machined pull the image into the system containerd, where the upgrade handler
 // looks for it, and waits until the pull ends.
 func (m *machinedSocket) pullInstaller(ctx context.Context, ref string) error {
-	stream, err := m.images.Pull(ctx, &machineapi.ImageServicePullRequest{
-		Containerd: &common.ContainerdInstance{
-			Driver:    common.ContainerDriver_CONTAINERD,
-			Namespace: common.ContainerdNamespace_NS_SYSTEM,
-		},
-		ImageRef: ref,
-	})
-	if err != nil {
-		return fmt.Errorf("pulling the installer image %q: %w", ref, err)
-	}
+	return m.PullImage(ctx, &common.ContainerdInstance{
+		Driver:    common.ContainerDriver_CONTAINERD,
+		Namespace: common.ContainerdNamespace_NS_SYSTEM,
+	}, ref)
+}
 
+// PullImage has machined pull an image into the containerd instance and waits until the pull ends.
+func (m *machinedSocket) PullImage(ctx context.Context, inst *common.ContainerdInstance, ref string) error {
+	stream, err := m.images.Pull(ctx, &machineapi.ImageServicePullRequest{Containerd: inst, ImageRef: ref})
+	if err != nil {
+		return fmt.Errorf("pulling the image %q: %w", ref, err)
+	}
 	// the messages before the end of the stream report the progress of the layers
 	for {
 		_, err = stream.Recv()
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
-
 		if err != nil {
-			return fmt.Errorf("pulling the installer image %q: %w", ref, err)
+			return fmt.Errorf("pulling the image %q: %w", ref, err)
 		}
 	}
 }

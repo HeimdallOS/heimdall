@@ -230,17 +230,18 @@ func (l *local) validateReset(ctx context.Context, k *kind, reset *Reset) (machi
 		return mode, err
 	}
 
-	return mode, checkConfirmation(k, reset.Name, spec.ConfirmNodeName, hostname)
+	return mode, checkConfirmation(k, reset.Name, spec.ConfirmNodeName, hostname, "the reset wipes that node")
 }
 
-// checkConfirmation refuses a reset whose spec.confirmNodeName is not the hostname of the node.
-func checkConfirmation(k *kind, name, confirmation, hostname string) error {
+// checkConfirmation refuses an action whose spec.confirmNodeName is not the hostname of the node.
+// The error tells the user the effect of the action, which is what they confirm.
+func checkConfirmation(k *kind, name, confirmation, hostname, effect string) error {
 	if confirmation == hostname {
 		return nil
 	}
 
 	path := field.NewPath("spec", "confirmNodeName")
-	detail := fmt.Sprintf("must be %q, the hostname of the node: the reset wipes that node, so name it to confirm", hostname)
+	detail := fmt.Sprintf("must be %q, the hostname of the node: %s, so name it to confirm", hostname, effect)
 
 	if confirmation == "" {
 		return errInvalid(k, name, field.ErrorList{field.Required(path, detail)})
