@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright The HeimdallOS Authors.
 
+//nolint:testpackage
 package etcd
 
 import (

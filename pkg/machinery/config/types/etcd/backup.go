@@ -18,12 +18,17 @@ import (
 //docgen:jsonschema
 
 // EtcdBackupConfig defines the EtcdBackupConfig configuration document name.
-const EtcdBackupConfig = "EtcdBackupConfig"
+const (
+	// EtcdBackupConfig defines the EtcdBackupConfig configuration document name.
+	EtcdBackupConfig = "EtcdBackupConfig"
+
+	v1alpha1Version = "v1alpha1"
+)
 
 func init() {
 	registry.Register(EtcdBackupConfig, func(version string) config.Document {
 		switch version {
-		case "v1alpha1":
+		case v1alpha1Version:
 			return &BackupConfigV1Alpha1{}
 		default:
 			return nil
@@ -141,7 +146,7 @@ type BackupRetentionV1Alpha1 struct {
 // NewBackupConfigV1Alpha1 creates a new EtcdBackupConfig config document.
 func NewBackupConfigV1Alpha1() *BackupConfigV1Alpha1 {
 	return &BackupConfigV1Alpha1{
-		MetaAPIVersion: "v1alpha1",
+		MetaAPIVersion: v1alpha1Version,
 		MetaKind:       EtcdBackupConfig,
 	}
 }

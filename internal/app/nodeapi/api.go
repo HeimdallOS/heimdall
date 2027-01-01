@@ -247,8 +247,8 @@ type ResetEtcdStatus struct {
 type EtcdBackup struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata"`
-	Spec   EtcdBackupSpec   `json:"spec,omitempty"`
-	Status EtcdBackupStatus `json:"status"`
+	Spec              EtcdBackupSpec   `json:"spec"`
+	Status            EtcdBackupStatus `json:"status"`
 }
 
 // EtcdBackupSpec is written by an operator to request a manual backup.
