@@ -147,6 +147,8 @@ Neither run covers the following:
 | Rotation of the etcd and Kubernetes CA | The flag `-talos.rotate-ca` |
 | Secure Boot, TPM and booting from a UKI | UEFI, which does not start reliably on our runners |
 | The image cache | An ISO or a disk image with a cache |
+| Encrypted system volumes, system volumes on partitions of their own, and zswap | A machine configuration that sets them up |
+| Booting from a RAID array, and virtiofs volumes | A cluster with such disks |
 | Storage drivers: Longhorn, OpenEBS, Rook and NetApp | A cluster for each of them |
 | AppArmor, IOMMU, IPMI and SideroLink | A cluster for each of them |
 | Installation and upgrade from older versions (`provision` tests) | A job that runs them |
