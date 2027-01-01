@@ -197,7 +197,16 @@ jobs:
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
           # Record OS identity, then manage the qemu cluster through the node API.
           WITH_TEST: hack/heimdall/e2e-branding.sh
-        run: hack/heimdall/e2e-qemu.sh "${SUITE}"
+        run: |
+          free -m
+          sudo dmesg -T | grep -i 'out of memory\|oom-kill' | tail -n 5 || true
+          uptime
+          (while sleep 60; do free -m | awk '/^Mem/ {print "runner memory: " $7 " MB available of " $2}'; done) &
+          watcher=$!
+          status=0
+          hack/heimdall/e2e-qemu.sh "${SUITE}" || status=$?
+          kill "${watcher}"
+          exit "${status}"
       - name: collect the cluster logs
         if: always()
         run: |
