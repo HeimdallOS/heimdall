@@ -69,6 +69,9 @@ func (suite *SELinuxSuite) TestSharedVolume() {
 					pod = pod.WithFSGroup(test.fsGroup)
 				}
 
+				// a pod that does not start would keep the disk mounted
+				suite.T().Cleanup(func() { pod.Delete(context.Background()) }) //nolint:errcheck
+
 				suite.Require().NoError(pod.Create(suite.ctx, 2*time.Minute), "%s does not start", name)
 
 				return pod
@@ -81,12 +84,10 @@ func (suite *SELinuxSuite) TestSharedVolume() {
 			}
 
 			first := newPod("selinux-first")
-			defer first.Delete(suite.ctx) //nolint:errcheck
 
 			write(first, "the first pod")
 
 			second := newPod("selinux-second")
-			defer second.Delete(suite.ctx) //nolint:errcheck
 
 			write(second, "the second pod")
 			write(first, "the first pod, after the second one has started,")
