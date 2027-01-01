@@ -28,6 +28,8 @@ const (
 	// defaultKubernetesUpgradeTimeout is the run limit of the node API when the created object
 	// does not name one.
 	defaultKubernetesUpgradeTimeout = time.Hour
+	// kubernetesUpgradeKind names the kind as kubectl create names what it created.
+	kubernetesUpgradeKind = "kubernetesupgrade.node.heimdallos.dev"
 	// pollCommandTimeout bounds one kubectl call of the wait.
 	pollCommandTimeout = time.Minute
 	// maxRefusals is how many answers in a row that will not change, such as NotFound or
@@ -65,7 +67,14 @@ type createdUpgrade struct {
 func (w *kubernetesUpgradeWait) run(ctx context.Context, call invocation, kubectl kubectlFunc, stdout, stderr io.Writer) error {
 	var created bytes.Buffer
 
-	if err := execute(ctx, call, kubectl, nil, io.MultiWriter(stdout, &created), stderr); err != nil {
+	// a dry run prints the object it returns, with the plan, the phase and the message; a real
+	// create prints one line as kubectl create does, and the log of the upgrade follows
+	out := io.Writer(&created)
+	if w.dryRun {
+		out = io.MultiWriter(stdout, &created)
+	}
+
+	if err := execute(ctx, call, kubectl, nil, out, stderr); err != nil {
 		return err
 	}
 
@@ -79,6 +88,10 @@ func (w *kubernetesUpgradeWait) run(ctx context.Context, call invocation, kubect
 			return fmt.Errorf("the dry run did not finish, so it does not show that the upgrade can run: %s", upgrade.Status.Message)
 		}
 		return nil
+	}
+
+	if _, err := fmt.Fprintf(stdout, "%s/%s created\n", kubernetesUpgradeKind, upgrade.Metadata.Name); err != nil {
+		return fmt.Errorf("printing the created KubernetesUpgrade: %w", err)
 	}
 
 	f, err := newUpgradeFollower(contextArgs(call.Args), &upgrade, kubectl, stdout)

@@ -174,8 +174,9 @@ func TestUpgradeK8sWaitsUntilTheUpgradeEnds(t *testing.T) {
 		t.Fatalf("got %v, want the alias to succeed when the upgrade succeeds; stderr: %s", err, stderr)
 	}
 
-	if want := strings.Join(kubectl.log, "\n") + "\n"; !strings.HasSuffix(stdout, want) {
-		t.Fatalf("got stdout %q, want each log line printed once after the created object", stdout)
+	// one line names the created object, as kubectl create prints it, and the log follows
+	if want := "kubernetesupgrade.node.heimdallos.dev/kubernetes-upgrade-abcde created\n" + strings.Join(kubectl.log, "\n") + "\n"; stdout != want {
+		t.Fatalf("got stdout %q, want %q", stdout, want)
 	}
 
 	// the kubectl commands come first, then the commands of the wait, then the result
@@ -293,7 +294,11 @@ func TestUpgradeK8sDryRun(t *testing.T) {
 			kubectl := &fakeKubectl{answers: map[string][]fakeAnswer{
 				"create": {{stdout: upgradeObject(tc.phase, "these checks did not run: the diff of the bootstrap manifests", "1h0m0s", 0)}},
 			}}
-			_, _, err := runAlias(t, kubectl, "upgrade-k8s", "--to", "1.38.1", "--dry-run")
+			stdout, _, err := runAlias(t, kubectl, "upgrade-k8s", "--to", "1.38.1", "--dry-run")
+			// a dry run prints the object it returns, with the plan, the phase and the message
+			if !strings.Contains(stdout, `"phase":"`+tc.phase+`"`) || !strings.Contains(stdout, "these checks did not run") {
+				t.Fatalf("got stdout %q, want the object of the dry run", stdout)
+			}
 			switch {
 			case tc.want == "" && err != nil:
 				t.Fatalf("got %v, want a dry run that passed to succeed", err)
