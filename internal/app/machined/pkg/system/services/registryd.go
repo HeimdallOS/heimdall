@@ -67,3 +67,10 @@ func (r *registryD) Runner(rt runtime.Runtime) (runner.Runner, error) {
 		restart.WithType(restart.Forever),
 	), nil
 }
+
+// APIRestartAllowed implements APIRestartableService.
+//
+// A restart loses nothing, because registryd only reads the image cache.
+func (r *registryD) APIRestartAllowed(runtime.Runtime) bool {
+	return true
+}
