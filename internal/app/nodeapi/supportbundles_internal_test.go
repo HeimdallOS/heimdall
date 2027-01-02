@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -168,7 +169,13 @@ func (brokenNode) Logs(req *machineapi.LogsRequest, stream machineapi.MachineSer
 func connectTo(t *testing.T, machined machineapi.MachineServiceServer, st state.State) *client.Client {
 	t.Helper()
 
-	socket := filepath.Join(t.TempDir(), "machined.sock")
+	// the path of a socket is limited to about 100 bytes, and t.TempDir() is longer than that on a Mac
+	dir, err := os.MkdirTemp("", "nodeapi") //nolint:usetesting
+	require.NoError(t, err)
+
+	t.Cleanup(func() { os.RemoveAll(dir) }) //nolint:errcheck
+
+	socket := filepath.Join(dir, "machined.sock")
 
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
 	require.NoError(t, err)
