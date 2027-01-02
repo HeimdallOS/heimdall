@@ -45,6 +45,8 @@ type fakeNodes struct {
 	// slow machines accept a bootstrap request and go on waiting for a while.
 	slow    bool
 	kubeErr error
+	// kubeHosts are the hosts at which the Kubernetes API had to be ready.
+	kubeHosts []string
 }
 
 func (f *fakeNodes) Membership(_ context.Context, _ *secrets.Bundle, address string) (*etcd.MembershipStatusSpec, error) {
@@ -70,7 +72,9 @@ func (f *fakeNodes) Bootstrap(_ context.Context, _ *secrets.Bundle, address stri
 	return nil
 }
 
-func (f *fakeNodes) Kubeconfig(_ context.Context, bundle *secrets.Bundle, address string) ([]byte, error) {
+func (f *fakeNodes) Kubeconfig(_ context.Context, bundle *secrets.Bundle, address, host string) ([]byte, error) {
+	f.kubeHosts = append(f.kubeHosts, host)
+
 	if f.kubeErr != nil {
 		return nil, f.kubeErr
 	}
@@ -270,6 +274,8 @@ func TestKubeconfigWaitsForTheKubernetesAPI(t *testing.T) {
 
 	require.ErrorIs(t, s.step(t.Context()), errWaiting)
 	assert.False(t, s.hasKubeconfig())
+	// A ready machine is not enough: the clients come through the Service.
+	assert.Equal(t, []string{"demo." + testNamespace + ".svc"}, s.nodes.kubeHosts)
 }
 
 func TestReplacedMachineOfThreeIsNotBootstrapped(t *testing.T) {

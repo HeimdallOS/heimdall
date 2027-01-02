@@ -38,8 +38,9 @@ type nodeAPI interface {
 	Membership(ctx context.Context, bundle *secrets.Bundle, address string) (*etcd.MembershipStatusSpec, error)
 	// Bootstrap starts a new etcd cluster on the machine. A machine that has one already is no error.
 	Bootstrap(ctx context.Context, bundle *secrets.Bundle, address string) error
-	// Kubeconfig returns an administrator's kubeconfig once the Kubernetes API of the machine is ready.
-	Kubeconfig(ctx context.Context, bundle *secrets.Bundle, address string) ([]byte, error)
+	// Kubeconfig returns an administrator's kubeconfig from the machine, once the Kubernetes API is
+	// ready at the host that the clients use.
+	Kubeconfig(ctx context.Context, bundle *secrets.Bundle, address, host string) ([]byte, error)
 }
 
 // machineClient reaches the machines over the network.
@@ -104,11 +105,11 @@ func (m machineClient) Bootstrap(ctx context.Context, bundle *secrets.Bundle, ad
 }
 
 // Kubeconfig implements nodeAPI.
-func (m machineClient) Kubeconfig(ctx context.Context, bundle *secrets.Bundle, address string) ([]byte, error) {
+func (m machineClient) Kubeconfig(ctx context.Context, bundle *secrets.Bundle, address, host string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
-	if err := kubernetesReady(ctx, bundle.Certs.K8s.Crt, address); err != nil {
+	if err := kubernetesReady(ctx, bundle.Certs.K8s.Crt, host); err != nil {
 		return nil, err
 	}
 
@@ -127,9 +128,9 @@ func (m machineClient) Kubeconfig(ctx context.Context, bundle *secrets.Bundle, a
 	return kubeconfig, nil
 }
 
-// kubernetesReady returns nil when the Kubernetes API of the machine reports that it is ready,
-// which it tells clients without credentials as well.
-func kubernetesReady(ctx context.Context, ca []byte, address string) error {
+// kubernetesReady returns nil when the Kubernetes API at host reports that it is ready, which it
+// tells clients without credentials as well.
+func kubernetesReady(ctx context.Context, ca []byte, host string) error {
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(ca) {
 		return errors.New("the Kubernetes certificate authority is not a certificate")
@@ -138,7 +139,7 @@ func kubernetesReady(ctx context.Context, ca []byte, address string) error {
 	transport := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool}}
 	defer transport.CloseIdleConnections()
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, kubernetesURL(address)+"/readyz", http.NoBody)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, kubernetesURL(host)+"/readyz", http.NoBody)
 	if err != nil {
 		return fmt.Errorf("preparing the readiness request: %w", err)
 	}

@@ -61,7 +61,9 @@ func (p *Provisioner) publish(ctx context.Context, bundle *secrets.Bundle, reach
 
 		var kubeconfig []byte
 
-		if kubeconfig, err = p.nodes.Kubeconfig(ctx, bundle, m.Address); err == nil {
+		// The Service only passes connections on a few seconds after the machine is ready. So its
+		// address has to answer, or the first request with the kubeconfig would fail.
+		if kubeconfig, err = p.nodes.Kubeconfig(ctx, bundle, m.Address, p.serviceName()); err == nil {
 			return p.publishKubeconfig(ctx, existing, kubeconfig, reach)
 		}
 
