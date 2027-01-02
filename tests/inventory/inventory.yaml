@@ -13491,7 +13491,7 @@ categories:
         - --timeout
     - id: talosctl.pcap
       name: talosctl pcap
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: Capture the network packets from the node.
       aliases:
         - tcpdump
@@ -17771,66 +17771,66 @@ categories:
       type: duration
     - id: talosctl.pcap.--bpf-filter
       name: talosctl pcap --bpf-filter
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: bpf filter to apply, tcpdump -dd format
       type: string
     - id: talosctl.pcap.--cluster
       name: talosctl pcap --cluster
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.pcap.--context
       name: talosctl pcap --context
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: context to be used in command
       type: string
     - id: talosctl.pcap.--duration
       name: talosctl pcap --duration
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: duration of the capture
       type: duration
     - id: talosctl.pcap.--endpoints
       name: talosctl pcap --endpoints
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.pcap.--interface
       name: talosctl pcap --interface
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: interface name to capture packets on
       type: string
     - id: talosctl.pcap.--nodes
       name: talosctl pcap --nodes
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.pcap.--output
       name: talosctl pcap --output
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: if not set, decode packets to stdout; if set write raw pcap data to a file,
         use '-' for stdout
       type: string
     - id: talosctl.pcap.--promiscuous
       name: talosctl pcap --promiscuous
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: put interface into promiscuous mode
       type: bool
     - id: talosctl.pcap.--siderov1-keys-dir
       name: talosctl pcap --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.pcap.--snaplen
       name: talosctl pcap --snaplen
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: maximum packet size to capture
       type: int
       hidden: true
     - id: talosctl.pcap.--talosconfig
       name: talosctl pcap --talosconfig
-      source: cmd/talosctl/cmd/talos/pcap.go:68
+      source: cmd/talosctl/cmd/talos/pcap.go:66
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
