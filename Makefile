@@ -35,7 +35,9 @@ GENERATE_VEX ?= latest
 KRES_IMAGE ?= ghcr.io/siderolabs/kres:latest
 CONFORMANCE_IMAGE ?= ghcr.io/siderolabs/conform:latest
 # in a git worktree, .git is a file pointing into the main checkout, so containers need that directory mounted too
-GIT_COMMON_DIR_MOUNT := $(shell git_dir=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); if [ -n "$$git_dir" ] && [ "$${git_dir#$(PWD)/}" = "$$git_dir" ]; then echo "-v $$git_dir:$$git_dir:ro"; fi)
+# make 3.81, which comes with macOS, takes a number sign in a function for the start of a comment
+NUMBER_SIGN := \#
+GIT_COMMON_DIR_MOUNT := $(shell git_dir=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); if [ -n "$$git_dir" ] && [ "$${git_dir$(NUMBER_SIGN)$(PWD)/}" = "$$git_dir" ]; then echo "-v $$git_dir:$$git_dir:ro"; fi)
 IMAGE_SIGNER_RELEASE ?= v0.3.2
 
 PKG_APPARMOR ?= $(PKGS_PREFIX)/apparmor:$(PKGS)
