@@ -5,7 +5,6 @@ package nodeapi
 
 import (
 	"bufio"
-	"fmt"
 	"io"
 	"net/http"
 
@@ -70,7 +69,9 @@ func (s *Server) sendEtcdSnapshot(w http.ResponseWriter, node string, snapshot i
 	body := bufio.NewReader(snapshot)
 
 	if _, err := body.Peek(1); err != nil {
-		s.writeError(w, fmt.Errorf("reading the etcd snapshot of node %s: %w", node, err))
+		// Do not reflect the node name in the client response: log it only.
+		s.logger.Warn("etcd snapshot failed to start", zap.String("node", node), zap.Error(err))
+		s.writeError(w, badRequest("the etcd snapshot failed to start"))
 
 		return
 	}
@@ -81,7 +82,6 @@ func (s *Server) sendEtcdSnapshot(w http.ResponseWriter, node string, snapshot i
 
 	if _, err := io.Copy(w, body); err != nil {
 		s.logger.Error("etcd snapshot broke off", zap.String("node", node), zap.Error(err))
-
 		abortResponse()
 	}
 }
