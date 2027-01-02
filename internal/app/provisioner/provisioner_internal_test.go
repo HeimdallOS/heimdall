@@ -43,8 +43,9 @@ type fakeNodes struct {
 	bootstrapped []string
 	bootstrapErr error
 	// slow machines accept a bootstrap request and go on waiting for a while.
-	slow    bool
-	kubeErr error
+	slow bool
+	// serving are the addresses at which the Kubernetes API answers.
+	serving map[string]bool
 }
 
 func (f *fakeNodes) Membership(_ context.Context, _ *secrets.Bundle, address string) (*etcd.MembershipStatusSpec, error) {
@@ -70,9 +71,9 @@ func (f *fakeNodes) Bootstrap(_ context.Context, _ *secrets.Bundle, address stri
 	return nil
 }
 
-func (f *fakeNodes) Kubeconfig(_ context.Context, bundle *secrets.Bundle, address string) ([]byte, error) {
-	if f.kubeErr != nil {
-		return nil, f.kubeErr
+func (f *fakeNodes) Kubeconfig(_ context.Context, bundle *secrets.Bundle, address, service string) ([]byte, error) {
+	if !f.serving[service] {
+		return nil, errWaiting
 	}
 
 	certificate, err := bundle.GenerateTalosAPIClientCertificate(role.MakeSet(role.Admin))
@@ -120,7 +121,7 @@ func newStand(t *testing.T, change func(*Options)) *stand {
 		},
 		empty("demo-machine-secrets"), empty("demo-node-api"), empty("demo-admin-kubeconfig"),
 	)
-	nodes := &fakeNodes{phases: map[string]etcd.MembershipPhase{}}
+	nodes := &fakeNodes{phases: map[string]etcd.MembershipPhase{}, serving: map[string]bool{testServiceIP: true}}
 
 	p := New(options, kube, zaptest.NewLogger(t))
 	p.nodes = nodes
@@ -263,13 +264,20 @@ func TestFinishedClusterIsLeftAlone(t *testing.T) {
 	}
 }
 
-func TestKubeconfigWaitsForTheKubernetesAPI(t *testing.T) {
+// The machine answers some seconds before the Service passes connections on to it, and the kubeconfig
+// names the Service.
+func TestKubeconfigWaitsForTheService(t *testing.T) {
 	s := ready(t, nil)
 	s.start("demo-0", "first", "10.0.0.1", etcd.MembershipPhaseMember)
-	s.nodes.kubeErr = errWaiting
+	s.nodes.serving = map[string]bool{"10.0.0.1": true}
 
 	require.ErrorIs(t, s.step(t.Context()), errWaiting)
 	assert.False(t, s.hasKubeconfig())
+
+	s.nodes.serving[testServiceIP] = true
+
+	require.NoError(t, s.step(t.Context()))
+	assert.True(t, s.hasKubeconfig())
 }
 
 func TestReplacedMachineOfThreeIsNotBootstrapped(t *testing.T) {
