@@ -78,7 +78,7 @@ The full mapping table is generated from the inventory and kept in `docs/kubectl
 The server enforces the rules, so that a script, a GitOps tool or another client cannot skip them:
 
 - A `Reset` or `Wipe` must carry `spec.confirmNodeName`, equal to the hostname of the node it is sent to. A request without it, or with another name, is refused with an error that names the node.
-- On a control plane, the server checks etcd: a reset that would leave the cluster without quorum, or reset the last control plane of a cluster with workers, is refused unless `spec.allowQuorumLoss: true`; the error says how many members remain.
+- On a control plane, the server checks etcd: a reset that would leave the cluster without quorum, or reset the last control plane of a cluster with workers, is refused unless `spec.allowQuorumLoss: true`; the error says how many members remain. A reboot or an upgrade that would leave etcd without quorum in the meantime needs the same field.
 - The status of a reset lists exactly what was wiped.
 - Server-side dry run (`kubectl create -f reset.yaml --dry-run=server`) returns what would be wiped and the etcd check without doing it.
 

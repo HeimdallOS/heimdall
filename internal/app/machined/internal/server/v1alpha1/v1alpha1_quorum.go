@@ -9,8 +9,6 @@ import (
 	"slices"
 
 	"go.uber.org/zap"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/quorum"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/shutdown"
@@ -129,10 +127,5 @@ func releaseIfNodeStays(hold *quorum.Hold) {
 
 // refusal is the answer to the user when the node does not stop.
 func (r stopRequest) refusal(cause *quorum.RefusedError) error {
-	message := cause.Error()
-	if r.override != "" {
-		message += "; " + r.override
-	}
-
-	return status.Error(codes.FailedPrecondition, message)
+	return client.NewQuorumLossError(cause.Error(), r.override)
 }

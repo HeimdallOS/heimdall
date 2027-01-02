@@ -135,4 +135,8 @@ func TestRefusalSaysHowToGoAhead(t *testing.T) {
 
 	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 	assert.ErrorContains(t, err, `refusing to shut down: etcd has 2 voting members; "talosctl shutdown --force" shuts down anyway`)
+
+	reason, marked := client.QuorumLossReason(err)
+	assert.True(t, marked, "nodeapi tells this refusal from others by its mark")
+	assert.Equal(t, "refusing to shut down: etcd has 2 voting members", reason, "the talosctl flag does not help in kubectl")
 }
