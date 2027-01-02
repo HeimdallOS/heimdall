@@ -6,7 +6,10 @@
 # kubectl: reading node state, reading a service log, the safety rules of
 # resets, Kubernetes RBAC for a restricted service account, the SELinux domain
 # and the memory use of nodeapi, a reboot, the audit log entry the reset
-# requests leave, and, when NODEAPI_UPGRADE_IMAGE names an installer image, the
+# requests leave, Kubernetes upgrades with kubectl and with the thin talosctl,
+# one of them canceled (e2e-nodeapi-kubernetes-upgrade.sh, recorded to
+# /tmp/e2e/kubernetes-upgrade.cast), and, when
+# NODEAPI_UPGRADE_IMAGE names an installer image, the
 # upgrade of a worker and the control plane node (e2e-nodeapi-upgrade.sh,
 # recorded to NODEAPI_UPGRADE_CAST).
 #
@@ -258,6 +261,16 @@ fi
 
 kubectl delete clusterrolebinding e2e-node-reader >/dev/null
 kubectl delete serviceaccount -n default node-reader >/dev/null
+
+# A Kubernetes upgrade through the API, before the upgrades of the operating system, so that it
+# runs on the version under test. asciinema does not return the exit code of the command it
+# records, so the script writes its result to a file.
+export KUBECTL NODEAPI_K8S_UPGRADE_RESULT=/tmp/e2e/kubernetes-upgrade.result
+rm -f "${NODEAPI_K8S_UPGRADE_RESULT}"
+asciinema rec --quiet --overwrite --cols 120 --rows 36 \
+  --command "hack/heimdall/e2e-nodeapi-kubernetes-upgrade.sh" /tmp/e2e/kubernetes-upgrade.cast
+result="$(cat "${NODEAPI_K8S_UPGRADE_RESULT}" 2>/dev/null || true)"
+[[ "${result}" == PASS ]] || fail "the Kubernetes upgrade through the API failed: ${result:-no result was written}; see the recording kubernetes-upgrade.cast"
 
 # Upgrades through the API, last, because they reboot both nodes into another version.
 if [[ -n "${NODEAPI_UPGRADE_IMAGE:-}" ]]; then

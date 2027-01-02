@@ -23,6 +23,7 @@ const (
 	verbGet    = "get"
 	verbList   = "list"
 	verbCreate = "create"
+	verbDelete = "delete"
 )
 
 // Names of the resources written by hand.
@@ -33,6 +34,8 @@ const (
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
 	resourceUpgrades     = "upgrades"
+
+	resourceKubernetesUpgrades = "kubernetesupgrades"
 
 	subresourceLog = "log"
 )
@@ -59,7 +62,10 @@ type kind struct {
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
-	Columns     []column
+	// NodeColumn describes the Node column of the table when it means more than the node the
+	// object belongs to.
+	NodeColumn string
+	Columns    []column
 
 	// Definition is set for resources generated from COSI resource definitions.
 	Definition *spec.ResourceDefinitionSpec
@@ -73,9 +79,11 @@ func (k *kind) allows(verb string) bool {
 // forwards a request with: never more than the request needs.
 func (k *kind) nodeRole(verb string) role.Role {
 	switch {
+	case verb == verbDelete:
+		return role.Admin
 	case verb != verbCreate:
 		return role.Reader
-	case k.Plural == resourceResets || k.Plural == resourceUpgrades:
+	case k.Plural == resourceResets || k.Plural == resourceUpgrades || k.Plural == resourceKubernetesUpgrades:
 		return role.Admin
 	default:
 		return role.Operator
@@ -155,6 +163,24 @@ func handwrittenKinds() []*kind {
 			Singular: "upgrade",
 			Kind:     "Upgrade",
 			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:      resourceKubernetesUpgrades,
+			Singular:    "kubernetesupgrade",
+			Kind:        "KubernetesUpgrade",
+			Verbs:       []string{verbGet, verbList, verbCreate, verbDelete},
+			HasLog:      true,
+			ClusterWide: true,
+			NodeColumn:  "The control plane node that runs the upgrade",
+			Columns: []column{
+				{Name: "Phase", JSONPath: "{.status.phase}"},
+				{Name: "From", JSONPath: "{.status.fromVersion}"},
+				{Name: "To", JSONPath: "{.status.toVersion}"},
+				{Name: "Started", JSONPath: "{.status.startTime}"},
+				{Name: "Finished", JSONPath: "{.status.finishTime}"},
+				{Name: "Step", JSONPath: "{.status.currentStep}"},
+				{Name: "Message", JSONPath: "{.status.message}", Priority: 1},
+			},
 		},
 	}
 }

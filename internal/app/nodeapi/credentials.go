@@ -237,6 +237,41 @@ func (c *credentials) adminKubeconfig(ctx context.Context) (string, error) {
 	return res.TypedSpec().LocalhostAdminKubeconfig, nil
 }
 
+// clusterAdminKubeconfig returns the admin kubeconfig of a control plane node that reaches the
+// cluster through the cluster endpoint, and not through kube-apiserver on the same node.
+func (c *credentials) clusterAdminKubeconfig(ctx context.Context) (string, error) {
+	res, err := safe.StateGetByID[*secrets.Kubernetes](ctx, c.st, secrets.KubernetesID)
+	if err != nil {
+		return "", errUnavailable("this node has no credentials for the cluster API: %s", err)
+	}
+
+	return res.TypedSpec().AdminKubeconfig, nil
+}
+
+// clusterKube returns a client of the cluster API through the cluster endpoint. A Kubernetes
+// upgrade uses it, because the upgrade restarts kube-apiserver on this node.
+func (c *credentials) clusterKube(ctx context.Context) (kubernetes.Interface, error) {
+	kubeconfig, err := c.clusterAdminKubeconfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	config, err := clientcmd.RESTConfigFromKubeConfig([]byte(kubeconfig))
+	if err != nil {
+		return nil, fmt.Errorf("the admin kubeconfig of the node is invalid: %w", err)
+	}
+
+	config.Timeout = 30 * time.Second
+	config.UserAgent = "heimdall-nodeapi"
+
+	client, err := kubernetes.NewForConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("creating the Kubernetes client: %w", err)
+	}
+
+	return client, nil
+}
+
 // caBundle is the cluster CA certificates kube-apiserver checks the serving certificate with.
 func caBundle(root *secrets.KubernetesRootSpec) []byte {
 	var bundle []byte

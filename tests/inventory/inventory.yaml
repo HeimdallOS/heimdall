@@ -11,7 +11,7 @@ counts:
   config_field: 1274
   controller: 273
   kernel_arg: 34
-  nodeapi_resource: 6
+  nodeapi_resource: 7
   resource: 229
   talosctl_command: 134
   talosctl_flag: 961
@@ -10643,27 +10643,31 @@ categories:
   nodeapi_resource:
     - id: nodeapi.etcdmembers
       name: etcdmembers
-      source: internal/app/nodeapi/kinds.go:32
+      source: internal/app/nodeapi/kinds.go:33
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.kubernetesupgrades
+      name: kubernetesupgrades
+      source: internal/app/nodeapi/kinds.go:38
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.nodeinfos
       name: nodeinfos
-      source: internal/app/nodeapi/kinds.go:30
+      source: internal/app/nodeapi/kinds.go:31
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.nodeservices
       name: nodeservices
-      source: internal/app/nodeapi/kinds.go:31
+      source: internal/app/nodeapi/kinds.go:32
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.reboots
       name: reboots
-      source: internal/app/nodeapi/kinds.go:33
+      source: internal/app/nodeapi/kinds.go:34
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.resets
       name: resets
-      source: internal/app/nodeapi/kinds.go:34
+      source: internal/app/nodeapi/kinds.go:35
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.upgrades
       name: upgrades
-      source: internal/app/nodeapi/kinds.go:35
+      source: internal/app/nodeapi/kinds.go:36
       apiVersion: node.heimdallos.dev/v1alpha1
   resource:
     - id: resource.APIServerConfigs.kubernetes.talos.dev

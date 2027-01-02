@@ -51,6 +51,8 @@ type fakeMachine struct {
 	st state.State
 
 	etcdMembers []*machineapi.EtcdMember
+	// etcdMembersErr is how listing the etcd members fails, when it does
+	etcdMembersErr error
 	// downURLs are the etcd client URLs of members that do not answer
 	downURLs []string
 	// upgradeDelay is how long an upgrade request takes, as machined pulls the image first
@@ -76,7 +78,7 @@ func (m *fakeMachine) ServiceLog(_ context.Context, id string, _ bool, _ int) (i
 }
 
 func (m *fakeMachine) EtcdMembers(context.Context) ([]*machineapi.EtcdMember, error) {
-	return m.etcdMembers, nil
+	return m.etcdMembers, m.etcdMembersErr
 }
 
 func (m *fakeMachine) EtcdMemberStatus(_ context.Context, clientURL string) error {

@@ -26,34 +26,49 @@ type invocation struct {
 	Args         []string
 	Body         string
 	InputCommand string
+	// Note is printed after the kubectl command, when an old flag has no effect on it.
+	Note string
+	// Wait follows a KubernetesUpgrade after the command created it, for upgrade-k8s.
+	Wait *kubernetesUpgradeWait
 }
 
 type options struct {
-	context    string
-	nodes      []string
-	output     string
-	follow     bool
-	tail       int
-	mode       string
-	dryRun     bool
-	confirm    string
-	graceful   bool
-	reboot     bool
-	quorum     bool
-	labels     []string
-	disks      []string
-	image      string
-	stage      bool
-	force      bool
+	context  string
+	nodes    []string
+	output   string
+	follow   bool
+	tail     int
+	mode     string
+	dryRun   bool
+	confirm  string
+	graceful bool
+	reboot   bool
+	quorum   bool
+	labels   []string
+	disks    []string
+	image    string
+	stage    bool
+	force    bool
+	k8s      kubernetesUpgradeOptions
+	// changed holds the names of the flags given on the command line.
+	changed map[string]bool
 }
 
+// kubectlFunc runs kubectl with args, reading stdin and writing stdout and stderr; tests
+// replace it with a fake kubectl.
+type kubectlFunc func(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error
+
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	return runWith(ctx, args, stdin, stdout, stderr, runKubectl)
+}
+
+func runWith(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, kubectl kubectlFunc) error {
 	root, err := commandTree(func(cmd *cobra.Command, path string, opts *options, operands []string) error {
 		call, err := translate(path, opts, operands)
 		if err != nil {
 			return err
 		}
-		return printAndExecute(cmd.Context(), call, stdin, stdout, stderr)
+		return perform(cmd.Context(), call, kubectl, stdin, stdout, stderr)
 	})
 	if err != nil {
 		return err
@@ -67,27 +82,52 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	return nil
 }
 
-func printAndExecute(ctx context.Context, call invocation, stdin io.Reader, stdout, stderr io.Writer) error {
+// perform prints the kubectl command and runs it, and then follows what it started when the old
+// command waited for the result.
+func perform(ctx context.Context, call invocation, kubectl kubectlFunc, stdin io.Reader, stdout, stderr io.Writer) error {
+	if err := announce(stderr, call); err != nil {
+		return err
+	}
+	if call.Wait != nil {
+		return call.Wait.run(ctx, call, kubectl, stdout, stderr)
+	}
+	return execute(ctx, call, kubectl, stdin, stdout, stderr)
+}
+
+// announce prints the kubectl command first, then the note about it, if there is one.
+func announce(stderr io.Writer, call invocation) error {
 	if _, err := fmt.Fprintln(stderr, display(call)); err != nil {
 		return fmt.Errorf("printing equivalent command: %w", err)
 	}
-	return execute(ctx, call, stdin, stdout, stderr)
+	if call.Note != "" {
+		if _, err := fmt.Fprintln(stderr, "note: "+call.Note); err != nil {
+			return fmt.Errorf("printing a note: %w", err)
+		}
+	}
+	return nil
 }
 
 func program(invocation) string {
 	return "kubectl"
 }
 
-func execute(ctx context.Context, call invocation, stdin io.Reader, stdout, stderr io.Writer) error {
+func execute(ctx context.Context, call invocation, kubectl kubectlFunc, stdin io.Reader, stdout, stderr io.Writer) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, program(call), call.Args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	if call.Body != "" {
-		cmd.Stdin = strings.NewReader(call.Body)
+		stdin = strings.NewReader(call.Body)
 	}
-	if err := cmd.Run(); err != nil {
+	if err := kubectl(ctx, call.Args, stdin, stdout, stderr); err != nil {
 		return fmt.Errorf("running %s: %w", program(call), err)
+	}
+	return nil
+}
+
+func runKubectl(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	cmd := exec.CommandContext(ctx, "kubectl", args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("kubectl failed: %w", err)
 	}
 	return nil
 }
@@ -152,6 +192,8 @@ func translateRequest(path string, opts *options, operands []string) (invocation
 		return actionRequest(path, opts, operands)
 	case "upgrade":
 		return upgradeRequest(opts, operands)
+	case "upgrade-k8s":
+		return kubernetesUpgradeRequest(opts, operands)
 	default:
 		return invocation{}, fmt.Errorf("%s has no node API equivalent yet; use the full talosctl for this operation", path)
 	}
