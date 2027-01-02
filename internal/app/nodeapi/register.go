@@ -81,7 +81,7 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 	operatorRules := append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
-			"resources": []any{resourceReboots},
+			"resources": []any{resourceReboots, resourceImagePulls},
 			"verbs":     []any{"create"},
 		},
 	}, readRules...)
@@ -89,7 +89,7 @@ func registrationObjects(caBundle []byte) []*unstructured.Unstructured {
 	adminRules := append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
-			"resources": []any{resourceReboots, resourceResets, resourceUpgrades},
+			"resources": []any{resourceReboots, resourceImagePulls, resourceResets, resourceUpgrades},
 			"verbs":     []any{"create"},
 		},
 	}, readRules...)
