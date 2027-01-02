@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+# Experimental: needs: Raspberry Pi 5 boards.
+# The overlay supplies U-Boot and device trees; the imager supplies our kernel.
+baseProfileName: rpi_5
+arch: arm64
+platform: metal
+name: HeimdallOS
+secureboot: false
+overlay:
+  name: rpi_5
+  image:
+    imageRef: ghcr.io/siderolabs/sbc-raspberrypi@sha256:6f4e52953e8f7742672f39075610810f5767bfc15347930205a0a7f62175b58e
+output:
+  kind: image
+  outFormat: raw
