@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+machine:
+  network:
+    interfaces:
+      - interface: bond0
+        addresses: [192.0.2.10/24]
+        bond:
+          interfaces: [eth1, eth2]
+          mode: active-backup
+          miimon: 100

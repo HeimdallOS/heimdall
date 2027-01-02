@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: compat-example
+configFiles:
+  - mountPath: /etc/compat-example/settings
+    content: |
+      enabled=true
+environment:
+  - COMPAT_TEST=true

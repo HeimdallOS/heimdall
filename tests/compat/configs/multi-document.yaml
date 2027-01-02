@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+machine:
+  nodeLabels:
+    compatibility.heimdallos.org/fixture: multi-document
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: "off"
+hostname: compat-node
+---
+apiVersion: v1alpha1
+kind: ResolverConfig
+nameservers:
+  - address: 192.0.2.53
