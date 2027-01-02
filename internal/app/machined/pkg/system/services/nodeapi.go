@@ -5,7 +5,6 @@ package services
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"strconv"
 
@@ -90,18 +89,11 @@ func (n *NodeAPI) Runner(r runtime.Runtime) (runner.Runner, error) {
 // HealthFunc implements the HealthcheckedService interface.
 func (n *NodeAPI) HealthFunc(runtime.Runtime) health.Check {
 	return func(ctx context.Context) error {
-		var d net.Dialer
-
-		conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(nodeapi.Port)))
-		if err != nil {
-			return fmt.Errorf("connecting to nodeapi: %w", err)
-		}
-
-		return conn.Close()
+		return checkAnswers(ctx, net.JoinHostPort("127.0.0.1", strconv.Itoa(nodeapi.Port)))
 	}
 }
 
 // HealthSettings implements the HealthcheckedService interface.
 func (n *NodeAPI) HealthSettings(runtime.Runtime) *health.Settings {
-	return &health.DefaultSettings
+	return &answersHealthSettings
 }
