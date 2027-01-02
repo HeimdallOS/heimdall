@@ -26,6 +26,7 @@ Run `hack/heimdall/check-licenses.sh` before you push to check the sign-off and 
 ## Tools you use
 
 You can write code with any tools you like, including AI assistants.
+If you use AI, [AI_POLICY.md](AI_POLICY.md) says what to write in the pull request.
 You are responsible for what you submit: you must understand every line, have tested it, and answer review comments yourself.
 The DCO sign-off is your statement that you have the right to submit the contribution.
 [docs/development-process.md](docs/development-process.md) describes the agent skills, the tracker bot, QA verdicts, the weekly edge release and votes.
@@ -35,7 +36,7 @@ The DCO sign-off is your statement that you have the right to submit the contrib
 1. Read the [README](README.md) to learn what HeimdallOS is and where it is going.
 2. Pick an issue labelled `good first issue`, or ask at the weekly community meeting or in [GitHub Discussions](https://github.com/HeimdallOS/heimdall/discussions) what needs help. Comment on the issue so that others know you are working on it.
 3. Fork the repository, create a branch, and make your change.
-4. Build and test it locally (see below).
+4. Build and test it locally (see below), and keep the output for the pull request.
 5. Open a pull request and fill in the template. A maintainer reviews it, usually within a few days. If nobody has answered in a week, mention it at the community meeting.
 
 Small fixes, such as typos, documentation and error messages, do not need an issue first.
