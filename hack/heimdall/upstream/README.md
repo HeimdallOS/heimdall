@@ -46,6 +46,21 @@ remove an unmerged candidate branch unless intentionally resetting that tag.
 A complete replay advances base.json on the candidate only; main advances only
 when a maintainer merges the proposal. The bot never merges it.
 
+If GitHub refuses the push, the run fails with the message from git and saves
+the candidate as `upstream-series.bundle` next to the reports. An upstream
+release can change files under `.github/workflows`, and GITHUB_TOKEN may not
+push those. Download the artifact of the run and push the branch with your own
+credentials, here for v1.15.1:
+
+```sh
+git fetch https://github.com/siderolabs/talos.git refs/tags/v1.15.1
+git fetch upstream-series.bundle HEAD
+git push origin FETCH_HEAD:refs/heads/heimdall/v1.15.1
+```
+
+Then dispatch the workflow with branch=release-1.15 and dry_run=false. It finds
+the branch, opens the draft PR and runs the checks.
+
 Candidate checks first run the repository DCO/license check, then dispatch
 build-and-test and e2e-qemu serially. Missing author sign-offs are reported;
 the bot never invents another author's attestation. A missing

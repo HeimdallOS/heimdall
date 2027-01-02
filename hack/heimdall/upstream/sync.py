@@ -10,17 +10,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from series import git, inventory
+from series import git, inventory, run
 from validate import validate
 
 UPSTREAM = 'https://github.com/siderolabs/talos.git'
 ROOT = Path(__file__).resolve().parent
 POLICY = ROOT / 'skip.yaml'
 BASE = ROOT / 'base.json'
-
-
-def run(*args, cwd=None, check=True):
-    return subprocess.run(args, cwd=cwd, check=check, capture_output=True, text=True)
 
 
 def patch_id(parent, commit, cwd=None):
@@ -100,7 +96,7 @@ def body(report):
     return '\n'.join(lines) + '\n'
 
 
-def publish(directory, report, branch):
+def publish(directory, report, branch, bundle='upstream-series.bundle'):
     if report['complete']:
         state = json.loads(BASE.read_text())
         state.update(commit=report['target_commit'], tag=report['target_tag'])
@@ -117,7 +113,13 @@ def publish(directory, report, branch):
     run('git', 'commit', '-s', '-m', 'chore(upstream): record patch replay\n\nAssisted-by: LLM', cwd=directory)
     # A non-forced push makes target-tag branches immutable on retries and
     # refuses to overwrite another publisher's work.
-    run('git', 'push', 'origin', f'HEAD:refs/heads/{branch}', cwd=directory)
+    pushed = run('git', 'push', 'origin', f'HEAD:refs/heads/{branch}', cwd=directory, check=False)
+    if pushed.returncode:
+        # The worktree is removed on exit, so keep the commits for a maintainer.
+        bundle = Path(bundle).resolve()
+        run('git', 'bundle', 'create', str(bundle), f"{report['target_commit']}..HEAD", cwd=directory)
+        raise SystemExit(f'Cannot push {branch}: {pushed.stderr.strip()}\n'
+                         f'The replay is saved in {bundle.name}. README.md says how to push it by hand.')
     ensure_proposal(report, branch)
 
 
@@ -237,7 +239,7 @@ def main():
             replay(directory, report, target, policy['commits'], trial=trial)
             write_report(report, args.output)
             if not trial and not args.dry_run:
-                publish(directory, report, branch)
+                publish(directory, report, branch, Path(args.output).with_suffix('.bundle'))
                 validate_proposal(report, branch)
                 write_report(report, args.output)
         finally:
