@@ -586,51 +586,74 @@ func NewControlPlaneExtraManifestsController() *ControlPlaneExtraManifestsContro
 			Name:                    "k8s.ControlPlaneExtraManifestsController",
 			MapMetadataOptionalFunc: controlplaneMapFunc(k8s.NewExtraManifestsConfig()),
 			TransformFunc: func(ctx context.Context, r controller.Reader, logger *zap.Logger, machineConfig *config.MachineConfig, res *k8s.ExtraManifestsConfig) error {
-				cfgProvider := machineConfig.Config()
-
-				spec := k8s.ExtraManifestsConfigSpec{}
-				names := manifestNamer{}
-
-				for _, url := range cfgProvider.Cluster().ExternalCloudProvider().ManifestURLs() {
-					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
-						Name:     names.fromURL(url),
-						URL:      url,
-						Priority: "30", // after default manifests
-					})
+				*res.TypedSpec() = k8s.ExtraManifestsConfigSpec{
+					ExtraManifests: xslices.Map(configuredManifests(machineConfig.Config()), func(m configuredManifest) k8s.ExtraManifest {
+						return m.ExtraManifest
+					}),
 				}
-
-				for _, manifest := range cfgProvider.K8sExternalManifestConfigs() {
-					var name string
-
-					if manifest.Name() == manifest.URL() {
-						// the v1alpha1 extra manifests are named after their URL
-						name = names.fromURL(manifest.URL())
-					} else {
-						name = names.unique(manifest.Name(), manifest.URL())
-					}
-
-					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
-						Name:         name,
-						URL:          manifest.URL(),
-						Priority:     "99", // make sure extra manifests come last
-						ExtraHeaders: manifest.Headers(),
-					})
-				}
-
-				for _, manifest := range cfgProvider.K8sInlineManifestConfigs() {
-					spec.ExtraManifests = append(spec.ExtraManifests, k8s.ExtraManifest{
-						Name:           names.unique(manifest.Name(), manifest.Contents()),
-						Priority:       "99", // make sure extra manifests come last
-						InlineManifest: manifest.Contents(),
-					})
-				}
-
-				*res.TypedSpec() = spec
 
 				return nil
 			},
 		},
 	)
+}
+
+// configuredManifest is an extra manifest with the name by which KubeManifestOrderConfig lists it.
+type configuredManifest struct {
+	k8s.ExtraManifest
+
+	// listedAs is empty for a URL, which has no name of its own.
+	listedAs string
+}
+
+// configuredManifests returns the extra manifests of the machine configuration.
+func configuredManifests(cfgProvider talosconfig.Config) []configuredManifest {
+	var manifests []configuredManifest
+
+	names := manifestNamer{}
+
+	for _, url := range cfgProvider.Cluster().ExternalCloudProvider().ManifestURLs() {
+		manifests = append(manifests, configuredManifest{ExtraManifest: k8s.ExtraManifest{
+			Name:     names.fromURL(url),
+			URL:      url,
+			Priority: "30", // after default manifests
+		}})
+	}
+
+	for _, manifest := range cfgProvider.K8sExternalManifestConfigs() {
+		var name, listedAs string
+
+		if manifest.Name() == manifest.URL() {
+			// the v1alpha1 extra manifests are named after their URL
+			name = names.fromURL(manifest.URL())
+		} else {
+			name = names.unique(manifest.Name(), manifest.URL())
+			listedAs = manifest.Name()
+		}
+
+		manifests = append(manifests, configuredManifest{
+			ExtraManifest: k8s.ExtraManifest{
+				Name:         name,
+				URL:          manifest.URL(),
+				Priority:     "99", // make sure extra manifests come last
+				ExtraHeaders: manifest.Headers(),
+			},
+			listedAs: listedAs,
+		})
+	}
+
+	for _, manifest := range cfgProvider.K8sInlineManifestConfigs() {
+		manifests = append(manifests, configuredManifest{
+			ExtraManifest: k8s.ExtraManifest{
+				Name:           names.unique(manifest.Name(), manifest.Contents()),
+				Priority:       "99", // make sure extra manifests come last
+				InlineManifest: manifest.Contents(),
+			},
+			listedAs: manifest.Name(),
+		})
+	}
+
+	return manifests
 }
 
 func convertVolumes(volumes []talosconfig.VolumeMount) []k8s.ExtraVolume {

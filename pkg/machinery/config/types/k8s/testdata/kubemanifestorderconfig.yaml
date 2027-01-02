@@ -1,0 +1,6 @@
+apiVersion: v1alpha1
+kind: KubeManifestOrderConfig
+manifests:
+    - cilium-crds
+    - cilium
+    - network-policies

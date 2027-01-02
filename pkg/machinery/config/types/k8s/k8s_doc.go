@@ -899,6 +899,31 @@ func (MachineCAConfigMap) Doc() *encoder.Doc {
 	return doc
 }
 
+func (KubeManifestOrderConfigV1Alpha1) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "KubeManifestOrderConfig",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "KubeManifestOrderConfig is a manifest order config document." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "KubeManifestOrderConfig is a manifest order config document.\nKubeManifestOrderConfig makes the control plane apply the listed bootstrap manifests one after another.\n\nWithout this document, the control plane applies all objects of all bootstrap manifests in one pass:\nfirst the namespaces, then the CustomResourceDefinitions (CRDs), then everything else.\nAn object whose kind a CRD in the same pass defines can fail, because the API server may not serve the new kind yet.\n\nWith this document, the control plane first applies the default manifests and all manifests that are not listed, as it does without the document.\nThen it applies the listed manifests in the order of the list, and the objects of each manifest in the order of the file.\nAfter it creates a CRD, it waits up to one minute until the API server reports the CRD as established, and only then applies the next object.\nIt stops at the first listed manifest that it cannot download or apply, and tries again later.\nWithin one manifest, a namespace or a CRD has to come before the objects that use it.\n\n`talosctl upgrade-k8s` does not follow the order yet: it applies all manifests in one pass.\n\nA node without support for this document, such as Talos Linux or an older HeimdallOS release, refuses the machine configuration with it.\nRemove the document before you roll a node back to such a release.\n",
+		Fields: []encoder.Doc{
+			{
+				Type:   "Meta",
+				Inline: true,
+			},
+			{
+				Name:        "manifests",
+				Type:        "[]string",
+				Note:        "",
+				Description: "The names of the manifests to apply in order.\n\nA name is the `name` of a `KubeInlineManifestConfig` or a `KubeExternalManifestConfig` document,\nor the `name` of an entry of `.cluster.inlineManifests`.\nThe URLs in `.cluster.extraManifests` and in `.cluster.network.cni.urls` have no name and cannot be listed.\nEach name has to belong to exactly one manifest and can be listed once.\n\nA patch replaces the whole list.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "The names of the manifests to apply in order." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
+
+	doc.AddExample("", exampleKubeManifestOrderConfigV1Alpha1())
+
+	return doc
+}
+
 func (KubeNetworkConfigV1Alpha1) Doc() *encoder.Doc {
 	doc := &encoder.Doc{
 		Type:        "KubeNetworkConfig",
@@ -1368,6 +1393,7 @@ func GetFileDoc() *encoder.FileDoc {
 			KubePrismConfigV1Alpha1{}.Doc(),
 			KubeMachineCAConfigV1Alpha1{}.Doc(),
 			MachineCAConfigMap{}.Doc(),
+			KubeManifestOrderConfigV1Alpha1{}.Doc(),
 			KubeNetworkConfigV1Alpha1{}.Doc(),
 			KubeNodeConfigV1Alpha1{}.Doc(),
 			NodeIPConfig{}.Doc(),

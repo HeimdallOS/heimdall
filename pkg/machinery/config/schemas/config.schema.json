@@ -3964,6 +3964,46 @@
       ],
       "description": "KubeMachineCAConfig is a machine CA config document.\\nKubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.\\n\\nClients in the cluster use them to verify the certificates of the nodes.\\nOnly certificates are published, never keys.\\n\\nThe control plane nodes publish them, and without this document they do not.\\nWorker nodes need the document only for `clusterTrustBundle` with Kubernetes 1.33 to 1.36.\\n"
     },
+    "k8s.KubeManifestOrderConfigV1Alpha1": {
+      "properties": {
+        "apiVersion": {
+          "enum": [
+            "v1alpha1"
+          ],
+          "title": "apiVersion",
+          "description": "apiVersion is the API version of the resource.\n",
+          "markdownDescription": "apiVersion is the API version of the resource.",
+          "x-intellij-html-description": "\u003cp\u003eapiVersion is the API version of the resource.\u003c/p\u003e\n"
+        },
+        "kind": {
+          "enum": [
+            "KubeManifestOrderConfig"
+          ],
+          "title": "kind",
+          "description": "kind is the kind of the resource.\n",
+          "markdownDescription": "kind is the kind of the resource.",
+          "x-intellij-html-description": "\u003cp\u003ekind is the kind of the resource.\u003c/p\u003e\n"
+        },
+        "manifests": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "manifests",
+          "description": "The names of the manifests to apply in order.\n\nA name is the name of a KubeInlineManifestConfig or a KubeExternalManifestConfig document,\nor the name of an entry of .cluster.inlineManifests.\nThe URLs in .cluster.extraManifests and in .cluster.network.cni.urls have no name and cannot be listed.\nEach name has to belong to exactly one manifest and can be listed once.\n\nA patch replaces the whole list.\n",
+          "markdownDescription": "The names of the manifests to apply in order.\n\nA name is the `name` of a `KubeInlineManifestConfig` or a `KubeExternalManifestConfig` document,\nor the `name` of an entry of `.cluster.inlineManifests`.\nThe URLs in `.cluster.extraManifests` and in `.cluster.network.cni.urls` have no name and cannot be listed.\nEach name has to belong to exactly one manifest and can be listed once.\n\nA patch replaces the whole list.",
+          "x-intellij-html-description": "\u003cp\u003eThe names of the manifests to apply in order.\u003c/p\u003e\n\n\u003cp\u003eA name is the \u003ccode\u003ename\u003c/code\u003e of a \u003ccode\u003eKubeInlineManifestConfig\u003c/code\u003e or a \u003ccode\u003eKubeExternalManifestConfig\u003c/code\u003e document,\nor the \u003ccode\u003ename\u003c/code\u003e of an entry of \u003ccode\u003e.cluster.inlineManifests\u003c/code\u003e.\nThe URLs in \u003ccode\u003e.cluster.extraManifests\u003c/code\u003e and in \u003ccode\u003e.cluster.network.cni.urls\u003c/code\u003e have no name and cannot be listed.\nEach name has to belong to exactly one manifest and can be listed once.\u003c/p\u003e\n\n\u003cp\u003eA patch replaces the whole list.\u003c/p\u003e\n"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind",
+        "manifests"
+      ],
+      "description": "KubeManifestOrderConfig is a manifest order config document.\\nKubeManifestOrderConfig makes the control plane apply the listed bootstrap manifests one after another.\\n\\nWithout this document, the control plane applies all objects of all bootstrap manifests in one pass:\\nfirst the namespaces, then the CustomResourceDefinitions (CRDs), then everything else.\\nAn object whose kind a CRD in the same pass defines can fail, because the API server may not serve the new kind yet.\\n\\nWith this document, the control plane first applies the default manifests and all manifests that are not listed, as it does without the document.\\nThen it applies the listed manifests in the order of the list, and the objects of each manifest in the order of the file.\\nAfter it creates a CRD, it waits up to one minute until the API server reports the CRD as established, and only then applies the next object.\\nIt stops at the first listed manifest that it cannot download or apply, and tries again later.\\nWithin one manifest, a namespace or a CRD has to come before the objects that use it.\\n\\n`talosctl upgrade-k8s` does not follow the order yet: it applies all manifests in one pass.\\n\\nA node without support for this document, such as Talos Linux or an older HeimdallOS release, refuses the machine configuration with it.\\nRemove the document before you roll a node back to such a release.\\n"
+    },
     "k8s.KubeNetworkConfigV1Alpha1": {
       "properties": {
         "apiVersion": {
@@ -9628,6 +9668,9 @@
     },
     {
       "$ref": "#/$defs/k8s.KubeMachineCAConfigV1Alpha1"
+    },
+    {
+      "$ref": "#/$defs/k8s.KubeManifestOrderConfigV1Alpha1"
     },
     {
       "$ref": "#/$defs/k8s.KubeNetworkConfigV1Alpha1"

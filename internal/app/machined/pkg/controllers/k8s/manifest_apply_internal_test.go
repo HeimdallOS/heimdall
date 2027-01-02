@@ -103,7 +103,7 @@ func TestFailedApplyKeepsInventory(t *testing.T) {
 
 			err := (&ManifestApplyController{}).applyAndStore(
 				t.Context(), zap.NewNop(), restmapper.NewDeferredDiscoveryRESTMapper(memory.NewMemCacheClient(discovery)), dyn,
-				resource.List{Items: []resource.Resource{manifest}}, inv,
+				bootstrapManifests{sorted: []resource.Resource{manifest}}, inv,
 			)
 
 			require.ErrorIs(t, err, tc.err)

@@ -389,6 +389,7 @@ func (ctrl *Controller) Run(ctx context.Context, drainer *runtime.Drainer) error
 		k8s.NewKubePrismConfigController(),
 		&k8s.KubePrismController{},
 		&k8s.ManifestApplyController{},
+		k8s.NewManifestOrderController(),
 		&k8s.ManifestController{},
 		k8s.NewNodeIPConfigController(),
 		&k8s.NodeIPController{},

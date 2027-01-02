@@ -7,12 +7,12 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 106
-  config_field: 1274
-  controller: 273
+  config_document: 107
+  config_field: 1275
+  controller: 274
   kernel_arg: 34
   nodeapi_resource: 6
-  resource: 229
+  resource: 230
   talosctl_command: 134
   talosctl_flag: 961
 categories:
@@ -762,6 +762,13 @@ categories:
       doc: KubeMachineCAConfig publishes the certificates of the machine CA to Kubernetes.
       apiVersion: v1alpha1
       goType: k8s.KubeMachineCAConfigV1Alpha1
+    - id: config.KubeManifestOrderConfig
+      name: KubeManifestOrderConfig
+      source: pkg/machinery/config/types/k8s/manifest_order.go:62
+      doc: KubeManifestOrderConfig makes the control plane apply the listed bootstrap
+        manifests one after another.
+      apiVersion: v1alpha1
+      goType: k8s.KubeManifestOrderConfigV1Alpha1
     - id: config.KubeNetworkConfig
       name: KubeNetworkConfig
       source: pkg/machinery/config/types/k8s/network.go:61
@@ -3394,6 +3401,11 @@ categories:
       name: configMap.namespaces
       source: pkg/machinery/config/types/k8s/machine_ca.go:94
       doc: The list of Kubernetes namespaces which get a ConfigMap named `machine-ca.crt`.
+      type: list
+    - id: config.KubeManifestOrderConfig.manifests
+      name: manifests
+      source: pkg/machinery/config/types/k8s/manifest_order.go:75
+      doc: The names of the manifests to apply in order.
       type: list
     - id: config.KubeNetworkConfig.dnsDomain
       name: dnsDomain
@@ -9330,7 +9342,7 @@ categories:
       goType: k8s.KubeletStatusController
     - id: controller.k8s.ManifestApplyController
       name: k8s.ManifestApplyController
-      source: internal/app/machined/pkg/controllers/k8s/manifest_apply.go:51
+      source: internal/app/machined/pkg/controllers/k8s/manifest_apply.go:49
       doc: ManifestApplyController applies manifests via control plane endpoint.
       area: k8s
       goType: k8s.ManifestApplyController
@@ -9340,6 +9352,13 @@ categories:
       doc: ManifestController renders manifests based on templates and config/secrets.
       area: k8s
       goType: k8s.ManifestController
+    - id: controller.k8s.ManifestOrderController
+      name: k8s.ManifestOrderController
+      source: internal/app/machined/pkg/controllers/k8s/ordered_manifests.go:43
+      doc: ManifestOrderController turns KubeManifestOrderConfig into the IDs of the
+        Manifest resources to apply in order.
+      area: k8s
+      goType: k8s.ManifestOrderController
     - id: controller.k8s.NodeAnnotationSpecController
       name: k8s.NodeAnnotationSpecController
       source: internal/app/machined/pkg/controllers/k8s/node_annotation_spec.go:25
@@ -11655,6 +11674,13 @@ categories:
         should run.
       goType: runtime.MaintenanceServiceRequest
       namespace: runtime
+    - id: resource.ManifestOrders.kubernetes.talos.dev
+      name: ManifestOrders.kubernetes.talos.dev
+      source: pkg/machinery/resources/k8s/manifest_order.go:25
+      doc: ManifestOrder lists the bootstrap manifests which the control plane applies
+        one after another.
+      goType: k8s.ManifestOrder
+      namespace: controlplane
     - id: resource.ManifestStatuses.kubernetes.talos.dev
       name: ManifestStatuses.kubernetes.talos.dev
       source: pkg/machinery/resources/k8s/manifest_status.go:23

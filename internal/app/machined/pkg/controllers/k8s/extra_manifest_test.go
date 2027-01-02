@@ -50,6 +50,14 @@ metadata:
 `,
 				),
 			},
+			{
+				Name:     "empty",
+				Priority: "99",
+			},
+			{
+				// an empty item in the list of URLs stays an error
+				Priority: "99",
+			},
 		},
 	}
 
@@ -68,7 +76,10 @@ metadata:
 			asrt.Equal("build", objects[1].GetName())
 		}
 	})
-	rtestutils.AssertLength[*k8s.Manifest](suite.Ctx(), suite.T(), suite.State(), 1)
+	ctest.AssertResources(suite, []resource.ID{"99-empty"}, func(manifest *k8s.Manifest, asrt *assert.Assertions) {
+		asrt.Empty(k8sadapter.Manifest(manifest).Objects())
+	})
+	rtestutils.AssertLength[*k8s.Manifest](suite.Ctx(), suite.T(), suite.State(), 2)
 }
 
 func (suite *ExtraManifestSuite) TestReconcileURLManifests() {
@@ -124,6 +135,29 @@ metadata:
 			asrt.Equal("downloaded", objects[0].GetName())
 		}
 	})
+}
+
+// talosctl upgrade-k8s deletes the objects of manifests that the node does not have, so one failed
+// download must not keep the manifests after it off the node.
+func (suite *ExtraManifestSuite) TestFailedDownloadKeepsLaterManifests() {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	suite.T().Cleanup(srv.Close)
+
+	configExtraManifests := k8s.NewExtraManifestsConfig()
+	configExtraManifests.TypedSpec().ExtraManifests = []k8s.ExtraManifest{
+		{Name: "missing", Priority: "99.00000000", URL: srv.URL + "/missing.yaml"},
+		{Name: "inline", Priority: "99.00000001", InlineManifest: "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ci\n"},
+	}
+
+	statusNetwork := network.NewStatus(network.NamespaceName, network.StatusID)
+	statusNetwork.TypedSpec().AddressReady = true
+	statusNetwork.TypedSpec().ConnectivityReady = true
+
+	suite.Create(configExtraManifests)
+	suite.Create(statusNetwork)
+
+	ctest.AssertResource(suite, "99.00000001-inline", func(*k8s.Manifest, *assert.Assertions) {})
+	ctest.AssertNoResource[*k8s.Manifest](suite, "99.00000000-missing")
 }
 
 func TestExtraManifestSuite(t *testing.T) {
