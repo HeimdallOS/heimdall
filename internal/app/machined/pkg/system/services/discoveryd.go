@@ -5,7 +5,6 @@ package services
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"path/filepath"
 	"strconv"
@@ -147,22 +146,13 @@ func (d *Discoveryd) environment(r runtime.Runtime) []string {
 // HealthFunc implements the HealthcheckedService interface.
 func (d *Discoveryd) HealthFunc(runtime.Runtime) health.Check {
 	return func(ctx context.Context) error {
-		var dialer net.Dialer
-
-		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(constants.DiscoveryServicePort))
-
-		conn, err := dialer.DialContext(ctx, "tcp", address)
-		if err != nil {
-			return fmt.Errorf("connecting to discoveryd at %s: %w", address, err)
-		}
-
-		return conn.Close()
+		return checkAnswers(ctx, net.JoinHostPort("127.0.0.1", strconv.Itoa(constants.DiscoveryServicePort)))
 	}
 }
 
 // HealthSettings implements the HealthcheckedService interface.
 func (d *Discoveryd) HealthSettings(runtime.Runtime) *health.Settings {
-	return &health.DefaultSettings
+	return &answersHealthSettings
 }
 
 // APIRestartAllowed implements APIRestartableService.

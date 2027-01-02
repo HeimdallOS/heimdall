@@ -5,8 +5,6 @@ package services
 
 import (
 	"context"
-	"fmt"
-	"net"
 	"net/netip"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
@@ -105,12 +103,12 @@ func (m *Metricsd) processArgs() []string {
 
 // HealthFunc implements the HealthcheckedService interface.
 //
-// It only connects. When the node itself is not in an allowed subnet, metricsd closes the connection
-// right away, which still shows that it runs.
+// When the node itself is not in an allowed subnet, metricsd closes the connection right away, which still
+// shows that it runs.
 func (m *Metricsd) HealthFunc(runtime.Runtime) health.Check {
 	return func(ctx context.Context) error {
 		for _, address := range m.ListenAddresses {
-			if err := checkListener(ctx, address); err != nil {
+			if err := checkAnswers(ctx, loopbackIfUnspecified(address).String()); err != nil {
 				return err
 			}
 		}
@@ -119,31 +117,23 @@ func (m *Metricsd) HealthFunc(runtime.Runtime) health.Check {
 	}
 }
 
-func checkListener(ctx context.Context, address netip.AddrPort) error {
-	if address.Addr().IsUnspecified() {
-		loopback := netip.IPv6Loopback()
-		if address.Addr().Is4() {
-			loopback = netip.AddrFrom4([4]byte{127, 0, 0, 1})
-		}
-
-		address = netip.AddrPortFrom(loopback, address.Port())
+// loopbackIfUnspecified returns an address to reach a service which listens on all addresses.
+func loopbackIfUnspecified(address netip.AddrPort) netip.AddrPort {
+	if !address.Addr().IsUnspecified() {
+		return address
 	}
 
-	var d net.Dialer
-
-	conn, err := d.DialContext(ctx, "tcp", address.String())
-	if err != nil {
-		return fmt.Errorf("connecting to metricsd: %w", err)
+	loopback := netip.IPv6Loopback()
+	if address.Addr().Is4() {
+		loopback = netip.AddrFrom4([4]byte{127, 0, 0, 1})
 	}
 
-	conn.Close() //nolint:errcheck
-
-	return nil
+	return netip.AddrPortFrom(loopback, address.Port())
 }
 
 // HealthSettings implements the HealthcheckedService interface.
 func (m *Metricsd) HealthSettings(runtime.Runtime) *health.Settings {
-	return &health.DefaultSettings
+	return &answersHealthSettings
 }
 
 // APIRestartAllowed implements APIRestartableService.

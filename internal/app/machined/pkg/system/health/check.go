@@ -19,6 +19,11 @@ type Check func(ctx context.Context) error
 //
 // Run aborts when context is canceled.
 func Run(ctx context.Context, settings *Settings, state *State, check Check) error {
+	return RunWithRestart(ctx, settings, state, check, nil)
+}
+
+// RunWithRestart is like [Run], and calls restart when the service hangs, see [Settings.RestartAfter].
+func RunWithRestart(ctx context.Context, settings *Settings, state *State, check Check, restart RestartFunc) error {
 	state.Init()
 
 	select {
@@ -46,13 +51,15 @@ func Run(ctx context.Context, settings *Settings, state *State, check Check) err
 	ticker := time.NewTicker(settings.Period)
 	defer ticker.Stop()
 
+	hang := newHangDetector(settings, restart)
+
 	// if the startup phase reported the service as healthy, wait for the next tick before the next check,
 	// otherwise run (and report) the check right away
 	skipCheck := startupSucceeded
 
 	for {
 		if !skipCheck {
-			runAndReport(ctx, settings.Timeout, state, check)
+			hang.observe(runAndReport(ctx, settings.Timeout, state, check))
 		}
 
 		skipCheck = false
@@ -104,7 +111,7 @@ func runStartup(ctx context.Context, settings *Settings, state *State, check Che
 }
 
 // runAndReport runs the health check and reports the result (both success and failure) to the state.
-func runAndReport(ctx context.Context, timeout time.Duration, state *State, check Check) {
+func runAndReport(ctx context.Context, timeout time.Duration, state *State, check Check) error {
 	err := runCheck(ctx, timeout, check)
 
 	healthy := err == nil
@@ -115,6 +122,8 @@ func runAndReport(ctx context.Context, timeout time.Duration, state *State, chec
 	}
 
 	state.Update(healthy, message)
+
+	return err
 }
 
 func runCheck(ctx context.Context, timeout time.Duration, check Check) error {

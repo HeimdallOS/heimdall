@@ -7,6 +7,7 @@ package restart
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/events"
@@ -16,6 +17,10 @@ import (
 type restarter struct {
 	wrappedRunner runner.Runner
 	opts          *Options
+
+	mu sync.Mutex
+	// stopRun stops the current run, and is nil if there is none
+	stopRun context.CancelCauseFunc
 }
 
 // New wraps runner.Runner with restart policy.
@@ -106,7 +111,7 @@ func (r *restarter) Run(ctx context.Context, eventSink events.Recorder, onStart 
 
 		// The wrapped runner returns of its own accord once ctx is done, so the stop is a plain
 		// cancellation rather than a separate signal to deliver.
-		status, err = r.wrappedRunner.Run(ctx, eventSink, onStart)
+		status, err = r.runOnce(ctx, eventSink, onStart)
 
 		if ctx.Err() != nil {
 			return status, err
@@ -136,6 +141,45 @@ func (r *restarter) Run(ctx context.Context, eventSink events.Recorder, onStart 
 			return status, nil
 		case <-time.After(r.opts.RestartInterval):
 		}
+	}
+}
+
+// runOnce runs the wrapped runner until it ends or [restarter.Restart] stops it.
+func (r *restarter) runOnce(ctx context.Context, eventSink events.Recorder, onStart runner.OnStart) (runner.Status, error) {
+	runCtx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+
+	r.setStopRun(stop)
+	defer r.setStopRun(nil)
+
+	status, err := r.wrappedRunner.Run(runCtx, eventSink, onStart)
+
+	if ctx.Err() != nil || runCtx.Err() == nil {
+		return status, err
+	}
+
+	// the run was stopped for a restart, so the wrapped runner does not report why
+	if err != nil {
+		return status, fmt.Errorf("%w (stopping it: %w)", context.Cause(runCtx), err)
+	}
+
+	return status, context.Cause(runCtx)
+}
+
+func (r *restarter) setStopRun(stop context.CancelCauseFunc) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.stopRun = stop
+}
+
+// Restart implements the runner.Restarter interface.
+func (r *restarter) Restart(reason error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.stopRun != nil {
+		r.stopRun(reason)
 	}
 }
 

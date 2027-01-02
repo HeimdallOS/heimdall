@@ -8,10 +8,10 @@ package services
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/containerd/containerd/v2/pkg/cap"
@@ -225,18 +225,11 @@ func (t *Trustd) Runner(r runtime.Runtime) (runner.Runner, error) {
 // HealthFunc implements the HealthcheckedService interface.
 func (t *Trustd) HealthFunc(runtime.Runtime) health.Check {
 	return func(ctx context.Context) error {
-		var d net.Dialer
-
-		conn, err := d.DialContext(ctx, "tcp", fmt.Sprintf("%s:%d", "127.0.0.1", constants.TrustdPort))
-		if err != nil {
-			return err
-		}
-
-		return conn.Close()
+		return checkAnswers(ctx, net.JoinHostPort("127.0.0.1", strconv.Itoa(constants.TrustdPort)))
 	}
 }
 
 // HealthSettings implements the HealthcheckedService interface.
 func (t *Trustd) HealthSettings(runtime.Runtime) *health.Settings {
-	return &health.DefaultSettings
+	return &answersHealthSettings
 }

@@ -28,6 +28,12 @@ type Settings struct {
 	StartupPeriod time.Duration
 	// StartupTimeout is the health check timeout during the startup phase (defaults to Timeout).
 	StartupTimeout time.Duration
+
+	// RestartAfter is the number of checks in a row which may end without an answer before the service is
+	// restarted. Checks of the startup phase don't count.
+	//
+	// It is meant for services which lose nothing in a restart. With zero the service is never restarted.
+	RestartAfter int
 }
 
 // DefaultSettings provides some default health check settings.

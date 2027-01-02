@@ -372,12 +372,19 @@ func (svcrunner *ServiceRunner) run(ctx context.Context, runnr runner.Runner) er
 		})
 
 		healthWg.Go(func() {
+			var restart health.RestartFunc
+
+			if restarter, ok := runnr.(runner.Restarter); ok {
+				restart = restarter.Restart
+			}
+
 			//nolint:errcheck
-			health.Run(
+			health.RunWithRestart(
 				ctx,
 				healthSvc.HealthSettings(svcrunner.runtime),
 				&svcrunner.healthState,
 				healthSvc.HealthFunc(svcrunner.runtime),
+				restart,
 			)
 		})
 	}
