@@ -34,6 +34,7 @@ type UpgradeOptions struct {
 	UpgradeKubelet       bool
 	EncoderOpt           encoder.Option
 
+	// Empty image overrides inherit the repository from each machine configuration.
 	KubeletImage           string
 	APIServerImage         string
 	ControllerManagerImage string
@@ -48,6 +49,7 @@ type UpgradeOptions struct {
 
 	controlPlaneNodes []string
 	workerNodes       []string
+	images            map[string]nodeImages
 }
 
 // Log writes the line to logger or to stdout if no logger was provided.

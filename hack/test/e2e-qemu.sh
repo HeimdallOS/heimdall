@@ -473,6 +473,10 @@ case "${WITH_CUSTOM_CNI:-none}" in
 esac
 
 case "${TEST_MODE:-default}" in
+  upgrade-k8s)
+    get_kubeconfig
+    hack/heimdall/e2e-upgrade-k8s.sh
+    ;;
   fast-conformance)
     run_kubernetes_conformance_test fast
     ;;
