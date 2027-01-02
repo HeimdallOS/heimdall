@@ -54,6 +54,7 @@ func (s *Server) registerLoop(ctx context.Context) {
 				s.logger.Info("the node API group is not registered in the cluster yet", zap.Error(err))
 			} else {
 				delay = registerInterval
+				s.logger.Info("the node API group is registered in the cluster")
 			}
 		}
 
@@ -191,10 +192,15 @@ func (s *Server) register(ctx context.Context) error {
 		return fmt.Errorf("creating the Kubernetes client: %w", err)
 	}
 
+	ca := caBundle(root)
+	if ca == nil {
+		return fmt.Errorf("the cluster CA bundle is not ready yet; the APIService will not be registered until the cluster CA is available")
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 
-	for _, obj := range registrationObjects(caBundle(root)) {
+	for _, obj := range registrationObjects(ca) {
 		var gvr schema.GroupVersionResource
 
 		switch obj.GetKind() {
