@@ -50,9 +50,7 @@ func (s *Server) sendStream(w http.ResponseWriter, node, contentType string, str
 
 	// a stream without content is not an error
 	if _, err := body.Peek(1); err != nil && !errors.Is(err, io.EOF) {
-		// Do not reflect the node name in the client response: log it only.
-		s.logger.Warn("stream failed to start", zap.String("node", node), zap.Error(err))
-		s.writeError(w, badRequest("the stream failed to start"))
+		s.writeError(w, badRequest("node %s: %s", node, err))
 
 		return
 	}
@@ -74,6 +72,7 @@ func copyAndFlush(w http.ResponseWriter, r io.Reader) error {
 
 	for {
 		n, err := r.Read(buf)
+
 		if n > 0 {
 			if _, werr := w.Write(buf[:n]); werr != nil {
 				return fmt.Errorf("writing to the client: %w", werr)
