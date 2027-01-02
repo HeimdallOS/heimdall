@@ -11,7 +11,7 @@ counts:
   config_field: 1274
   controller: 273
   kernel_arg: 34
-  nodeapi_resource: 6
+  nodeapi_resource: 17
   resource: 229
   talosctl_command: 134
   talosctl_flag: 961
@@ -10641,9 +10641,45 @@ categories:
       doc: KernelParamVlan is the kernel parameter for specifying vlan for the interface.
       goType: constants.KernelParamVlan
   nodeapi_resource:
+    - id: nodeapi.diagnostics
+      name: diagnostics
+      source: internal/app/nodeapi/kinds.go:40
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.etcdalarmsdisarm
+      name: etcdalarmsdisarm
+      source: internal/app/nodeapi/kinds.go:38
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.etcddefragments
+      name: etcddefragments
+      source: internal/app/nodeapi/kinds.go:45
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.etcddowngrades
+      name: etcddowngrades
+      source: internal/app/nodeapi/kinds.go:46
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.etcdforfeits
+      name: etcdforfeits
+      source: internal/app/nodeapi/kinds.go:39
+      apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.etcdmembers
       name: etcdmembers
       source: internal/app/nodeapi/kinds.go:32
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.etcdremovals
+      name: etcdremovals
+      source: internal/app/nodeapi/kinds.go:44
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.imagepulls
+      name: imagepulls
+      source: internal/app/nodeapi/kinds.go:33
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.images
+      name: images
+      source: internal/app/nodeapi/kinds.go:37
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.kernellogs
+      name: kernellogs
+      source: internal/app/nodeapi/kinds.go:41
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.nodeinfos
       name: nodeinfos
@@ -10653,17 +10689,25 @@ categories:
       name: nodeservices
       source: internal/app/nodeapi/kinds.go:31
       apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.packetcaptures
+      name: packetcaptures
+      source: internal/app/nodeapi/kinds.go:42
+      apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.reboots
       name: reboots
-      source: internal/app/nodeapi/kinds.go:33
+      source: internal/app/nodeapi/kinds.go:34
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.resets
       name: resets
-      source: internal/app/nodeapi/kinds.go:34
+      source: internal/app/nodeapi/kinds.go:35
+      apiVersion: node.heimdallos.dev/v1alpha1
+    - id: nodeapi.supportbundles
+      name: supportbundles
+      source: internal/app/nodeapi/kinds.go:43
       apiVersion: node.heimdallos.dev/v1alpha1
     - id: nodeapi.upgrades
       name: upgrades
-      source: internal/app/nodeapi/kinds.go:35
+      source: internal/app/nodeapi/kinds.go:36
       apiVersion: node.heimdallos.dev/v1alpha1
   resource:
     - id: resource.APIServerConfigs.kubernetes.talos.dev
