@@ -12,7 +12,14 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/cosi-project/runtime/pkg/safe"
+	"github.com/cosi-project/runtime/pkg/state"
+	"golang.org/x/net/bpf"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+
+	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/nethelpers"
+	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 )
 
 const (
@@ -72,6 +79,13 @@ func (s *Server) servePacketCapture(w http.ResponseWriter, r *http.Request, c *c
 		return
 	}
 
+	filter, err := s.local.captureFilter(r.Context(), link, snapLen)
+	if err != nil {
+		s.writeError(w, err)
+
+		return
+	}
+
 	// Acquire a capture slot to bound the number of simultaneous captures.
 	select {
 	case s.captureSlots <- struct{}{}:
@@ -88,7 +102,12 @@ func (s *Server) servePacketCapture(w http.ResponseWriter, r *http.Request, c *c
 	ctx, cancel := context.WithTimeout(r.Context(), dur)
 	defer cancel()
 
-	packets, err := s.local.machine.PacketCapture(ctx, link, query.Get("promiscuous") == "true", snapLen)
+	packets, err := s.local.machine.PacketCapture(ctx, &machineapi.PacketCaptureRequest{
+		Interface:   link,
+		Promiscuous: query.Get("promiscuous") == "true",
+		SnapLen:     snapLen,
+		BpfFilter:   filter,
+	})
 	if err != nil {
 		s.writeError(w, err)
 
@@ -99,6 +118,67 @@ func (s *Server) servePacketCapture(w http.ResponseWriter, r *http.Request, c *c
 
 	w.Header().Set("Content-Disposition", `attachment; filename="capture.pcap"`)
 	s.sendStream(w, node, "application/vnd.tcpdump.pcap", io.LimitReader(packets, maxSize))
+}
+
+// captureFilter returns the filter for a capture on link.
+func (l *local) captureFilter(ctx context.Context, link string, snapLen uint32) ([]*machineapi.BPFInstruction, error) {
+	status, err := safe.StateGetByID[*network.LinkStatus](ctx, l.machine.Resources(), link)
+	// if there is no such interface, machined says so
+	if err != nil && !state.IsNotFoundError(err) {
+		return nil, fmt.Errorf("reading the type of the interface: %w", err)
+	}
+
+	ipStart := uint32(14) // after the Ethernet header
+	if err == nil && status.TypedSpec().Type == nethelpers.LinkNone {
+		ipStart = 0
+	}
+
+	raw, err := bpf.Assemble(captureProgram(ipStart, snapLen))
+	if err != nil {
+		return nil, fmt.Errorf("building the filter of the capture: %w", err)
+	}
+
+	filter := make([]*machineapi.BPFInstruction, 0, len(raw))
+	for _, i := range raw {
+		filter = append(filter, &machineapi.BPFInstruction{Op: uint32(i.Op), Jt: uint32(i.Jt), Jf: uint32(i.Jf), K: i.K})
+	}
+
+	return filter, nil
+}
+
+// captureProgram cuts packets to snapLen and leaves out the TCP port of nodeapi. A capture usually
+// leaves the node through the interface it listens on. With that port in it, it would record itself,
+// or another capture that runs at the same time, and reach the size limit in seconds.
+//
+// ipStart is where the IP header begins. Packets of other protocols are kept: some can pass for IP
+// here, but hardly for TCP with this port.
+func captureProgram(ipStart, snapLen uint32) []bpf.Instruction {
+	const tcp = 6
+
+	return []bpf.Instruction{
+		bpf.LoadAbsolute{Off: ipStart, Size: 1},
+		bpf.ALUOpConstant{Op: bpf.ALUOpAnd, Val: 0xf0}, // the IP version
+		bpf.JumpIf{Cond: bpf.JumpEqual, Val: 0x60, SkipTrue: 4},
+		bpf.JumpIf{Cond: bpf.JumpNotEqual, Val: 0x40, SkipTrue: 10}, // keep
+
+		// IPv4: X is the length of the header, A the protocol
+		bpf.LoadMemShift{Off: ipStart},
+		bpf.LoadAbsolute{Off: ipStart + 9, Size: 1},
+		bpf.Jump{Skip: 2},
+
+		// IPv6, where the header always has 40 bytes
+		bpf.LoadConstant{Dst: bpf.RegX, Val: 40},
+		bpf.LoadAbsolute{Off: ipStart + 6, Size: 1},
+
+		bpf.JumpIf{Cond: bpf.JumpNotEqual, Val: tcp, SkipTrue: 4}, // keep
+		bpf.LoadIndirect{Off: ipStart, Size: 2},                   // the source port
+		bpf.JumpIf{Cond: bpf.JumpEqual, Val: Port, SkipTrue: 3},
+		bpf.LoadIndirect{Off: ipStart + 2, Size: 2}, // the destination port
+		bpf.JumpIf{Cond: bpf.JumpEqual, Val: Port, SkipTrue: 1},
+
+		bpf.RetConstant{Val: snapLen}, // keep
+		bpf.RetConstant{Val: 0},
+	}
 }
 
 // parseSnapLen reads the snapLen parameter.

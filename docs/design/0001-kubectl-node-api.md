@@ -85,6 +85,8 @@ Logs of system services are the `log` subresource of `nodeservices`, read with `
 
 Streams are served under the subresources `log` and `proxy` only, for example `kernellogs/NODE/log?follow=true`, `packetcaptures/NODE/proxy?interface=eth0` and `diagnostics/NODE/proxy/ping?target=192.0.2.1`. kube-apiserver ends every other request after 60 seconds, which cuts a followed log, a long capture or a long ping in the middle. It also reads a parameter called `timeout` as the limit for the whole request. Both rules leave out the subresources `attach`, `exec`, `log`, `portforward` and `proxy`, and this list can't be extended from outside.
 
+A capture leaves out the TCP port of nodeapi, because it would otherwise record itself, or another capture that runs at the same time. On a control plane node it can still contain the same data on its way from kube-apiserver to the user. A small `snapLen` keeps that part small.
+
 ## Retiring talosctl
 
 `cmd/talosctl` is 215 files and about 30,000 lines of Go, 202 of them under MPL-2.0. HeimdallOS replaces it with a thin compatibility command, so that people keep the name and the habits they have:

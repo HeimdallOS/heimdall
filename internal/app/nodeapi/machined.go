@@ -327,12 +327,8 @@ func (m *machinedSocket) Dmesg(ctx context.Context, follow, tail bool) (io.ReadC
 }
 
 // PacketCapture starts a pcap capture and returns the binary stream.
-func (m *machinedSocket) PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error) {
-	stream, err := m.machine.PacketCapture(ctx, &machineapi.PacketCaptureRequest{
-		Interface:   iface,
-		Promiscuous: promiscuous,
-		SnapLen:     snapLen,
-	})
+func (m *machinedSocket) PacketCapture(ctx context.Context, req *machineapi.PacketCaptureRequest) (io.ReadCloser, error) {
+	stream, err := m.machine.PacketCapture(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("starting packet capture: %w", err)
 	}
