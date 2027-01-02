@@ -36,6 +36,7 @@ kind_kubectl() { kubectl --context kind-heimdallos "$@"; }
 outer() { kind_kubectl --namespace clusters "$@"; }
 inner() { kubectl --kubeconfig demo.conf --request-timeout=20s "$@"; }
 fetch() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$2" "$1"; }
+apply_from() { fetch "$1" manifest.yaml && kind_kubectl apply -f manifest.yaml; }
 
 wait_for() { # seconds, command...
   local deadline=$((SECONDS + $1))
@@ -75,6 +76,7 @@ host() {
   docker rmi heimdallos.test/node:build >/dev/null
 
   # The chart takes the way of a release: staged, packed, pushed to a registry.
+  wait_for 120 docker pull --quiet registry:2
   docker run --detach --name registry --publish 127.0.0.1:5000:5000 registry:2 >/dev/null
   UNPINNED=yes NODE_IMAGE=heimdallos.test/node:build PROVISIONER_IMAGE=heimdallos.test/provisioner:build \
     INSTALLER_IMAGE="$(cat "${images}/installer.txt")" "${marketplace}/tools/stage.sh" staged
@@ -83,19 +85,31 @@ host() {
 
   # Before KubeVirt, whose API restarts when CDI appears.
   if [ "${CDI:-no}" = yes ]; then
-    kind_kubectl apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
-    kind_kubectl apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
+    apply_from "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
+    apply_from "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
     kind_kubectl wait cdi/cdi --for=condition=Available --timeout=10m
   fi
-  kind_kubectl apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
-  kind_kubectl apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
+  apply_from "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
+  apply_from "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
   kind_kubectl --namespace kubevirt wait kubevirt/kubevirt --for=condition=Available --timeout=15m
   kind_kubectl create namespace clusters
+  wait_for 120 machine_accepted
   # The provisioner has to run where the restricted standard is enforced, and
   # KubeVirt's own pods do not meet it, so its pod is checked on its own.
   kind_kubectl create namespace restricted
   kind_kubectl label namespace restricted pod-security.kubernetes.io/enforce=restricted
   df -h /
+}
+
+# KubeVirt can say that it is available before the API server reaches the webhook
+# that checks new machines. An order then fails.
+machine_accepted() {
+  outer create --dry-run=server -f - <<'EOF'
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata: {name: probe}
+spec: {runStrategy: Halted, template: {spec: {domain: {memory: {guest: 64Mi}, devices: {}}}}}
+EOF
 }
 
 chart="oci://localhost:5000/charts/heimdallos --version ${CHART_VERSION}"
@@ -128,10 +142,12 @@ provisioner_is_restricted() {
   ! grep -qi "would violate" restricted.txt || fail "the pod of the provisioner needs more than the restricted standard allows"
 }
 
-# The connection ends whenever a machine restarts, so it is opened again.
+# The connection ends whenever a machine restarts, so it is opened again. The
+# kubeconfig appears a few seconds before the Service sees that the machine is
+# ready, and until then it refuses connections.
 forward() {
   (while :; do outer port-forward deployment/demo-provisioner 6443 50000 || true; sleep 1; done) >forward.log 2>&1 &
-  sleep 3
+  wait_for 120 inner get --raw /readyz
 }
 
 credentials() {
@@ -441,7 +457,9 @@ lost_quorum() {
   shown "kubectl -n clusters get endpointslices -o custom-columns='SERVICE:.metadata.labels.kubernetes\.io/service-name,READY:.endpoints[*].conditions.ready'"
   ! inner get --raw /readyz || fail "the Kubernetes API answers without a quorum"
   # Without --nodes talosctl also asks the addresses of the two that are gone.
-  left="$(outer get vmi demo-2 -o jsonpath='{.status.interfaces[0].ipAddress}')"
+  # The machine has the address of its pod. The status of the instance can lose it.
+  left="$(outer get pod "$(machine_pod demo-2)" -o jsonpath='{.status.podIP}')"
+  [ -n "${left}" ] || fail "the pod of demo-2 has no address"
   wait_for 120 node_api_answers "${left}"
   shown "talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 --nodes ${left} service etcd"
   ! logged "request to bootstrap etcd" || fail "the provisioner started a second etcd"
