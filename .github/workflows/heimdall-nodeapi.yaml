@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Tries every command of nodeapi with kubectl, through a real kube-apiserver and
+# with a mock of machined, when a pull request changes nodeapi. It needs no
+# virtual machine. machined itself is only tested on a cluster, by e2e-qemu.
+name: nodeapi
+"on":
+  pull_request:
+    branches:
+      - main
+      - release-*
+    paths:
+      - internal/app/nodeapi/**
+      - go.mod
+      - .github/workflows/heimdall-nodeapi.yaml
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  kubectl-with-mock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: install the tools of the checks
+        run: |
+          missing=()
+          for tool in tcpdump unzip; do
+            command -v "${tool}" > /dev/null || missing+=("${tool}")
+          done
+          if (( ${#missing[@]} > 0 )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+      - name: try every command
+        run: make nodeapi-check LONG=1

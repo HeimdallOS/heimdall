@@ -15,6 +15,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/emptypb"
 
@@ -32,20 +33,50 @@ import (
 // machinedSocket gives nodeapi the node through machined's local socket: the COSI state and the
 // machine API, the same calls that apid forwards to machined.
 type machinedSocket struct {
+	path        string
 	machine     machineapi.MachineServiceClient
 	images      machineapi.ImageServiceClient
 	diagnostics diagnosticsapi.DiagnosticsClient
 	state       state.State
 }
 
-// NewMachine returns the node behind a client of machined's local socket.
-func NewMachine(c *client.Client) Machine {
+// ConnectMachine returns the node behind machined's local socket at path, and the connection, which
+// the caller closes.
+//
+// nodeapi authorizes every caller itself before it acts on the node. machined still allows it only the
+// methods it needs, which is what the role of this connection stands for.
+func ConnectMachine(ctx context.Context, path string) (Machine, io.Closer, error) {
+	c, err := connect(ctx, path, role.NodeAPI)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	return &machinedSocket{
+		path:        path,
 		machine:     c.MachineService(),
 		images:      c.ImageService(),
 		diagnostics: c.DiagnosticsService(),
 		state:       c.State(),
+	}, c, nil
+}
+
+// connect returns a client of machined's local socket at path, which machined treats as the role.
+func connect(ctx context.Context, path string, as role.Role) (*client.Client, error) {
+	c, err := client.New(
+		ctx,
+		client.WithUnixSocket(path),
+		client.WithGRPCDialOptions(
+			append(
+				[]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())},
+				withRoles(role.MakeSet(as))...,
+			)...,
+		),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("connecting to machined at %s: %w", path, err)
 	}
+
+	return c, nil
 }
 
 // Resources returns the COSI state of the node.

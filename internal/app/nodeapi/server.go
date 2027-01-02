@@ -69,8 +69,7 @@ func (s *Server) TLSConfig(ctx context.Context) *tls.Config {
 	}
 }
 
-// Run serves the API on Port until ctx is canceled. On control plane nodes it also keeps the
-// APIService and its RBAC roles registered in the cluster.
+// Run serves the API on Port of every address until ctx is canceled.
 func (s *Server) Run(ctx context.Context) error {
 	var lc net.ListenConfig
 
@@ -79,6 +78,12 @@ func (s *Server) Run(ctx context.Context) error {
 		return fmt.Errorf("failed to listen on port %d: %w", Port, err)
 	}
 
+	return s.Serve(ctx, listener)
+}
+
+// Serve serves the API on the listener until ctx is canceled. On control plane nodes it also keeps the
+// APIService and its RBAC roles registered in the cluster.
+func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 	server := &http.Server{
 		Handler:           s,
 		TLSConfig:         s.TLSConfig(ctx),

@@ -16,11 +16,8 @@ import (
 	"github.com/siderolabs/go-talos-support/support/bundle"
 	"github.com/siderolabs/go-talos-support/support/collectors"
 	"go.uber.org/zap"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/siderolabs/talos/pkg/machinery/client"
-	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/role"
 )
 
@@ -112,18 +109,9 @@ func (m *machinedSocket) SupportBundle(ctx context.Context, node string, w io.Wr
 	ctx, cancel := context.WithTimeout(ctx, supportBundleTimeout)
 	defer cancel()
 
-	c, err := client.New(
-		ctx,
-		client.WithUnixSocket(constants.MachineSocketPath),
-		client.WithGRPCDialOptions(
-			append(
-				[]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())},
-				withRoles(role.MakeSet(role.Reader))...,
-			)...,
-		),
-	)
+	c, err := connect(ctx, m.path, role.Reader)
 	if err != nil {
-		return fmt.Errorf("connecting to machined at %s: %w", constants.MachineSocketPath, err)
+		return err
 	}
 
 	defer c.Close() //nolint:errcheck
