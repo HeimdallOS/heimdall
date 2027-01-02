@@ -175,6 +175,10 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 	switch {
 	case req.subresource == subresourceLog:
 		s.serveLog(w, r, c, req)
+	case req.subresource == subresourcePing || req.subresource == subresourceTraceroute || req.subresource == subresourceResolve:
+		s.serveDiagnostics(w, r, c, req)
+	case req.subresource == subresourceSnapshot:
+		s.serveEtcdSnapshot(w, r, c, req)
 	case req.verb == verbList:
 		s.serveList(w, r, c, req)
 	case req.verb == verbGet:
@@ -198,7 +202,7 @@ func (s *Server) authenticate(ctx context.Context, r *http.Request) (*caller, er
 // API roles for a node API client.
 func (s *Server) authorize(ctx context.Context, c *caller, req *request) error {
 	if !c.Aggregated {
-		return authorizeNode(c, req.kind, req.verb)
+		return authorizeNode(c, req.kind, req.verb, req.subresource)
 	}
 
 	client, err := s.kubeClient(ctx)
@@ -206,7 +210,14 @@ func (s *Server) authorize(ctx context.Context, c *caller, req *request) error {
 		return err
 	}
 
-	return authorizeAggregated(ctx, client, c, req.kind, req.verb, req.name, req.subresource)
+	// For operator-only subresources, ask SAR for "create" instead of "get".
+	// ClusterRoles grant create on these subresources to operators+admins, not readers.
+	verbForSAR := req.verb
+	if req.subresource != "" && req.kind.subresourceNeedsCreate(req.subresource) {
+		verbForSAR = verbCreate
+	}
+
+	return authorizeAggregated(ctx, client, c, req.kind, verbForSAR, req.name, req.subresource)
 }
 
 // serveDiscovery answers the health and discovery paths, and reports whether path was one of them.
@@ -261,7 +272,8 @@ func parseRequest(all []*kind, method, rest string, query map[string][]string) (
 		return nil, err
 	}
 
-	if !req.kind.allows(verb) {
+	// the verbs of a kind don't cover its subresources, which verbOf has already checked
+	if req.subresource == "" && !req.kind.allows(verb) {
 		return nil, errMethodNotSupported(req.kind, verb)
 	}
 
@@ -293,10 +305,9 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 	}
 }
 
-// subresourceVerbOf maps a request for a subresource; the only one served is the log of a kind
-// that has one, read with GET.
+// subresourceVerbOf maps a request for a subresource to a verb; only GET is supported.
 func subresourceVerbOf(req *request, method string) (string, error) {
-	if req.subresource != subresourceLog || !req.kind.HasLog {
+	if !req.kind.allowsSubresource(req.subresource) {
 		return "", errNotFound(req.kind, req.name+"/"+req.subresource)
 	}
 
@@ -504,8 +515,14 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 		obj, err = s.local.createReboot(ctx, req.kind, body, dryRun)
 	case resourceResets:
 		obj, err = s.local.createReset(ctx, req.kind, body, dryRun)
+	case resourceImagePulls:
+		obj, err = s.local.createImagePull(ctx, req.kind, body, dryRun)
 	case resourceUpgrades:
 		obj, err = s.local.createUpgrade(ctx, req.kind, body, dryRun)
+	case resourceEtcdAlarmDisarms:
+		obj, err = s.local.createEtcdAlarmDisarm(ctx, req.kind, body, dryRun)
+	case resourceEtcdForfeits:
+		obj, err = s.local.createEtcdForfeitLeadership(ctx, req.kind, body, dryRun)
 	default:
 		err = errMethodNotSupported(req.kind, verbCreate)
 	}

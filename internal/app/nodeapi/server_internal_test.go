@@ -29,11 +29,14 @@ import (
 	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
+	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
+	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
@@ -48,18 +51,31 @@ import (
 
 // fakeMachine is a node with COSI state in memory, which records the actions it is asked for.
 type fakeMachine struct {
-	st state.State
+	st                state.State
+	diagnosticsClient diagnosticsapi.DiagnosticsClient
 
-	etcdMembers []*machineapi.EtcdMember
+	etcdMembers    []*machineapi.EtcdMember
+	etcdMembersErr error
 	// downURLs are the etcd client URLs of members that do not answer
 	downURLs []string
 	// upgradeDelay is how long an upgrade request takes, as machined pulls the image first
 	upgradeDelay time.Duration
 
-	mu       sync.Mutex
-	reboots  []*machineapi.RebootRequest
-	resets   []*machineapi.ResetRequest
-	upgrades []*machineapi.UpgradeRequest
+	mu             sync.Mutex
+	reboots        []*machineapi.RebootRequest
+	resets         []*machineapi.ResetRequest
+	upgrades       []*machineapi.UpgradeRequest
+	imageListCalls []*commonapi.ContainerdInstance
+	// pullDelay and pullErr are how long an image pull takes and how it ends
+	pullDelay     time.Duration
+	pullErr       error
+	pulls         []imagePullCall
+	etcdAlarms    []*machineapi.EtcdMemberAlarm
+	etcdNewLeader string
+	// snapshotErr breaks a snapshot off after its first bytes
+	snapshotErr error
+	// snapshotDone is closed when a long snapshot ends
+	snapshotDone chan struct{}
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
@@ -76,7 +92,7 @@ func (m *fakeMachine) ServiceLog(_ context.Context, id string, _ bool, _ int) (i
 }
 
 func (m *fakeMachine) EtcdMembers(context.Context) ([]*machineapi.EtcdMember, error) {
-	return m.etcdMembers, nil
+	return m.etcdMembers, m.etcdMembersErr
 }
 
 func (m *fakeMachine) EtcdMemberStatus(_ context.Context, clientURL string) error {
@@ -598,4 +614,84 @@ func TestRegistrationObjects(t *testing.T) {
 
 	assert.Equal(t, map[string]int{"Service": 1, "APIService": 1, "ClusterRole": 3}, kinds)
 	assert.Equal(t, "localhost", objects[0].Object["spec"].(map[string]any)["externalName"])
+}
+
+func (m *fakeMachine) ImageList(_ context.Context, inst *commonapi.ContainerdInstance) ([]*machineapi.ImageServiceListResponse, error) {
+	m.mu.Lock()
+	m.imageListCalls = append(m.imageListCalls, inst)
+	m.mu.Unlock()
+
+	return []*machineapi.ImageServiceListResponse{
+		{Name: "docker.io/library/nginx:latest", Digest: "sha256:abc123"},
+	}, nil
+}
+
+func TestRegistrationEtcdActionRoles(t *testing.T) {
+	t.Parallel()
+
+	for role, want := range map[string][]string{
+		ClusterRoleReader:   nil,
+		ClusterRoleOperator: {resourceEtcdAlarmDisarms},
+		ClusterRoleAdmin:    {resourceEtcdAlarmDisarms, resourceEtcdForfeits},
+	} {
+		t.Run(role, func(t *testing.T) {
+			t.Parallel()
+
+			var got []string
+
+			for _, resource := range []string{resourceEtcdAlarmDisarms, resourceEtcdForfeits} {
+				if slices.Contains(createdBy(t, role), resource) {
+					got = append(got, resource)
+				}
+			}
+
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
+// createdBy returns the resources on which a registered ClusterRole grants create.
+func createdBy(t *testing.T, role string) []string {
+	t.Helper()
+
+	var resources []string
+
+	for _, o := range registrationObjects([]byte("ca")) {
+		if o.GetKind() != "ClusterRole" || o.GetName() != role {
+			continue
+		}
+
+		rules, found, err := unstructured.NestedSlice(o.Object, "rules")
+		require.NoError(t, err)
+		require.True(t, found)
+
+		for _, r := range rules {
+			rule := r.(map[string]any) //nolint:forcetypeassert // a wrong type fails the test
+			if slices.Contains(rule["verbs"].([]any), any("create")) {
+				for _, resource := range rule["resources"].([]any) {
+					resources = append(resources, resource.(string))
+				}
+			}
+		}
+	}
+
+	return resources
+}
+
+func (m *fakeMachine) EtcdSnapshot(_ context.Context, w io.Writer) error {
+	if _, err := w.Write([]byte("fake-etcd-snapshot-data")); err != nil {
+		return err
+	}
+
+	if m.snapshotDone != nil {
+		defer close(m.snapshotDone)
+
+		for range 100 {
+			if _, err := w.Write(make([]byte, 64*1024)); err != nil {
+				return err
+			}
+		}
+	}
+
+	return m.snapshotErr
 }

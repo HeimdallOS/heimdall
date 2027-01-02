@@ -248,3 +248,97 @@ const (
 	PhaseAccepted = "Accepted"
 	PhaseDryRun   = "DryRun"
 )
+
+// Image is one image in the containerd cache of a node.
+type Image struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Status            ImageStatus `json:"status,omitzero"`
+}
+
+// ImageStatus describes a cached image.
+type ImageStatus struct {
+	// Name is the fully-qualified image reference.
+	Name string `json:"name"`
+	// Digest is the content-addressable digest of the image.
+	Digest string `json:"digest"`
+	// Size is the compressed size of the image in bytes.
+	Size int64 `json:"size"`
+	// Namespace is the containerd namespace the image lives in: cri or system.
+	Namespace string `json:"namespace"`
+}
+
+// ImagePull asks the node to pull an OCI image into the CRI.
+// kubectl create -f imagepull.yaml  (equivalent of talosctl image pull).
+type ImagePull struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec              ImagePullSpec   `json:"spec"`
+	Status            ImagePullStatus `json:"status,omitzero"`
+}
+
+// ImagePullSpec names the image to pull.
+type ImagePullSpec struct {
+	// NodeName is the name of the node that pulls the image.
+	NodeName string `json:"nodeName"`
+	// Image is the fully-qualified OCI image reference (e.g. docker.io/library/nginx:1.25).
+	Image string `json:"image"`
+	// Namespace is the containerd namespace to pull into: cri (default) or system.
+	Namespace string `json:"namespace,omitempty"`
+}
+
+// ImagePullStatus reports whether the pull was accepted.
+type ImagePullStatus struct {
+	ActionStatus `json:",inline"`
+}
+
+// EtcdAlarmDisarm asks a control plane node to disarm all etcd alarms.
+// kubectl create -f etcdalarm-disarm.yaml.
+type EtcdAlarmDisarm struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec              EtcdAlarmDisarmSpec   `json:"spec"`
+	Status            EtcdAlarmDisarmStatus `json:"status,omitzero"`
+}
+
+// EtcdAlarmDisarmSpec names the control plane node to disarm alarms on.
+type EtcdAlarmDisarmSpec struct {
+	// NodeName is the control plane node to send the disarm to.
+	NodeName string `json:"nodeName"`
+}
+
+// EtcdAlarmDisarmStatus reports which alarms were disarmed.
+type EtcdAlarmDisarmStatus struct {
+	ActionStatus `json:",inline"`
+	// Alarms lists the alarms that were disarmed, by member ID and type.
+	Alarms []EtcdAlarmEntry `json:"alarms,omitempty"`
+}
+
+// EtcdAlarmEntry is one alarm that was disarmed.
+type EtcdAlarmEntry struct {
+	// MemberID is the ID in hex, as kubectl get etcdmembers shows it.
+	MemberID string `json:"memberID"`
+	Alarm    string `json:"alarm"`
+}
+
+// EtcdForfeitLeadership asks the local etcd member to give up leadership.
+// kubectl create -f etcd-forfeit-leadership.yaml.
+type EtcdForfeitLeadership struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec              EtcdForfeitLeadershipSpec   `json:"spec"`
+	Status            EtcdForfeitLeadershipStatus `json:"status,omitzero"`
+}
+
+// EtcdForfeitLeadershipSpec names the control plane node to forfeit leadership on.
+type EtcdForfeitLeadershipSpec struct {
+	// NodeName is the control plane node to send the forfeit to.
+	NodeName string `json:"nodeName"`
+}
+
+// EtcdForfeitLeadershipStatus reports the new leader after the forfeit.
+type EtcdForfeitLeadershipStatus struct {
+	ActionStatus `json:",inline"`
+	// NewLeader is the hostname of the etcd member that became leader.
+	NewLeader string `json:"newLeader,omitempty"`
+}
