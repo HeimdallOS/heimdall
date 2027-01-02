@@ -12,6 +12,9 @@ name: heimdall-verify
     paths:
       - cmd/talosctl/pkg/talos/destructive/**
       - cmd/talosctl/cmd/talos/reset*.go
+      - internal/app/machined/pkg/runtime/v1alpha1/shutdown/**
+      - internal/app/machined/pkg/runtime/v1alpha1/v1alpha1_sequencer*.go
+      - pkg/machinery/config/types/runtime/shutdown_config.go
       - verification/tla/**
       - .github/workflows/heimdall-verify.yaml
 permissions:
