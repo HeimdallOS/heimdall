@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: kernel-module-candidate
+on:
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: Native architecture of the candidate packages
+        type: choice
+        options: [amd64, arm64]
+        default: arm64
+      sdk:
+        description: Kernel SDK by immutable sha256 digest
+        type: string
+        required: true
+      extension:
+        description: Matching v4l2loopback extension by immutable sha256 digest
+        type: string
+        required: true
+defaults:
+  run:
+    shell: bash
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: kernel-candidate
+  cancel-in-progress: false
+jobs:
+  boot:
+    runs-on: ${{ inputs.architecture == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 40
+    env:
+      ARCH: ${{ inputs.architecture }}
+      SDK_IMAGE: ${{ inputs.sdk }}
+      EXTENSION_IMAGE: ${{ inputs.extension }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Validate inputs and prepare tools
+        run: |
+          [[ "$SDK_IMAGE" =~ ^ghcr.io/heimdallos/kernel-sdk@sha256:[a-f0-9]{64}$ ]]
+          [[ "$EXTENSION_IMAGE" =~ ^ghcr.io/heimdallos/extensions/v4l2loopback@sha256:[a-f0-9]{64}$ ]]
+          hack/heimdall/lint-heimdall.sh origin/main HEAD
+          hack/heimdall/check-licenses.sh origin/main HEAD
+          sudo apt-get update -qq
+          sudo apt-get install -y asciinema busybox-static cpio qemu-system-arm qemu-system-x86
+          mkdir -p evidence "$RUNNER_TEMP/module-assets" "$RUNNER_TEMP/module-extension"
+      - name: Verify and extract candidate packages
+        run: |
+          for reference in "$SDK_IMAGE" "$EXTENSION_IMAGE"; do
+            cosign verify "$reference" --certificate-identity-regexp '^https://github.com/HeimdallOS/heimdall/\.github/workflows/heimdall-kernel\.yaml@refs/heads/.+$' --certificate-oidc-issuer https://token.actions.githubusercontent.com > "evidence/$(basename "${reference%%@*}")-signature.json"
+            docker pull "$reference"
+            test "$(docker image inspect --format '{{.Architecture}}' "$reference")" = "$ARCH"
+            printf '%s\n' "$reference" >> evidence/image-references.txt
+          done
+          cleanup() { docker rm -f "kernel-sdk-${GITHUB_RUN_ID}" "kernel-extension-${GITHUB_RUN_ID}" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          docker create --name "kernel-sdk-${GITHUB_RUN_ID}" "$SDK_IMAGE" /bin/true
+          docker create --name "kernel-extension-${GITHUB_RUN_ID}" "$EXTENSION_IMAGE" /unused
+          case "$ARCH" in arm64) kernel=/src/arch/arm64/boot/Image;; amd64) kernel=/rootfs/boot/vmlinuz;; esac
+          docker cp "kernel-sdk-${GITHUB_RUN_ID}:$kernel" "$RUNNER_TEMP/module-assets/qemu-kernel"
+          docker cp "kernel-sdk-${GITHUB_RUN_ID}:/rootfs/usr/lib/modules" "$RUNNER_TEMP/module-assets/modules"
+          docker cp "kernel-sdk-${GITHUB_RUN_ID}:/rootfs/boot/kernel.release" "$RUNNER_TEMP/module-assets/kernel.release"
+          docker cp "kernel-sdk-${GITHUB_RUN_ID}:/rootfs/certs/module-signing.pem" "$RUNNER_TEMP/module-assets/module-signing.pem"
+          docker cp "kernel-extension-${GITHUB_RUN_ID}:/rootfs" "$RUNNER_TEMP/module-extension/rootfs"
+          cp "$RUNNER_TEMP/module-assets/"{kernel.release,module-signing.pem} evidence/
+      - name: Boot the candidate and exercise signature enforcement
+        run: |
+          asciinema rec --overwrite --command 'hack/heimdall/kernel/boot-module-test.sh "$RUNNER_TEMP/module-assets" "$RUNNER_TEMP/module-extension" "$ARCH" "$GITHUB_WORKSPACE/evidence/module-boot"; echo $? > "$RUNNER_TEMP/module-boot.exit"' evidence/module-boot.cast
+          test "$(cat "$RUNNER_TEMP/module-boot.exit")" = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-module-evidence-${{ github.run_id }}
+          path: evidence/
+      - name: Remove task containers and files
+        if: always()
+        run: |
+          docker rm -f "kernel-sdk-${GITHUB_RUN_ID}" "kernel-extension-${GITHUB_RUN_ID}" >/dev/null 2>&1 || true
+          rm -rf "$RUNNER_TEMP/module-assets" "$RUNNER_TEMP/module-extension"
