@@ -41,8 +41,10 @@ var rebootCmdFlags = struct {
 var rebootCmd = &cobra.Command{
 	Use:   "reboot",
 	Short: "Reboot a node",
-	Long:  ``,
-	Args:  cobra.NoArgs,
+	Long: `Reboot a node
+
+In a terminal, press Ctrl+C while waiting to see the last phase and the estimated time left before the shutdown deadline. Press Ctrl+C again and type yes to request a forced reboot. This can lose unsaved data. Without a terminal, Ctrl+C stops waiting.`,
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if rebootCmdFlags.debug {
 			rebootCmdFlags.wait = true
@@ -74,7 +76,7 @@ func rebootRun(ctx context.Context, opts []client.RebootMode) (retErr error) {
 	)
 
 	if !rebootCmdFlags.drain {
-		return rebootInternal(ctx, clientFactory, rebootCmdFlags.wait, rebootCmdFlags.debug, rebootCmdFlags.timeout, rep, opts...)
+		return rebootInternal(ctx, clientFactory, rebootCmdFlags.rebootMode.Value() != machine.RebootRequest_FORCE, rebootCmdFlags.wait, rebootCmdFlags.debug, rebootCmdFlags.timeout, rep, opts...)
 	}
 
 	nodeNames, err := drainNodes(ctx, clientFactory, "", rebootCmdFlags.drainTimeout, rep)
@@ -88,12 +90,12 @@ func rebootRun(ctx context.Context, opts []client.RebootMode) (retErr error) {
 		}
 	}()
 
-	return rebootInternal(ctx, clientFactory, rebootCmdFlags.wait, rebootCmdFlags.debug, rebootCmdFlags.timeout, rep, opts...)
+	return rebootInternal(ctx, clientFactory, rebootCmdFlags.rebootMode.Value() != machine.RebootRequest_FORCE, rebootCmdFlags.wait, rebootCmdFlags.debug, rebootCmdFlags.timeout, rep, opts...)
 }
 
 func rebootInternal(
 	ctx context.Context, clientFactory *global.ClientFactory,
-	wait, debug bool, timeout time.Duration, rep *reporter.Reporter, opts ...client.RebootMode,
+	interactive, wait, debug bool, timeout time.Duration, rep *reporter.Reporter, opts ...client.RebootMode,
 ) error {
 	if !wait {
 		if err := helpers.ClientVersionCheck(ctx, clientFactory); err != nil {
@@ -118,7 +120,7 @@ func rebootInternal(
 		return errs
 	}
 
-	return action.NewTracker(
+	tracker := action.NewTracker(
 		clientFactory,
 		action.MachineReadyEventFn,
 		rebootGetActorID(opts...),
@@ -126,7 +128,11 @@ func rebootInternal(
 		action.WithDebug(debug),
 		action.WithTimeout(timeout),
 		action.WithReporter(rep),
-	).Run(ctx)
+	)
+	if interactive {
+		return tracker.RunReboot(ctx)
+	}
+	return tracker.Run(ctx)
 }
 
 func rebootGetActorID(opts ...client.RebootMode) func(ctx context.Context, c *client.Client) (string, error) {

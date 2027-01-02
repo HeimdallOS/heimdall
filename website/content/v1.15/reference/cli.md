@@ -3299,6 +3299,12 @@ talosctl read <path> [flags]
 
 Reboot a node
 
+### Synopsis
+
+Reboot a node
+
+In a terminal, press Ctrl+C while waiting to see the last phase and the estimated time left before the shutdown deadline. Press Ctrl+C again and type yes to request a forced reboot. This can lose unsaved data. Without a terminal, Ctrl+C stops waiting.
+
 ```
 talosctl reboot [flags]
 ```

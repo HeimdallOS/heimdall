@@ -321,7 +321,11 @@ setsid bash -c 'tail -n +"$1" -F "$2" 2>/dev/null \
 CONSOLE_PID=$!
 
 T0=$(date +%s)
-show talosctl -n "${WK}" reboot --wait=false
+if [[ "${TEST_REBOOT_INTERRUPTS:-0}" == 1 ]]; then
+  python3 hack/heimdall/reboot-interrupt.py "${TALOSCTL}" "${WK}"
+else
+  show talosctl -n "${WK}" reboot --wait=false
+fi
 
 RESULT=HUNG
 BACK=""

@@ -16,6 +16,10 @@ name: reboot-hung-nfs
 "on":
   workflow_dispatch:
     inputs:
+      interrupts:
+        description: Confirm a forced reboot through two terminal interrupts on the branch build
+        type: boolean
+        default: false
       version:
         description: Published HeimdallOS release to test, e.g. v1.15.0-heimdall.2; empty builds the branch
         default: ""
@@ -122,7 +126,8 @@ jobs:
           IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
         run: |
           tag="v1.15.0-nfs.${GITHUB_RUN_NUMBER}"
-          export TAG="${tag}" ABBREV_TAG="${tag}" SHA="$(git rev-parse --short=8 HEAD)"
+          SHA="$(git rev-parse --short=8 HEAD)"
+          export TAG="${tag}" ABBREV_TAG="${tag}" SHA
           "${RUNNER_TEMP}/setup-builder.sh"
           make kernel initramfs talosctl-linux-amd64 talosctl-cni-bundle
           make installer-base imager PUSH=true
@@ -155,7 +160,7 @@ jobs:
               expect=$(( seconds + 300 ))
             fi
             echo "::group::${label}"
-            sudo env "PATH=${PATH}" W="/tmp/rhn-${net}" NAME="rhn${net}" NET="10.5.${net}" LABEL="${label}" RECORD=1 \
+            sudo env "PATH=${PATH}" TEST_REBOOT_INTERRUPTS="${{ inputs.interrupts && !inputs.version && '1' || '0' }}" W="/tmp/rhn-${net}" NAME="rhn${net}" NET="10.5.${net}" LABEL="${label}" RECORD=1 \
               TALOSCTL="${GITHUB_WORKSPACE}/_out/talosctl-linux-amd64" \
               VMLINUZ="${GITHUB_WORKSPACE}/_out/vmlinuz-amd64" INITRAMFS="${GITHUB_WORKSPACE}/_out/initramfs-amd64.xz" \
               INSTALLER="${INSTALLER//@GATEWAY@/${gateway}}" REGISTRY_MIRROR="${REGISTRY_MIRROR//@GATEWAY@/${gateway}}" \

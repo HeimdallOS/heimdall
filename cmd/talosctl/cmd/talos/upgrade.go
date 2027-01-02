@@ -241,7 +241,7 @@ func upgradeViaLifecycleService(ctx context.Context, clientFactory *global.Clien
 	}()
 
 	if !upgradeCmdFlags.noReboot {
-		err = rebootInternal(ctx, clientFactory, upgradeCmdFlags.wait, upgradeCmdFlags.debug, upgradeCmdFlags.timeout, rep, opts...)
+		err = rebootInternal(ctx, clientFactory, false, upgradeCmdFlags.wait, upgradeCmdFlags.debug, upgradeCmdFlags.timeout, rep, opts...)
 		if err != nil {
 			return fmt.Errorf("error during upgrade: %w", err)
 		}

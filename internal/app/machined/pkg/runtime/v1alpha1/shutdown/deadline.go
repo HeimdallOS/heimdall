@@ -284,6 +284,10 @@ func (d *Deadline) follow(a *armed) {
 
 // reportProgress reports the step the node waits for until the deadline is disarmed or fires.
 func (d *Deadline) reportProgress(a *armed) {
+	if a.request.Events != nil && a.request.Sequence == "reboot" {
+		d.publish(a, fmt.Sprintf("stopping for 0s of %s: shutdown deadline armed", a.request.Timeout))
+	}
+
 	ticker := time.NewTicker(d.opts.ProgressInterval)
 	defer ticker.Stop()
 

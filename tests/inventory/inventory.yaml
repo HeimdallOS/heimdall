@@ -13543,7 +13543,7 @@ categories:
         - --talosconfig
     - id: talosctl.reboot
       name: talosctl reboot
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: Reboot a node
       flags:
         - --cluster
@@ -17910,73 +17910,73 @@ categories:
       type: string
     - id: talosctl.reboot.--cluster
       name: talosctl reboot --cluster
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.reboot.--context
       name: talosctl reboot --context
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: context to be used in command
       type: string
     - id: talosctl.reboot.--debug
       name: talosctl reboot --debug
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: debug operation from kernel logs. --wait is set to true when this flag
         is set
       type: bool
     - id: talosctl.reboot.--drain
       name: talosctl reboot --drain
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: drain the Kubernetes node before rebooting (cordon + evict pods)
       type: bool
     - id: talosctl.reboot.--drain-timeout
       name: talosctl reboot --drain-timeout
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: timeout for draining the Kubernetes node
       type: duration
     - id: talosctl.reboot.--endpoints
       name: talosctl reboot --endpoints
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.reboot.--mode
       name: talosctl reboot --mode
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: 'select the reboot mode during upgrade. Mode "powercycle" bypasses kexec.
         Values: [default force powercycle]'
       type: string
     - id: talosctl.reboot.--nodes
       name: talosctl reboot --nodes
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: target the specified nodes
       type: stringSlice
     - id: talosctl.reboot.--progress
       name: talosctl reboot --progress
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: 'output mode for upgrade progress. Values: [auto plain]'
       type: string
     - id: talosctl.reboot.--siderov1-keys-dir
       name: talosctl reboot --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.reboot.--talosconfig
       name: talosctl reboot --talosconfig
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order
       type: string
     - id: talosctl.reboot.--timeout
       name: talosctl reboot --timeout
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: time to wait for the operation is complete if --debug or --wait is set
       type: duration
     - id: talosctl.reboot.--wait
       name: talosctl reboot --wait
-      source: cmd/talosctl/cmd/talos/reboot.go:46
+      source: cmd/talosctl/cmd/talos/reboot.go:48
       doc: wait for the operation to complete, tracking its progress. always set to
         true when --debug is set
       type: bool

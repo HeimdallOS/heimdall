@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -131,7 +132,7 @@ func TestDeadlineFiresAndNamesTheStuckTask(t *testing.T) {
 	assert.Contains(t, machine.log(),
 		`the reboot sequence did not stop the node within 200ms; still running: phase "umount" for 0s, task "unmountPodMounts" for 0s `+
 			`(last step: unmounting /var/lib/kubelet/pods/1/volumes/nfs); the node reboots now without finishing the sequence`)
-	assert.Contains(t, events.messages()[0], "shutdownDeadline: the reboot sequence did not stop the node within 200ms")
+	assert.Contains(t, strings.Join(events.messages(), "\n"), "shutdownDeadline: the reboot sequence did not stop the node within 200ms")
 }
 
 func TestDeadlineDoesNotFireWhenDisarmed(t *testing.T) {
