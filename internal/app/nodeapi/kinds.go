@@ -38,6 +38,8 @@ const (
 	resourceEtcdAlarmDisarms = "etcdalarmsdisarm"
 	resourceEtcdForfeits     = "etcdforfeits"
 	resourceDiagnostics      = "diagnostics"
+	resourceKernelLogs       = "kernellogs"
+	resourcePacketCaptures   = "packetcaptures"
 
 	// kube-apiserver ends a request after 60 seconds, or after the time in its parameter "timeout",
 	// unless the subresource is one of attach, exec, log, portforward and proxy. The list is part of
@@ -114,6 +116,8 @@ var adminActions = []string{
 // readers on another resource, as the log of nodeservices is.
 var operatorSubresources = []string{
 	resourceDiagnostics + "/" + subresourceProxy,
+	resourceKernelLogs + "/" + subresourceLog,
+	resourcePacketCaptures + "/" + subresourceProxy,
 }
 
 // nodeRole is the node API role a request needs on the node, and the role a control plane
@@ -149,7 +153,7 @@ var readVerbs = []string{verbGet, verbList}
 
 // handwrittenKinds are served by code in this package; generated kinds never take their names.
 func handwrittenKinds() []*kind {
-	return slices.Concat(readKinds(), nodeActionKinds(), etcdActionKinds())
+	return slices.Concat(readKinds(), subresourceKinds(), nodeActionKinds(), etcdActionKinds())
 }
 
 // readKinds are read with kubectl get.
@@ -217,6 +221,26 @@ func readKinds() []*kind {
 				{Name: "Size", JSONPath: "{.status.size}"},
 				{Name: "Digest", JSONPath: "{.status.digest}", Priority: 1},
 			},
+		},
+	}
+}
+
+// subresourceKinds are only served through a subresource.
+func subresourceKinds() []*kind {
+	return []*kind{
+		{
+			Plural:   resourceKernelLogs,
+			Singular: "kernellog",
+			Kind:     "KernelLog",
+			Verbs:    []string{},
+			HasLog:   true,
+		},
+		{
+			Plural:   resourcePacketCaptures,
+			Singular: "packetcapture",
+			Kind:     "PacketCapture",
+			Verbs:    []string{},
+			HasProxy: true,
 		},
 	}
 }

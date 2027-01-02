@@ -4,6 +4,7 @@
 package nodeapi
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -72,6 +73,7 @@ type fakeMachine struct {
 	pulls         []imagePullCall
 	etcdAlarms    []*machineapi.EtcdMemberAlarm
 	etcdNewLeader string
+	captures      []*machineapi.PacketCaptureRequest
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
@@ -672,4 +674,17 @@ func createdBy(t *testing.T, role string) []string {
 	}
 
 	return resources
+}
+
+func (m *fakeMachine) Dmesg(_ context.Context, _, _ bool) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("[    0.000000] Booting the kernel\n")), nil
+}
+
+func (m *fakeMachine) PacketCapture(_ context.Context, req *machineapi.PacketCaptureRequest) (io.ReadCloser, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.captures = append(m.captures, req)
+
+	return io.NopCloser(bytes.NewReader([]byte{0xd4, 0xc3, 0xb2, 0xa1})), nil
 }

@@ -63,7 +63,9 @@ func TestStreamsAreLongRunning(t *testing.T) {
 		"diagnostics/proxy/ping",
 		"diagnostics/proxy/resolve",
 		"diagnostics/proxy/traceroute",
+		"kernellogs/log",
 		"nodeservices/log",
+		"packetcaptures/proxy",
 	}, checked)
 }
 
@@ -80,7 +82,9 @@ func TestUnknownProxyPathsAreNotFound(t *testing.T) {
 		"diagnostics/cp-1/proxy/reboot",
 		"diagnostics/cp-1/proxy/ping/more",
 		"diagnostics/cp-1/ping",
+		"kernellogs/cp-1/log/ping",
 		"nodeservices/cp-1.etcd/log/ping",
+		"packetcaptures/cp-1/proxy/ping",
 	} {
 		w := serve(t, s, nodeRequest(http.MethodGet, "/apis/"+GroupVersion+"/"+path+"?target=192.0.2.1", "os:admin", ""))
 		assert.Equal(t, http.StatusNotFound, w.Code, path)
