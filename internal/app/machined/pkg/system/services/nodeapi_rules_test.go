@@ -61,6 +61,12 @@ func TestNodeAPIMethods(t *testing.T) {
 	}, allowed)
 }
 
+func TestNodeAPIRoles(t *testing.T) {
+	t.Parallel()
+
+	assert.ElementsMatch(t, []string{string(role.NodeAPI), string(role.Reader)}, services.NodeAPIRoles.Strings())
+}
+
 func TestUsersCannotHaveTheNodeAPIRole(t *testing.T) {
 	t.Parallel()
 
@@ -79,8 +85,12 @@ func TestNodeAPICalls(t *testing.T) {
 	require.Error(t, err)
 
 	for name, method := range reflect.ValueOf(machine).Methods() {
-		// these return a client and don't call machined themselves
-		if name.Name == "Resources" || name.Name == "Diagnostics" {
+		switch name.Name {
+		case "Resources", "Diagnostics":
+			// these return a client and don't call machined themselves
+			continue
+		case "SupportBundle":
+			// this opens a connection of its own, as a reader
 			continue
 		}
 

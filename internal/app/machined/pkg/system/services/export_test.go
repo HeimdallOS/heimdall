@@ -51,3 +51,6 @@ func (svc *Extension) ApplyExtensionServiceConfig(
 
 // AuthorizationRules exposes production authorization rules for external tests.
 var AuthorizationRules = rules
+
+// NodeAPIRoles exposes the roles nodeapi may use for external tests.
+var NodeAPIRoles = nodeAPIRoles

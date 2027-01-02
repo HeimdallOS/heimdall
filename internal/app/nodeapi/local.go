@@ -76,6 +76,9 @@ type Machine interface {
 	Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error)
 	// PacketCapture starts a packet capture.
 	PacketCapture(ctx context.Context, req *machineapi.PacketCaptureRequest) (io.ReadCloser, error)
+	// SupportBundle writes a zip archive that describes the state of the node to w, in a folder
+	// called node. The archive itself lists what could not be collected.
+	SupportBundle(ctx context.Context, node string, w io.Writer) error
 }
 
 // object is an API object as JSON-compatible values.
