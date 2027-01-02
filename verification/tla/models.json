@@ -39,6 +39,33 @@
       "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
       "expect": "violation",
       "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "meta-partition-crash",
+      "spec": "meta-partition-crash/MetaPartitionCrash.tla",
+      "config": "meta-partition-crash/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "meta-partition-crash",
+      "spec": "meta-partition-crash/MetaPartitionCrash.tla",
+      "config": "meta-partition-crash/MC_hunt_shadow.cfg",
+      "expect": "violation",
+      "invariant": "NoResurrection"
+    },
+    {
+      "target": "meta-partition-crash",
+      "spec": "meta-partition-crash/MetaPartitionCrash.tla",
+      "config": "meta-partition-crash/MC_hunt_primary.cfg",
+      "expect": "violation",
+      "invariant": "NoResurrection"
+    },
+    {
+      "target": "meta-partition-crash",
+      "spec": "meta-partition-crash/MetaPartitionCrash.tla",
+      "config": "meta-partition-crash/MC_hunt_unordered.cfg",
+      "expect": "violation",
+      "invariant": "NoResurrection"
     }
   ]
 }
