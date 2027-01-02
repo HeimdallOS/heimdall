@@ -10,6 +10,18 @@ name: heimdall-verify
   workflow_dispatch: {}
   pull_request:
     paths:
+      - internal/app/machined/pkg/controllers/cluster/member*.go
+      - internal/app/machined/pkg/controllers/k8s/manifest_apply.go
+      - internal/app/machined/pkg/controllers/k8s/ordered_manifests*.go
+      - internal/app/machined/pkg/controllers/etcd/backup*.go
+      - internal/pkg/etcdbackup/**
+      - cmd/talosctl/pkg/talos/action/reboot_wait*.go
+      - cmd/talosctl/cmd/talos/reboot.go
+      - pkg/cli/interrupt*.go
+      - pkg/cluster/kubernetes/image*.go
+      - pkg/cluster/kubernetes/talos_managed.go
+      - pkg/cluster/kubernetes/kubelet.go
+      - pkg/machinery/config/configpatcher/**
       - cmd/talosctl/pkg/talos/destructive/**
       - cmd/talosctl/cmd/talos/reset*.go
       - verification/tla/**
