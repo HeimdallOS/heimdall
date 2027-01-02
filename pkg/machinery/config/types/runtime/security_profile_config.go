@@ -63,6 +63,14 @@ var (
 //	  The categories only take effect when SELinux is enabled. Container runtimes which do not support SELinux
 //	  labels (e.g. gVisor, youki, Spin) fail to start pods when the categories are enabled.
 //
+//	  With the categories enabled, pods which share a volume need the same `securityContext.seLinuxOptions.level`,
+//	  for example `s0:c100,c200`. The same goes for a pod which reads files that an earlier pod wrote to a hostPath or
+//	  a local volume. Without it the pods get different categories, and when SELinux is in enforcing mode, the pod
+//	  which starts last takes the volume away from the others. Privileged pods need the level too, and so do pods
+//	  which are only connected through a third pod, so one level for the whole namespace is the simplest choice.
+//	  Kubernetes does not set the level on its own. A pod without a level does not get the categories of a running
+//	  container, but it may get them once all the pods with that level have stopped.
+//
 //	  By default, Ctrl-Alt-Delete reboots the machine. With `ignoreCtrlAltDelete: true`, Ctrl-Alt-Delete
 //	  is logged and ignored. Ctrl-Alt-Delete still reboots the machine until a configuration with this
 //	  option is applied. The option has no effect in container mode.
