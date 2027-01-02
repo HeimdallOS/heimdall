@@ -65,12 +65,8 @@ func (ctrl *MemberController) Run(ctx context.Context, r controller.Runtime, _ *
 
 		touchedIDs := make(map[resource.ID]struct{})
 
-		for affiliate := range affiliates.All() {
+		for _, affiliate := range memberAffiliates(affiliates.All()) {
 			affiliateSpec := affiliate.TypedSpec()
-			if affiliateSpec.Nodename == "" {
-				// not a cluster member
-				continue
-			}
 
 			if err = safe.WriterModify(ctx, r, cluster.NewMember(cluster.NamespaceName, affiliateSpec.Nodename), func(res *cluster.Member) error {
 				spec := res.TypedSpec()

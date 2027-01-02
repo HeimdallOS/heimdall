@@ -16,7 +16,12 @@ name: catalog
         description: Commit to test
         type: string
         required: true
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      trace_replacement:
+        description: Record discovery across replacement for 32 minutes
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -125,6 +130,7 @@ jobs:
         shell: bash # with pipefail, so that tee does not hide a failure
         env:
           RECORDINGS: ${{ github.workspace }}/evidence
+          TRACE_REPLACEMENT: ${{ inputs.trace_replacement && 'yes' || 'no' }}
           SCENARIO: ${{ matrix.scenario }}
         run: |
           mkdir -p evidence

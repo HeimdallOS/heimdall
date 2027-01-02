@@ -448,12 +448,40 @@ lost_quorum() {
 }
 node_api_answers() { timeout 20 bin/talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 --nodes "$1" version; }
 
+# Follow both identities through the 30 minute discovery TTL. The API may
+# disappear during replacement, so keep sampling after a failed request.
+watch_replacement() {
+  local observer="$1" until_time=$((SECONDS + 1920)) kind complete last_pair=-1
+  while (( SECONDS < until_time )); do
+    complete=yes
+    for kind in affiliates members; do
+      say "get ${kind} on ${observer}"
+      if ! timeout 8 bin/talosctl --talosconfig demo.talosconfig --endpoints 127.0.0.1 --nodes "${observer}" get "${kind}"; then
+        echo "request failed"
+        complete=no
+      fi
+    done
+    if [ "${complete}" = yes ]; then last_pair=${SECONDS}; fi
+    sleep 5
+  done
+  (( last_pair >= until_time - 60 )) || fail "no complete discovery sample in the final minute"
+}
+
 three() {
+  local watcher="" observer
   order --set controlPlanes=3 --set memory=3Gi --set memoryRequest=1536Mi
   credentials
   forward
   wait_for 900 nodes_ready 3
   wait_for 300 members 3
+  if [ "${TRACE_REPLACEMENT:-no}" = yes ]; then
+    client
+    # Only demo-2 survives both replacements. The default node list goes stale.
+    observer="$(outer get vmi demo-2 -o jsonpath='{.status.interfaces[0].ipAddress}')"
+    [ -n "${observer}" ] || fail "demo-2 has no observer address"
+    watch_replacement "${observer}" >"${recordings}/replacement.log" 2>&1 &
+    watcher=$!
+  fi
   record three three_tour
   outer logs deployment/demo-provisioner
 
@@ -466,6 +494,7 @@ three() {
   refused_upgrade "controlPlanes can't be lowered" --set controlPlanes=1
   evictions
   ! outer logs deployment/demo-provisioner | grep "request to bootstrap etcd" || fail "the new provisioner bootstrapped etcd again"
+  if [ -n "${watcher}" ]; then wait "${watcher}"; fi
   lost_quorum
   uninstall
 }
