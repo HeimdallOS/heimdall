@@ -64,10 +64,10 @@ func run() error {
 	defer c.Close() //nolint:errcheck
 
 	machine := &machinedSocket{
-		machine:     c.MachineClient,
+		machine:     c.MachineService(),
 		images:      c.ImageService(),
 		diagnostics: c.DiagnosticsService(),
-		state:       c.COSI,
+		state:       c.State(),
 	}
 
 	return NewServer(machine, logger).Run(ctx)
