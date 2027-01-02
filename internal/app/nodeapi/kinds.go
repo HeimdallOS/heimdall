@@ -45,6 +45,7 @@ const (
 	resourceEtcdRemovals     = "etcdremovals"
 	resourceEtcdDefragments  = "etcddefragments"
 	resourceEtcdDowngrades   = "etcddowngrades"
+	resourceEtcdRecoveries   = "etcdrecoveries"
 
 	// kube-apiserver ends a request after 60 seconds, or after the time in its parameter "timeout",
 	// unless the subresource is one of attach, exec, log, portforward and proxy. The list is part of
@@ -52,7 +53,8 @@ const (
 	subresourceLog   = "log"
 	subresourceProxy = "proxy"
 
-	subresourceArchive = "archive"
+	subresourceArchive  = "archive"
+	subresourceSnapshot = "snapshot" // the upload for a recovery, which doesn't go through kube-apiserver
 
 	checkPing       = "ping"
 	checkTraceroute = "traceroute"
@@ -87,6 +89,10 @@ type kind struct {
 	// HasArchive kinds serve a zip archive in the subresource archive. It shows the logs of the
 	// node and of the system pods, so it needs the operator role.
 	HasArchive bool
+	// TakesSnapshot kinds accept an etcd snapshot, uploaded to the subresource snapshot.
+	TakesSnapshot bool
+	// DirectOnly kinds are refused when the request comes through kube-apiserver.
+	DirectOnly bool
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -121,6 +127,7 @@ var adminActions = []string{
 	resourceEtcdForfeits,
 	resourceEtcdRemovals,
 	resourceEtcdDowngrades,
+	resourceEtcdRecoveries,
 }
 
 // operatorSubresources are not for readers: they send traffic from the node, or show data such as the
@@ -344,6 +351,14 @@ func etcdActionKinds() []*kind {
 			Singular: "etcddowngrade",
 			Kind:     "EtcdDowngrade",
 			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:        resourceEtcdRecoveries,
+			Singular:      "etcdrecovery",
+			Kind:          "EtcdRecovery",
+			Verbs:         []string{verbCreate},
+			TakesSnapshot: true,
+			DirectOnly:    true,
 		},
 	}
 }

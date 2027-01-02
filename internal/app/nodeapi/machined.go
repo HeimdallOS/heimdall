@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/cosi-project/runtime/pkg/safe"
@@ -247,6 +248,44 @@ func (m *machinedSocket) Reset(ctx context.Context, req *machineapi.ResetRequest
 	return firstActorID(resp.GetMessages()), nil
 }
 
+// UploadEtcdSnapshot sends an etcd snapshot to machined and returns its size.
+//
+// machined puts the snapshot in place only when the stream ends without an error. An upload that
+// breaks off therefore has to cancel the stream: ending it would pass the part off as the whole.
+func (m *machinedSocket) UploadEtcdSnapshot(ctx context.Context, snapshot io.Reader) (int64, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	stream, err := m.machine.EtcdRecover(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("opening the upload of the etcd snapshot: %w", err)
+	}
+
+	size, err := io.Copy(snapshotStream{stream}, snapshot)
+	if err != nil {
+		return 0, fmt.Errorf("uploading the etcd snapshot: %w", err)
+	}
+
+	if _, err := stream.CloseAndRecv(); err != nil {
+		return 0, fmt.Errorf("finishing the upload of the etcd snapshot: %w", err)
+	}
+
+	return size, nil
+}
+
+// RecoverEtcd starts etcd on this node from the uploaded snapshot. machined answers as soon as it
+// has accepted the request; the result appears in the etcd membership status of the node.
+func (m *machinedSocket) RecoverEtcd(ctx context.Context, skipHashCheck bool) error {
+	if _, err := m.machine.Bootstrap(ctx, &machineapi.BootstrapRequest{
+		RecoverEtcd:          true,
+		RecoverSkipHashCheck: skipHashCheck,
+	}); err != nil {
+		return fmt.Errorf("starting etcd from the snapshot: %w", err)
+	}
+
+	return nil
+}
+
 // firstActorID returns the actor ID of the first message in a response, or "" when there is none.
 func firstActorID[T interface{ GetActorId() string }](messages []T) string {
 	if len(messages) == 0 {
@@ -254,6 +293,47 @@ func firstActorID[T interface{ GetActorId() string }](messages []T) string {
 	}
 
 	return messages[0].GetActorId()
+}
+
+// uploadChunkSize is how much of a snapshot one message to machined carries.
+const uploadChunkSize = 32 * 1024
+
+// snapshotStream writes a snapshot to an upload stream of machined.
+type snapshotStream struct {
+	stream grpc.ClientStreamingClient[commonapi.Data, machineapi.EtcdRecoverResponse]
+}
+
+// Write sends p in messages of uploadChunkSize. machined refuses messages over 4 MiB, and io.Copy
+// passes on as much at once as its source gives it.
+func (s snapshotStream) Write(p []byte) (int, error) {
+	sent := 0
+
+	for chunk := range slices.Chunk(p, uploadChunkSize) {
+		if err := s.send(chunk); err != nil {
+			return sent, err
+		}
+
+		sent += len(chunk)
+	}
+
+	return sent, nil
+}
+
+// send sends one message, and reports why machined ended the stream if it did.
+func (s snapshotStream) send(chunk []byte) error {
+	err := s.stream.Send(&commonapi.Data{Bytes: chunk})
+	if err == nil {
+		return nil
+	}
+
+	// io.EOF only says that machined ended the stream; the reason comes with its response
+	if errors.Is(err, io.EOF) {
+		if _, err = s.stream.CloseAndRecv(); err == nil {
+			return errors.New("machined ended the upload early")
+		}
+	}
+
+	return fmt.Errorf("sending to machined: %w", err)
 }
 
 // serviceLog reads a log stream of machined and ends the stream when it is closed.

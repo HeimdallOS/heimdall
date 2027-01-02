@@ -46,6 +46,14 @@ func apiResourceList(all []*kind) *metav1.APIResourceList {
 				Verbs: []string{verbGet},
 			})
 		}
+
+		if k.TakesSnapshot {
+			list.APIResources = append(list.APIResources, metav1.APIResource{
+				Name:  k.Plural + "/" + subresourceSnapshot,
+				Kind:  k.Kind,
+				Verbs: []string{verbCreate},
+			})
+		}
 	}
 
 	return list

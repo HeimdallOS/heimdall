@@ -177,6 +177,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if c.Aggregated && req.kind.DirectOnly {
+		s.writeError(w, errDirectOnly(req.kind))
+
+		return
+	}
+
 	s.dispatch(w, r, c, req)
 }
 
@@ -207,6 +213,8 @@ func (s *Server) serveSubresource(w http.ResponseWriter, r *http.Request, c *cal
 	switch req.kind.Plural + "/" + req.subresource {
 	case resourceDiagnostics + "/" + subresourceProxy:
 		s.serveDiagnostics(w, r, c, req)
+	case resourceEtcdRecoveries + "/" + subresourceSnapshot:
+		s.serveSnapshotUpload(w, r, c, req)
 	case resourceEtcdSnapshots + "/" + subresourceProxy:
 		s.serveEtcdSnapshot(w, r, c, req)
 	case resourceKernelLogs + "/" + subresourceLog:
@@ -343,17 +351,23 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 	}
 }
 
-// subresourceVerbOf maps a request for a subresource to a verb. All of them are read with GET.
+// subresourceVerbOf maps a request for a subresource of a kind that has it: everything is read with
+// GET, except the snapshot for a recovery, which is uploaded with POST.
 func subresourceVerbOf(req *request, method string) (string, error) {
-	if !req.kind.allowsSubresource(req.subresource) || !req.kind.allowsProxyPath(req.subresource, req.proxyPath) {
+	allowed, verb := http.MethodGet, verbGet
+
+	switch {
+	case req.kind.TakesSnapshot && req.subresource == subresourceSnapshot && req.proxyPath == "":
+		allowed, verb = http.MethodPost, verbCreate
+	case !req.kind.allowsSubresource(req.subresource), !req.kind.allowsProxyPath(req.subresource, req.proxyPath):
 		return "", errNotFound(req.kind, strings.TrimSuffix(req.name+"/"+req.subresource+"/"+req.proxyPath, "/"))
 	}
 
-	if method != http.MethodGet {
+	if method != allowed {
 		return "", errMethodNotSupported(req.kind, strings.ToLower(method))
 	}
 
-	return verbGet, nil
+	return verb, nil
 }
 
 // isWatch reports whether a list request asks for a watch.
@@ -570,6 +584,8 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 		obj, err = s.local.createEtcdDefragment(ctx, req.kind, body, dryRun)
 	case resourceEtcdDowngrades:
 		obj, err = s.local.createEtcdDowngrade(ctx, req.kind, body, dryRun)
+	case resourceEtcdRecoveries:
+		obj, err = s.local.createEtcdRecovery(ctx, req.kind, body, dryRun)
 	default:
 		err = errMethodNotSupported(req.kind, verbCreate)
 	}

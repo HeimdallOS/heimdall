@@ -8,6 +8,7 @@ import (
 	"net"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -48,6 +49,7 @@ func TestNodeAPIMethods(t *testing.T) {
 		"/heimdall.diagnostics.Diagnostics/Traceroute",
 		"/machine.ImageService/List",
 		"/machine.ImageService/Pull",
+		"/machine.MachineService/Bootstrap",
 		"/machine.MachineService/Dmesg",
 		"/machine.MachineService/EtcdAlarmDisarm",
 		"/machine.MachineService/EtcdDefragment",
@@ -56,6 +58,7 @@ func TestNodeAPIMethods(t *testing.T) {
 		"/machine.MachineService/EtcdDowngradeValidate",
 		"/machine.MachineService/EtcdForfeitLeadership",
 		"/machine.MachineService/EtcdMemberList",
+		"/machine.MachineService/EtcdRecover",
 		"/machine.MachineService/EtcdRemoveMemberByID",
 		"/machine.MachineService/EtcdSnapshot",
 		"/machine.MachineService/Logs",
@@ -150,16 +153,20 @@ func callChecks(t *testing.T, checks diagnosticsapi.DiagnosticsClient) {
 	require.Error(t, err)
 }
 
-// arguments returns the context of the test and empty values for the other parameters.
+// arguments returns the context of the test, something to read for an upload, and empty values for the
+// other parameters.
 func arguments(t *testing.T, method reflect.Type) []reflect.Value {
 	t.Helper()
 
 	values := []reflect.Value{reflect.ValueOf(t.Context())}
 
 	for i := 1; i < method.NumIn(); i++ {
-		if parameter := method.In(i); parameter.Kind() == reflect.Pointer {
+		switch parameter := method.In(i); {
+		case parameter == reflect.TypeFor[io.Reader]():
+			values = append(values, reflect.ValueOf(strings.NewReader("snapshot")))
+		case parameter.Kind() == reflect.Pointer:
 			values = append(values, reflect.New(parameter.Elem()))
-		} else {
+		default:
 			values = append(values, reflect.Zero(parameter))
 		}
 	}

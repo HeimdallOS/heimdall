@@ -60,7 +60,7 @@ var rules = map[string]role.Set{
 		// for maintenance only, verified in the handler
 		role.Reader,
 	),
-	"/machine.MachineService/Bootstrap":                   role.MakeSet(role.Admin),
+	"/machine.MachineService/Bootstrap":                   role.MakeSet(role.Admin, role.NodeAPI),
 	"/machine.MachineService/CPUInfo":                     role.MakeSet(role.Admin, role.Operator, role.Reader),
 	"/machine.MachineService/CPUFreqStats":                role.MakeSet(role.Admin, role.Operator, role.Reader),
 	"/machine.MachineService/Containers":                  role.MakeSet(role.Admin, role.Operator, role.Reader),
@@ -74,7 +74,7 @@ var rules = map[string]role.Set{
 	"/machine.MachineService/EtcdForfeitLeadership":       role.MakeSet(role.Admin, role.NodeAPI),
 	"/machine.MachineService/EtcdLeaveCluster":            role.MakeSet(role.Admin),
 	"/machine.MachineService/EtcdMemberList":              role.MakeSet(role.Admin, role.Operator, role.Reader, role.EtcdBackup, role.NodeAPI),
-	"/machine.MachineService/EtcdRecover":                 role.MakeSet(role.Admin),
+	"/machine.MachineService/EtcdRecover":                 role.MakeSet(role.Admin, role.NodeAPI),
 	"/machine.MachineService/EtcdRemoveMemberByID":        role.MakeSet(role.Admin, role.NodeAPI),
 	"/machine.MachineService/EtcdSnapshot":                role.MakeSet(role.Admin, role.Operator, role.EtcdBackup, role.NodeAPI),
 	"/machine.MachineService/EtcdStatus":                  role.MakeSet(role.Admin, role.Operator, role.Reader, role.EtcdBackup),
