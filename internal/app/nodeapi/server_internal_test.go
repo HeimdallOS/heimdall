@@ -76,6 +76,8 @@ type fakeMachine struct {
 	captures      []*machineapi.PacketCaptureRequest
 	// supportBundle writes the support bundle of the node
 	supportBundle func(w io.Writer) error
+	// etcdCalls records the etcd actions
+	etcdCalls fakeEtcdCalls
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }

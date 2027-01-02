@@ -342,3 +342,71 @@ type EtcdForfeitLeadershipStatus struct {
 	// NewLeader is the hostname of the etcd member that became leader.
 	NewLeader string `json:"newLeader,omitempty"`
 }
+
+// EtcdRemoval removes a member from the etcd cluster. It is meant for a member whose node is gone; a
+// node that still runs leaves the cluster with a reset.
+type EtcdRemoval struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+
+	Spec   EtcdRemovalSpec   `json:"spec"`
+	Status EtcdRemovalStatus `json:"status,omitzero"`
+}
+
+// EtcdRemovalSpec names the member to remove and the node that removes it.
+type EtcdRemovalSpec struct {
+	// NodeName is the control plane node that carries the removal out, not the node of the member.
+	NodeName string `json:"nodeName"`
+	// MemberID is the ID of the member in hex, as kubectl get etcdmembers shows it.
+	MemberID string `json:"memberID"`
+}
+
+// EtcdRemovalStatus reports the result.
+type EtcdRemovalStatus struct {
+	ActionStatus `json:",inline"`
+	// Hostname is the hostname of the removed member.
+	Hostname string `json:"hostname,omitempty"`
+}
+
+// EtcdDefragment releases the unused space in the etcd database of a node. The member doesn't answer
+// while it runs, so defragment one node at a time.
+type EtcdDefragment struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+
+	Spec   EtcdDefragmentSpec `json:"spec"`
+	Status ActionStatus       `json:"status,omitzero"`
+}
+
+// EtcdDefragmentSpec names the node.
+type EtcdDefragmentSpec struct {
+	// NodeName is the control plane node whose database is defragmented.
+	NodeName string `json:"nodeName"`
+}
+
+// EtcdDowngrade prepares the etcd cluster for a downgrade to an older version, or cancels that.
+type EtcdDowngrade struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+
+	Spec   EtcdDowngradeSpec   `json:"spec"`
+	Status EtcdDowngradeStatus `json:"status,omitzero"`
+}
+
+// EtcdDowngradeSpec describes the downgrade.
+type EtcdDowngradeSpec struct {
+	// NodeName is the control plane node that passes the request to etcd. The downgrade is for the
+	// whole etcd cluster.
+	NodeName string `json:"nodeName"`
+	// Action is validate, enable or cancel.
+	Action string `json:"action"`
+	// Version is the etcd version to downgrade to. It is required unless the action is cancel.
+	Version string `json:"version,omitempty"`
+}
+
+// EtcdDowngradeStatus reports the result.
+type EtcdDowngradeStatus struct {
+	ActionStatus `json:",inline"`
+	// ClusterVersion is the version of the etcd cluster.
+	ClusterVersion string `json:"clusterVersion,omitempty"`
+}
