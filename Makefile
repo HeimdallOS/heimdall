@@ -594,6 +594,14 @@ release-metadata-check: ## Checks that PKGS/TOOLS are in sync between talos and 
 
 # Tests
 
+.PHONY: nodeapi-mock
+nodeapi-mock: ## Runs nodeapi on this computer with a real kube-apiserver and a mock of machined, until Ctrl-C.
+	@go run ./internal/app/nodeapi/mocknode
+
+.PHONY: nodeapi-check
+nodeapi-check: ## Tries every command of nodeapi with kubectl against the mock (LONG=1 adds streams of more than a minute).
+	@go run ./internal/app/nodeapi/mocknode internal/app/nodeapi/mocknode/check.sh
+
 .PHONY: unit-tests
 unit-tests: ## Performs unit tests.
 	@$(MAKE) local-$@ DEST=$(ARTIFACTS) TARGET_ARGS="--allow security.insecure" PLATFORM=linux/$(ARCH)
