@@ -7,14 +7,14 @@ version: 1
 counts:
   api_method: 81
   api_service: 14
-  config_document: 106
-  config_field: 1274
-  controller: 273
+  config_document: 107
+  config_field: 1281
+  controller: 274
   kernel_arg: 34
   nodeapi_resource: 6
   resource: 229
   talosctl_command: 134
-  talosctl_flag: 961
+  talosctl_flag: 965
 categories:
   api_method:
     - id: api.cluster.ClusterService.HealthCheck
@@ -529,6 +529,13 @@ categories:
       doc: EtcFileConfigV1Alpha1 configures a user-managed file under /etc.
       apiVersion: v1alpha1
       goType: runtime.EtcFileConfigV1Alpha1
+    - id: config.EtcdBackupConfig
+      name: EtcdBackupConfig
+      source: pkg/machinery/config/types/etcd/backup.go:63
+      doc: One control plane node takes each etcd snapshot, encrypts it with age and
+        uploads it to S3.
+      apiVersion: v1alpha1
+      goType: etcd.BackupConfigV1Alpha1
     - id: config.EtcdCAConfig
       name: EtcdCAConfig
       source: pkg/machinery/config/types/etcd/ca.go:63
@@ -2429,6 +2436,52 @@ categories:
       name: name
       source: pkg/machinery/config/types/runtime/etc_file.go:77
       doc: Path of the file relative to `/etc`.
+      type: string
+    - id: config.EtcdBackupConfig.bucket
+      name: bucket
+      source: pkg/machinery/config/types/etcd/backup.go:86
+      doc: 'Bucket for encrypted snapshots. The credentials need the right to write
+        objects in it and to abort multipart uploads. With `keep` they also need the
+        right to list and delete objects. Add a lifecycle rule to the bucket that
+        removes incomplete multipart uploads: a node that loses power during an upload
+        can leave one behind.'
+      type: string
+    - id: config.EtcdBackupConfig.credentialsSecret
+      name: credentialsSecret
+      source: pkg/machinery/config/types/etcd/backup.go:92
+      doc: 'Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID`,
+        `secretAccessKey` and `hmacKey`. `hmacKey` is a random text of at least 32
+        characters, for example the output of `openssl rand -hex 32`. Every control
+        plane node needs the same one.'
+      type: string
+    - id: config.EtcdBackupConfig.endpoint
+      name: endpoint
+      source: pkg/machinery/config/types/etcd/backup.go:74
+      doc: HTTPS endpoint of the S3 service.
+      type: string
+    - id: config.EtcdBackupConfig.interval
+      name: interval
+      source: pkg/machinery/config/types/etcd/backup.go:70
+      doc: Time between backups, at least one minute.
+      type: integer
+    - id: config.EtcdBackupConfig.keep
+      name: keep
+      source: pkg/machinery/config/types/etcd/backup.go:107
+      doc: Number of recent snapshots to keep. If it is not set, the nodes never delete
+        a snapshot, and their credentials do not need the right to do so. Then a lifecycle
+        rule in the bucket has to remove the old ones. Such a rule also runs while
+        the backups fail, so give yourself enough time to notice that.
+      type: integer
+    - id: config.EtcdBackupConfig.recipients
+      name: recipients
+      source: pkg/machinery/config/types/etcd/backup.go:111
+      doc: Public age X25519 keys. The owner of any of the private keys can decrypt
+        the snapshots.
+      type: list
+    - id: config.EtcdBackupConfig.region
+      name: region
+      source: pkg/machinery/config/types/etcd/backup.go:78
+      doc: Signing region for the bucket.
       type: string
     - id: config.EtcdCAConfig.acceptedCAs
       name: acceptedCAs
@@ -8976,6 +9029,13 @@ categories:
         of etcd.
       area: etcd
       goType: etcd.AdvertisedPeerController
+    - id: controller.etcd.BackupController
+      name: etcd.BackupController
+      source: internal/app/machined/pkg/controllers/etcd/backup.go:41
+      doc: BackupController takes an encrypted etcd snapshot at every interval of
+        the EtcdBackupConfig document.
+      area: etcd
+      goType: etcd.BackupController
     - id: controller.etcd.BootstrapLoggerController
       name: etcd.BootstrapLoggerController
       source: internal/app/machined/pkg/controllers/etcd/bootstrap_logger.go:34
@@ -12270,14 +12330,18 @@ categories:
       hidden: true
     - id: talosctl.bootstrap
       name: talosctl bootstrap
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
       doc: Bootstrap the etcd cluster on the specified node.
       flags:
         - --cluster
         - --context
         - --endpoints
         - --nodes
+        - --recover-endpoint
         - --recover-from
+        - --recover-hmac-key
+        - --recover-identity
+        - --recover-region
         - --recover-skip-hash-check
         - --siderov1-keys-dir
         - --talosconfig
@@ -14035,45 +14099,65 @@ categories:
       type: bool
     - id: talosctl.bootstrap.--cluster
       name: talosctl bootstrap --cluster
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
       doc: cluster to connect to if a proxy endpoint is used
       type: string
     - id: talosctl.bootstrap.--context
       name: talosctl bootstrap --context
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
       doc: context to be used in command
       type: string
     - id: talosctl.bootstrap.--endpoints
       name: talosctl bootstrap --endpoints
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
       doc: override default endpoints in Talos configuration
       type: stringSlice
     - id: talosctl.bootstrap.--nodes
       name: talosctl bootstrap --nodes
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
       doc: target the specified nodes
       type: stringSlice
+    - id: talosctl.bootstrap.--recover-endpoint
+      name: talosctl bootstrap --recover-endpoint
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
+      doc: HTTPS S3 endpoint for --recover-from s3://bucket/key
+      type: string
     - id: talosctl.bootstrap.--recover-from
       name: talosctl bootstrap --recover-from
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
-      doc: recover etcd cluster from the snapshot
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
+      doc: recover etcd cluster from the snapshot, a file or s3://bucket/key
+      type: string
+    - id: talosctl.bootstrap.--recover-hmac-key
+      name: talosctl bootstrap --recover-hmac-key
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
+      doc: file with the HMAC key of the backups for S3 recovery
+      type: string
+    - id: talosctl.bootstrap.--recover-identity
+      name: talosctl bootstrap --recover-identity
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
+      doc: age identity file for S3 recovery
+      type: string
+    - id: talosctl.bootstrap.--recover-region
+      name: talosctl bootstrap --recover-region
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
+      doc: S3 region for recovery
       type: string
     - id: talosctl.bootstrap.--recover-skip-hash-check
       name: talosctl bootstrap --recover-skip-hash-check
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
       doc: skip integrity check when recovering etcd (use when recovering from data
         directory copy)
       type: bool
     - id: talosctl.bootstrap.--siderov1-keys-dir
       name: talosctl bootstrap --siderov1-keys-dir
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
       doc: the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR'
         env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts
         that use SideroV1 auth
       type: string
     - id: talosctl.bootstrap.--talosconfig
       name: talosctl bootstrap --talosconfig
-      source: cmd/talosctl/cmd/talos/bootstrap.go:37
+      source: cmd/talosctl/cmd/talos/bootstrap.go:48
       doc: the path to the Talos configuration file, defaults to 'TALOSCONFIG' env
         variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config'
         in order

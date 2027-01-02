@@ -91,6 +91,71 @@ func (EtcdMemberConfigV1Alpha1) Doc() *encoder.Doc {
 	return doc
 }
 
+func (BackupConfigV1Alpha1) Doc() *encoder.Doc {
+	doc := &encoder.Doc{
+		Type:        "EtcdBackupConfig",
+		Comments:    [3]string{"" /* encoder.HeadComment */, "EtcdBackupConfig schedules encrypted snapshots at UTC intervals." /* encoder.LineComment */, "" /* encoder.FootComment */},
+		Description: "EtcdBackupConfig schedules encrypted snapshots at UTC intervals.\nOne control plane node takes each etcd snapshot, encrypts it with age and uploads it to S3.\n\nThe objects are named `heimdall/<cluster>/<series>/<time>-<random>.db.age`.\n`<cluster>` is the cluster ID in unpadded URL-safe Base64.\nEvery new and every restored etcd cluster starts a new series.\n\nThe encryption does not prove where a snapshot comes from, because anyone can encrypt with a public key.\nSo each object has an HMAC-SHA256 in its metadata, as `heimdall-hmac-sha256`.\nIt covers the name of the object and the encrypted content.\n`talosctl bootstrap` checks it before it decrypts the snapshot, and refuses an object that was changed or renamed.\nThe bucket does not get the HMAC key: keep a copy of it, together with the age identity, outside the cluster.\n\nThe credentials on the nodes can overwrite the snapshots, so protect the snapshots in the bucket as well.\nTurn on versioning, or object lock if the service has it: earlier versions then survive, and you can bring them back.\n",
+		Fields: []encoder.Doc{
+			{
+				Type:   "Meta",
+				Inline: true,
+			},
+			{
+				Name:        "interval",
+				Type:        "Duration",
+				Note:        "",
+				Description: "Time between backups, at least one minute.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Time between backups, at least one minute." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "endpoint",
+				Type:        "string",
+				Note:        "",
+				Description: "HTTPS endpoint of the S3 service.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "HTTPS endpoint of the S3 service." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "region",
+				Type:        "string",
+				Note:        "",
+				Description: "Signing region for the bucket.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Signing region for the bucket." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "bucket",
+				Type:        "string",
+				Note:        "",
+				Description: "Bucket for encrypted snapshots.\nThe credentials need the right to write objects in it and to abort multipart uploads.\nWith `keep` they also need the right to list and delete objects.\nAdd a lifecycle rule to the bucket that removes incomplete multipart uploads:\na node that loses power during an upload can leave one behind.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Bucket for encrypted snapshots." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "credentialsSecret",
+				Type:        "string",
+				Note:        "",
+				Description: "Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID`, `secretAccessKey` and `hmacKey`.\n`hmacKey` is a random text of at least 32 characters, for example the output of `openssl rand -hex 32`.\nEvery control plane node needs the same one.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Name of an InlineDataVolumeConfig with `secret: true` and the files `accessKeyID`, `secretAccessKey` and `hmacKey`." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "keep",
+				Type:        "int",
+				Note:        "",
+				Description: "Number of recent snapshots to keep.\nIf it is not set, the nodes never delete a snapshot, and their credentials do not need the right to do so.\nThen a lifecycle rule in the bucket has to remove the old ones.\nSuch a rule also runs while the backups fail, so give yourself enough time to notice that.\n\nWith a number, the nodes delete older snapshots of the same series after each upload.\nAnyone who gets the credentials from a node can then delete all backups.\nIf the deletion fails, the backup still counts, and the node logs a warning.\nSnapshots of other series stay in the bucket until you delete them.\n\nWith versioning or object lock in the bucket, a deleted snapshot is only hidden.\nSome services refuse to delete it instead, and then the node logs the warning after every backup.\nIn both cases only a lifecycle rule frees the space.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Number of recent snapshots to keep." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+			{
+				Name:        "recipients",
+				Type:        "[]string",
+				Note:        "",
+				Description: "Public age X25519 keys. The owner of any of the private keys can decrypt the snapshots.",
+				Comments:    [3]string{"" /* encoder.HeadComment */, "Public age X25519 keys. The owner of any of the private keys can decrypt the snapshots." /* encoder.LineComment */, "" /* encoder.FootComment */},
+			},
+		},
+	}
+
+	return doc
+}
+
 // GetFileDoc returns documentation for the file etcd_doc.go.
 func GetFileDoc() *encoder.FileDoc {
 	return &encoder.FileDoc{
@@ -99,6 +164,7 @@ func GetFileDoc() *encoder.FileDoc {
 		Structs: []*encoder.Doc{
 			EtcdCAConfigV1Alpha1{}.Doc(),
 			EtcdMemberConfigV1Alpha1{}.Doc(),
+			BackupConfigV1Alpha1{}.Doc(),
 		},
 	}
 }

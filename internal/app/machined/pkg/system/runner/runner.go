@@ -76,6 +76,8 @@ type Options struct {
 	// Env describes the service's environment variables. Elements should be in
 	// the format <key=<value>
 	Env []string
+	// OnlyOwnEnv keeps the environment of machined from a host process.
+	OnlyOwnEnv bool
 	// ContainerdAddress is containerd socket address.
 	ContainerdAddress string
 	// ContainerOpts describes the container options.
@@ -166,6 +168,14 @@ func DefaultOptions() *Options {
 func WithEnv(o []string) Option {
 	return func(args *Options) {
 		args.Env = o
+	}
+}
+
+// WithOnlyOwnEnv gives a host process PATH and the variables of WithEnv, and nothing of the
+// environment of machined. In a container, that environment has the whole machine configuration.
+func WithOnlyOwnEnv() Option {
+	return func(args *Options) {
+		args.OnlyOwnEnv = true
 	}
 }
 

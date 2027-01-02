@@ -526,6 +526,12 @@ func (container *Container) validateContainer(mode validation.RuntimeMode) ([]st
 		errs = multierror.Append(errs, err)
 	}
 
+	// The scheduled etcd backups need the cluster ID and a secret volume with the credentials.
+	// A per-document Validate() cannot see the other documents, so this is a container-level check.
+	if err := validateEtcdBackup(container); err != nil {
+		errs = multierror.Append(errs, err)
+	}
+
 	// Talos owns the container and VM roots even without workload limits; kubelet must not write their memory.max.
 	if err := container.validateWorkloadResourceKubelet(mode); err != nil {
 		errs = multierror.Append(errs, err)

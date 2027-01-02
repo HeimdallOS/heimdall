@@ -23,6 +23,7 @@ name: e2e-qemu
         options:
           - qemu
           - discovery
+          - etcd-backup
         default: qemu
   pull_request:
     types:
@@ -162,7 +163,17 @@ jobs:
           df -h /
       - name: install the terminal recorder
         run: command -v asciinema >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema; }
+      - name: restore a scheduled backup on a new QEMU disk
+        if: inputs.suite == 'etcd-backup'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends age python3-boto3
+          sudo mkdir -p /tmp/e2e
+          sudo env "PATH=${PATH}" "TAG=${TAG}" "USERNAME=${USERNAME}" "IMAGE_REGISTRY=${CLUSTER_REGISTRY}" \
+            asciinema rec --overwrite --quiet --command hack/heimdall/e2e-etcd-backup.sh /tmp/e2e/etcd-backup.cast
+          sudo test -f /tmp/e2e/etcd-backup.passed
       - name: boot a QEMU cluster and run the short integration tests
+        if: inputs.suite != 'etcd-backup'
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
           SHORT_INTEGRATION_TEST: "yes"
@@ -196,6 +207,7 @@ jobs:
           sudo cp /tmp/logs-*.tar.gz logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/discovery/transcript.txt /tmp/e2e/discovery/dns.txt /tmp/e2e/discovery/discovery.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-transcript.txt logs/ 2>/dev/null || true
+          sudo cp /tmp/e2e/etcd-backup.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/branding.cast logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/talosctl-alias.cast /tmp/e2e/talosctl-alias-transcript.txt logs/ 2>/dev/null || true
           sudo cp /tmp/e2e/nodeapi-upgrade.cast logs/ 2>/dev/null || true

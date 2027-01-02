@@ -51,6 +51,12 @@ This command should not be used when "init" type node are used.
 
 Talos etcd cluster can be recovered from a known snapshot with '--recover-from=' flag.
 
+With '--recover-from=s3://bucket/key' the command recovers from a scheduled backup (EtcdBackupConfig). It takes
+the credentials for the bucket from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, and decrypts only a snapshot whose
+HMAC shows that it comes from the cluster. The decrypted snapshot, with every secret of the cluster, is in the
+temporary directory of this computer until the node has it. If the command is killed or the computer crashes,
+delete the directory etcd-restore-* there. To use another disk, set TMPDIR (on Windows, TMP).
+
 ```
 talosctl bootstrap [flags]
 ```
@@ -63,7 +69,11 @@ talosctl bootstrap [flags]
   -e, --endpoints strings                      override default endpoints in Talos configuration
   -h, --help[=true|false]                      help for bootstrap
   -n, --nodes strings                          target the specified nodes
-      --recover-from string                    recover etcd cluster from the snapshot
+      --recover-endpoint string                HTTPS S3 endpoint for --recover-from s3://bucket/key
+      --recover-from string                    recover etcd cluster from the snapshot, a file or s3://bucket/key
+      --recover-hmac-key string                file with the HMAC key of the backups for S3 recovery
+      --recover-identity string                age identity file for S3 recovery
+      --recover-region string                  S3 region for recovery
       --recover-skip-hash-check[=true|false]   skip integrity check when recovering etcd (use when recovering from data directory copy)
       --siderov1-keys-dir string               the path to the SideroV1 auth PGP keys directory, defaults to 'SIDEROV1_KEYS_DIR' env variable if set, otherwise '$HOME/.talos/keys'; only valid for Contexts that use SideroV1 auth
       --talosconfig string                     the path to the Talos configuration file, defaults to 'TALOSCONFIG' env variable if set, otherwise '$HOME/.talos/config' and '/var/run/secrets/talos.dev/config' in order

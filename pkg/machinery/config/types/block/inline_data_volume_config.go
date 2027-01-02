@@ -191,6 +191,11 @@ func (s *InlineDataVolumeConfigV1Alpha1) Redact(replacement string) {
 // InlineDataVolumeConfigSignal is a signal for inline data volume config.
 func (s *InlineDataVolumeConfigV1Alpha1) InlineDataVolumeConfigSignal() {}
 
+// Secret implements config.InlineDataVolumeConfig interface.
+func (s *InlineDataVolumeConfigV1Alpha1) Secret() bool {
+	return s.SecretConfig
+}
+
 // Files implements config.InlineDataVolumeConfig interface.
 func (s *InlineDataVolumeConfigV1Alpha1) Files() []config.InlineDataVolumeFile {
 	files := make([]config.InlineDataVolumeFile, 0, len(s.FilesConfig))

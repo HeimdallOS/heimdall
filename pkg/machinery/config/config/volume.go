@@ -227,6 +227,8 @@ type UserVolumeConfig interface {
 type InlineDataVolumeConfig interface {
 	NamedDocument
 	InlineDataVolumeConfigSignal()
+	// Secret reports that the contents of the files are secret.
+	Secret() bool
 	// Files returns the files of the volume, sorted by path.
 	Files() []InlineDataVolumeFile
 }

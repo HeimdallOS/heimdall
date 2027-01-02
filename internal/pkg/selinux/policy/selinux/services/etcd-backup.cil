@@ -1,0 +1,14 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright The HeimdallOS Authors.
+
+; etcd-backup, which uploads an encrypted etcd snapshot to S3. It talks to a server outside the
+; cluster, so it cannot connect to machined or containerd. Otherwise it has the rights of every host
+; service. These include reading files: what keeps it from the files of other services is its own user
+; without capabilities.
+(type etcd_backup_t)
+(call service_p (etcd_backup_t init_exec_t))
+
+; The encrypted snapshot, on the EPHEMERAL volume. machined opens it as the standard input of the
+; process. Privileged pods cannot read it.
+(type etcd_backup_data_t)
+(call protected_f (etcd_backup_data_t))
