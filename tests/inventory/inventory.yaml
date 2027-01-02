@@ -9004,7 +9004,7 @@ categories:
       goType: etcd.MemberController
     - id: controller.etcd.MembershipController
       name: etcd.MembershipController
-      source: internal/app/machined/pkg/controllers/etcd/membership.go:79
+      source: internal/app/machined/pkg/controllers/etcd/membership.go:80
       doc: MembershipController manages the membership of this machine in the etcd
         cluster.
       area: etcd

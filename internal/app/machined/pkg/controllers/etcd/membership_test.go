@@ -19,7 +19,11 @@ import (
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
+	"go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/server/v3/storage/wal"
+	"go.uber.org/zap/zaptest"
 	"golang.org/x/sys/unix"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/ctest"
 	etcdctrl "github.com/siderolabs/talos/internal/app/machined/pkg/controllers/etcd"
@@ -49,6 +53,8 @@ type fakeCluster struct {
 	removeRelease chan struct{}
 
 	memberStates map[uint64]etcdcli.MemberState
+	stateErr     error
+	stateChecks  int
 
 	joins    int
 	removed  []uint64
@@ -83,7 +89,9 @@ func (c *fakeCluster) GetMemberState(_ context.Context, _ *etcd.ClientSpecSpec, 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.memberStates[memberID], nil
+	c.stateChecks++
+
+	return c.memberStates[memberID], c.stateErr
 }
 
 func (c *fakeCluster) RemoveMember(ctx context.Context, _ *etcd.ClientSpecSpec, memberID uint64) error {
@@ -153,10 +161,17 @@ func TestMembershipSuite(t *testing.T) {
 				learnerStartTimeout = time.Second
 			}
 
+			memberCheckInterval := time.Hour
+
+			if strings.Contains(s.T().Name(), "/TestRemovedMember") {
+				memberCheckInterval = 100 * time.Millisecond
+			}
+
 			suite.Require().NoError(suite.Runtime().RegisterController(&etcdctrl.MembershipController{
 				Cluster:             s.cluster,
 				SnapshotPath:        s.snapshotPath,
 				LearnerStartTimeout: learnerStartTimeout,
+				MemberCheckInterval: memberCheckInterval,
 			}))
 		},
 	}
@@ -876,6 +891,115 @@ func (suite *MembershipSuite) TestLeaveWithdrawnLearner() {
 	suite.cluster.set(func(c *fakeCluster) {
 		suite.Equal([]uint64{testLearnerID}, c.promoted)
 		suite.Empty(c.removed)
+	})
+}
+
+// createMemberLog creates the etcd data with a write-ahead log, which holds the member ID.
+func (suite *MembershipSuite) createMemberLog(memberID uint64) {
+	metadata, err := proto.Marshal(&etcdserverpb.Metadata{NodeID: new(memberID), ClusterID: new(uint64(1))})
+	suite.Require().NoError(err)
+
+	suite.Require().NoError(os.Mkdir(filepath.Join(suite.dataDir, "member"), 0o700))
+
+	log, err := wal.Create(zaptest.NewLogger(suite.T()), filepath.Join(suite.dataDir, "member", "wal"), metadata)
+	suite.Require().NoError(err)
+	suite.Require().NoError(log.Close())
+}
+
+func (suite *MembershipSuite) assertRemovedMemberReported(memberID string) {
+	ctest.AssertResource(suite, etcd.MembershipStatusID, func(status *etcd.MembershipStatus, asrt *assert.Assertions) {
+		asrt.Equal(etcd.MembershipPhaseMember, status.TypedSpec().Phase)
+		asrt.Equal(memberID, status.TypedSpec().MemberID)
+		asrt.Contains(status.TypedSpec().Error, "member "+memberID+" was removed from the etcd cluster")
+	})
+}
+
+func (suite *MembershipSuite) TestRemovedMemberWhileRunning() {
+	memberID, err := etcd.ParseMemberID(testMemberIDString)
+	suite.Require().NoError(err)
+
+	suite.cluster.memberStates = map[uint64]etcdcli.MemberState{memberID: etcdcli.MemberStateVoting}
+
+	suite.createMemberData()
+	suite.createInputs()
+
+	member := etcd.NewMember(etcd.NamespaceName, etcd.LocalMemberID)
+	member.TypedSpec().MemberID = testMemberIDString
+	suite.Create(member)
+	suite.assertStatus(etcd.MembershipPhaseMember, testMemberIDString)
+
+	// the member is removed by another machine, so etcd stops
+	suite.cluster.set(func(c *fakeCluster) { delete(c.memberStates, memberID) })
+	suite.Destroy(member)
+
+	suite.assertRemovedMemberReported(testMemberIDString)
+	suite.assertDataDir("member")
+}
+
+func (suite *MembershipSuite) TestRemovedMemberAfterReboot() {
+	memberID, err := etcd.ParseMemberID(testMemberIDString)
+	suite.Require().NoError(err)
+
+	// etcd never gets healthy, so the member ID is known only from its data
+	suite.createMemberLog(memberID)
+	suite.createInputs()
+
+	suite.assertRemovedMemberReported(testMemberIDString)
+	suite.assertDataDir("member")
+
+	// the user follows the advice in the error
+	suite.Require().NoError(etcdcli.RequestLeave(suite.Ctx(), suite.State()))
+	suite.assertStatus(etcd.MembershipPhaseLeft, "")
+	suite.assertDataDir()
+}
+
+func (suite *MembershipSuite) TestRemovedMemberUnknownWithoutQuorum() {
+	memberID, err := etcd.ParseMemberID(testMemberIDString)
+	suite.Require().NoError(err)
+
+	suite.cluster.stateErr = errors.New("quorum unavailable")
+
+	suite.createMemberLog(memberID)
+	suite.createInputs()
+
+	// nothing is reported without an answer from the quorum
+	suite.assertStateChecked()
+	suite.assertNoMembershipError()
+
+	suite.cluster.set(func(c *fakeCluster) { c.stateErr = nil })
+	suite.assertRemovedMemberReported(testMemberIDString)
+}
+
+func (suite *MembershipSuite) TestRemovedMemberStillPresent() {
+	memberID, err := etcd.ParseMemberID(testMemberIDString)
+	suite.Require().NoError(err)
+
+	suite.cluster.memberStates = map[uint64]etcdcli.MemberState{memberID: etcdcli.MemberStateVoting}
+
+	suite.createMemberLog(memberID)
+	suite.createInputs()
+
+	// etcd is down for another reason
+	suite.assertStateChecked()
+	suite.assertStatus(etcd.MembershipPhaseMember, testMemberIDString)
+	suite.assertNoMembershipError()
+}
+
+// assertStateChecked waits until the controller has asked the cluster about the member more than once.
+func (suite *MembershipSuite) assertStateChecked() {
+	suite.Require().Eventually(func() bool {
+		var checks int
+
+		suite.cluster.set(func(c *fakeCluster) { checks = c.stateChecks })
+
+		return checks > 1
+	}, 10*time.Second, 10*time.Millisecond)
+}
+
+func (suite *MembershipSuite) assertNoMembershipError() {
+	ctest.AssertResource(suite, etcd.MembershipStatusID, func(status *etcd.MembershipStatus, asrt *assert.Assertions) {
+		asrt.Equal(etcd.MembershipPhaseMember, status.TypedSpec().Phase)
+		asrt.Empty(status.TypedSpec().Error)
 	})
 }
 
