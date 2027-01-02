@@ -62,6 +62,8 @@ type LabelDirectory struct {
 	NodeAPI Label `yaml:"nodeapi"`
 	// Metricsd is the label of metricsd, the server of the operating system metrics.
 	Metricsd Label `yaml:"metricsd"`
+	// Registryd is the label of registryd, the server of the image cache.
+	Registryd Label `yaml:"registryd"`
 	// SysContainerd is the label of the system containerd.
 	SysContainerd Label `yaml:"sys_containerd"`
 	// PodContainerd is the label of the CRI containerd.
@@ -215,6 +217,7 @@ var labels = LabelDirectory{
 	Diagnostics:            process("diagnostics_t"),
 	NodeAPI:                process("nodeapi_t"),
 	Metricsd:               process("metricsd_t"),
+	Registryd:              process("registryd_t"),
 	SysContainerd:          process("sys_containerd_t"),
 	PodContainerd:          process("pod_containerd_t"),
 	Apid:                   process("apid_t"),

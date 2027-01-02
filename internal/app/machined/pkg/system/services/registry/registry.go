@@ -33,6 +33,12 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 )
 
+const (
+	// There is no limit for the response, because a slow client can need any time for a large layer.
+	headerTimeout = 10 * time.Second
+	idleTimeout   = 2 * time.Minute
+)
+
 // NewService creates a new instance of the registry service.
 func NewService(root fs.StatFS, logger *zap.Logger) *Service {
 	return &Service{root: root, logger: logger}
@@ -88,7 +94,13 @@ func (svc *Service) Run(ctx context.Context, options ...Option) error {
 		option(cfg)
 	}
 
-	server := http.Server{Addr: cfg.addr, Handler: mux}
+	server := http.Server{
+		Addr:              cfg.addr,
+		Handler:           mux,
+		ReadHeaderTimeout: headerTimeout,
+		ReadTimeout:       headerTimeout, // no request has a body, but a client can announce one
+		IdleTimeout:       idleTimeout,
+	}
 	errCh := make(chan error, 1)
 
 	ctx, cancel := context.WithCancel(ctx)

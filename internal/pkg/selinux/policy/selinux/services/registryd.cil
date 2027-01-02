@@ -1,0 +1,7 @@
+; SPDX-License-Identifier: Apache-2.0
+; Copyright The HeimdallOS Authors.
+
+; registryd, the server of the image cache. Pods on the host network can send it requests, so it gets
+; nothing that a host service does not have already: no socket of machined and nothing to write to.
+(type registryd_t)
+(call service_p (registryd_t init_exec_t))

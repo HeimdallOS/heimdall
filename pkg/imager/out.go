@@ -97,12 +97,8 @@ func (i *Imager) outISO(ctx context.Context, path string, report *reporter.Repor
 	)
 
 	if i.prof.Input.ImageCache != zeroContainerAsset {
-		if err := os.MkdirAll(filepath.Join(scratchSpace, "imagecache"), 0o755); err != nil {
-			return xerrors.NewTaggedf[IOTag]("%w", err)
-		}
-
-		if err := i.prof.Input.ImageCache.Extract(ctx, filepath.Join(scratchSpace, "imagecache"), i.prof.Arch, printf, nil); err != nil {
-			return xerrors.NewTaggedf[DependencyTag]("%w", err)
+		if err := i.extractImageCache(ctx, filepath.Join(scratchSpace, "imagecache"), printf); err != nil {
+			return err
 		}
 	}
 
@@ -412,12 +408,8 @@ func (i *Imager) buildImage(ctx context.Context, path string, printf func(string
 	if i.prof.Input.ImageCache != zeroContainerAsset {
 		imageCacheDir := filepath.Join(i.tempDir, "imagecache")
 
-		if err := os.MkdirAll(imageCacheDir, 0o755); err != nil {
-			return xerrors.NewTaggedf[IOTag]("%w", err)
-		}
-
-		if err := i.prof.Input.ImageCache.Extract(ctx, imageCacheDir, i.prof.Arch, printf, nil); err != nil {
-			return xerrors.NewTaggedf[DependencyTag]("%w", err)
+		if err := i.extractImageCache(ctx, imageCacheDir, printf); err != nil {
+			return err
 		}
 
 		opts.ImageCachePath = imageCacheDir

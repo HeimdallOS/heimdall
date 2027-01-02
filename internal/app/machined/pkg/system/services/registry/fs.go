@@ -5,12 +5,11 @@
 package registry
 
 import (
+	"errors"
 	"io/fs"
 	"iter"
 	"os"
 	"path/filepath"
-
-	"github.com/hashicorp/go-multierror"
 )
 
 // MultiPathFS is a [fs.FS] that reads from multiple paths sequentially until it finds the file.
@@ -23,50 +22,43 @@ func NewMultiPathFS(it iter.Seq[string]) *MultiPathFS { return &MultiPathFS{fsIt
 
 // Open opens the named file.
 func (m *MultiPathFS) Open(name string) (fs.File, error) {
-	var multiErr *multierror.Error
-
-	for root := range m.fsIt {
-		abs, err := filepath.Abs(root)
-		if err != nil {
-			return nil, err
-		}
-
-		r, err := os.Open(filepath.Join(abs, name))
-		if err == nil {
-			return r, nil
-		}
-
-		multiErr = multierror.Append(multiErr, err)
-	}
-
-	if multiErr == nil {
-		return nil, os.ErrNotExist
-	}
-
-	return nil, multiErr.ErrorOrNil()
+	return firstOf(m.fsIt, name, func(path string) (fs.File, error) { return os.Open(path) })
 }
 
 // Stat returns a [fs.FileInfo] describing the named file.
 func (m *MultiPathFS) Stat(name string) (fs.FileInfo, error) {
-	var multiErr *multierror.Error
+	return firstOf(m.fsIt, name, os.Stat)
+}
 
-	for root := range m.fsIt {
+// firstOf returns the result for the first root which has the named file.
+//
+// The error is [fs.ErrNotExist] only if no root has the file. A root which can't be read is reported,
+// as the file could be there.
+func firstOf[T any](roots iter.Seq[string], name string, read func(path string) (T, error)) (T, error) {
+	var (
+		zero     T
+		failures error
+	)
+
+	for root := range roots {
 		abs, err := filepath.Abs(root)
 		if err != nil {
-			return nil, err
+			return zero, err
 		}
 
-		r, err := os.Stat(filepath.Join(abs, name))
+		result, err := read(filepath.Join(abs, name))
 		if err == nil {
-			return r, nil
+			return result, nil
 		}
 
-		multiErr = multierror.Append(multiErr, err)
+		if !errors.Is(err, fs.ErrNotExist) {
+			failures = errors.Join(failures, err)
+		}
 	}
 
-	if multiErr == nil {
-		return nil, os.ErrNotExist
+	if failures != nil {
+		return zero, failures
 	}
 
-	return nil, multiErr.ErrorOrNil()
+	return zero, &fs.PathError{Op: "find", Path: name, Err: fs.ErrNotExist}
 }

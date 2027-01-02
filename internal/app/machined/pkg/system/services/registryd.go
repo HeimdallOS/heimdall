@@ -6,34 +6,30 @@ package services
 
 import (
 	"context"
-	"io"
-	"os"
-
-	"github.com/cosi-project/runtime/pkg/safe"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
+	"path/filepath"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/events"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/health"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner"
-	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/goroutine"
-	"github.com/siderolabs/talos/internal/app/machined/pkg/system/services/registry"
+	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/process"
+	"github.com/siderolabs/talos/internal/app/machined/pkg/system/runner/restart"
+	"github.com/siderolabs/talos/internal/pkg/capability"
+	"github.com/siderolabs/talos/internal/pkg/selinux/selabel"
 	"github.com/siderolabs/talos/pkg/conditions"
-	"github.com/siderolabs/talos/pkg/logging"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
-	"github.com/siderolabs/talos/pkg/machinery/resources/cri"
 )
 
+// registryD serves the image cache to containerd.
+//
+// It runs as a process of its own, started from the init binary like metricsd, with a user of its own
+// and without capabilities.
 type registryD struct{}
-
-// RegistryID is the ID of the registry service.
-const RegistryID = "registryd"
 
 // NewRegistryD returns a new docker mirror registry service.
 func NewRegistryD() system.Service                                       { return &registryD{} }
-func (r *registryD) ID(runtime.Runtime) string                           { return RegistryID }
+func (r *registryD) ID(runtime.Runtime) string                           { return constants.RegistrydServiceID }
 func (r *registryD) HealthSettings(runtime.Runtime) *health.Settings     { return &health.DefaultSettings }
 func (r *registryD) PreFunc(context.Context, runtime.Runtime) error      { return nil }
 func (r *registryD) PostFunc(runtime.Runtime, events.ServiceState) error { return nil }
@@ -48,33 +44,33 @@ func (r *registryD) HealthFunc(runtime.Runtime) health.Check {
 }
 
 func (r *registryD) Runner(rt runtime.Runtime) (runner.Runner, error) {
-	return goroutine.NewRunner(rt, "registryd", func(ctx context.Context, r runtime.Runtime, logOutput io.Writer) error {
-		logger := logging.ZapLogger(
-			logging.NewLogDestination(logOutput, zapcore.DebugLevel, logging.WithColoredLevels()),
-		).With(logging.Component("registryd"))
+	return restart.New(
+		process.NewRunner(
+			false, &runner.Args{
+				ID: constants.RegistrydServiceID,
+				ProcessArgs: []string{
+					"/usr/bin/" + constants.RegistrydServiceID,
+					// the disk is faster than the ISO
+					"--root=" + constants.ImageCacheDiskMountPoint,
+					"--root=" + filepath.Join(constants.ImageCacheISOMountPoint, constants.ImageCacheISODirectory),
+				},
+			},
+			runner.WithLoggingManager(rt.Logging()),
+			runner.WithEnv([]string{constants.EnvRegistrydGomemlimit()}),
+			runner.WithOOMScoreAdj(-500),
+			runner.WithDroppedCapabilities(capability.AllCapabilitiesSetLowercase()),
+			runner.WithUID(constants.RegistrydUserID),
+			runner.WithGID(constants.RegistrydUserID),
+			runner.WithSelinuxLabel(selabel.Registryd()),
+			runner.WithCgroupPath(constants.CgroupRegistryd),
+		),
+		restart.WithType(restart.Forever),
+	), nil
+}
 
-		st := r.State().V1Alpha2().Resources()
-		it := func(yield func(string) bool) {
-			imageCacheConfig, err := safe.StateGetByID[*cri.ImageCacheConfig](ctx, st, cri.ImageCacheConfigID)
-			if err != nil {
-				logger.Error("failed to get image cache config", zap.Error(err))
-
-				return
-			}
-
-			for _, root := range imageCacheConfig.TypedSpec().Roots {
-				if _, err = os.Stat(root); err != nil {
-					logger.Error("failed to stat image cache root", zap.String("root", root), zap.Error(err))
-
-					continue
-				}
-
-				if !yield(root) {
-					return
-				}
-			}
-		}
-
-		return registry.NewService(registry.NewMultiPathFS(it), logger).Run(ctx)
-	}, runner.WithLoggingManager(rt.Logging())), nil
+// APIRestartAllowed implements APIRestartableService.
+//
+// A restart loses nothing, because registryd only reads the image cache.
+func (r *registryD) APIRestartAllowed(runtime.Runtime) bool {
+	return true
 }
