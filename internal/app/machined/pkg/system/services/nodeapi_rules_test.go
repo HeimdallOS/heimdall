@@ -50,8 +50,13 @@ func TestNodeAPIMethods(t *testing.T) {
 		"/machine.ImageService/Pull",
 		"/machine.MachineService/Dmesg",
 		"/machine.MachineService/EtcdAlarmDisarm",
+		"/machine.MachineService/EtcdDefragment",
+		"/machine.MachineService/EtcdDowngradeCancel",
+		"/machine.MachineService/EtcdDowngradeEnable",
+		"/machine.MachineService/EtcdDowngradeValidate",
 		"/machine.MachineService/EtcdForfeitLeadership",
 		"/machine.MachineService/EtcdMemberList",
+		"/machine.MachineService/EtcdRemoveMemberByID",
 		"/machine.MachineService/Logs",
 		"/machine.MachineService/PacketCapture",
 		"/machine.MachineService/Reboot",
@@ -105,6 +110,13 @@ func TestNodeAPICalls(t *testing.T) {
 	}
 
 	callChecks(t, machine.Diagnostics())
+
+	// the empty action above is none of them
+	for _, action := range []string{"validate", "enable", "cancel"} {
+		_, err := machine.EtcdDowngrade(t.Context(), action, "3.6")
+		require.Error(t, err, action)
+		assert.Contains(t, err.Error(), "refused", action)
+	}
 
 	for _, method := range machined.asked() {
 		assert.True(t, services.AuthorizationRules[method].Includes(role.NodeAPI), "nodeapi calls %s, so its rule needs role.NodeAPI", method)

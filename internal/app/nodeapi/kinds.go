@@ -41,6 +41,9 @@ const (
 	resourceKernelLogs       = "kernellogs"
 	resourcePacketCaptures   = "packetcaptures"
 	resourceSupportBundles   = "supportbundles"
+	resourceEtcdRemovals     = "etcdremovals"
+	resourceEtcdDefragments  = "etcddefragments"
+	resourceEtcdDowngrades   = "etcddowngrades"
 
 	// kube-apiserver ends a request after 60 seconds, or after the time in its parameter "timeout",
 	// unless the subresource is one of attach, exec, log, portforward and proxy. The list is part of
@@ -115,6 +118,8 @@ var adminActions = []string{
 	resourceResets,
 	resourceUpgrades,
 	resourceEtcdForfeits,
+	resourceEtcdRemovals,
+	resourceEtcdDowngrades,
 }
 
 // operatorSubresources are not for readers: they send traffic from the node, or show data such as the
@@ -305,6 +310,24 @@ func etcdActionKinds() []*kind {
 			Kind:        "EtcdForfeitLeadership",
 			Verbs:       []string{verbCreate},
 			ClusterWide: true,
+		},
+		{
+			Plural:   resourceEtcdRemovals,
+			Singular: "etcdremoval",
+			Kind:     "EtcdRemoval",
+			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:   resourceEtcdDefragments,
+			Singular: "etcddefragment",
+			Kind:     "EtcdDefragment",
+			Verbs:    []string{verbCreate},
+		},
+		{
+			Plural:   resourceEtcdDowngrades,
+			Singular: "etcddowngrade",
+			Kind:     "EtcdDowngrade",
+			Verbs:    []string{verbCreate},
 		},
 	}
 }

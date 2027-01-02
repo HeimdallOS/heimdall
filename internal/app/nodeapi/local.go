@@ -55,6 +55,13 @@ type Machine interface {
 	// EtcdMemberStatus asks the etcd member at the client URL for its status and
 	// returns an error when it does not answer or reports errors.
 	EtcdMemberStatus(ctx context.Context, clientURL string) error
+	// EtcdRemoveMember removes the member with the ID from the etcd cluster.
+	EtcdRemoveMember(ctx context.Context, id uint64) error
+	// EtcdDefragment defragments the etcd database of the node and returns when etcd is done.
+	EtcdDefragment(ctx context.Context) error
+	// EtcdDowngrade validates, enables or cancels a downgrade of the etcd cluster and returns the
+	// version of the cluster.
+	EtcdDowngrade(ctx context.Context, action, version string) (string, error)
 	// Reboot starts a reboot and returns the actor ID of the request.
 	Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error)
 	// Reset starts a reset and returns the actor ID of the request.
