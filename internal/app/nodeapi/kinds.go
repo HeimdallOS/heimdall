@@ -40,12 +40,15 @@ const (
 	resourceDiagnostics      = "diagnostics"
 	resourceKernelLogs       = "kernellogs"
 	resourcePacketCaptures   = "packetcaptures"
+	resourceSupportBundles   = "supportbundles"
 
 	// kube-apiserver ends a request after 60 seconds, or after the time in its parameter "timeout",
 	// unless the subresource is one of attach, exec, log, portforward and proxy. The list is part of
 	// kube-apiserver, so whatever may take longer is served under one of these names.
 	subresourceLog   = "log"
 	subresourceProxy = "proxy"
+
+	subresourceArchive = "archive"
 
 	checkPing       = "ping"
 	checkTraceroute = "traceroute"
@@ -77,6 +80,9 @@ type kind struct {
 	// ProxyPaths are the names of which one must follow the subresource proxy, as in proxy/ping.
 	// Nothing may follow it if there are none.
 	ProxyPaths []string
+	// HasArchive kinds serve a zip archive in the subresource archive. It shows the logs of the
+	// node and of the system pods, so it needs the operator role.
+	HasArchive bool
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -118,6 +124,7 @@ var operatorSubresources = []string{
 	resourceDiagnostics + "/" + subresourceProxy,
 	resourceKernelLogs + "/" + subresourceLog,
 	resourcePacketCaptures + "/" + subresourceProxy,
+	resourceSupportBundles + "/" + subresourceArchive,
 }
 
 // nodeRole is the node API role a request needs on the node, and the role a control plane
@@ -241,6 +248,13 @@ func subresourceKinds() []*kind {
 			Kind:     "PacketCapture",
 			Verbs:    []string{},
 			HasProxy: true,
+		},
+		{
+			Plural:     resourceSupportBundles,
+			Singular:   "supportbundle",
+			Kind:       "SupportBundle",
+			Verbs:      []string{},
+			HasArchive: true,
 		},
 	}
 }
@@ -447,6 +461,7 @@ func (k *kind) subresources() []string {
 	}{
 		{subresourceLog, k.HasLog},
 		{subresourceProxy, k.HasProxy},
+		{subresourceArchive, k.HasArchive},
 	} {
 		if sub.served {
 			names = append(names, sub.name)

@@ -165,6 +165,10 @@ type machinedService struct {
 	c runtime.Controller
 }
 
+// nodeAPIRoles are the roles nodeapi may use. It collects a support bundle as a reader, so that
+// machined keeps the secrets of the node out of it.
+var nodeAPIRoles = role.MakeSet(role.NodeAPI, role.Reader)
+
 // Main is an entrypoint to the API service.
 func (s *machinedService) Main(ctx context.Context, _ runtime.Runtime, logWriter io.Writer) error {
 	injector := &authz.Injector{
@@ -220,7 +224,7 @@ func (s *machinedService) Main(ctx context.Context, _ runtime.Runtime, logWriter
 			{
 				// the node API: it authorizes every caller itself
 				Pattern:      NodeAPIServiceID,
-				AllowedRoles: role.MakeSet(role.NodeAPI),
+				AllowedRoles: nodeAPIRoles,
 			},
 			{
 				// lists the services, to report their states as metrics

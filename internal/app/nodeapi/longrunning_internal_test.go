@@ -6,6 +6,7 @@ package nodeapi
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,6 +35,9 @@ func TestStreamsAreLongRunning(t *testing.T) {
 		GrouplessAPIPrefixes: sets.NewString("api"),
 	}
 
+	// a support bundle is collected in less than 60 seconds
+	limited := []string{resourceSupportBundles + "/" + subresourceArchive}
+
 	var checked []string
 
 	for _, k := range handwrittenKinds() {
@@ -51,8 +55,7 @@ func TestStreamsAreLongRunning(t *testing.T) {
 				require.NoError(t, err)
 
 				name := k.Plural + "/" + sub
-
-				assert.True(t, longRunning(r, info), req.path())
+				assert.Equal(t, !slices.Contains(limited, name), longRunning(r, info), req.path())
 
 				checked = append(checked, strings.TrimSuffix(name+"/"+path, "/"))
 			}
@@ -66,6 +69,7 @@ func TestStreamsAreLongRunning(t *testing.T) {
 		"kernellogs/log",
 		"nodeservices/log",
 		"packetcaptures/proxy",
+		"supportbundles/archive",
 	}, checked)
 }
 

@@ -74,6 +74,8 @@ type fakeMachine struct {
 	etcdAlarms    []*machineapi.EtcdMemberAlarm
 	etcdNewLeader string
 	captures      []*machineapi.PacketCaptureRequest
+	// supportBundle writes the support bundle of the node
+	supportBundle func(w io.Writer) error
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
@@ -117,6 +119,10 @@ func (m *fakeMachine) Reset(_ context.Context, req *machineapi.ResetRequest) (st
 	m.resets = append(m.resets, req)
 
 	return "reset-actor", nil
+}
+
+func (m *fakeMachine) SupportBundle(_ context.Context, _ string, w io.Writer) error {
+	return m.supportBundle(w)
 }
 
 // newNode builds a node called name of the machine type, with resource definitions for one
@@ -258,6 +264,7 @@ func TestDiscovery(t *testing.T) {
 	assert.Equal(t, []string{"get", "list"}, []string(byName["nodeinfos"].Verbs))
 	assert.Equal(t, []string{"create"}, []string(byName["resets"].Verbs))
 	assert.Equal(t, []string{"get"}, []string(byName["nodeservices/log"].Verbs))
+	assert.Equal(t, []string{"get"}, []string(byName["supportbundles/archive"].Verbs))
 	assert.Contains(t, byName["linkstatuses"].ShortNames, "links")
 	assert.Equal(t, "LinkStatus", byName["linkstatuses"].Kind)
 
