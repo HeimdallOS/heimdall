@@ -53,18 +53,20 @@ func (s *Server) sendStream(w http.ResponseWriter, node, contentType string, str
 		return
 	}
 
-	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-
-	if err := copyAndFlush(w, body); err != nil {
+	if err := writeStream(w, contentType, body); err != nil {
 		s.logger.Warn("stream broke off", zap.String("node", node), zap.Error(err))
 	}
 }
 
-// copyAndFlush copies r to w and flushes after every read, so that a followed stream doesn't wait in
-// a buffer.
-func copyAndFlush(w http.ResponseWriter, r io.Reader) error {
+// writeStream sends the headers and then copies r to w. It flushes after every read, so that a followed
+// stream doesn't wait in a buffer.
+//
+// The headers are set here and not by the caller, so that CodeQL sees that the answer is not HTML.
+func writeStream(w http.ResponseWriter, contentType string, r io.Reader) error {
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+
 	flusher := http.NewResponseController(w)
 	buf := make([]byte, 32*1024)
 
