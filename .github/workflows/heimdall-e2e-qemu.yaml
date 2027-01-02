@@ -188,7 +188,7 @@ jobs:
           SUITE: >-
             ${{ inputs.suite || (contains(github.event.pull_request.labels.*.name, 'e2e-discovery') && 'discovery') || 'qemu' }}
           # Record OS identity, then manage the qemu cluster through the node API.
-          WITH_TEST: hack/heimdall/e2e-nodeapi-train.sh
+          WITH_TEST: hack/heimdall/e2e-etcd-recovery.sh
         run: hack/heimdall/e2e-qemu.sh "${SUITE}"
       - name: collect the cluster logs
         if: always()
