@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: reproducibility-builder
+"on":
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+      ref:
+        type: string
+        required: true
+      artifact:
+        type: string
+        required: true
+    outputs:
+      commit:
+        value: ${{ jobs.build.outputs.commit }}
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: [self-hosted, heimdall, kvm, '${{ inputs.runner }}']
+    timeout-minutes: 180
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - name: checkout build helper
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: hack/heimdall
+          path: repro-tools-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: repro-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: select the exact commit
+        id: commit
+        working-directory: repro-${{ github.run_id }}-${{ github.run_attempt }}
+        run: echo "commit=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+      - name: build with a fresh builder
+        working-directory: repro-${{ github.run_id }}-${{ github.run_attempt }}
+        run: '"${GITHUB_WORKSPACE}/repro-tools-${{ github.run_id }}-${{ github.run_attempt }}/hack/heimdall/reproducible-build.sh"'
+      - name: save build evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: repro-${{ github.run_id }}-${{ github.run_attempt }}/evidence
+          compression-level: 0
+          retention-days: 7
+      - name: remove this run's checkout
+        if: always()
+        env:
+          CHECKOUT: repro-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          sudo rm -rf "${GITHUB_WORKSPACE:?}/${CHECKOUT}"
+          rm -rf "${GITHUB_WORKSPACE}/repro-tools-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"

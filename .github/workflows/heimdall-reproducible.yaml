@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+name: reproducible-build
+"on":
+  pull_request:
+    paths:
+      - .github/workflows/heimdall-reproducible.yaml
+      - .github/workflows/heimdall-repro-build.yaml
+      - hack/heimdall/reproducible-build.sh
+  schedule:
+    - cron: "37 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or branch to build twice
+        default: main
+permissions:
+  contents: read
+concurrency:
+  group: reproducible-build
+  cancel-in-progress: false
+jobs:
+  syntax:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash -n hack/heimdall/reproducible-build.sh
+  first:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/heimdall-repro-build.yaml
+    with:
+      runner: heimdall-repro-a
+      ref: ${{ inputs.ref || github.sha }}
+      artifact: repro-first
+  second:
+    needs: first
+    uses: ./.github/workflows/heimdall-repro-build.yaml
+    with:
+      runner: heimdall-repro-b
+      ref: ${{ needs.first.outputs.commit }}
+      artifact: repro-second
+  compare:
+    needs: [first, second]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: download builds
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: repro-*
+          path: builds
+      - name: compare digests and explain differences
+        run: |
+          set -euo pipefail
+          a=builds/repro-first
+          b=builds/repro-second
+          cmp "${a}/commit.txt" "${b}/commit.txt"
+          if cmp -s "${a}/runner.txt" "${b}/runner.txt"; then
+            echo '::error::both builds ran on the same runner'
+            exit 1
+          fi
+          mkdir -p comparison
+          status=0
+          for file in installer.digest initramfs.digest; do
+            if ! diff -u "${a}/${file}" "${b}/${file}" > "comparison/${file}.diff"; then
+              status=1
+            fi
+          done
+          if [[ "${status}" != 0 ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends diffoscope-minimal
+            for file in installer.tar initramfs-amd64.xz; do
+              result=0
+              timeout 600 diffoscope --text "comparison/${file}.txt" \
+                "${a}/${file}" "${b}/${file}" || result=$?
+              echo "${file}: diffoscope exit ${result}" >> comparison/status.txt
+            done
+          else
+            echo 'Installer and initramfs digests match on two different runners.' > comparison/status.txt
+          fi
+          cat comparison/status.txt >> "${GITHUB_STEP_SUMMARY}"
+          exit "${status}"
+      - name: save comparison
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: reproducibility-comparison
+          path: comparison
+          retention-days: 30
