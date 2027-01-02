@@ -101,18 +101,28 @@ var operatorSubresources = []string{
 	subresourcePing,
 	subresourceTraceroute,
 	subresourceResolve,
+}
+
+// adminSubresources require the admin role: they expose highly sensitive node data
+// such as the full etcd keyspace via a snapshot.
+var adminSubresources = []string{
 	subresourceSnapshot,
 }
 
 // nodeRole is the node API role a request needs on the node, and the role a control plane
 // forwards a request with: never more than the request needs.
 func (k *kind) nodeRole(verb string, subresource ...string) role.Role {
+	forAdmins := slices.ContainsFunc(subresource, func(sub string) bool {
+		return slices.Contains(adminSubresources, sub)
+	})
+
 	forOperators := slices.ContainsFunc(subresource, func(sub string) bool {
 		return slices.Contains(operatorSubresources, sub)
 	})
-
 	switch {
 	case verb == verbCreate && slices.Contains(adminActions, k.Plural):
+		return role.Admin
+	case forAdmins:
 		return role.Admin
 	case verb == verbCreate || forOperators:
 		return role.Operator
@@ -120,7 +130,6 @@ func (k *kind) nodeRole(verb string, subresource ...string) role.Role {
 		return role.Reader
 	}
 }
-
 func (k *kind) apiResource() metav1.APIResource {
 	return metav1.APIResource{
 		Name:         k.Plural,

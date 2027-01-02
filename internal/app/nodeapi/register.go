@@ -87,6 +87,17 @@ func clusterRoleRules() (reader, operator, admin []any) {
 				resourceDiagnostics + "/" + subresourcePing,
 				resourceDiagnostics + "/" + subresourceTraceroute,
 				resourceDiagnostics + "/" + subresourceResolve,
+			},
+			"verbs": []any{"create"},
+		},
+	}
+	// adminSubresourceRules grants "create" on the subresources that need the admin role.
+	// An operator could read all Secrets via an etcd snapshot, so snapshot access is
+	// restricted to admins only.
+	adminSubresourceRules := []any{
+		map[string]any{
+			"apiGroups": []any{Group},
+			"resources": []any{
 				resourceEtcdSnapshots + "/" + subresourceSnapshot,
 			},
 			"verbs": []any{"create"},
@@ -103,7 +114,7 @@ func clusterRoleRules() (reader, operator, admin []any) {
 			"verbs": []any{"create"},
 		},
 	}, operatorSubresourceRules...), readRules...)
-	adminRules := append(append([]any{
+	adminRules := append(append(append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
 			"resources": []any{
@@ -116,7 +127,7 @@ func clusterRoleRules() (reader, operator, admin []any) {
 			},
 			"verbs": []any{"create"},
 		},
-	}, operatorSubresourceRules...), readRules...)
+	}, adminSubresourceRules...), operatorSubresourceRules...), readRules...)
 
 	return readRules, operatorRules, adminRules
 }
