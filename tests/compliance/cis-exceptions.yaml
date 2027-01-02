@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+# Applicability annotations do not turn a raw FAIL into PASS.
+schema: 1
+exceptions:
+  - benchmark: cis-2.0
+    check_id: "4.1.1"
+    classification: different-service-manager
+    scope: v1.15.0-heimdall.1, QEMU control plane and worker
+    reason: >-
+      This check stats /etc/systemd/system/kubelet.service.d/10-kubeadm.conf.
+      The booted nodes have no such file; kubelet is listed as a running
+      HeimdallOS service. A kubeadm systemd drop-in permission check does not
+      establish the permissions of this service's actual configuration.
+      Retain the raw failure and review the equivalent service controls separately.
+    evidence:
+      run: https://github.com/HeimdallOS/heimdall/actions/runs/49061101194
+      artifacts: [compliance-results/cis-layout.cast, compliance-results/cis-layout-worker.cast]
+      nodes: [172.20.3.2, 172.20.3.3, 172.20.3.5]
+pending_review:
+  - area: remaining control-plane file locations and effective configuration
+    reason: >-
+      The benchmark assumes kubeadm file locations. Check the actual immutable
+      node filesystem and effective configuration before assigning further
+      exceptions. A missing file alone does not demonstrate compliance.
