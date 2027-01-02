@@ -155,9 +155,9 @@ var rules = map[string]role.Set{
 	"/time.TimeService/TimeCheck": role.MakeSet(role.Admin, role.Operator),
 
 	// Diagnostics send traffic from the node, so readers may not run them.
-	"/heimdall.diagnostics.Diagnostics/Ping":       role.MakeSet(role.Admin, role.Operator),
-	"/heimdall.diagnostics.Diagnostics/Traceroute": role.MakeSet(role.Admin, role.Operator),
-	"/heimdall.diagnostics.Diagnostics/Resolve":    role.MakeSet(role.Admin, role.Operator),
+	"/heimdall.diagnostics.Diagnostics/Ping":       role.MakeSet(role.Admin, role.Operator, role.NodeAPI),
+	"/heimdall.diagnostics.Diagnostics/Traceroute": role.MakeSet(role.Admin, role.Operator, role.NodeAPI),
+	"/heimdall.diagnostics.Diagnostics/Resolve":    role.MakeSet(role.Admin, role.Operator, role.NodeAPI),
 	"/heimdall.diagnostics.Diagnostics/HTTPCheck":  role.MakeSet(role.Admin, role.Operator),
 }
 

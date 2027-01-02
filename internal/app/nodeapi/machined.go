@@ -21,6 +21,7 @@ import (
 	"github.com/siderolabs/talos/internal/pkg/etcd"
 	"github.com/siderolabs/talos/pkg/grpc/middleware/authz"
 	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
+	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
@@ -31,17 +32,19 @@ import (
 // machinedSocket gives nodeapi the node through machined's local socket: the COSI state and the
 // machine API, the same calls that apid forwards to machined.
 type machinedSocket struct {
-	machine machineapi.MachineServiceClient
-	images  machineapi.ImageServiceClient
-	state   state.State
+	machine     machineapi.MachineServiceClient
+	images      machineapi.ImageServiceClient
+	diagnostics diagnosticsapi.DiagnosticsClient
+	state       state.State
 }
 
 // NewMachine returns the node behind a client of machined's local socket.
 func NewMachine(c *client.Client) Machine {
 	return &machinedSocket{
-		machine: c.MachineService(),
-		images:  c.ImageService(),
-		state:   c.State(),
+		machine:     c.MachineService(),
+		images:      c.ImageService(),
+		diagnostics: c.DiagnosticsService(),
+		state:       c.State(),
 	}
 }
 
@@ -303,4 +306,9 @@ func (m *machinedSocket) EtcdForfeitLeadership(ctx context.Context) (string, err
 	}
 
 	return resp.GetMessages()[0].GetMember(), nil
+}
+
+// Diagnostics returns the diagnostics gRPC client for network checks.
+func (m *machinedSocket) Diagnostics() diagnosticsapi.DiagnosticsClient {
+	return m.diagnostics
 }
