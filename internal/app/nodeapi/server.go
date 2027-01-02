@@ -32,6 +32,9 @@ type Server struct {
 	creds  *credentials
 	logger *zap.Logger
 
+	// captureSlots limits the number of concurrent packet captures (buffered channel used as semaphore).
+	captureSlots chan struct{}
+
 	// kubeClient returns a client of the cluster API; tests replace it.
 	kubeClient func(context.Context) (kubernetes.Interface, error)
 }
@@ -39,9 +42,10 @@ type Server struct {
 // NewServer creates the server for the node machine runs on.
 func NewServer(machine Machine, logger *zap.Logger) *Server {
 	s := &Server{
-		local:  &local{machine: machine, logger: logger},
-		creds:  &credentials{st: machine.Resources()},
-		logger: logger,
+		local:        &local{machine: machine, logger: logger},
+		creds:        &credentials{st: machine.Resources()},
+		logger:       logger,
+		captureSlots: make(chan struct{}, maxConcurrentCaptures),
 	}
 
 	s.kubeClient = s.creds.kube
@@ -202,8 +206,12 @@ func (s *Server) serveSubresource(w http.ResponseWriter, r *http.Request, c *cal
 	switch req.kind.Plural + "/" + req.subresource {
 	case resourceDiagnostics + "/" + subresourceProxy:
 		s.serveDiagnostics(w, r, c, req)
+	case resourceKernelLogs + "/" + subresourceLog:
+		s.serveKernelLog(w, r, c, req)
 	case resourceNodeServices + "/" + subresourceLog:
 		s.serveLog(w, r, c, req)
+	case resourcePacketCaptures + "/" + subresourceProxy:
+		s.servePacketCapture(w, r, c, req)
 	default:
 		s.writeError(w, errNotFound(req.kind, req.name+"/"+req.subresource))
 	}
@@ -297,7 +305,8 @@ func parseRequest(all []*kind, method, rest string, query map[string][]string) (
 		return nil, err
 	}
 
-	if !req.kind.allows(verb) {
+	// the verbs of a kind don't cover its subresources, which verbOf has already checked
+	if req.subresource == "" && !req.kind.allows(verb) {
 		return nil, errMethodNotSupported(req.kind, verb)
 	}
 

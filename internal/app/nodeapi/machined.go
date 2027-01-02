@@ -312,3 +312,30 @@ func (m *machinedSocket) EtcdForfeitLeadership(ctx context.Context) (string, err
 func (m *machinedSocket) Diagnostics() diagnosticsapi.DiagnosticsClient {
 	return m.diagnostics
 }
+
+// Dmesg opens a stream of kernel messages.
+func (m *machinedSocket) Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error) {
+	stream, err := m.machine.Dmesg(ctx, &machineapi.DmesgRequest{
+		Follow: follow,
+		Tail:   tail,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("opening dmesg: %w", err)
+	}
+
+	return client.ReadStream(stream)
+}
+
+// PacketCapture starts a pcap capture and returns the binary stream.
+func (m *machinedSocket) PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error) {
+	stream, err := m.machine.PacketCapture(ctx, &machineapi.PacketCaptureRequest{
+		Interface:   iface,
+		Promiscuous: promiscuous,
+		SnapLen:     snapLen,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("starting packet capture: %w", err)
+	}
+
+	return client.ReadStream(stream)
+}

@@ -54,8 +54,8 @@ Two kinds of resources:
 | `etcdforfeits` | `etcd forfeit-leadership` | asks the local etcd member to give up leadership to another member |
 | `etcdmembers`, `etcdsnapshots`, `etcdrecoveries` | `etcd members`, `etcd snapshot`, `etcd remove-member`, `bootstrap --recover-from` | etcd membership, snapshots to the client or to S3, recovery |
 | `nodeservices` with subresource `log` | `services`, `service`, `logs`, `restart` | system services, their state and logs; `kubectl logs` style streaming |
-| `kernellogs` | `dmesg` | kernel messages, streamed |
-| `packetcaptures` | `pcap` | a capture on an interface, streamed to the client |
+| `kernellogs` with subresource `log` | `dmesg` | kernel messages, streamed |
+| `packetcaptures` with subresource `proxy` | `pcap` | a capture on an interface, streamed to the client |
 | `files` (read-only) | `ls`, `cat`, `read`, `du` | files the node allows to read |
 | `supportbundles` | `support` | a support bundle, without secrets |
 | `images` | `image ls`, `image pull` | the image cache of the node |
@@ -83,7 +83,7 @@ Nothing on the client is needed for these rules. Tools that want an interactive 
 
 Logs of system services are the `log` subresource of `nodeservices`, read with `kubectl get --raw` or by any client that streams a subresource; for day-to-day work they are forwarded to the cluster's log system like any other logs. k9s and Lens show nodes, their services, disks and actions through the aggregated API, which replaces the console dashboard.
 
-Streams are served under the subresources `log` and `proxy` only, for example `nodeservices/NODE.kubelet/log?follow=true` and `diagnostics/NODE/proxy/ping?target=192.0.2.1`. kube-apiserver ends every other request after 60 seconds, which cuts a followed log or a long ping in the middle. It also reads a parameter called `timeout` as the limit for the whole request. Both rules leave out the subresources `attach`, `exec`, `log`, `portforward` and `proxy`, and this list can't be extended from outside.
+Streams are served under the subresources `log` and `proxy` only, for example `kernellogs/NODE/log?follow=true`, `packetcaptures/NODE/proxy?interface=eth0` and `diagnostics/NODE/proxy/ping?target=192.0.2.1`. kube-apiserver ends every other request after 60 seconds, which cuts a followed log, a long capture or a long ping in the middle. It also reads a parameter called `timeout` as the limit for the whole request. Both rules leave out the subresources `attach`, `exec`, `log`, `portforward` and `proxy`, and this list can't be extended from outside.
 
 ## Retiring talosctl
 

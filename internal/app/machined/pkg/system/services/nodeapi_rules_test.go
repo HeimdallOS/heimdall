@@ -4,6 +4,7 @@
 package services_test
 
 import (
+	"io"
 	"net"
 	"path/filepath"
 	"reflect"
@@ -47,10 +48,12 @@ func TestNodeAPIMethods(t *testing.T) {
 		"/heimdall.diagnostics.Diagnostics/Traceroute",
 		"/machine.ImageService/List",
 		"/machine.ImageService/Pull",
+		"/machine.MachineService/Dmesg",
 		"/machine.MachineService/EtcdAlarmDisarm",
 		"/machine.MachineService/EtcdForfeitLeadership",
 		"/machine.MachineService/EtcdMemberList",
 		"/machine.MachineService/Logs",
+		"/machine.MachineService/PacketCapture",
 		"/machine.MachineService/Reboot",
 		"/machine.MachineService/Reset",
 		"/machine.MachineService/ServiceList",
@@ -81,7 +84,14 @@ func TestNodeAPICalls(t *testing.T) {
 			continue
 		}
 
-		method.Call(arguments(t, method.Type()))
+		for _, result := range method.Call(arguments(t, method.Type())) {
+			// a stream may return before machined has the call, so read it until machined refuses it
+			if stream, ok := reflect.TypeAssert[io.ReadCloser](result); ok {
+				_, err := io.Copy(io.Discard, stream)
+				require.Error(t, err, name.Name)
+				require.NoError(t, stream.Close(), name.Name)
+			}
+		}
 	}
 
 	callChecks(t, machine.Diagnostics())
