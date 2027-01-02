@@ -45,15 +45,15 @@ func run() error {
 		logging.NewLogDestination(os.Stderr, zapcore.DebugLevel, logging.WithColoredLevels()),
 	).With(logging.Component(ServiceID))
 
-	// nodeapi authorizes every caller itself before it acts on the node, so towards machined
-	// it acts as an administrator, which is what the handlers it called in-process could do.
+	// nodeapi authorizes every caller itself before it acts on the node. machined still allows it
+	// only the methods it needs, which is what this role stands for.
 	c, err := client.New(
 		ctx,
 		client.WithUnixSocket(constants.MachineSocketPath),
 		client.WithGRPCDialOptions(
 			append(
 				[]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())},
-				withRoles(role.MakeSet(role.Admin))...,
+				withRoles(role.MakeSet(role.NodeAPI))...,
 			)...,
 		),
 	)
@@ -63,11 +63,5 @@ func run() error {
 
 	defer c.Close() //nolint:errcheck
 
-	machine := &machinedSocket{
-		machine: c.MachineClient,
-		images:  c.ImageService(),
-		state:   c.COSI,
-	}
-
-	return NewServer(machine, logger).Run(ctx)
+	return NewServer(NewMachine(c), logger).Run(ctx)
 }

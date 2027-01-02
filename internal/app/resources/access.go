@@ -86,7 +86,7 @@ func checkSensitivity(spec *meta.ResourceDefinitionSpec, roles role.Set, mode re
 		case redactable.ModeDisabled:
 			// the requester didn't opt into redaction, so nothing is redacted on the way out and a
 			// sensitive resource stays admin-only, exactly as it was before redaction existed
-			if !roles.Includes(role.Admin) {
+			if !readsInFull(roles, spec.Type) {
 				return authz.ErrNotAuthorized
 			}
 
