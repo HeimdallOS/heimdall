@@ -34,6 +34,7 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
+	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
@@ -56,10 +57,11 @@ type fakeMachine struct {
 	// upgradeDelay is how long an upgrade request takes, as machined pulls the image first
 	upgradeDelay time.Duration
 
-	mu       sync.Mutex
-	reboots  []*machineapi.RebootRequest
-	resets   []*machineapi.ResetRequest
-	upgrades []*machineapi.UpgradeRequest
+	mu             sync.Mutex
+	reboots        []*machineapi.RebootRequest
+	resets         []*machineapi.ResetRequest
+	upgrades       []*machineapi.UpgradeRequest
+	imageListCalls []*commonapi.ContainerdInstance
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }
@@ -598,4 +600,14 @@ func TestRegistrationObjects(t *testing.T) {
 
 	assert.Equal(t, map[string]int{"Service": 1, "APIService": 1, "ClusterRole": 3}, kinds)
 	assert.Equal(t, "localhost", objects[0].Object["spec"].(map[string]any)["externalName"])
+}
+
+func (m *fakeMachine) ImageList(_ context.Context, inst *commonapi.ContainerdInstance) ([]*machineapi.ImageServiceListResponse, error) {
+	m.mu.Lock()
+	m.imageListCalls = append(m.imageListCalls, inst)
+	m.mu.Unlock()
+
+	return []*machineapi.ImageServiceListResponse{
+		{Name: "docker.io/library/nginx:latest", Digest: "sha256:abc123"},
+	}, nil
 }

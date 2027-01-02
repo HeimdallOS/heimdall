@@ -33,6 +33,7 @@ const (
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
 	resourceUpgrades     = "upgrades"
+	resourceImages       = "images"
 
 	subresourceLog = "log"
 )
@@ -136,6 +137,18 @@ func handwrittenKinds() []*kind {
 				{Name: "Hostname", JSONPath: "{.status.hostname}"},
 				{Name: "Learner", JSONPath: "{.status.learner}"},
 				{Name: "Peer URLs", JSONPath: "{.status.peerURLs}", Priority: 1},
+			},
+		},
+		{
+			Plural:   resourceImages,
+			Singular: "image",
+			Kind:     "Image",
+			Verbs:    readVerbs,
+			Columns: []column{
+				{Name: "Namespace", JSONPath: "{.status.namespace}"},
+				{Name: "Name", JSONPath: "{.status.name}"},
+				{Name: "Size", JSONPath: "{.status.size}"},
+				{Name: "Digest", JSONPath: "{.status.digest}", Priority: 1},
 			},
 		},
 		{
