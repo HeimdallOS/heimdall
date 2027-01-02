@@ -39,6 +39,40 @@
       "config": "reset-quorum-guard/MC_hunt_failure_during_reset.cfg",
       "expect": "violation",
       "invariant": "NoUnforcedQuorumLoss"
+    },
+    {
+      "target": "try-rollback",
+      "spec": "try-rollback/TryRollback.tla",
+      "config": "try-rollback/MC.cfg",
+      "expect": "hold"
+    },
+    {
+      "target": "try-rollback",
+      "spec": "try-rollback/TryRollback.tla",
+      "config": "try-rollback/MC_hunt_early.cfg",
+      "expect": "violation",
+      "invariant": "TrialBounded"
+    },
+    {
+      "target": "try-rollback",
+      "spec": "try-rollback/TryRollback.tla",
+      "config": "try-rollback/MC_hunt_stage.cfg",
+      "expect": "violation",
+      "invariant": "TrialBounded"
+    },
+    {
+      "target": "try-rollback",
+      "spec": "try-rollback/TryRollback.tla",
+      "config": "try-rollback/MC_hunt_persist.cfg",
+      "expect": "violation",
+      "invariant": "TrialBounded"
+    },
+    {
+      "target": "try-rollback",
+      "spec": "try-rollback/TryRollback.tla",
+      "config": "try-rollback/MC_hunt_extend.cfg",
+      "expect": "violation",
+      "invariant": "TrialBounded"
     }
   ]
 }

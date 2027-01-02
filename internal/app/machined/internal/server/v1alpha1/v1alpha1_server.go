@@ -283,44 +283,20 @@ func (s *Server) ApplyConfiguration(ctx context.Context, in *machine.ApplyConfig
 		}, nil
 	}
 
-	if in.Mode != machine.ApplyConfigurationRequest_TRY {
-		s.Controller.Runtime().CancelConfigRollbackTimeout()
-	}
-
 	log.Printf("apply config request: mode %s", strings.ToLower(mode))
 
-	//nolint:exhaustive
-	switch in.Mode {
-	// --mode=try
-	case machine.ApplyConfigurationRequest_TRY:
-		timeout := constants.ConfigTryTimeout
+	var timeout time.Duration
+	if in.Mode == machine.ApplyConfigurationRequest_TRY {
+		timeout = constants.ConfigTryTimeout
 		if in.TryModeTimeout != nil {
 			timeout = in.TryModeTimeout.AsDuration()
 		}
 
 		modeDetails += fmt.Sprintf("\nThe config is applied in 'try' mode and will be automatically reverted back in %s", timeout.String())
+	}
 
-		if err := s.Controller.Runtime().RollbackToConfigAfter(timeout); err != nil {
-			return nil, err
-		}
-
-		if err := s.Controller.Runtime().SetConfig(cfgProvider); err != nil {
-			return nil, err
-		}
-	// --mode=no-reboot
-	case machine.ApplyConfigurationRequest_NO_REBOOT:
-		if err := s.Controller.Runtime().SetPersistedConfig(cfgProvider); err != nil {
-			return nil, err
-		}
-
-		if err := s.Controller.Runtime().SetConfig(cfgProvider); err != nil {
-			return nil, err
-		}
-	// --mode=staged
-	case machine.ApplyConfigurationRequest_STAGED:
-		if err := s.Controller.Runtime().SetPersistedConfig(cfgProvider); err != nil {
-			return nil, err
-		}
+	if err := applyConfigMode(s.Controller.Runtime(), cfgProvider, in.Mode, timeout); err != nil {
+		return nil, err
 	}
 
 	return &machine.ApplyConfigurationResponse{
@@ -332,6 +308,22 @@ func (s *Server) ApplyConfiguration(ctx context.Context, in *machine.ApplyConfig
 			},
 		},
 	}, nil
+}
+
+func applyConfigMode(rt runtime.Runtime, cfgProvider config.Provider, mode machine.ApplyConfigurationRequest_Mode, timeout time.Duration) error {
+	//nolint:exhaustive
+	switch mode {
+	case machine.ApplyConfigurationRequest_TRY:
+		return rt.TryConfig(cfgProvider, timeout)
+	case machine.ApplyConfigurationRequest_NO_REBOOT:
+		return rt.CommitConfig(cfgProvider)
+	case machine.ApplyConfigurationRequest_STAGED:
+		// Staging changes the next boot and leaves the active trial alone.
+		return rt.SetPersistedConfig(cfgProvider)
+	default:
+		// the caller has already resolved the other modes into one of these
+		return status.Errorf(codes.InvalidArgument, "unexpected apply mode %s", mode)
+	}
 }
 
 func generateDiff(r runtime.Runtime, provider config.Provider) (string, error) {
