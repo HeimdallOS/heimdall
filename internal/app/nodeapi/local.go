@@ -23,6 +23,7 @@ import (
 	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
 	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	storageapi "github.com/siderolabs/talos/pkg/machinery/api/storage"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
@@ -93,6 +94,8 @@ type Machine interface {
 	UploadEtcdSnapshot(ctx context.Context, snapshot io.Reader) (int64, error)
 	// RecoverEtcd starts etcd on this node from the uploaded snapshot.
 	RecoverEtcd(ctx context.Context, skipHashCheck bool) error
+	// WipeBlockDevices wipes the named block devices on the node.
+	WipeBlockDevices(ctx context.Context, req *storageapi.BlockDeviceWipeRequest) error
 }
 
 // object is an API object as JSON-compatible values.

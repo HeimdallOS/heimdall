@@ -130,16 +130,33 @@ func (s *Server) Disks(ctx context.Context, in *emptypb.Empty) (reply *storage.D
 	return reply, nil
 }
 
+// CheckWipeAllowed refuses a wipe that the roles of the caller don't allow.
+//
+// The reader role is enough only in maintenance mode. nodeapi may wipe devices that are not in use,
+// so it can't skip the checks for that.
+func CheckWipeAllowed(roles role.Set, inMaintenance bool, devices []*storage.BlockDeviceWipeDescriptor) error {
+	skipsChecks := slices.ContainsFunc(devices, func(device *storage.BlockDeviceWipeDescriptor) bool {
+		return device.GetSkipVolumeCheck() || device.GetSkipSecondaryCheck()
+	})
+
+	switch {
+	case inMaintenance, roles.Includes(role.Admin):
+		return nil
+	case roles.Includes(role.NodeAPI) && !skipsChecks:
+		return nil
+	default:
+		return authz.ErrNotAuthorized
+	}
+}
+
 // BlockDeviceWipe implements storage.StorageService.
 //
 // It allows to wipe unused block devices, for blockdevices in use (volumes), use a different method.
 func (s *Server) BlockDeviceWipe(ctx context.Context, req *storage.BlockDeviceWipeRequest) (*storage.BlockDeviceWipeResponse, error) {
-	// this API is allowed for reader role only in maintenance mode.
-	roles := authz.GetRoles(ctx)
 	inMaintenance := !s.Controller.Runtime().ConfigCompleteForBoot()
 
-	if !inMaintenance && !roles.Includes(role.Admin) {
-		return nil, authz.ErrNotAuthorized
+	if err := CheckWipeAllowed(authz.GetRoles(ctx), inMaintenance, req.GetDevices()); err != nil {
+		return nil, err
 	}
 
 	// validate the list of devices

@@ -129,6 +129,7 @@ var rules = map[string]role.Set{
 		role.Admin,
 		// for maintenance only, verified in the handler
 		role.Reader,
+		role.NodeAPI,
 	),
 	"/machine.LVMService/LogicalVolumeRemove": role.MakeSet(
 		role.Admin,

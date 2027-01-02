@@ -39,6 +39,7 @@ import (
 	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
 	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	storageapi "github.com/siderolabs/talos/pkg/machinery/api/storage"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
 	"github.com/siderolabs/talos/pkg/machinery/resources/cluster"
@@ -86,6 +87,9 @@ type fakeMachine struct {
 	snapshots [][]byte
 	// recoveries holds skipHashCheck of every recovery
 	recoveries []bool
+	wipes      []*storageapi.BlockDeviceWipeRequest
+	wipeErr    error
+	wipeDelay  time.Duration
 }
 
 func (m *fakeMachine) Resources() state.State { return m.st }

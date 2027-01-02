@@ -67,6 +67,7 @@ func TestNodeAPIMethods(t *testing.T) {
 		"/machine.MachineService/Reset",
 		"/machine.MachineService/ServiceList",
 		"/machine.MachineService/Upgrade",
+		"/storage.StorageService/BlockDeviceWipe",
 	}, allowed)
 }
 

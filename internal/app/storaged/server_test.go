@@ -13,8 +13,49 @@ import (
 	"github.com/stretchr/testify/require"
 
 	storaged "github.com/siderolabs/talos/internal/app/storaged"
+	"github.com/siderolabs/talos/pkg/grpc/middleware/authz"
+	"github.com/siderolabs/talos/pkg/machinery/api/storage"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
+	"github.com/siderolabs/talos/pkg/machinery/role"
 )
+
+func TestCheckWipeAllowed(t *testing.T) {
+	t.Parallel()
+
+	admin := role.MakeSet(role.Admin)
+	reader := role.MakeSet(role.Reader)
+	nodeAPI := role.MakeSet(role.NodeAPI, role.Reader) // the roles of the nodeapi service
+
+	unused := []*storage.BlockDeviceWipeDescriptor{{Device: "vdb"}, {Device: "vdc"}}
+	skipVolumes := []*storage.BlockDeviceWipeDescriptor{{Device: "vdb"}, {Device: "vdc", SkipVolumeCheck: true}}
+	skipSecondaries := []*storage.BlockDeviceWipeDescriptor{{Device: "vdb"}, {Device: "vdc", SkipSecondaryCheck: true}}
+
+	for name, test := range map[string]struct {
+		roles         role.Set
+		inMaintenance bool
+		devices       []*storage.BlockDeviceWipeDescriptor
+		refused       bool
+	}{
+		"admin":                               {roles: admin, devices: unused},
+		"admin without the volume check":      {roles: admin, devices: skipVolumes},
+		"reader":                              {roles: reader, devices: unused, refused: true},
+		"reader in maintenance":               {roles: reader, inMaintenance: true, devices: skipVolumes},
+		"nodeapi":                             {roles: nodeAPI, devices: unused},
+		"nodeapi without the volume check":    {roles: nodeAPI, devices: skipVolumes, refused: true},
+		"nodeapi without the secondary check": {roles: nodeAPI, devices: skipSecondaries, refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			err := storaged.CheckWipeAllowed(test.roles, test.inMaintenance, test.devices)
+			if test.refused {
+				assert.ErrorIs(t, err, authz.ErrNotAuthorized)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
 
 func TestGetSystemDiskPathsForListing(t *testing.T) {
 	for _, test := range []struct {
