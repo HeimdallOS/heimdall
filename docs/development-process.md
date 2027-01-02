@@ -96,25 +96,27 @@ To see which commit it would pick today without starting a release, run it by ha
 gh workflow run heimdall-edge.yaml -R HeimdallOS/heimdall -f dry_run=true
 ```
 
-## Votes with GitVote
+## Votes
 
-[GitVote](https://github.com/cncf/gitvote) is a GitHub app, used by many CNCF projects, that runs binding votes in issues and pull requests.
-`.gitvote.yml` in this repository configures it after [GOVERNANCE.md](../GOVERNANCE.md):
+When [GOVERNANCE.md](../GOVERNANCE.md) calls for a vote, the maintainers cast it on GitHub itself, without a bot:
 
-| Command | Used for | Passes when |
+| Decision | How maintainers vote | Passes when |
 |---|---|---|
-| `/vote` | Adding or removing a maintainer | two thirds of all maintainers vote in favour within two weeks |
-| `/vote-governance` | Changes to GOVERNANCE.md, LICENSING.md, `.gitvote.yml` or the owners of the organization | two thirds of all maintainers vote in favour within two weeks |
-| `/vote-majority` | An ordinary decision that lazy consensus did not settle | more maintainers vote in favour than against within one week |
+| A change to GOVERNANCE.md, MAINTAINERS.md, LICENSING.md, SECURITY.md or CODE_OF_CONDUCT.md, including a new or a removed maintainer | Approve the pull request | two thirds of all maintainers are in favour; an author who is a maintainer counts as in favour |
+| A change to the owners of the GitHub organization | Comment `+1`, `-1` or `0` in its issue | two thirds of all maintainers comment `+1` within two weeks after the vote opens |
+| An ordinary decision that lazy consensus did not settle | Comment `+1`, `-1` or `0` in its issue | more maintainers comment `+1` than `-1` within one week |
 
-Only the maintainers listed in `.gitvote.yml` have binding votes; the list repeats [MAINTAINERS.md](../MAINTAINERS.md), and a pull request that changes one changes the other.
-A governance change is announced two weeks before the vote: open the pull request, post a link to it in the Announcements category of GitHub Discussions, and comment `/vote-governance` when the two weeks have passed.
-GitVote then posts a comment that maintainers vote on with reactions, reports the result when the vote closes, and announces it in the same Discussions category.
-GOVERNANCE.md also gives maintainers who work for one employer at most one third of the votes; GitVote cannot count that, so the maintainers check the tally by hand when an employer has more than one maintainer.
+A ruleset on `main` enforces the first row: a pull request that changes one of these files cannot be merged until enough members of the `maintainers` team have approved it.
+GitHub does not count the author's own approval, so the ruleset asks for two thirds of all maintainers, rounded up, minus one: with two maintainers, one approval.
+When the author is not a maintainer, one more approval is needed than the ruleset asks for. GitHub cannot check this, so the maintainer who merges the pull request counts the approvals.
+A new push dismisses earlier approvals, so the maintainers vote on the final text.
+The `maintainers` team repeats [MAINTAINERS.md](../MAINTAINERS.md): when a pull request that changes the list is merged, an owner of the organization updates the team and the number of approvals in the ruleset.
 
-GitVote reads the configuration only after the app is installed, and installing an app on the organization is a decision of its owners.
-An owner installs it once:
+Changes to GOVERNANCE.md or LICENSING.md and changes to the owners of the organization are announced at least two weeks before the vote:
 
-1. Open <https://github.com/apps/gitvote> and choose Install.
-2. Choose the HeimdallOS organization and give the app access to the `heimdall` repository only.
-3. Check the installation: comment `/vote` in a test issue, see that GitVote replies with a vote, and cancel it with `/cancel-vote`.
+1. Open the pull request as a draft, or open the issue, and post a link to it in the Announcements category of GitHub Discussions.
+2. Discuss it there for two weeks. Approvals and `+1` comments from this time do not count.
+3. Mark the pull request as ready for review, or comment in the issue that the vote is open. The maintainers vote from then on, and whoever approved earlier approves again.
+
+The maintainer who closes a vote in an issue posts the tally there.
+GOVERNANCE.md also gives maintainers who work for one employer at most one third of the votes; count that by hand when an employer has more than one maintainer.
