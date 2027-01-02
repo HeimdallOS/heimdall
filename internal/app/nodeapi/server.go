@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -173,6 +174,12 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	switch {
+	case req.subresource == subresourceList && req.kind.HasFileList:
+		s.serveFileList(w, r, c, req)
+		return
+	case req.subresource == subresourceRead && req.kind.HasFileRead:
+		s.serveFileRead(w, r, c, req)
+		return
 	case req.subresource == subresourceLog:
 		s.serveLog(w, r, c, req)
 	case req.verb == verbList:
@@ -206,7 +213,13 @@ func (s *Server) authorize(ctx context.Context, c *caller, req *request) error {
 		return err
 	}
 
-	return authorizeAggregated(ctx, client, c, req.kind, req.verb, req.name, req.subresource)
+	// For subresources that require operator+, ask SAR for "create" instead of "get".
+	// ClusterRoles grant create on these subresources to operators+admins, not readers.
+	verbForSAR := req.verb
+	if req.subresource != "" && req.kind.subresourceNeedsCreate(req.subresource) {
+		verbForSAR = verbCreate
+	}
+	return authorizeAggregated(ctx, client, c, req.kind, verbForSAR, req.name, req.subresource)
 }
 
 // serveDiscovery answers the health and discovery paths, and reports whether path was one of them.
@@ -261,7 +274,11 @@ func parseRequest(all []*kind, method, rest string, query map[string][]string) (
 		return nil, err
 	}
 
-	if !req.kind.allows(verb) {
+	if req.subresource != "" {
+		if !req.kind.allowsSubresource(req.subresource) {
+			return nil, errNotFound(req.kind, req.name+"/"+req.subresource)
+		}
+	} else if !req.kind.allows(verb) {
 		return nil, errMethodNotSupported(req.kind, verb)
 	}
 
@@ -295,15 +312,20 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 
 // subresourceVerbOf maps a request for a subresource; the only one served is the log of a kind
 // that has one, read with GET.
+// subresourceVerbOf maps a request for a subresource to a verb; only GET is supported.
 func subresourceVerbOf(req *request, method string) (string, error) {
-	if req.subresource != subresourceLog || !req.kind.HasLog {
+	switch {
+	case req.subresource == subresourceLog && req.kind.HasLog:
+	case req.subresource == subresourceStream && req.kind.HasStream:
+	case req.subresource == subresourceCapture && req.kind.HasCapture:
+	case req.subresource == subresourceList && req.kind.HasFileList:
+	case req.subresource == subresourceRead && req.kind.HasFileRead:
+	default:
 		return "", errNotFound(req.kind, req.name+"/"+req.subresource)
 	}
-
 	if method != http.MethodGet {
 		return "", errMethodNotSupported(req.kind, strings.ToLower(method))
 	}
-
 	return verbGet, nil
 }
 
@@ -782,4 +804,31 @@ func (s *Server) writeError(w http.ResponseWriter, err error) {
 
 func badRequest(format string, args ...any) error {
 	return apierrors.NewBadRequest(fmt.Sprintf(format, args...))
+}
+
+// streamFlushCopy copies r to w, flushing after every read chunk so streaming
+// content (dmesg, pcap, file bytes) arrives immediately without buffering.
+func streamFlushCopy(w http.ResponseWriter, r io.Reader) (int64, error) {
+	flusher, _ := w.(http.Flusher) //nolint:errcheck
+	buf := make([]byte, 32*1024)
+	var total int64
+	for {
+		n, err := r.Read(buf)
+		if n > 0 {
+			written, werr := w.Write(buf[:n])
+			total += int64(written)
+			if flusher != nil {
+				flusher.Flush()
+			}
+			if werr != nil {
+				return total, werr
+			}
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return total, nil
+			}
+			return total, err
+		}
+	}
 }

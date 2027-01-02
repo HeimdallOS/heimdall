@@ -33,8 +33,13 @@ const (
 	resourceReboots      = "reboots"
 	resourceResets       = "resets"
 	resourceUpgrades     = "upgrades"
+	resourceNodeFiles    = "nodefiles"
 
-	subresourceLog = "log"
+	subresourceLog     = "log"
+	subresourceStream  = "stream"  // kernellogs
+	subresourceCapture = "capture" // packetcaptures
+	subresourceList    = "list"    // nodefiles
+	subresourceRead    = "read"    // nodefiles
 )
 
 // column is one column of the table kubectl prints.
@@ -50,12 +55,16 @@ type column struct {
 
 // kind is one resource of the API group.
 type kind struct {
-	Plural     string
-	Singular   string
-	Kind       string
-	ShortNames []string
-	Verbs      []string
-	HasLog     bool
+	Plural      string
+	Singular    string
+	Kind        string
+	ShortNames  []string
+	Verbs       []string
+	HasLog      bool
+	HasStream   bool // kernellogs
+	HasCapture  bool // packetcaptures
+	HasFileList bool // nodefiles /list
+	HasFileRead bool // nodefiles /read
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -73,6 +82,12 @@ func (k *kind) allows(verb string) bool {
 // forwards a request with: never more than the request needs.
 func (k *kind) nodeRole(verb string) role.Role {
 	switch {
+	case k.HasFileList || k.HasFileRead:
+		// Node files expose the machine configuration and other sensitive files; admin required.
+		return role.Admin
+	case k.HasStream || k.HasCapture:
+		// Kernel log and packet capture send traffic from / expose node data; operator required.
+		return role.Operator
 	case verb != verbCreate:
 		return role.Reader
 	case k.Plural == resourceResets || k.Plural == resourceUpgrades:
@@ -137,6 +152,15 @@ func handwrittenKinds() []*kind {
 				{Name: "Learner", JSONPath: "{.status.learner}"},
 				{Name: "Peer URLs", JSONPath: "{.status.peerURLs}", Priority: 1},
 			},
+		},
+
+		{
+			Plural:      resourceNodeFiles,
+			Singular:    "nodefile",
+			Kind:        "NodeFile",
+			Verbs:       []string{},
+			HasFileList: true,
+			HasFileRead: true,
 		},
 		{
 			Plural:   resourceReboots,
@@ -264,4 +288,46 @@ func findKind(all []*kind, plural string) *kind {
 	}
 
 	return nil
+}
+
+// allowsSubresource reports whether the kind has the given subresource.
+func (k *kind) allowsSubresource(sub string) bool {
+	switch sub {
+	case subresourceLog:
+		return k.HasLog
+	case subresourceList:
+		return k.HasFileList
+	case subresourceRead:
+		return k.HasFileRead
+	}
+	return false
+}
+
+// subresourceNeedsCreate reports whether accessing this subresource should use verbCreate in
+// SAR checks. The ClusterRoles grant "create" on operator-only subresources to operators and
+// admins, but not to readers. nodeapi asks SAR for create on such subresources so that readers
+// (who have get on "*") are still denied.
+func (k *kind) subresourceNeedsCreate(_ string) bool {
+	return k.nodeRole(verbGet) != role.Reader
+}
+
+// subresourceResources returns the subresource name→verbs pairs to include in apiResourceList.
+func (k *kind) subresourceResources() map[string][]string {
+	m := map[string][]string{}
+	if k.HasLog {
+		m[subresourceLog] = []string{verbGet}
+	}
+	if k.HasStream {
+		m[subresourceStream] = []string{verbGet}
+	}
+	if k.HasCapture {
+		m[subresourceCapture] = []string{verbGet}
+	}
+	if k.HasFileList {
+		m[subresourceList] = []string{verbGet}
+	}
+	if k.HasFileRead {
+		m[subresourceRead] = []string{verbGet}
+	}
+	return m
 }
