@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+#
+# Runs the integration tests that the e2e-qemu workflow skips, because they reboot, reset or
+# reconfigure nodes, take long or need three control plane nodes. docs/testing/strategy.md lists
+# what this run does not cover either.
+#
+# It is a workflow of its own, so that its result does not decide about a pull request or about the
+# weekly edge release, which looks for a successful e2e-qemu check.
+name: e2e-full
+"on":
+  schedule:
+    - cron: "0 18 * * 6"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  e2e-full:
+    uses: ./.github/workflows/heimdall-e2e-qemu.yaml
+    with:
+      suite: full

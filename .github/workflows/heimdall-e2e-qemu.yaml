@@ -11,6 +11,8 @@
 # The discovery suite (input suite=discovery, or the e2e-discovery label) runs
 # hack/test/e2e-discovery.sh instead: the end-to-end test of the in-cluster
 # discovery service on three control plane nodes and a worker with KubeSpan.
+#
+# heimdall-e2e-full.yaml calls this workflow once a week for the full suite.
 name: e2e-qemu
 "on":
   schedule:
@@ -24,6 +26,12 @@ name: e2e-qemu
           - qemu
           - discovery
         default: qemu
+  workflow_call:
+    inputs:
+      suite:
+        description: "a suite of hack/heimdall/e2e-qemu.sh"
+        type: string
+        required: true
   pull_request:
     types:
       - labeled
@@ -137,6 +145,11 @@ jobs:
         run: |
           make installer-base imager PUSH=true
           make installer
+      - name: build the container image for the full suite
+        if: inputs.suite == 'full'
+        env:
+          IMAGE_REGISTRY: ${{ env.LOCAL_REGISTRY }}
+        run: make talos PUSH=true
       - name: build the installer to upgrade to
         # The node API test upgrades both nodes with kubectl. The cluster boots the
         # version built above and upgrades to this one, which differs only in its
@@ -162,7 +175,7 @@ jobs:
           df -h /
       - name: install the terminal recorder
         run: command -v asciinema >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends asciinema; }
-      - name: boot a QEMU cluster and run the short integration tests
+      - name: boot a QEMU cluster and run the integration tests
         env:
           IMAGE_REGISTRY: ${{ env.CLUSTER_REGISTRY }}
           SHORT_INTEGRATION_TEST: "yes"

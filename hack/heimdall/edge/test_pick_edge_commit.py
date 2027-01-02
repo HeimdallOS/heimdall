@@ -30,6 +30,11 @@ class VerdictTest(unittest.TestCase):
         runs = [run("e2e-qemu"), run("conventional-commit", "failure"), run("QA verdicts", "neutral")]
         self.assertEqual(pick.verdict(runs)[0], True)
 
+    def test_full_run_neither_blocks_nor_replaces_the_short_one(self):
+        full_run = run("e2e-full / e2e-qemu", "failure")
+        self.assertEqual(pick.verdict([run("e2e-qemu"), full_run])[0], True)
+        self.assertEqual(pick.verdict([run("e2e-full / e2e-qemu")]), (False, "no successful e2e-qemu run"))
+
 
 if __name__ == "__main__":
     unittest.main()
