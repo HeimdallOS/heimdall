@@ -99,6 +99,7 @@ Go code follows the code style in `heimdall` (https://github.com/HeimdallOS/heim
 - The Go module path is still `github.com/siderolabs/talos`. Do not rename it in an unrelated change; that is a separate, planned step.
 - Build `talosctl` with `make talosctl` and run unit tests with `make unit-tests`. Several suites need a recent kernel (they use `open_tree`) and fail on kernels older than 6.x; run them on the CI runner, not on a laptop.
 - `make unit-tests TESTPKGS=<package> UNITTEST_PARALLELISM=<n>` runs a subset.
+- `hack/heimdall/test-local.sh [package ...]` tests and lints Go packages in seconds without the build in Docker, also on a Mac. Use it while you work, and leave the full run to CI.
 - `hack/heimdall/check-licenses.sh origin/main HEAD` runs the DCO and license check that CI runs.
 - Our workflows are `.github/workflows/heimdall-*.yaml`. The others came from Talos and are disabled; do not enable them.
 - `hack/test/e2e-qemu.sh` boots a QEMU cluster; `.github/workflows/heimdall-e2e-qemu.yaml` shows how to run it against a registry on the runner.

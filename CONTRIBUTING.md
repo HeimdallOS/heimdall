@@ -56,6 +56,8 @@ hack/heimdall/check-licenses.sh origin/main HEAD   # check the sign-off and lice
 A full build of the system image takes a lot of CPU, memory and disk.
 You do not need it for most changes.
 
+If you have Go installed, `hack/heimdall/test-local.sh ./internal/app/nodeapi` tests and lints a package in seconds, also on a Mac.
+
 ## Commit messages
 
 Write the subject in the form `type(scope): description`, for example `fix(machined): retry the disk mount after a timeout`.
