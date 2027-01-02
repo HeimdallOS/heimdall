@@ -42,7 +42,10 @@ func TestScenariosInRepository(t *testing.T) {
 		}
 
 		dir := t.TempDir()
-		r := &Run{sc: sc, cl: &Cluster{Nodes: nodes}, workDir: dir, outDir: dir}
+		r := &Run{sc: sc, cl: &Cluster{Nodes: nodes}, workDir: dir, outDir: dir, opts: Options{
+			InstallerRepo: "registry.example/installer",
+			Versions:      map[string]string{"latest": "v1.1.0", "previous": "v1.0.0"},
+		}}
 
 		for _, st := range append(sc.Steps, sc.Success...) {
 			for _, a := range st.Args {

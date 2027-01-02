@@ -14,7 +14,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/action"
-	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/global"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/helpers"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/nodedrain"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/safeout"
@@ -24,6 +23,8 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/client/multiplex"
 	"github.com/siderolabs/talos/pkg/reporter"
 )
+
+const rebootCmdDescriptionLong = "Reboot a node, or several nodes.\n\n" + rollingRebootDescription
 
 var rebootCmdFlags = struct {
 	trackableActionCmdFlags
@@ -41,7 +42,7 @@ var rebootCmdFlags = struct {
 var rebootCmd = &cobra.Command{
 	Use:   "reboot",
 	Short: "Reboot a node",
-	Long:  ``,
+	Long:  rebootCmdDescriptionLong,
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if rebootCmdFlags.debug {
@@ -60,7 +61,7 @@ var rebootCmd = &cobra.Command{
 	},
 }
 
-func rebootRun(ctx context.Context, opts []client.RebootMode) (retErr error) {
+func rebootRun(ctx context.Context, opts []client.RebootMode) error {
 	clientFactory, err := NewClientFactory(ctx, &rebootCmdFlags, action.GRPCDialOptions()...)
 	if err != nil {
 		return err
@@ -73,26 +74,25 @@ func rebootRun(ctx context.Context, opts []client.RebootMode) (retErr error) {
 		reporter.WithLineFilter(safeout.String),
 	)
 
-	if !rebootCmdFlags.drain {
-		return rebootInternal(ctx, clientFactory, rebootCmdFlags.wait, rebootCmdFlags.debug, rebootCmdFlags.timeout, rep, opts...)
+	reboot := func(ctx context.Context, clients nodeClients) error {
+		return rebootInternal(ctx, clients, rebootCmdFlags.wait, rebootCmdFlags.debug, rebootCmdFlags.timeout, rep, opts...)
 	}
 
-	nodeNames, err := drainNodes(ctx, clientFactory, "", rebootCmdFlags.drainTimeout, rep)
-	if err != nil {
-		return fmt.Errorf("error draining nodes: %w", err)
+	if !rebootCmdFlags.wait {
+		return reboot(ctx, clientFactory)
 	}
 
-	defer func() {
-		if uncordonErr := uncordonNodes(ctx, clientFactory, "", nodeNames, rebootCmdFlags.timeout, rep); uncordonErr != nil {
-			retErr = errors.Join(retErr, uncordonErr)
-		}
-	}()
-
-	return rebootInternal(ctx, clientFactory, rebootCmdFlags.wait, rebootCmdFlags.debug, rebootCmdFlags.timeout, rep, opts...)
+	return rollingReboot{
+		reboot:       reboot,
+		drain:        rebootCmdFlags.drain,
+		drainTimeout: rebootCmdFlags.drainTimeout,
+		timeout:      rebootCmdFlags.timeout,
+		rep:          rep,
+	}.run(ctx, clientFactory)
 }
 
 func rebootInternal(
-	ctx context.Context, clientFactory *global.ClientFactory,
+	ctx context.Context, clientFactory nodeClients,
 	wait, debug bool, timeout time.Duration, rep *reporter.Reporter, opts ...client.RebootMode,
 ) error {
 	if !wait {

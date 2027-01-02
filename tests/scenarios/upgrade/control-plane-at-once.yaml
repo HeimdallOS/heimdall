@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The HeimdallOS Authors.
+id: upgrade.control-plane-at-once
+title: Upgrade and reboot all control plane nodes with one command each
+covers:
+  - api.machine.LifecycleService.Upgrade
+  - api.machine.MachineService.EtcdStatus
+  - api.machine.MachineService.Reboot
+  - talosctl.upgrade
+  - talosctl.upgrade.--image
+  - talosctl.upgrade.--timeout
+  - talosctl.reboot
+  - talosctl.reboot.--timeout
+level: L1
+topology: ha-3cp-1w
+attachable: false
+setup:
+  version: previous
+  workloads: [web, etcd-writer]
+steps:
+  - name: Upgrade the three control plane nodes with one command
+    do: talosctl
+    nodes: [cp-1, cp-2, cp-3]
+    args: [upgrade, '--image={{image "latest"}}', --timeout=20m]
+    timeout: 60m
+  - do: expect-version
+    nodes: [cp-1, cp-2, cp-3]
+    version: latest
+    timeout: 5m
+  - do: expect-etcd
+    count: 3
+    timeout: 5m
+  - name: Reboot the three control plane nodes with one command
+    do: talosctl
+    nodes: [cp-1, cp-2, cp-3]
+    args: [reboot, --timeout=20m]
+    timeout: 60m
+  - do: wait-healthy
+    timeout: 15m
+success:
+  - do: expect-etcd
+    count: 3
+  - do: expect-workload
+    workload: web
+invariants:
+  - api.available >= 99%
+  - web.available >= 99%
+  - etcd.writes-max-gap <= 30s
+evidence: [asciinema, node-logs, resources-dump, probes]
+duration: 150m
+schedule: [nightly, rc]

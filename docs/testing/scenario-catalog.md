@@ -142,6 +142,7 @@ Some invariants apply to every scenario without being listed: a node that the sc
 | `upgrade.interrupted` | Power is cut halfway through a node upgrade |
 | `upgrade.bad-image` | A broken image: the node returns to the previous version by itself |
 | `upgrade.rollback-manual` | A rollback started by the operator |
+| `upgrade.control-plane-at-once` | One command for all control plane nodes: they are upgraded and rebooted one by one, and etcd keeps its quorum |
 | `upgrade.staged` | An upgrade staged now and applied at the next reboot |
 | `upgrade.large-cluster` | A staged upgrade of 50 nodes that respects PodDisruptionBudgets |
 | `upgrade.extensions` | Extensions upgraded together with the system, and an extension of an incompatible version |

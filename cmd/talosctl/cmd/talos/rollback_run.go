@@ -28,7 +28,9 @@ The node switches its boot entry back to the installation it ran before the
 last upgrade and reboots into it. Like upgrade, rollback first drains the
 Kubernetes node, follows the reboot, waits until the node is ready and answers
 its API again, and then uncordons it. Pass --drain=false to skip the drain, and
---drain=false --wait=false to return as soon as the node has accepted the rollback.`
+--drain=false --wait=false to return as soon as the node has accepted the rollback.
+
+` + rollingRebootDescription
 
 var rollbackCmdFlags = struct {
 	trackableActionCmdFlags
@@ -49,7 +51,7 @@ func addRollbackFlags(cmd *cobra.Command) {
 	helpers.KubernetesEndpointVar(cmd.Flags(), &rollbackCmdFlags.k8sEndpoint, "k8s-endpoint", "", "use endpoint instead of kubeconfig default when draining the Kubernetes node")
 }
 
-func rollbackRun(ctx context.Context) (retErr error) {
+func rollbackRun(ctx context.Context) error {
 	if rollbackCmdFlags.debug || rollbackCmdFlags.drain {
 		rollbackCmdFlags.wait = true
 	}
@@ -70,28 +72,24 @@ func rollbackRun(ctx context.Context) (retErr error) {
 		reporter.WithLineFilter(safeout.String),
 	)
 
-	if rollbackCmdFlags.drain {
-		nodeNames, err := drainNodes(ctx, clientFactory, rollbackCmdFlags.k8sEndpoint, rollbackCmdFlags.drainTimeout, rep)
-		if err != nil {
-			return fmt.Errorf("draining the nodes before the rollback: %w", err)
-		}
-
-		defer func() {
-			if err := uncordonNodes(ctx, clientFactory, rollbackCmdFlags.k8sEndpoint, nodeNames, rollbackCmdFlags.timeout, rep); err != nil {
-				retErr = errors.Join(retErr, err)
-			}
-		}()
-	}
-
-	return action.NewTracker(
-		clientFactory,
-		action.MachineReadyEventFn,
-		rollbackGetActorID,
-		action.WithPostCheck(action.RebootedAndReadyPostCheckFn),
-		action.WithDebug(rollbackCmdFlags.debug),
-		action.WithTimeout(rollbackCmdFlags.timeout),
-		action.WithReporter(rep),
-	).Run(ctx)
+	return rollingReboot{
+		reboot: func(ctx context.Context, clients nodeClients) error {
+			return action.NewTracker(
+				clients,
+				action.MachineReadyEventFn,
+				rollbackGetActorID,
+				action.WithPostCheck(action.RebootedAndReadyPostCheckFn),
+				action.WithDebug(rollbackCmdFlags.debug),
+				action.WithTimeout(rollbackCmdFlags.timeout),
+				action.WithReporter(rep),
+			).Run(ctx)
+		},
+		drain:        rollbackCmdFlags.drain,
+		drainTimeout: rollbackCmdFlags.drainTimeout,
+		k8sEndpoint:  rollbackCmdFlags.k8sEndpoint,
+		timeout:      rollbackCmdFlags.timeout,
+		rep:          rep,
+	}.run(ctx, clientFactory)
 }
 
 // rollbackGetActorID starts the rollback. The Rollback API returns no actor

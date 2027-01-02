@@ -14,7 +14,6 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	drainpkg "github.com/siderolabs/talos/cmd/talosctl/cmd/talos/drain"
-	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/global"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/kubeclient"
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/nodedrain"
 	"github.com/siderolabs/talos/pkg/reporter"
@@ -34,7 +33,7 @@ type nodeUpdate struct {
 // needs draining, the Kubernetes client is not created at all.
 //
 // It returns a map of talosIP -> k8sNodeName for use in the uncordon phase.
-func drainNodes(ctx context.Context, clientFactory *global.ClientFactory, k8sEndpoint string, drainTimeout time.Duration, rep *reporter.Reporter) (map[string]string, error) {
+func drainNodes(ctx context.Context, clientFactory nodeClients, k8sEndpoint string, drainTimeout time.Duration, rep *reporter.Reporter) (map[string]string, error) {
 	k8sNames, err := resolveKubernetesNodeNames(ctx, clientFactory, rep)
 	if err != nil {
 		return nil, err
@@ -106,7 +105,7 @@ func drainNodes(ctx context.Context, clientFactory *global.ClientFactory, k8sEnd
 // resolveKubernetesNodeNames resolves the Kubernetes node name for each Talos node in parallel.
 //
 // Nodes which are not registered in Kubernetes are reported and left out of the result.
-func resolveKubernetesNodeNames(ctx context.Context, clientFactory *global.ClientFactory, rep *reporter.Reporter) (map[string]string, error) {
+func resolveKubernetesNodeNames(ctx context.Context, clientFactory nodeClients, rep *reporter.Reporter) (map[string]string, error) {
 	var (
 		mu       sync.Mutex
 		k8sNames = make(map[string]string, len(clientFactory.Nodes()))
@@ -163,7 +162,7 @@ func resolveKubernetesNodeNames(ctx context.Context, clientFactory *global.Clien
 //
 // nodeNames maps talosIP -> k8sNodeName (produced by drainNodes).
 func uncordonNodes(
-	ctx context.Context, clientFactory *global.ClientFactory, k8sEndpoint string, nodeNames map[string]string, timeout time.Duration, rep *reporter.Reporter,
+	ctx context.Context, clientFactory nodeClients, k8sEndpoint string, nodeNames map[string]string, timeout time.Duration, rep *reporter.Reporter,
 ) error {
 	// Nothing was drained (e.g. Kubernetes is not configured on any of the nodes).
 	if len(nodeNames) == 0 {
