@@ -17,6 +17,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/ctest"
 	secretsctrl "github.com/siderolabs/talos/internal/app/machined/pkg/controllers/secrets"
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
@@ -86,6 +87,8 @@ func (suite *DiscoveryServiceSuite) TestControlPlaneWithIPEndpoint() {
 				return
 			}
 
+			asrt.WithinDuration(time.Now().Add(-certtime.ClockSkew), cert.NotBefore, time.Minute)
+
 			// The host of the cluster endpoint is added to the names of the node.
 			asrt.Equal("[10.5.0.2 10.5.0.50 127.0.0.1]", fmt.Sprintf("%v", cert.IPAddresses))
 			asrt.Equal([]string{"cp-1", "cp-1.example.com"}, cert.DNSNames)
@@ -118,6 +121,8 @@ func (suite *DiscoveryServiceSuite) TestControlPlaneWithDNSEndpoint() {
 			if !asrt.NoError(err) {
 				return
 			}
+
+			asrt.WithinDuration(time.Now().Add(-certtime.ClockSkew), cert.NotBefore, time.Minute)
 
 			asrt.Equal([]string{"cluster.example.com", "cp-1", "cp-1.example.com"}, cert.DNSNames)
 		})

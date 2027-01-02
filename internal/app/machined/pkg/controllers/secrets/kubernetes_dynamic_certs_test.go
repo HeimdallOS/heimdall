@@ -20,6 +20,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/ctest"
 	secretsctrl "github.com/siderolabs/talos/internal/app/machined/pkg/controllers/secrets"
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
@@ -118,6 +119,8 @@ func (suite *KubernetesDynamicCertsSuite) TestReconcile() {
 				return
 			}
 
+			assertion.WithinDuration(time.Now().Add(-certtime.ClockSkew), apiCert.NotBefore, time.Minute)
+
 			assertion.Equal(
 				[]string{
 					"example.com",
@@ -149,6 +152,8 @@ func (suite *KubernetesDynamicCertsSuite) TestReconcile() {
 				return
 			}
 
+			assertion.WithinDuration(time.Now().Add(-certtime.ClockSkew), clientCert.NotBefore, time.Minute)
+
 			assertion.Empty(clientCert.DNSNames)
 			assertion.Empty(clientCert.IPAddresses)
 
@@ -173,6 +178,8 @@ func (suite *KubernetesDynamicCertsSuite) TestReconcile() {
 			if err != nil {
 				return
 			}
+
+			assertion.WithinDuration(time.Now().Add(-certtime.ClockSkew), frontProxyCert.NotBefore, time.Minute)
 
 			assertion.Empty(frontProxyCert.DNSNames)
 			assertion.Empty(frontProxyCert.IPAddresses)

@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc/peer"
 
 	"github.com/siderolabs/talos/internal/app/trustd/internal/reg"
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/api/security"
 	"github.com/siderolabs/talos/pkg/machinery/config"
 	gensecrets "github.com/siderolabs/talos/pkg/machinery/config/generate/secrets"
@@ -128,6 +129,7 @@ func testCertificate(t *testing.T, caOpts []x509.Option, keyAlgo stdx509.PublicK
 			cert, err := serverCert.GetCert()
 			require.NoError(t, err)
 
+			assert.WithinDuration(t, time.Now().Add(-certtime.ClockSkew), cert.NotBefore, time.Minute)
 			assert.Equal(t, keyAlgo, cert.PublicKeyAlgorithm)
 			assert.NoError(t, cert.CheckSignatureFrom(ca.Crt))
 			assert.Equal(t, stdx509.KeyUsageDigitalSignature, cert.KeyUsage)

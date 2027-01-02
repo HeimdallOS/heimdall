@@ -20,6 +20,7 @@ import (
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/controllers/ctest"
 	secretsctrl "github.com/siderolabs/talos/internal/app/machined/pkg/controllers/secrets"
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
@@ -116,6 +117,8 @@ func (suite *TrustdSuite) TestReconcileControlPlane() {
 
 		serverCert, err := trustdCerts.Server.GetCert()
 		suite.Require().NoError(err)
+
+		suite.Assert().WithinDuration(time.Now().Add(-certtime.ClockSkew), serverCert.NotBefore, time.Minute)
 
 		suite.Assert().Equal([]string{"example.com", "foo", "foo.example.com"}, serverCert.DNSNames)
 		suite.Assert().Equal("[10.2.1.3 10.4.3.2 172.16.0.1]", fmt.Sprintf("%v", serverCert.IPAddresses))

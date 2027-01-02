@@ -19,6 +19,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 )
 
@@ -174,6 +175,7 @@ func (c *credentials) servingCertificate(ca *x509.PEMEncodedCertificateAndKey) (
 	keyPair, err := x509.NewKeyPair(authority,
 		x509.CommonName(AggregatedServerName),
 		x509.DNSNames([]string{AggregatedServerName}),
+		certtime.NotBefore(),
 		x509.NotAfter(time.Now().Add(servingCertValidity)),
 		x509.KeyUsage(stdx509.KeyUsageDigitalSignature),
 		x509.ExtKeyUsage([]stdx509.ExtKeyUsage{stdx509.ExtKeyUsageServerAuth}),

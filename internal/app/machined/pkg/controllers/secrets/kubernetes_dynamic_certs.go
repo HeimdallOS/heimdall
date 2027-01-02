@@ -19,6 +19,7 @@ import (
 	"github.com/siderolabs/gen/optional"
 	"go.uber.org/zap"
 
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
@@ -183,6 +184,7 @@ func (ctrl *KubernetesDynamicCertsController) updateSecrets(k8sRoot *secrets.Kub
 		x509.DNSNames(certSANs.DNSNames),
 		x509.CommonName("kube-apiserver"),
 		x509.Organization("kube-master"),
+		certtime.NotBefore(),
 		x509.NotAfter(time.Now().Add(KubernetesCertificateValidityDuration)),
 		x509.KeyUsage(stdlibx509.KeyUsageDigitalSignature|stdlibx509.KeyUsageKeyEncipherment),
 		x509.ExtKeyUsage([]stdlibx509.ExtKeyUsage{
@@ -201,6 +203,7 @@ func (ctrl *KubernetesDynamicCertsController) updateSecrets(k8sRoot *secrets.Kub
 		ca,
 		x509.CommonName(constants.KubernetesAPIServerKubeletClientCommonName),
 		x509.Organization(constants.KubernetesAdminCertOrganization),
+		certtime.NotBefore(),
 		x509.NotAfter(time.Now().Add(KubernetesCertificateValidityDuration)),
 		x509.KeyUsage(stdlibx509.KeyUsageDigitalSignature|stdlibx509.KeyUsageKeyEncipherment),
 		x509.ExtKeyUsage([]stdlibx509.ExtKeyUsage{
@@ -221,6 +224,7 @@ func (ctrl *KubernetesDynamicCertsController) updateSecrets(k8sRoot *secrets.Kub
 	frontProxy, err := x509.NewKeyPair(
 		aggregatorCA,
 		x509.CommonName("front-proxy-client"),
+		certtime.NotBefore(),
 		x509.NotAfter(time.Now().Add(KubernetesCertificateValidityDuration)),
 		x509.KeyUsage(stdlibx509.KeyUsageDigitalSignature|stdlibx509.KeyUsageKeyEncipherment),
 		x509.ExtKeyUsage([]stdlibx509.ExtKeyUsage{

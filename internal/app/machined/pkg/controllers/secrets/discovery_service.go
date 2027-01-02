@@ -18,6 +18,7 @@ import (
 	"github.com/siderolabs/gen/optional"
 	"go.uber.org/zap"
 
+	"github.com/siderolabs/talos/internal/pkg/certtime"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 	timeresource "github.com/siderolabs/talos/pkg/machinery/resources/time"
@@ -226,6 +227,7 @@ func (ctrl *DiscoveryServiceController) issue(
 		x509.IPAddresses(sans.StdIPs()),
 		x509.DNSNames(sans.DNSNames),
 		x509.CommonName(sans.FQDN),
+		certtime.NotBefore(),
 		x509.NotAfter(time.Now().Add(x509.DefaultCertificateValidityDuration)),
 		x509.KeyUsage(stdlibx509.KeyUsageDigitalSignature),
 		x509.ExtKeyUsage([]stdlibx509.ExtKeyUsage{stdlibx509.ExtKeyUsageServerAuth}),
