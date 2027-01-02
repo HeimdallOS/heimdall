@@ -15,12 +15,15 @@ import (
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
-	yaml "go.yaml.in/yaml/v4"
 	"go.uber.org/zap"
+	yaml "go.yaml.in/yaml/v4"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	sigsyaml "sigs.k8s.io/yaml"
 
+	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
+	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	storageapi "github.com/siderolabs/talos/pkg/machinery/api/storage"
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
@@ -53,12 +56,48 @@ type Machine interface {
 	// EtcdMemberStatus asks the etcd member at the client URL for its status and
 	// returns an error when it does not answer or reports errors.
 	EtcdMemberStatus(ctx context.Context, clientURL string) error
+	// EtcdRemoveMember removes the member with the ID from the etcd cluster.
+	EtcdRemoveMember(ctx context.Context, id uint64) error
+	// EtcdDefragment defragments the etcd database of the node and returns when etcd is done.
+	EtcdDefragment(ctx context.Context) error
+	// EtcdDowngrade validates, enables or cancels a downgrade of the etcd cluster and returns the
+	// version of the cluster.
+	EtcdDowngrade(ctx context.Context, action, version string) (string, error)
 	// Reboot starts a reboot and returns the actor ID of the request.
 	Reboot(ctx context.Context, req *machineapi.RebootRequest) (string, error)
 	// Reset starts a reset and returns the actor ID of the request.
 	Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error)
 	// Upgrade starts an OS upgrade and returns the actor ID of the request.
 	Upgrade(ctx context.Context, req *machineapi.UpgradeRequest) (string, error)
+	// ImageList returns the images in the containerd cache for the given namespace.
+	ImageList(ctx context.Context, inst *commonapi.ContainerdInstance) ([]*machineapi.ImageServiceListResponse, error)
+	// PullImage pulls an OCI image into the given containerd namespace.
+	PullImage(ctx context.Context, inst *commonapi.ContainerdInstance, ref string) error
+	// EtcdAlarmDisarm disarms all etcd alarms and returns the list of disarmed alarms.
+	EtcdAlarmDisarm(ctx context.Context) ([]*machineapi.EtcdMemberAlarm, error)
+	// EtcdForfeitLeadership asks the local etcd member to give up leadership and returns
+	// the hostname of the new leader.
+	EtcdForfeitLeadership(ctx context.Context) (string, error)
+	// Diagnostics returns a client for the network diagnostics service of the node.
+	Diagnostics() diagnosticsapi.DiagnosticsClient
+	// EtcdSnapshot streams a raw etcd snapshot to w.
+	EtcdSnapshot(ctx context.Context, w io.Writer) error
+	// Dmesg opens a stream of kernel messages.
+	Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error)
+	// PacketCapture starts a packet capture on the named interface.
+	PacketCapture(ctx context.Context, iface string, promiscuous bool, snapLen uint32) (io.ReadCloser, error)
+	// SupportBundle writes a zip archive that describes the state of the node to w, in a folder
+	// called node. The archive itself lists what could not be collected.
+	SupportBundle(ctx context.Context, node string, w io.Writer) error
+	// ApplyConfiguration applies a machine configuration to the node.
+	ApplyConfiguration(ctx context.Context, req *machineapi.ApplyConfigurationRequest) (*machineapi.ApplyConfiguration, error)
+	// UploadEtcdSnapshot gives the node an etcd snapshot to recover from and returns its size.
+	// When reading the snapshot fails, the node keeps nothing of it.
+	UploadEtcdSnapshot(ctx context.Context, snapshot io.Reader) (int64, error)
+	// RecoverEtcd starts etcd on this node from the uploaded snapshot.
+	RecoverEtcd(ctx context.Context, skipHashCheck bool) error
+	// WipeBlockDevices wipes the named block devices on the node.
+	WipeBlockDevices(ctx context.Context, req *storageapi.BlockDeviceWipeRequest) error
 }
 
 // object is an API object as JSON-compatible values.
@@ -168,6 +207,8 @@ func (l *local) list(ctx context.Context, k *kind) ([]object, error) {
 		items, err = l.services(ctx, node)
 	case k.Plural == resourceEtcdMembers:
 		items, err = l.etcdMembers(ctx, node)
+	case k.Plural == resourceImages:
+		items, err = l.listImages(ctx, node)
 	default:
 		return nil, errMethodNotSupported(k, verbList)
 	}

@@ -50,7 +50,12 @@ Two kinds of resources:
 | `wipes` | `wipe disk` | wipes the named disks; the same safety rules as `resets` |
 | `bootstraps` | `gen secrets`, `gen config`, `bootstrap` | on the first node: generates the cluster secrets on the node, writes its configuration, bootstraps etcd and returns the admin kubeconfig in its status; refused if a cluster already exists |
 | `jointickets` | `gen config` for further nodes, `apply-config` | a one-time ticket that a new node redeems to receive its configuration and join as a worker or a control plane |
-| `etcdmembers`, `etcdsnapshots`, `etcdrecoveries` | `etcd members`, `etcd snapshot`, `etcd remove-member`, `bootstrap --recover-from` | etcd membership, snapshots to the client or to S3, recovery |
+| `etcdalarmsdisarm` | `etcd alarm disarm` | disarms all etcd alarms on the target control plane node |
+| `etcdforfeits` | `etcd forfeit-leadership` | asks the local etcd member to give up leadership to another member |
+| `etcdmembers`, `etcdsnapshots`, `etcdrecoveries` | `etcd members`, `etcd snapshot`, `bootstrap --recover-from` | etcd membership, snapshots to the client or to S3, recovery |
+| `etcdremovals` | `etcd remove-member` | removes a member whose node is gone from the etcd cluster |
+| `etcddefragments` | `etcd defrag` | releases the unused space in the etcd database of a node |
+| `etcddowngrades` | `etcd downgrade` | validates, enables or cancels a downgrade of etcd |
 | `nodeservices` with subresource `log` | `services`, `service`, `logs`, `restart` | system services, their state and logs; `kubectl logs` style streaming |
 | `kernellogs` | `dmesg` | kernel messages, streamed |
 | `packetcaptures` | `pcap` | a capture on an interface, streamed to the client |
@@ -75,6 +80,7 @@ The server enforces the rules, so that a script, a GitOps tool or another client
 - A `Reset` or `Wipe` must carry `spec.confirmNodeName`, equal to the hostname of the node it is sent to. A request without it, or with another name, is refused with an error that names the node.
 - On a control plane, the server checks etcd: a reset that would leave the cluster without quorum, or reset the last control plane of a cluster with workers, is refused unless `spec.allowQuorumLoss: true`; the error says how many members remain.
 - The status of a reset lists exactly what was wiped.
+- An `EtcdRecovery` needs `spec.confirmNodeName` as well, and a node that has no etcd data. It only works on a direct connection to the node: as long as kube-apiserver answers, etcd is running, and a recovery on one of its nodes would start a second cluster. The snapshot is uploaded first, to the subresource `snapshot` of `etcdrecoveries`.
 - Server-side dry run (`kubectl create -f reset.yaml --dry-run=server`) returns what would be wiped and the etcd check without doing it.
 
 Nothing on the client is needed for these rules. Tools that want an interactive prompt can show the server-side dry run and ask for the node name before they create the resource.
