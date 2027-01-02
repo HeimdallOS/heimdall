@@ -5,11 +5,19 @@
 package cosign_test
 
 import (
+	"context"
 	"crypto"
 	_ "embed"
+	"errors"
+	"io"
+	"net"
 	"testing"
+	"time"
 
+	"github.com/containerd/containerd/v2/core/remotes"
 	"github.com/distribution/reference"
+	"github.com/opencontainers/go-digest"
+	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore/pkg/cryptoutils"
 	"github.com/sigstore/sigstore/pkg/signature"
@@ -40,10 +48,84 @@ func (mockRegistriesConfig) TLSs() map[string]cri.RegistryTLSConfigExtended {
 //go:embed testdata/cosign.pub
 var staticSigningPubKey []byte
 
+const (
+	registryAttempts      = 3
+	registryRetryInterval = 5 * time.Second
+)
+
+// askRegistry sends the request again if the connection to the registry failed. Any other error is
+// an answer of the registry.
+func askRegistry[T any](t *testing.T, request func() (T, error)) (T, error) {
+	t.Helper()
+
+	for attempt := 1; ; attempt++ {
+		answer, err := request()
+
+		var netErr net.Error
+		if !errors.As(err, &netErr) || attempt == registryAttempts {
+			return answer, err
+		}
+
+		t.Logf("attempt %d of %d did not reach the registry: %v", attempt, registryAttempts, err)
+		time.Sleep(registryRetryInterval)
+	}
+}
+
+// patientResolver repeats every request whose connection failed. Repeating VerifyImage as a whole is
+// not enough: after a failed request it goes on to the next kind of signature, and an image which has
+// both kinds is then verified in another way than the test expects.
+type patientResolver struct {
+	remotes.Resolver
+
+	t *testing.T
+}
+
+func (r patientResolver) Resolve(ctx context.Context, ref string) (string, ocispec.Descriptor, error) {
+	var name string
+
+	desc, err := askRegistry(r.t, func() (ocispec.Descriptor, error) {
+		var (
+			desc ocispec.Descriptor
+			err  error
+		)
+
+		name, desc, err = r.Resolver.Resolve(ctx, ref)
+
+		return desc, err
+	})
+
+	return name, desc, err
+}
+
+func (r patientResolver) Fetcher(ctx context.Context, ref string) (remotes.Fetcher, error) {
+	fetcher, err := r.Resolver.Fetcher(ctx, ref)
+
+	return patientFetcher{Fetcher: fetcher, t: r.t}, err
+}
+
+type patientFetcher struct {
+	remotes.Fetcher
+
+	t *testing.T
+}
+
+func (f patientFetcher) Fetch(ctx context.Context, desc ocispec.Descriptor) (io.ReadCloser, error) {
+	return askRegistry(f.t, func() (io.ReadCloser, error) { return f.Fetcher.Fetch(ctx, desc) })
+}
+
+func (f patientFetcher) FetchReferrers(ctx context.Context, dgst digest.Digest, opts ...remotes.FetchReferrersOpt) ([]ocispec.Descriptor, error) {
+	referrers, ok := f.Fetcher.(remotes.ReferrersFetcher)
+	if !ok {
+		return nil, errors.New("the fetcher of the registry does not know referrers")
+	}
+
+	return askRegistry(f.t, func() ([]ocispec.Descriptor, error) { return referrers.FetchReferrers(ctx, dgst, opts...) })
+}
+
 func TestVerifyImage(t *testing.T) {
 	t.Parallel()
 
-	resolver := image.NewResolver(mockRegistriesConfig{})
+	resolver := patientResolver{Resolver: image.NewResolver(mockRegistriesConfig{}), t: t}
 	tagFetcher := image.NewTagFetcher(mockRegistriesConfig{})
 	trustedRoot, err := root.FetchTrustedRoot()
 	require.NoError(t, err)

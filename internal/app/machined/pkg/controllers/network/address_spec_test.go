@@ -315,11 +315,14 @@ func (suite *AddressSpecSuite) TestDummyAlias() {
 		suite.Create(res)
 	}
 
-	// create dummy interface
+	// create dummy interface, and bring it up: the kernel doesn't announce a new alias of a link which is down,
+	// so the controller would miss the alias if it had looked at the link before
 	suite.Require().NoError(
 		conn.Link.New(
 			&rtnetlink.LinkMessage{
-				Type: unix.ARPHRD_ETHER,
+				Type:   unix.ARPHRD_ETHER,
+				Flags:  unix.IFF_UP,
+				Change: unix.IFF_UP,
 				Attributes: &rtnetlink.LinkAttributes{
 					Name: dummyInterface,
 					MTU:  1400,

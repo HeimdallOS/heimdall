@@ -886,7 +886,6 @@ func (suite *RuntimeSuite) TestDestroyedLifecycleDoesNotRestartContainers() {
 // it, every retained generation would be run a second time, concurrently, into the same cgroup and
 // log.
 func (suite *RuntimeSuite) TestDoesNotRerunFinishedInstance() {
-	markCRIUp(suite)
 	suite.createLifecycle()
 
 	const (
@@ -907,6 +906,10 @@ func (suite *RuntimeSuite) TestDoesNotRerunFinishedInstance() {
 
 	suite.createInstanceSpec(finishedID)
 	suite.createInstanceSpec(clockID)
+
+	// The controller passes over the specs once the CRI is up. A pass between the status and its spec
+	// would take the status for a leftover and delete it.
+	markCRIUp(suite)
 
 	// A fresh spec does get started, which is what proves a full pass ran over both.
 	ctest.AssertResource(suite, clockID, func(status *containers.ContainerInstanceStatus, asrt *assert.Assertions) {
