@@ -36,6 +36,7 @@ import (
 	"golang.org/x/sys/unix"
 	runtimeapi "k8s.io/cri-api/pkg/apis/runtime/v1"
 
+	"github.com/siderolabs/talos/internal/app/machined/pkg/quorum"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/emergency"
 	"github.com/siderolabs/talos/internal/app/machined/pkg/runtime/v1alpha1/bootloader"
@@ -424,7 +425,13 @@ func StopServicesEphemeral(runtime.Sequence, any) (runtime.TaskExecutionFunc, st
 		//
 		// sandboxd holds the same volumes as cri, so it is stopped as well.
 		// discoveryd holds its data directory on the EPHEMERAL volume.
-		return system.Services(r).StopWithRevDepenencies(ctx, "cri", "trustd", sandboxd.ServiceID, constants.DiscoverydServiceID)
+		if err = system.Services(r).StopWithRevDepenencies(ctx, "cri", "trustd", sandboxd.ServiceID, constants.DiscoverydServiceID); err != nil {
+			return err
+		}
+
+		quorum.EtcdStopped(ctx)
+
+		return nil
 	}, "stopServicesForUpgrade"
 }
 
@@ -471,6 +478,8 @@ func KillWorkloads(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 func StopAllServices(runtime.Sequence, any) (runtime.TaskExecutionFunc, string) {
 	return func(ctx context.Context, logger *log.Logger, r runtime.Runtime) (err error) {
 		system.Services(r).Shutdown(ctx)
+
+		quorum.EtcdStopped(ctx)
 
 		return nil
 	}, "stopAllServices"

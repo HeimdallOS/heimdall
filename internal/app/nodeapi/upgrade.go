@@ -157,8 +157,7 @@ func validateUpgrade(k *kind, upgrade *Upgrade) (*machineapi.UpgradeRequest, err
 
 	return &machineapi.UpgradeRequest{
 		Image: spec.Image,
-		// the installer keeps the data on an upgrade whatever this says; preserve also
-		// skips the etcd check of machined, which checkUpgradeQuorum replaces
+		// the installer keeps the data on an upgrade whatever this says
 		Preserve:   true,
 		Stage:      spec.Stage,
 		Force:      spec.AllowQuorumLoss,

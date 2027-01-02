@@ -130,6 +130,8 @@ Some invariants apply to every scenario without being listed: a node that the sc
 | `etcd.disk-full` | The etcd volume fills up, an alert fires, and etcd recovers after cleanup |
 | `etcd.defrag-compaction` | After a week of work the database size stays bounded |
 | `etcd.manual-member-remove` | An operator removes a member by hand by mistake |
+| `etcd.stop-at-once` | All control plane nodes are asked to reboot in the same second: one of them goes, the others refuse, and etcd keeps accepting writes |
+| `etcd.leader-stops` | The node with the etcd leader reboots. Until the others have elected a new leader, etcd refuses everything the node still has to tell it, so the node tries again, and nothing it left behind stops the next node from rebooting |
 | `etcd.address-selection` | With several networks, WireGuard included, etcd picks the right addresses |
 
 ### Upgrades and rollback

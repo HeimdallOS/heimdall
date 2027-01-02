@@ -104,7 +104,8 @@ partitions and disks, then shut the node down or reboot it.
 
 		defer clientFactory.Close() //nolint:errcheck
 
-		if proceed, err := confirmReset(ctx, clientFactory, resetRequest); err != nil || !proceed {
+		ctx, proceed, err := confirmReset(ctx, clientFactory, resetRequest)
+		if err != nil || !proceed {
 			return err
 		}
 
@@ -168,7 +169,7 @@ partitions and disks, then shut the node down or reboot it.
 			action.WithPostCheck(postCheckFn),
 			action.WithDebug(resetCmdFlags.debug),
 			action.WithTimeout(resetCmdFlags.timeout),
-		).Run(cmd.Context())
+		).Run(ctx)
 	},
 }
 

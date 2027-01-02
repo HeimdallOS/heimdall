@@ -11,6 +11,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -27,6 +28,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zaptest"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -39,6 +43,7 @@ import (
 	commonapi "github.com/siderolabs/talos/pkg/machinery/api/common"
 	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
 	"github.com/siderolabs/talos/pkg/machinery/resources/cluster"
@@ -62,11 +67,15 @@ type fakeMachine struct {
 	// upgradeDelay is how long an upgrade request takes, as machined pulls the image first
 	upgradeDelay time.Duration
 
-	mu             sync.Mutex
-	reboots        []*machineapi.RebootRequest
-	resets         []*machineapi.ResetRequest
-	upgrades       []*machineapi.UpgradeRequest
-	imageListCalls []*commonapi.ContainerdInstance
+	mu      sync.Mutex
+	reboots []*machineapi.RebootRequest
+	// rebootErr is what the node answers to a reboot
+	rebootErr error
+	resets    []*machineapi.ResetRequest
+	upgrades  []*machineapi.UpgradeRequest
+	// quorumLossAllowed is what the last reset said about the quorum of etcd
+	quorumLossAllowed bool
+	imageListCalls    []*commonapi.ContainerdInstance
 	// pullDelay and pullErr are how long an image pull takes and how it ends
 	pullDelay     time.Duration
 	pullErr       error
@@ -111,14 +120,17 @@ func (m *fakeMachine) Reboot(_ context.Context, req *machineapi.RebootRequest) (
 
 	m.reboots = append(m.reboots, req)
 
-	return "reboot-actor", nil
+	return "reboot-actor", m.rebootErr
 }
 
-func (m *fakeMachine) Reset(_ context.Context, req *machineapi.ResetRequest) (string, error) {
+func (m *fakeMachine) Reset(ctx context.Context, req *machineapi.ResetRequest) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	m.resets = append(m.resets, req)
+
+	md, _ := metadata.FromOutgoingContext(ctx)
+	m.quorumLossAllowed = client.QuorumLossAllowed(metadata.NewIncomingContext(ctx, md))
 
 	return "reset-actor", nil
 }
@@ -437,6 +449,34 @@ func TestResetQuorum(t *testing.T) {
 	assert.InDelta(t, 1, etcdStatus["members"], 0)
 	assert.InDelta(t, 0, etcdStatus["remaining"], 0)
 	assert.Len(t, node.resets, 1)
+	assert.True(t, node.quorumLossAllowed, "machined counts the members too, so it has to know")
+}
+
+func TestRebootErrors(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		answer error
+		code   int
+	}{
+		{name: "the node refuses", answer: status.Error(codes.FailedPrecondition, "etcd would lose its quorum"), code: http.StatusBadRequest},
+		{name: "machined does not answer", answer: status.Error(codes.Unavailable, "connection refused"), code: http.StatusInternalServerError},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			node := newNode(t, "worker-1", machine.TypeWorker)
+			// the real client wraps what machined answers
+			node.rebootErr = fmt.Errorf("rebooting: %w", tc.answer)
+
+			body := `{"apiVersion":"node.heimdallos.dev/v1alpha1","kind":"Reboot","metadata":{"name":"reboot"},"spec":{"nodeName":"worker-1"}}`
+			w := serve(t, NewServer(node, zaptest.NewLogger(t)), nodeRequest(http.MethodPost, "/apis/"+GroupVersion+"/reboots", "os:operator", body))
+
+			assert.Equal(t, tc.code, w.Code, w.Body.String())
+			assert.Contains(t, w.Body.String(), status.Convert(tc.answer).Message())
+		})
+	}
 }
 
 func TestReboot(t *testing.T) {

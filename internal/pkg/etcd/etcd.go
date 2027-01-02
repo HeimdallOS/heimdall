@@ -22,8 +22,6 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 
-	"github.com/siderolabs/talos/pkg/machinery/config"
-	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	etcdresource "github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 )
@@ -150,36 +148,6 @@ func (c *Client) PromoteMember(ctx context.Context, memberID uint64) error {
 	return clientv3.ContextError(ctx, err)
 }
 
-// ValidateForUpgrade validates the etcd cluster state to ensure that performing
-// an upgrade is safe.
-func (c *Client) ValidateForUpgrade(ctx context.Context, config config.Config) error {
-	if config.Machine().Type() == machine.TypeWorker {
-		return nil
-	}
-
-	resp, err := c.MemberList(ctx)
-	if err != nil {
-		return err
-	}
-
-	if len(resp.Members) == 2 {
-		return fmt.Errorf("etcd member count(%d) is insufficient to maintain quorum if upgrade commences", len(resp.Members))
-	}
-
-	for _, member := range resp.Members {
-		// If the member is not started, the name will be an empty string.
-		if len(member.Name) == 0 {
-			return fmt.Errorf("etcd member %016x is not started, all members must be running to perform an upgrade", member.ID)
-		}
-
-		if err = validateMemberHealth(ctx, member.GetClientURLs()); err != nil {
-			return fmt.Errorf("etcd member %016x is not healthy; all members must be healthy to perform an upgrade: %w", member.ID, err)
-		}
-	}
-
-	return nil
-}
-
 // ValidateQuorum performs a KV operation to make certain that quorum is good.
 func (c *Client) ValidateQuorum(ctx context.Context) (err error) {
 	// Get a random key. As long as we can get the response without an error, quorum is good.
@@ -197,17 +165,6 @@ func (c *Client) ValidateQuorum(ctx context.Context) (err error) {
 	}
 
 	return nil
-}
-
-func validateMemberHealth(ctx context.Context, memberURIs []string) (err error) {
-	c, err := NewClient(ctx, memberURIs)
-	if err != nil {
-		return fmt.Errorf("failed to create client to member: %w", err)
-	}
-
-	defer c.Close() //nolint:errcheck
-
-	return c.ValidateQuorum(ctx)
 }
 
 // GetMemberID returns the member ID of the node client is connected to.

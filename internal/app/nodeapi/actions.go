@@ -11,6 +11,8 @@ import (
 
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
@@ -20,6 +22,7 @@ import (
 
 	"github.com/siderolabs/talos/cmd/talosctl/pkg/talos/destructive"
 	machineapi "github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/config/machine"
 	"github.com/siderolabs/talos/pkg/machinery/resources/block"
 	"github.com/siderolabs/talos/pkg/machinery/resources/cluster"
@@ -142,12 +145,21 @@ func (l *local) createReboot(ctx context.Context, k *kind, body []byte, dryRun b
 
 	actorID, err := l.machine.Reboot(ctx, &machineapi.RebootRequest{Mode: mode})
 	if err != nil {
-		return nil, fmt.Errorf("node %s refused to reboot: %w", reboot.Spec.NodeName, err)
+		return nil, rebootError(reboot.Spec.NodeName, err)
 	}
 
 	reboot.Status = ActionStatus{Phase: PhaseAccepted, ActorID: actorID, Message: fmt.Sprintf("node %s is rebooting", reboot.Spec.NodeName)}
 
 	return toObject(reboot)
+}
+
+// rebootError tells a node which has refused to reboot from one which could not be asked.
+func rebootError(nodeName string, err error) error {
+	if status.Code(err) == codes.FailedPrecondition {
+		return apierrors.NewBadRequest(fmt.Sprintf("node %s refused to reboot: %s", nodeName, err))
+	}
+
+	return fmt.Errorf("asking node %s to reboot: %w", nodeName, err)
 }
 
 // createReset checks a Reset against the rules talosctl applies and, unless it is a dry run, asks
@@ -191,6 +203,11 @@ func (l *local) createReset(ctx context.Context, k *kind, body []byte, dryRun bo
 		reset.Status.Message = fmt.Sprintf("node %s would be reset", spec.NodeName)
 
 		return toObject(reset)
+	}
+
+	if spec.AllowQuorumLoss {
+		// machined counts the etcd members too
+		ctx = client.WithQuorumLossAllowed(ctx)
 	}
 
 	actorID, err := l.machine.Reset(ctx, resetRequest(options))

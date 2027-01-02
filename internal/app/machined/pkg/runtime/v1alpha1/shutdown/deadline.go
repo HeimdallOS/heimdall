@@ -185,6 +185,22 @@ func (d *Deadline) Disarm(reason string) {
 	d.opts.Logger.Printf("shutdown deadline: stopped, %s", reason)
 }
 
+// Stopped returns a channel which is closed while the deadline is not armed. When it is armed, the
+// channel closes when it is disarmed, and never if the node goes down first.
+func (d *Deadline) Stopped() <-chan struct{} {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.armed != nil {
+		return d.armed.stop
+	}
+
+	stopped := make(chan struct{})
+	close(stopped)
+
+	return stopped
+}
+
 func (d *Deadline) disarmLocked() {
 	d.armed.timer.Stop()
 	close(d.armed.stop)
