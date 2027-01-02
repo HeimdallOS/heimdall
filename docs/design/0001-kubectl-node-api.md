@@ -59,7 +59,7 @@ Two kinds of resources:
 | `files` (read-only) | `ls`, `cat`, `read`, `du` | files the node allows to read |
 | `supportbundles` | `support` | a support bundle, without secrets |
 | `images` | `image ls`, `image pull` | the image cache of the node |
-| `diagnostics` with subresources `ping`, `traceroute`, `resolve` | missing in Talos | network checks from the node |
+| `diagnostics` with `proxy/ping`, `proxy/traceroute`, `proxy/resolve` | missing in Talos | network checks from the node |
 
 The full mapping table is generated from the inventory and kept in `docs/kubectl-parity.md`.
 
@@ -82,6 +82,8 @@ The server enforces the rules, so that a script, a GitOps tool or another client
 Nothing on the client is needed for these rules. Tools that want an interactive prompt can show the server-side dry run and ask for the node name before they create the resource.
 
 Logs of system services are the `log` subresource of `nodeservices`, read with `kubectl get --raw` or by any client that streams a subresource; for day-to-day work they are forwarded to the cluster's log system like any other logs. k9s and Lens show nodes, their services, disks and actions through the aggregated API, which replaces the console dashboard.
+
+Streams are served under the subresources `log` and `proxy` only, for example `nodeservices/NODE.kubelet/log?follow=true` and `diagnostics/NODE/proxy/ping?target=192.0.2.1`. kube-apiserver ends every other request after 60 seconds, which cuts a followed log or a long ping in the middle. It also reads a parameter called `timeout` as the limit for the whole request. Both rules leave out the subresources `attach`, `exec`, `log`, `portforward` and `proxy`, and this list can't be extended from outside.
 
 ## Retiring talosctl
 

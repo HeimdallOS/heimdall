@@ -39,10 +39,15 @@ const (
 	resourceEtcdForfeits     = "etcdforfeits"
 	resourceDiagnostics      = "diagnostics"
 
-	subresourceLog        = "log"
-	subresourcePing       = "ping"
-	subresourceTraceroute = "traceroute"
-	subresourceResolve    = "resolve"
+	// kube-apiserver ends a request after 60 seconds, or after the time in its parameter "timeout",
+	// unless the subresource is one of attach, exec, log, portforward and proxy. The list is part of
+	// kube-apiserver, so whatever may take longer is served under one of these names.
+	subresourceLog   = "log"
+	subresourceProxy = "proxy"
+
+	checkPing       = "ping"
+	checkTraceroute = "traceroute"
+	checkResolve    = "resolve"
 )
 
 // column is one column of the table kubectl prints.
@@ -58,15 +63,18 @@ type column struct {
 
 // kind is one resource of the API group.
 type kind struct {
-	Plural        string
-	Singular      string
-	Kind          string
-	ShortNames    []string
-	Verbs         []string
-	HasLog        bool
-	HasPing       bool
-	HasTraceroute bool
-	HasResolve    bool
+	Plural     string
+	Singular   string
+	Kind       string
+	ShortNames []string
+	Verbs      []string
+	// HasLog kinds stream text in the subresource log.
+	HasLog bool
+	// HasProxy kinds stream their content in the subresource proxy.
+	HasProxy bool
+	// ProxyPaths are the names of which one must follow the subresource proxy, as in proxy/ping.
+	// Nothing may follow it if there are none.
+	ProxyPaths []string
 	// ClusterWide resources describe the cluster rather than a node, such as etcd members:
 	// a control plane answers them itself instead of asking every node.
 	ClusterWide bool
@@ -80,6 +88,20 @@ func (k *kind) allows(verb string) bool {
 	return slices.Contains(k.Verbs, verb)
 }
 
+// allowsSubresource reports whether the kind has the given subresource.
+func (k *kind) allowsSubresource(sub string) bool {
+	return slices.Contains(k.subresources(), sub)
+}
+
+// allowsProxyPath reports whether path may follow the subresource.
+func (k *kind) allowsProxyPath(sub, path string) bool {
+	if sub == subresourceProxy && len(k.ProxyPaths) > 0 {
+		return slices.Contains(k.ProxyPaths, path)
+	}
+
+	return path == ""
+}
+
 // adminActions need the admin role; every other action needs the operator role.
 var adminActions = []string{
 	resourceResets,
@@ -88,18 +110,17 @@ var adminActions = []string{
 }
 
 // operatorSubresources are not for readers: they send traffic from the node, or show data such as the
-// content of etcd, the logs of the system or the packets on an interface.
+// content of etcd, the logs of the system or the packets on an interface. The same name can be open to
+// readers on another resource, as the log of nodeservices is.
 var operatorSubresources = []string{
-	subresourcePing,
-	subresourceTraceroute,
-	subresourceResolve,
+	resourceDiagnostics + "/" + subresourceProxy,
 }
 
 // nodeRole is the node API role a request needs on the node, and the role a control plane
 // forwards a request with: never more than the request needs.
 func (k *kind) nodeRole(verb string, subresource ...string) role.Role {
 	forOperators := slices.ContainsFunc(subresource, func(sub string) bool {
-		return slices.Contains(operatorSubresources, sub)
+		return slices.Contains(operatorSubresources, k.Plural+"/"+sub)
 	})
 
 	switch {
@@ -175,16 +196,15 @@ func readKinds() []*kind {
 		},
 		{
 			// diagnostics is a COSI-generated read-only resource that also serves
-			// network check subresources (ping, traceroute, resolve). It is listed
-			// here to add the subresource flags; list() delegates to listGenerated
+			// network checks (proxy/ping, proxy/traceroute, proxy/resolve). It is listed
+			// here to add the subresource; list() delegates to listGenerated
 			// so kubectl get diagnostics still works.
-			Plural:        resourceDiagnostics,
-			Singular:      "diagnostic",
-			Kind:          "Diagnostic",
-			Verbs:         readVerbs,
-			HasPing:       true,
-			HasTraceroute: true,
-			HasResolve:    true,
+			Plural:     resourceDiagnostics,
+			Singular:   "diagnostic",
+			Kind:       "Diagnostic",
+			Verbs:      readVerbs,
+			HasProxy:   true,
+			ProxyPaths: []string{checkPing, checkTraceroute, checkResolve},
 		},
 		{
 			Plural:   resourceImages,
@@ -270,7 +290,7 @@ func kinds(ctx context.Context, st state.State) ([]*kind, error) {
 	for _, k := range result {
 		// Do not mark handwritten kinds that need a COSI ResourceDefinition as taken;
 		// the generated kind supplies the Definition, which the copy loop below moves over.
-		if k.HasPing || k.HasTraceroute || k.HasResolve {
+		if k.Plural == resourceDiagnostics {
 			continue
 		}
 		taken[k.Plural] = struct{}{}
@@ -402,9 +422,7 @@ func (k *kind) subresources() []string {
 		served bool
 	}{
 		{subresourceLog, k.HasLog},
-		{subresourcePing, k.HasPing},
-		{subresourceTraceroute, k.HasTraceroute},
-		{subresourceResolve, k.HasResolve},
+		{subresourceProxy, k.HasProxy},
 	} {
 		if sub.served {
 			names = append(names, sub.name)

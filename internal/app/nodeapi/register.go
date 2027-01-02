@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/siderolabs/gen/xslices"
 	"go.uber.org/zap"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -77,17 +78,14 @@ func clusterRoleRules() (reader, operator, admin []any) {
 		},
 	}
 	// operatorSubresourceRules grants "create" on the subresources that need the
-	// operator role. nodeapi maps GET /…/ping to a SAR for create on diagnostics/ping,
+	// operator role, because they send traffic from the node or expose sensitive data.
+	// nodeapi maps GET /…/proxy/ping to a SAR for create on diagnostics/proxy,
 	// so readers (who lack create) get 403 while operators and admins get through.
 	operatorSubresourceRules := []any{
 		map[string]any{
 			"apiGroups": []any{Group},
-			"resources": []any{
-				resourceDiagnostics + "/" + subresourcePing,
-				resourceDiagnostics + "/" + subresourceTraceroute,
-				resourceDiagnostics + "/" + subresourceResolve,
-			},
-			"verbs": []any{"create"},
+			"resources": xslices.Map(operatorSubresources, func(s string) any { return s }),
+			"verbs":     []any{"create"},
 		},
 	}
 	operatorRules := append(append([]any{

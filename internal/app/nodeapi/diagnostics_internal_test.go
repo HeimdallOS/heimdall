@@ -87,7 +87,7 @@ func TestDiagnosticsPingStreams(t *testing.T) {
 	s := NewServer(node, zaptest.NewLogger(t))
 
 	w := serve(t, s, nodeRequest(http.MethodGet,
-		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/ping?target=8.8.8.8", "os:operator", ""))
+		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/proxy/ping?target=8.8.8.8", "os:operator", ""))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), "8.8.8.8")
 }
@@ -101,7 +101,7 @@ func TestDiagnosticsPingRequiresTarget(t *testing.T) {
 	s := NewServer(node, zaptest.NewLogger(t))
 
 	w := serve(t, s, nodeRequest(http.MethodGet,
-		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/ping", "os:operator", ""))
+		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/proxy/ping", "os:operator", ""))
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
@@ -115,7 +115,7 @@ func TestDiagnosticsRequiresOperatorRole(t *testing.T) {
 
 	// readers may not run network checks
 	w := serve(t, s, nodeRequest(http.MethodGet,
-		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/ping?target=8.8.8.8", "os:reader", ""))
+		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/proxy/ping?target=8.8.8.8", "os:reader", ""))
 	assert.Equal(t, http.StatusForbidden, w.Code)
 }
 
@@ -131,15 +131,15 @@ func TestDiagnosticsAggregatedRoles(t *testing.T) {
 	s.kubeClient = func(context.Context) (kubernetes.Interface, error) { return cluster, nil }
 
 	for check, query := range map[string]string{
-		subresourcePing:       "?target=192.0.2.1",
-		subresourceTraceroute: "?target=192.0.2.1",
-		subresourceResolve:    "?name=example.com",
+		checkPing:       "?target=192.0.2.1",
+		checkTraceroute: "?target=192.0.2.1",
+		checkResolve:    "?name=example.com",
 	} {
 		for user, want := range map[string]int{"reader": http.StatusForbidden, "admin": http.StatusOK} {
 			t.Run(check+" as "+user, func(t *testing.T) {
 				t.Parallel()
 
-				path := "/apis/" + GroupVersion + "/diagnostics/cp-1/" + check + query
+				path := "/apis/" + GroupVersion + "/diagnostics/cp-1/proxy/" + check + query
 				w := serve(t, s, aggregatedRequest(http.MethodGet, path, user, ""))
 				assert.Equal(t, want, w.Code, w.Body.String())
 			})
@@ -166,7 +166,7 @@ func TestDiagnosticsRefusesBadParameters(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			w := serve(t, s, nodeRequest(http.MethodGet, "/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/"+test.query, "os:operator", ""))
+			w := serve(t, s, nodeRequest(http.MethodGet, "/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/proxy/"+test.query, "os:operator", ""))
 			require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 			body := decode(t, w)
@@ -187,7 +187,7 @@ func TestDiagnosticsPassesTheTracerouteProtocolOn(t *testing.T) {
 	s := NewServer(node, zaptest.NewLogger(t))
 
 	w := serve(t, s, nodeRequest(http.MethodGet,
-		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/traceroute?target=192.0.2.1&protocol=icmp", "os:operator", ""))
+		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/proxy/traceroute?target=192.0.2.1&protocol=icmp", "os:operator", ""))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, diagnosticsapi.TracerouteProtocol_TRACEROUTE_PROTOCOL_ICMP, fake.traceroute.GetProtocol())
 }
@@ -204,7 +204,7 @@ func TestDiagnosticsWritesOneJSONMessagePerLine(t *testing.T) {
 	s := NewServer(node, zaptest.NewLogger(t))
 
 	w := serve(t, s, nodeRequest(http.MethodGet,
-		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/ping?target=192.0.2.1", "os:operator", ""))
+		"/apis/"+GroupVersion+"/diagnostics/cp-1.diagnostics/proxy/ping?target=192.0.2.1", "os:operator", ""))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	lines := strings.Split(strings.TrimSpace(w.Body.String()), "\n")
@@ -220,9 +220,7 @@ func TestDiscoveryListsTheNetworkChecks(t *testing.T) {
 	w := serve(t, s, nodeRequest(http.MethodGet, "/apis/"+GroupVersion, "os:reader", ""))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
-	for _, check := range []string{"ping", "traceroute", "resolve"} {
-		assert.Contains(t, w.Body.String(), `"diagnostics/`+check+`"`)
-	}
+	assert.Contains(t, w.Body.String(), `"diagnostics/proxy"`)
 }
 
 // fakeTracerouteStream implements grpc.ServerStreamingClient[*diagnosticsapi.TracerouteResponse].

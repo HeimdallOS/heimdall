@@ -42,9 +42,7 @@ func (s *Server) serveDiagnostics(w http.ResponseWriter, r *http.Request, c *cal
 	}
 
 	if !t.Local {
-		path := resourcePath(req.kind.Plural, req.name, req.subresource)
-
-		resp, err := s.forward(ctx, t, c, req.kind.nodeRole(verbGet, req.subresource), http.MethodGet, path, r.URL.Query(), nil)
+		resp, err := s.forward(ctx, t, c, req.kind.nodeRole(verbGet, req.subresource), http.MethodGet, req.path(), r.URL.Query(), nil)
 		if err != nil {
 			s.writeError(w, err)
 
@@ -57,7 +55,7 @@ func (s *Server) serveDiagnostics(w http.ResponseWriter, r *http.Request, c *cal
 		return
 	}
 
-	recv, err := s.startCheck(ctx, req.subresource, r.URL.Query())
+	recv, err := s.startCheck(ctx, req.proxyPath, r.URL.Query())
 	if err != nil {
 		s.writeError(w, err)
 
@@ -76,15 +74,15 @@ func (s *Server) startCheck(ctx context.Context, check string, query url.Values)
 	p := &params{query: query}
 
 	switch check {
-	case subresourcePing:
+	case checkPing:
 		if req := p.ping(); p.err == nil {
 			return readerOf(client.Ping(ctx, req))
 		}
-	case subresourceTraceroute:
+	case checkTraceroute:
 		if req := p.traceroute(); p.err == nil {
 			return readerOf(client.Traceroute(ctx, req))
 		}
-	case subresourceResolve:
+	case checkResolve:
 		if req := p.resolve(); p.err == nil {
 			return readerOf(client.Resolve(ctx, req))
 		}

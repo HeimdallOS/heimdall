@@ -112,6 +112,19 @@ type request struct {
 	verb        string
 	name        string
 	subresource string
+	// proxyPath is what follows the subresource proxy, such as the name of a network check.
+	proxyPath string
+}
+
+// path returns the path of the request on the node it is about.
+func (r *request) path() string {
+	path := resourcePath(r.kind.Plural, r.name, r.subresource)
+
+	if r.proxyPath != "" {
+		path += "/" + r.proxyPath
+	}
+
+	return path
 }
 
 // ServeHTTP implements http.Handler: it authenticates the caller, answers discovery, and passes
@@ -173,16 +186,26 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, c *caller, req
 	}
 
 	switch {
-	case req.subresource == subresourceLog:
-		s.serveLog(w, r, c, req)
-	case req.subresource == subresourcePing || req.subresource == subresourceTraceroute || req.subresource == subresourceResolve:
-		s.serveDiagnostics(w, r, c, req)
+	case req.subresource != "":
+		s.serveSubresource(w, r, c, req)
 	case req.verb == verbList:
 		s.serveList(w, r, c, req)
 	case req.verb == verbGet:
 		s.serveGet(w, r, c, req)
 	case req.verb == verbCreate:
 		s.serveCreate(w, r, c, req)
+	}
+}
+
+// serveSubresource passes an authorized request for a subresource to its handler.
+func (s *Server) serveSubresource(w http.ResponseWriter, r *http.Request, c *caller, req *request) {
+	switch req.kind.Plural + "/" + req.subresource {
+	case resourceDiagnostics + "/" + subresourceProxy:
+		s.serveDiagnostics(w, r, c, req)
+	case resourceNodeServices + "/" + subresourceLog:
+		s.serveLog(w, r, c, req)
+	default:
+		s.writeError(w, errNotFound(req.kind, req.name+"/"+req.subresource))
 	}
 }
 
@@ -261,6 +284,10 @@ func parseRequest(all []*kind, method, rest string, query map[string][]string) (
 	case 3:
 		req.name = parts[1]
 		req.subresource = parts[2]
+	case 4:
+		req.name = parts[1]
+		req.subresource = parts[2]
+		req.proxyPath = parts[3]
 	default:
 		return nil, errNotFound(req.kind, rest)
 	}
@@ -304,25 +331,8 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 
 // subresourceVerbOf maps a request for a subresource to a verb.
 func subresourceVerbOf(req *request, method string) (string, error) {
-	switch req.subresource {
-	case subresourceLog:
-		if !req.kind.HasLog {
-			return "", errNotFound(req.kind, req.name+"/"+req.subresource)
-		}
-	case subresourcePing:
-		if !req.kind.HasPing {
-			return "", errNotFound(req.kind, req.name+"/"+req.subresource)
-		}
-	case subresourceTraceroute:
-		if !req.kind.HasTraceroute {
-			return "", errNotFound(req.kind, req.name+"/"+req.subresource)
-		}
-	case subresourceResolve:
-		if !req.kind.HasResolve {
-			return "", errNotFound(req.kind, req.name+"/"+req.subresource)
-		}
-	default:
-		return "", errNotFound(req.kind, req.name+"/"+req.subresource)
+	if !req.kind.allowsSubresource(req.subresource) || !req.kind.allowsProxyPath(req.subresource, req.proxyPath) {
+		return "", errNotFound(req.kind, strings.TrimSuffix(req.name+"/"+req.subresource+"/"+req.proxyPath, "/"))
 	}
 
 	if method != http.MethodGet {
@@ -421,7 +431,10 @@ func labelsOf(obj object) map[string]string {
 // resolve finds the node a request for an existing object goes to.
 func (s *Server) resolve(ctx context.Context, c *caller, req *request) (target, error) {
 	if !c.Aggregated {
-		return target{Local: true}, nil
+		// the name is only for messages, and a node without one can still answer
+		name, _ := s.local.nodeName(ctx) //nolint:errcheck
+
+		return target{Name: name, Local: true}, nil
 	}
 
 	targets, err := s.clusterNodes(ctx)
@@ -666,7 +679,7 @@ func (s *Server) serveLog(w http.ResponseWriter, r *http.Request, c *caller, req
 
 // forwardLog passes a log request to the node that runs the service and copies its answer.
 func (s *Server) forwardLog(w http.ResponseWriter, r *http.Request, t target, c *caller, req *request) {
-	resp, err := s.forward(r.Context(), t, c, req.kind.nodeRole(verbGet), http.MethodGet, resourcePath(req.kind.Plural, req.name, subresourceLog), r.URL.Query(), nil)
+	resp, err := s.forward(r.Context(), t, c, req.kind.nodeRole(verbGet), http.MethodGet, req.path(), r.URL.Query(), nil)
 	if err != nil {
 		s.writeError(w, err)
 
@@ -747,7 +760,7 @@ func streamCopy(w http.ResponseWriter, r io.Reader) {
 }
 
 func copyResponse(w http.ResponseWriter, resp *http.Response) {
-	for _, h := range []string{"Content-Type", "Warning"} {
+	for _, h := range []string{"Content-Type", "Content-Disposition", "Warning", "X-Content-Type-Options"} {
 		for _, v := range resp.Header.Values(h) {
 			w.Header().Add(h, v)
 		}
