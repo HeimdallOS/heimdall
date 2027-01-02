@@ -57,6 +57,7 @@ func TestNodeAPIMethods(t *testing.T) {
 		"/machine.MachineService/EtcdForfeitLeadership",
 		"/machine.MachineService/EtcdMemberList",
 		"/machine.MachineService/EtcdRemoveMemberByID",
+		"/machine.MachineService/EtcdSnapshot",
 		"/machine.MachineService/Logs",
 		"/machine.MachineService/PacketCapture",
 		"/machine.MachineService/Reboot",

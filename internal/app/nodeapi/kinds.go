@@ -38,6 +38,7 @@ const (
 	resourceEtcdAlarmDisarms = "etcdalarmsdisarm"
 	resourceEtcdForfeits     = "etcdforfeits"
 	resourceDiagnostics      = "diagnostics"
+	resourceEtcdSnapshots    = "etcdsnapshots"
 	resourceKernelLogs       = "kernellogs"
 	resourcePacketCaptures   = "packetcaptures"
 	resourceSupportBundles   = "supportbundles"
@@ -132,15 +133,23 @@ var operatorSubresources = []string{
 	resourceSupportBundles + "/" + subresourceArchive,
 }
 
+// adminSubresources are only for admins. A snapshot of etcd has every Secret of the cluster in it.
+var adminSubresources = []string{
+	resourceEtcdSnapshots + "/" + subresourceProxy,
+}
+
 // nodeRole is the node API role a request needs on the node, and the role a control plane
 // forwards a request with: never more than the request needs.
 func (k *kind) nodeRole(verb string, subresource ...string) role.Role {
 	forOperators := slices.ContainsFunc(subresource, func(sub string) bool {
 		return slices.Contains(operatorSubresources, k.Plural+"/"+sub)
 	})
+	forAdmins := slices.ContainsFunc(subresource, func(sub string) bool {
+		return slices.Contains(adminSubresources, k.Plural+"/"+sub)
+	})
 
 	switch {
-	case verb == verbCreate && slices.Contains(adminActions, k.Plural):
+	case forAdmins, verb == verbCreate && slices.Contains(adminActions, k.Plural):
 		return role.Admin
 	case verb == verbCreate || forOperators:
 		return role.Operator
@@ -240,6 +249,13 @@ func readKinds() []*kind {
 // subresourceKinds are only served through a subresource.
 func subresourceKinds() []*kind {
 	return []*kind{
+		{
+			Plural:   resourceEtcdSnapshots,
+			Singular: "etcdsnapshot",
+			Kind:     "EtcdSnapshot",
+			Verbs:    []string{},
+			HasProxy: true,
+		},
 		{
 			Plural:   resourceKernelLogs,
 			Singular: "kernellog",

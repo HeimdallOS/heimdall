@@ -207,6 +207,8 @@ func (s *Server) serveSubresource(w http.ResponseWriter, r *http.Request, c *cal
 	switch req.kind.Plural + "/" + req.subresource {
 	case resourceDiagnostics + "/" + subresourceProxy:
 		s.serveDiagnostics(w, r, c, req)
+	case resourceEtcdSnapshots + "/" + subresourceProxy:
+		s.serveEtcdSnapshot(w, r, c, req)
 	case resourceKernelLogs + "/" + subresourceLog:
 		s.serveKernelLog(w, r, c, req)
 	case resourceNodeServices + "/" + subresourceLog:
@@ -341,7 +343,7 @@ func verbOf(req *request, method string, query map[string][]string) (string, err
 	}
 }
 
-// subresourceVerbOf maps a request for a subresource to a verb.
+// subresourceVerbOf maps a request for a subresource to a verb. All of them are read with GET.
 func subresourceVerbOf(req *request, method string) (string, error) {
 	if !req.kind.allowsSubresource(req.subresource) || !req.kind.allowsProxyPath(req.subresource, req.proxyPath) {
 		return "", errNotFound(req.kind, strings.TrimSuffix(req.name+"/"+req.subresource+"/"+req.proxyPath, "/"))

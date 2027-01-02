@@ -76,7 +76,7 @@ var rules = map[string]role.Set{
 	"/machine.MachineService/EtcdMemberList":              role.MakeSet(role.Admin, role.Operator, role.Reader, role.EtcdBackup, role.NodeAPI),
 	"/machine.MachineService/EtcdRecover":                 role.MakeSet(role.Admin),
 	"/machine.MachineService/EtcdRemoveMemberByID":        role.MakeSet(role.Admin, role.NodeAPI),
-	"/machine.MachineService/EtcdSnapshot":                role.MakeSet(role.Admin, role.Operator, role.EtcdBackup),
+	"/machine.MachineService/EtcdSnapshot":                role.MakeSet(role.Admin, role.Operator, role.EtcdBackup, role.NodeAPI),
 	"/machine.MachineService/EtcdStatus":                  role.MakeSet(role.Admin, role.Operator, role.Reader, role.EtcdBackup),
 	"/machine.MachineService/EtcdDowngradeCancel":         role.MakeSet(role.Admin, role.NodeAPI),
 	"/machine.MachineService/EtcdDowngradeEnable":         role.MakeSet(role.Admin, role.NodeAPI),

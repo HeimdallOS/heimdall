@@ -367,6 +367,29 @@ func (m *machinedSocket) Diagnostics() diagnosticsapi.DiagnosticsClient {
 	return m.diagnostics
 }
 
+// EtcdSnapshot streams a raw etcd snapshot to w.
+func (m *machinedSocket) EtcdSnapshot(ctx context.Context, w io.Writer) error {
+	stream, err := m.machine.EtcdSnapshot(ctx, &machineapi.EtcdSnapshotRequest{})
+	if err != nil {
+		return fmt.Errorf("requesting etcd snapshot: %w", err)
+	}
+
+	for {
+		chunk, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+
+		if err != nil {
+			return fmt.Errorf("streaming etcd snapshot: %w", err)
+		}
+
+		if _, err := w.Write(chunk.GetBytes()); err != nil {
+			return fmt.Errorf("writing snapshot chunk: %w", err)
+		}
+	}
+}
+
 // Dmesg opens a stream of kernel messages.
 func (m *machinedSocket) Dmesg(ctx context.Context, follow, tail bool) (io.ReadCloser, error) {
 	stream, err := m.machine.Dmesg(ctx, &machineapi.DmesgRequest{

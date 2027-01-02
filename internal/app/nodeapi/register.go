@@ -88,6 +88,14 @@ func clusterRoleRules() (reader, operator, admin []any) {
 			"verbs":     []any{"create"},
 		},
 	}
+	// adminSubresourceRules does the same for the subresources that need the admin role.
+	adminSubresourceRules := []any{
+		map[string]any{
+			"apiGroups": []any{Group},
+			"resources": xslices.Map(adminSubresources, func(s string) any { return s }),
+			"verbs":     []any{"create"},
+		},
+	}
 	operatorRules := append(append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
@@ -100,7 +108,7 @@ func clusterRoleRules() (reader, operator, admin []any) {
 			"verbs": []any{"create"},
 		},
 	}, operatorSubresourceRules...), readRules...)
-	adminRules := append(append([]any{
+	adminRules := append(append(append([]any{
 		map[string]any{
 			"apiGroups": []any{Group},
 			"resources": []any{
@@ -116,7 +124,7 @@ func clusterRoleRules() (reader, operator, admin []any) {
 			},
 			"verbs": []any{"create"},
 		},
-	}, operatorSubresourceRules...), readRules...)
+	}, adminSubresourceRules...), operatorSubresourceRules...), readRules...)
 
 	return readRules, operatorRules, adminRules
 }
