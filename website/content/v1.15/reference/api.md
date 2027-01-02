@@ -14442,7 +14442,7 @@ fields which change rarely: anything which changes on every NTP poll belongs in
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | synced | [bool](#bool) |  | Synced indicates whether time is in sync. |
-| epoch | [int64](#int64) |  | Epoch is incremented every time clock jumps more than 15min. |
+| epoch | [int64](#int64) |  | Epoch changes on large clock jumps and on the first sync after a boot timeout. |
 | sync_disabled | [bool](#bool) |  | SyncDisabled indicates if time sync is disabled. |
 
 
