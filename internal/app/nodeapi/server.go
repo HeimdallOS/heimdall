@@ -508,6 +508,10 @@ func (s *Server) createLocal(w http.ResponseWriter, r *http.Request, c *caller, 
 		obj, err = s.local.createImagePull(ctx, req.kind, body, dryRun)
 	case resourceUpgrades:
 		obj, err = s.local.createUpgrade(ctx, req.kind, body, dryRun)
+	case resourceEtcdAlarmDisarms:
+		obj, err = s.local.createEtcdAlarmDisarm(ctx, req.kind, body, dryRun)
+	case resourceEtcdForfeits:
+		obj, err = s.local.createEtcdForfeitLeadership(ctx, req.kind, body, dryRun)
 	default:
 		err = errMethodNotSupported(req.kind, verbCreate)
 	}

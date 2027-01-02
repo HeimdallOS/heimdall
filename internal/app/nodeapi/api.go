@@ -291,3 +291,54 @@ type ImagePullSpec struct {
 type ImagePullStatus struct {
 	ActionStatus `json:",inline"`
 }
+
+// EtcdAlarmDisarm asks a control plane node to disarm all etcd alarms.
+// kubectl create -f etcdalarm-disarm.yaml.
+type EtcdAlarmDisarm struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec              EtcdAlarmDisarmSpec   `json:"spec"`
+	Status            EtcdAlarmDisarmStatus `json:"status,omitzero"`
+}
+
+// EtcdAlarmDisarmSpec names the control plane node to disarm alarms on.
+type EtcdAlarmDisarmSpec struct {
+	// NodeName is the control plane node to send the disarm to.
+	NodeName string `json:"nodeName"`
+}
+
+// EtcdAlarmDisarmStatus reports which alarms were disarmed.
+type EtcdAlarmDisarmStatus struct {
+	ActionStatus `json:",inline"`
+	// Alarms lists the alarms that were disarmed, by member ID and type.
+	Alarms []EtcdAlarmEntry `json:"alarms,omitempty"`
+}
+
+// EtcdAlarmEntry is one alarm that was disarmed.
+type EtcdAlarmEntry struct {
+	// MemberID is the ID in hex, as kubectl get etcdmembers shows it.
+	MemberID string `json:"memberID"`
+	Alarm    string `json:"alarm"`
+}
+
+// EtcdForfeitLeadership asks the local etcd member to give up leadership.
+// kubectl create -f etcd-forfeit-leadership.yaml.
+type EtcdForfeitLeadership struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata"`
+	Spec              EtcdForfeitLeadershipSpec   `json:"spec"`
+	Status            EtcdForfeitLeadershipStatus `json:"status,omitzero"`
+}
+
+// EtcdForfeitLeadershipSpec names the control plane node to forfeit leadership on.
+type EtcdForfeitLeadershipSpec struct {
+	// NodeName is the control plane node to send the forfeit to.
+	NodeName string `json:"nodeName"`
+}
+
+// EtcdForfeitLeadershipStatus reports the new leader after the forfeit.
+type EtcdForfeitLeadershipStatus struct {
+	ActionStatus `json:",inline"`
+	// NewLeader is the hostname of the etcd member that became leader.
+	NewLeader string `json:"newLeader,omitempty"`
+}

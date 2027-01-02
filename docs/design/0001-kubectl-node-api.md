@@ -50,6 +50,8 @@ Two kinds of resources:
 | `wipes` | `wipe disk` | wipes the named disks; the same safety rules as `resets` |
 | `bootstraps` | `gen secrets`, `gen config`, `bootstrap` | on the first node: generates the cluster secrets on the node, writes its configuration, bootstraps etcd and returns the admin kubeconfig in its status; refused if a cluster already exists |
 | `jointickets` | `gen config` for further nodes, `apply-config` | a one-time ticket that a new node redeems to receive its configuration and join as a worker or a control plane |
+| `etcdalarmsdisarm` | `etcd alarm disarm` | disarms all etcd alarms on the target control plane node |
+| `etcdforfeits` | `etcd forfeit-leadership` | asks the local etcd member to give up leadership to another member |
 | `etcdmembers`, `etcdsnapshots`, `etcdrecoveries` | `etcd members`, `etcd snapshot`, `etcd remove-member`, `bootstrap --recover-from` | etcd membership, snapshots to the client or to S3, recovery |
 | `nodeservices` with subresource `log` | `services`, `service`, `logs`, `restart` | system services, their state and logs; `kubectl logs` style streaming |
 | `kernellogs` | `dmesg` | kernel messages, streamed |
