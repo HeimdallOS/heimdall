@@ -5,20 +5,15 @@ package nodeapi
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"go.uber.org/zap/zapcore"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/siderolabs/talos/pkg/logging"
-	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/constants"
-	"github.com/siderolabs/talos/pkg/machinery/role"
 	"github.com/siderolabs/talos/pkg/startup"
 )
 
@@ -45,23 +40,12 @@ func run() error {
 		logging.NewLogDestination(os.Stderr, zapcore.DebugLevel, logging.WithColoredLevels()),
 	).With(logging.Component(ServiceID))
 
-	// nodeapi authorizes every caller itself before it acts on the node. machined still allows it
-	// only the methods it needs, which is what this role stands for.
-	c, err := client.New(
-		ctx,
-		client.WithUnixSocket(constants.MachineSocketPath),
-		client.WithGRPCDialOptions(
-			append(
-				[]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())},
-				withRoles(role.MakeSet(role.NodeAPI))...,
-			)...,
-		),
-	)
+	machine, connection, err := ConnectMachine(ctx, constants.MachineSocketPath)
 	if err != nil {
-		return fmt.Errorf("connecting to machined at %s: %w", constants.MachineSocketPath, err)
+		return err
 	}
 
-	defer c.Close() //nolint:errcheck
+	defer connection.Close() //nolint:errcheck
 
-	return NewServer(NewMachine(c), logger).Run(ctx)
+	return NewServer(machine, logger).Run(ctx)
 }

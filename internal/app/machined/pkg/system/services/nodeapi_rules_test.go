@@ -16,13 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/talos/internal/app/machined/pkg/system/services"
 	"github.com/siderolabs/talos/internal/app/nodeapi"
 	diagnosticsapi "github.com/siderolabs/talos/pkg/machinery/api/heimdall/diagnostics"
-	"github.com/siderolabs/talos/pkg/machinery/client"
 	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 	"github.com/siderolabs/talos/pkg/machinery/role"
 )
@@ -84,9 +82,12 @@ func TestNodeAPICalls(t *testing.T) {
 	t.Parallel()
 
 	machined := &refusingMachined{}
-	machine := nodeapi.NewMachine(machined.serve(t))
 
-	_, err := safe.StateListAll[*network.LinkStatus](t.Context(), machine.Resources())
+	machine, connection, err := nodeapi.ConnectMachine(t.Context(), machined.serve(t))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, connection.Close()) })
+
+	_, err = safe.StateListAll[*network.LinkStatus](t.Context(), machine.Resources())
 	require.Error(t, err)
 
 	for name, method := range reflect.ValueOf(machine).Methods() {
@@ -179,8 +180,8 @@ func (m *refusingMachined) asked() []string {
 	return m.methods
 }
 
-// serve returns a client of the server, which stops with the test.
-func (m *refusingMachined) serve(t *testing.T) *client.Client {
+// serve returns the path of the socket of the server, which stops with the test.
+func (m *refusingMachined) serve(t *testing.T) string {
 	t.Helper()
 
 	socket := filepath.Join(t.TempDir(), "socket")
@@ -193,15 +194,7 @@ func (m *refusingMachined) serve(t *testing.T) *client.Client {
 
 	go server.Serve(listener) //nolint:errcheck // the calls fail if it does
 
-	c, err := client.New(
-		t.Context(),
-		client.WithUnixSocket(socket),
-		client.WithGRPCDialOptions(grpc.WithTransportCredentials(insecure.NewCredentials())),
-	)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, c.Close()) })
-
-	return c
+	return socket
 }
 
 func (m *refusingMachined) refuse(_ any, stream grpc.ServerStream) error {
